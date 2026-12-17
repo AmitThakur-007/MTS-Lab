@@ -235,13 +235,19 @@ export default function UserOverviewCards({ className }: UserOverviewCardsProps)
           {/* Card Content */}
           <CardContent className="p-5 sm:p-6 pt-4 space-y-4">
             {loadingAttendance ? (
-              <div className="space-y-3 py-2">
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div className="h-18 bg-[var(--skeleton-bg)] rounded-2xl animate-pulse" />
-                  <div className="h-18 bg-[var(--skeleton-bg)] rounded-2xl animate-pulse" />
-                  <div className="h-18 bg-[var(--skeleton-bg)] rounded-2xl animate-pulse" />
+              <div
+                role="status"
+                aria-busy="true"
+                aria-label="Loading personal attendance summary"
+                className="space-y-3 py-2"
+              >
+                <span className="sr-only">Loading personal attendance summary...</span>
+                <div className="grid grid-cols-1 min-[400px]:grid-cols-3 gap-2.5">
+                  <div className="h-18 bg-[var(--skeleton-bg)] rounded-2xl motion-safe:animate-pulse motion-reduce:animate-none" />
+                  <div className="h-18 bg-[var(--skeleton-bg)] rounded-2xl motion-safe:animate-pulse motion-reduce:animate-none" />
+                  <div className="h-18 bg-[var(--skeleton-bg)] rounded-2xl motion-safe:animate-pulse motion-reduce:animate-none" />
                 </div>
-                <div className="h-14 bg-[var(--skeleton-bg)] rounded-2xl animate-pulse" />
+                <div className="h-14 bg-[var(--skeleton-bg)] rounded-2xl motion-safe:animate-pulse motion-reduce:animate-none" />
               </div>
             ) : attendanceError ? (
               <div className="p-4 rounded-2xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-center space-y-2">
@@ -383,13 +389,19 @@ export default function UserOverviewCards({ className }: UserOverviewCardsProps)
           {/* Card Content */}
           <CardContent className="p-5 sm:p-6 pt-4 space-y-4">
             {loadingDamage ? (
-              <div className="space-y-3 py-2">
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div className="h-18 bg-[var(--skeleton-bg)] rounded-2xl animate-pulse" />
-                  <div className="h-18 bg-[var(--skeleton-bg)] rounded-2xl animate-pulse" />
-                  <div className="h-18 bg-[var(--skeleton-bg)] rounded-2xl animate-pulse" />
+              <div
+                role="status"
+                aria-busy="true"
+                aria-label="Loading personal damage records"
+                className="space-y-3 py-2"
+              >
+                <span className="sr-only">Loading personal damage records...</span>
+                <div className="grid grid-cols-1 min-[400px]:grid-cols-3 gap-2.5">
+                  <div className="h-18 bg-[var(--skeleton-bg)] rounded-2xl motion-safe:animate-pulse motion-reduce:animate-none" />
+                  <div className="h-18 bg-[var(--skeleton-bg)] rounded-2xl motion-safe:animate-pulse motion-reduce:animate-none" />
+                  <div className="h-18 bg-[var(--skeleton-bg)] rounded-2xl motion-safe:animate-pulse motion-reduce:animate-none" />
                 </div>
-                <div className="h-14 bg-[var(--skeleton-bg)] rounded-2xl animate-pulse" />
+                <div className="h-14 bg-[var(--skeleton-bg)] rounded-2xl motion-safe:animate-pulse motion-reduce:animate-none" />
               </div>
             ) : damageError ? (
               <div className="p-4 rounded-2xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-center space-y-2">

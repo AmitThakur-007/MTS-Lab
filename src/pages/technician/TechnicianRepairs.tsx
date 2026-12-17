@@ -14,6 +14,7 @@ import {
   Zap,
   Flame,
   AlertTriangle,
+  AlertCircle,
   RotateCcw,
   Check,
   X,
@@ -118,6 +119,7 @@ export default function TechnicianRepairs() {
 
   // Core Data
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [repairs, setRepairs] = useState<any[]>([]);
   const [technicians, setTechnicians] = useState<any[]>([]);
 
@@ -168,7 +170,10 @@ export default function TechnicianRepairs() {
     if (!user?.id) return;
     const reqSeq = ++fetchSeqRef.current;
     try {
-      if (!isBackground) setLoading(true);
+      if (!isBackground) {
+        setLoading(true);
+        setFetchError(null);
+      }
 
       const params: any = {
         assignedToMe: 'true',
@@ -198,6 +203,9 @@ export default function TechnicianRepairs() {
           r.status !== 'CANCELLED'
         );
         setRepairs(isolated);
+        setFetchError(null);
+      } else {
+        setFetchError('Failed to retrieve assigned repair records. Please retry.');
       }
 
       if (staffRes.status === 'fulfilled') {
@@ -207,6 +215,7 @@ export default function TechnicianRepairs() {
     } catch (err: any) {
       if (reqSeq !== fetchSeqRef.current) return;
       console.error('[TECHNICIAN REPAIRS FETCH ERROR]', err);
+      setFetchError(err?.message || 'Failed to retrieve assigned repair records.');
     } finally {
       if (reqSeq === fetchSeqRef.current && !isBackground) setLoading(false);
     }
@@ -734,7 +743,20 @@ export default function TechnicianRepairs() {
       </div>
 
       {/* 5. Repairs Display */}
-      {totalFilteredCount === 0 ? (
+      {fetchError && repairs.length === 0 ? (
+        <div className="mts-surface-card p-10 rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/30 text-center space-y-3">
+          <AlertCircle className="h-9 w-9 mx-auto text-[var(--status-danger)]" />
+          <h3 className="font-bold text-[var(--text-primary)] text-base">{fetchError}</h3>
+          <Button
+            size="sm"
+            variant="accent"
+            onClick={() => fetchRepairsData(false)}
+            className="rounded-xl font-semibold text-xs h-9 px-4 cursor-pointer"
+          >
+            Retry Loading Repairs
+          </Button>
+        </div>
+      ) : totalFilteredCount === 0 ? (
         <div className="mts-surface-card p-12 rounded-2xl border border-dashed text-center space-y-3">
           <Wrench className="h-10 w-10 mx-auto text-[var(--text-disabled)]" />
           <h3 className="font-bold text-[var(--text-primary)] text-lg">No repairs match current bench criteria</h3>

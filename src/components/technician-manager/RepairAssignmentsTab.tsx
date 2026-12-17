@@ -53,6 +53,7 @@ import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pag
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 import { Tooltip } from '@/components/ui/tooltip';
+import { TechnicianManagerAssignmentsSkeleton } from '@/components/common/SkeletonLoaders';
 
 interface RepairAssignmentsTabProps {
   repairs: RepairItem[];
@@ -421,7 +422,9 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
       </Card>
 
       {/* Repairs List: Card View for Mobile/Tablet + Structured Table for Desktop */}
-      {filteredRepairs.length === 0 ? (
+      {loading && repairs.length === 0 ? (
+        <TechnicianManagerAssignmentsSkeleton isCollapsed={isCollapsed} />
+      ) : filteredRepairs.length === 0 ? (
         <Card className="border-dashed p-8 sm:p-10 text-center">
           <div className="flex flex-col items-center justify-center max-w-sm mx-auto">
             <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-3 shrink-0">

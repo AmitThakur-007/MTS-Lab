@@ -6,6 +6,7 @@ import { useAuthStore } from './store/authStore';
 import { isJwtExpired, refreshAuthSession } from './services/api';
 import ScrollToTop from './components/common/ScrollToTop';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { Skeleton } from './components/ui/skeleton';
 import { normalizeRole, hasAnyRole } from '@/lib/roles';
 
 // Critical landing route kept eager for fast LCP
@@ -38,16 +39,31 @@ const WhatsAppChatWidget = lazy(() => import('@/components/common/WhatsAppChatWi
 function RouteSkeletonFallback() {
   return (
     <div
-      className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col pt-20 sm:pt-24"
+      role="status"
+      aria-busy="true"
       aria-label="Loading page"
+      className="min-h-screen bg-[var(--workspace-background)] text-[var(--text-primary)] flex flex-col pt-20 sm:pt-24"
     >
-      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-10 space-y-6 flex-1 animate-pulse">
-        <div className="h-8 w-64 max-w-full rounded-xl bg-slate-200 dark:bg-slate-800" />
-        <div className="h-4 w-96 max-w-full rounded-lg bg-slate-200/80 dark:bg-slate-800/70" />
+      <span className="sr-only">Loading page...</span>
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-10 space-y-6 flex-1">
+        <Skeleton className="h-8 w-64 max-w-full rounded-xl" />
+        <Skeleton className="h-4 w-96 max-w-full rounded-lg" />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
-          <div className="h-44 rounded-2xl bg-slate-200/80 dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800" />
-          <div className="h-44 rounded-2xl bg-slate-200/80 dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800" />
-          <div className="h-44 rounded-2xl bg-slate-200/80 dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 hidden md:block" />
+          <div className="mts-surface-card h-44 rounded-2xl bg-[var(--surface-primary)] border border-[var(--border-default)] p-5 space-y-3">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-8 w-20" />
+            <Skeleton className="h-20 w-full rounded-xl" />
+          </div>
+          <div className="mts-surface-card h-44 rounded-2xl bg-[var(--surface-primary)] border border-[var(--border-default)] p-5 space-y-3">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-8 w-20" />
+            <Skeleton className="h-20 w-full rounded-xl" />
+          </div>
+          <div className="mts-surface-card h-44 rounded-2xl bg-[var(--surface-primary)] border border-[var(--border-default)] p-5 space-y-3 hidden md:block">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-8 w-20" />
+            <Skeleton className="h-20 w-full rounded-xl" />
+          </div>
         </div>
       </div>
     </div>
@@ -56,11 +72,16 @@ function RouteSkeletonFallback() {
 
 function SessionRestoringLoader() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Restoring secure session"
+      className="min-h-screen flex flex-col items-center justify-center bg-[var(--workspace-background)] text-[var(--text-primary)]"
+    >
       <div className="flex flex-col items-center gap-4">
-        <BrandLogo variant="icon" size="xl" imgClassName="w-16 h-16 animate-pulse" />
-        <div className="flex items-center gap-2.5 text-slate-600 dark:text-slate-400 text-sm font-medium">
-          <span className="w-2.5 h-2.5 rounded-full bg-cyan-500 animate-ping" />
+        <BrandLogo variant="icon" size="xl" imgClassName="w-16 h-16 motion-safe:animate-pulse motion-reduce:animate-none" />
+        <div className="flex items-center gap-2.5 text-[var(--text-secondary)] text-sm font-medium">
+          <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent-primary)] motion-safe:animate-ping motion-reduce:animate-none" />
           <span>Restoring secure session...</span>
         </div>
       </div>

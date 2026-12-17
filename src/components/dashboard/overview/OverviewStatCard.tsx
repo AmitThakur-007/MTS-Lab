@@ -100,7 +100,14 @@ export const OverviewStatCard: React.FC<OverviewStatCardProps> = ({
       <div className="flex flex-wrap items-baseline justify-between gap-2 min-w-0">
         <div className="min-w-0 flex-1">
           <div className="text-lg sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums break-words leading-snug">
-            {isLoading ? <div className="h-7 w-16 bg-[var(--skeleton-bg)] animate-pulse rounded-md" /> : value}
+            {isLoading ? (
+              <div
+                aria-hidden="true"
+                className="h-7 w-16 bg-[var(--skeleton-bg)] motion-safe:animate-pulse motion-reduce:animate-none rounded-md"
+              />
+            ) : (
+              value
+            )}
           </div>
           {subtitle && (
             <p className="text-xs text-[var(--text-muted)] mt-1 leading-snug break-words">

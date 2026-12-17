@@ -76,7 +76,13 @@ export function TableSkeleton({
   className?: string;
 }) {
   return (
-    <div className={cn('mts-surface-card w-full border border-slate-200 dark:border-slate-700/80 rounded-2xl overflow-hidden bg-white dark:bg-slate-900 shadow-xs', className)}>
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading table records"
+      className={cn('mts-surface-card w-full border border-slate-200 dark:border-slate-700/80 rounded-2xl overflow-hidden bg-white dark:bg-slate-900 shadow-xs', className)}
+    >
+      <span className="sr-only">Loading table records...</span>
       <div className="p-3 border-b border-slate-200 dark:border-slate-700/80 mts-surface-secondary bg-slate-50 dark:bg-slate-950/40 flex items-center justify-between">
         <Skeleton className="h-4 w-32" />
         <Skeleton className="h-4 w-20" />
@@ -113,7 +119,13 @@ export function TableSkeleton({
  */
 export function FilterBarSkeleton() {
   return (
-    <div className="mts-surface-card p-3.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-xs">
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading filters"
+      className="mts-surface-card p-3.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-xs"
+    >
+      <span className="sr-only">Loading filters...</span>
       <div className="flex items-center gap-2 flex-wrap">
         <Skeleton className="h-4 w-12 mr-1" />
         <Skeleton className="h-7 w-16 rounded-lg" />
@@ -135,7 +147,13 @@ export function FilterBarSkeleton() {
  */
 export function ChartSkeleton({ height = 'h-64' }: { height?: string }) {
   return (
-    <Card className="mts-surface-card rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+    <Card
+      role="status"
+      aria-busy="true"
+      aria-label="Loading chart data"
+      className="mts-surface-card rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs"
+    >
+      <span className="sr-only">Loading chart data...</span>
       <CardContent className="p-5 space-y-4">
         <div className="flex items-center justify-between">
           <Skeleton className="h-4 w-36" />
@@ -5755,6 +5773,514 @@ export {
   ShopSearchBarSkeleton,
   ShopFilterSortBarSkeleton,
 } from '@/components/shop/ShopSkeletons';
+
+/**
+ * Transfer Requests Tab Skeleton (Technician Manager Console)
+ */
+export function TechnicianManagerTransfersSkeleton({
+  rows = 6,
+  isCollapsed = false,
+}: {
+  rows?: number;
+  isCollapsed?: boolean;
+}) {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading transfer requests"
+      className="space-y-3"
+    >
+      <span className="sr-only">Loading transfer requests...</span>
+      {/* Mobile & Tablet Cards (< lg) */}
+      <div className="block lg:hidden space-y-3">
+        {Array.from({ length: Math.min(rows, 4) }).map((_, i) => (
+          <Card key={i} className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+            <CardContent className="p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-5 w-20 rounded-lg" />
+              </div>
+              <div className="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]">
+                <Skeleton className="h-3.5 w-44" />
+                <Skeleton className="h-3 w-36" />
+              </div>
+              <div className="mts-surface-secondary p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                <div className="space-y-1 flex-1">
+                  <Skeleton className="h-2.5 w-10" />
+                  <Skeleton className="h-3.5 w-24" />
+                </div>
+                <Skeleton className="h-4 w-4 rounded-full shrink-0" />
+                <div className="space-y-1 flex-1 flex flex-col items-end">
+                  <Skeleton className="h-2.5 w-8" />
+                  <Skeleton className="h-3.5 w-24" />
+                </div>
+              </div>
+              <div className="flex items-center justify-between pt-1">
+                <Skeleton className="h-3 w-28" />
+                <div className="flex gap-2">
+                  <Skeleton className="h-8 w-20 rounded-xl" />
+                  <Skeleton className="h-8 w-20 rounded-xl" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Desktop 7-Col Table (>= lg) */}
+      <div className="mts-surface-card hidden lg:block rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+        <div className="mts-table-header-row grid grid-cols-7 gap-3 px-4 py-3 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800">
+          {['18%', '24%', '22%', '20%', '14%', '16%', '18%'].map((w, idx) => (
+            <Skeleton key={idx} className="h-3" style={{ width: w }} />
+          ))}
+        </div>
+        <div className="divide-y divide-[var(--border-subtle)]">
+          {Array.from({ length: rows }).map((_, i) => (
+            <div key={i} className="grid grid-cols-7 gap-3 items-center px-4 py-3.5">
+              <div className="space-y-1.5">
+                <Skeleton className="h-3.5 w-20" />
+                <Skeleton className="h-2.5 w-16" />
+              </div>
+              <div className="space-y-1.5">
+                <Skeleton className="h-3.5 w-28" />
+                <Skeleton className="h-2.5 w-20" />
+              </div>
+              <div className="space-y-1.5">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+              <Skeleton className="h-3.5 w-32" />
+              <Skeleton className="h-5 w-20 rounded-lg" />
+              <Skeleton className={cn('h-3', isCollapsed ? 'w-20' : 'w-16')} />
+              <div className="flex justify-end gap-1.5">
+                <Skeleton className="h-7 w-16 rounded-lg" />
+                <Skeleton className="h-7 w-16 rounded-lg" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Technician Workload Tab Skeleton (Technician Manager Console)
+ */
+export function TechnicianManagerWorkloadSkeleton({
+  containerWidth = 1200,
+}: {
+  containerWidth?: number;
+}) {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading technician workload matrix"
+      className="space-y-6"
+    >
+      <span className="sr-only">Loading technician workload matrix...</span>
+      {/* 4-Card Capacity Overview */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Card key={i} className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+            <CardContent className="p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-3 w-28" />
+                <Skeleton className="w-8 h-8 rounded-xl shrink-0" />
+              </div>
+              <div className="flex items-baseline gap-2">
+                <Skeleton className="h-8 w-10" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Filter Bar */}
+      <div className="mts-surface-card p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 flex-wrap">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-8 w-24 rounded-xl" />
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-8 w-36 rounded-xl" />
+          <Skeleton className="h-8 w-28 rounded-xl" />
+        </div>
+      </div>
+
+      {/* Specialist Bench Cards */}
+      <div
+        className={cn(
+          'grid gap-4',
+          containerWidth >= 1200 ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'
+        )}
+      >
+        {Array.from({ length: 6 }).map((_, idx) => (
+          <Card key={idx} className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+            <CardContent className="p-4 space-y-3.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Skeleton className="w-10 h-10 rounded-xl shrink-0" />
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-24" />
+                  </div>
+                </div>
+                <Skeleton className="h-5 w-20 rounded-lg shrink-0" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex justify-between">
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-3 w-12" />
+                </div>
+                <Skeleton className="h-2 w-full rounded-full" />
+              </div>
+              <div className="grid grid-cols-4 gap-2 pt-1">
+                {Array.from({ length: 4 }).map((__, s) => (
+                  <div key={s} className="p-2 rounded-lg bg-[var(--surface-secondary)] border border-[var(--border-subtle)] flex flex-col items-center gap-1">
+                    <Skeleton className="h-2.5 w-10" />
+                    <Skeleton className="h-4 w-6" />
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+                <Skeleton className="h-11 w-full rounded-xl" />
+                <Skeleton className="h-11 w-full rounded-xl" />
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Repair Assignments Tab Skeleton (Technician Manager Console)
+ */
+export function TechnicianManagerAssignmentsSkeleton({
+  rows = 6,
+  isCollapsed = false,
+}: {
+  rows?: number;
+  isCollapsed?: boolean;
+}) {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading repair assignment queue"
+      className="space-y-3"
+    >
+      <span className="sr-only">Loading repair assignment queue...</span>
+      {/* Mobile/Tablet Cards (< lg) */}
+      <div className="block lg:hidden space-y-3">
+        {Array.from({ length: Math.min(rows, 4) }).map((_, i) => (
+          <Card key={i} className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <CardContent className="p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-5 w-16 rounded-md" />
+                </div>
+                <Skeleton className="h-5 w-20 rounded-md" />
+              </div>
+              <div className="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]">
+                <Skeleton className="h-4 w-48" />
+                <Skeleton className="h-3 w-36" />
+              </div>
+              <div className="flex items-center justify-between pt-1">
+                <Skeleton className="h-3.5 w-28" />
+                <Skeleton className="h-8 w-24 rounded-xl" />
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Desktop 6-Col Table (>= lg) */}
+      <div className="mts-surface-card hidden lg:block rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+        <div className="mts-table-header-row grid grid-cols-6 gap-3 px-4 py-3 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800">
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-3 w-16 ml-auto" />
+        </div>
+        <div className="divide-y divide-[var(--border-subtle)]">
+          {Array.from({ length: rows }).map((_, i) => (
+            <div key={i} className="grid grid-cols-6 gap-3 items-center px-4 py-3.5">
+              <div className="space-y-1">
+                <Skeleton className="h-3.5 w-24" />
+                <Skeleton className="h-2.5 w-16" />
+              </div>
+              <div className="space-y-1">
+                <Skeleton className="h-3.5 w-32" />
+                <Skeleton className="h-2.5 w-24" />
+              </div>
+              <Skeleton className="h-5 w-16 rounded-md" />
+              <Skeleton className="h-5 w-24 rounded-md" />
+              <Skeleton className={cn('h-4', isCollapsed ? 'w-28' : 'w-24')} />
+              <Skeleton className="h-8 w-24 rounded-xl ml-auto" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Priority Management Tab Skeleton (Technician Manager Console)
+ */
+export function TechnicianManagerPrioritiesSkeleton({
+  rows = 6,
+  isCollapsed = false,
+}: {
+  rows?: number;
+  isCollapsed?: boolean;
+}) {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading priority escalation queue"
+      className="space-y-3"
+    >
+      <span className="sr-only">Loading priority escalation queue...</span>
+      {/* Mobile/Tablet Cards (< lg) */}
+      <div className="block lg:hidden space-y-3">
+        {Array.from({ length: Math.min(rows, 4) }).map((_, i) => (
+          <Card key={i} className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <CardContent className="p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-5 w-20 rounded-md" />
+              </div>
+              <div className="space-y-1.5">
+                <Skeleton className="h-4 w-44" />
+                <Skeleton className="h-3 w-36" />
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-8 w-28 rounded-xl" />
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Desktop Table (>= lg) */}
+      <div className="mts-surface-card hidden lg:block rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+        <div className="mts-table-header-row grid grid-cols-6 gap-3 px-4 py-3 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800">
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-3 w-20 ml-auto" />
+        </div>
+        <div className="divide-y divide-[var(--border-subtle)]">
+          {Array.from({ length: rows }).map((_, i) => (
+            <div key={i} className="grid grid-cols-6 gap-3 items-center px-4 py-3.5">
+              <Skeleton className="h-3.5 w-24" />
+              <div className="space-y-1">
+                <Skeleton className="h-3.5 w-32" />
+                <Skeleton className="h-2.5 w-20" />
+              </div>
+              <Skeleton className="h-5 w-20 rounded-md" />
+              <Skeleton className="h-5 w-24 rounded-md" />
+              <Skeleton className={cn('h-3.5', isCollapsed ? 'w-28' : 'w-24')} />
+              <Skeleton className="h-8 w-28 rounded-xl ml-auto" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Products & Parts Catalog Skeleton
+ */
+export function ProductsInventorySkeleton({ cards = 8 }: { cards?: number }) {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading products catalog"
+      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5"
+    >
+      <span className="sr-only">Loading products catalog...</span>
+      {Array.from({ length: cards }).map((_, i) => (
+        <Card key={i} className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+          <Skeleton className="aspect-square w-full rounded-none" />
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1.5 flex-1">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+              <Skeleton className="h-7 w-7 rounded-lg shrink-0" />
+            </div>
+            <div className="flex items-center justify-between pt-1">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-5 w-16 rounded-full" />
+            </div>
+            <Skeleton className="h-3 w-full" />
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Repair-Related Damage Records Skeleton (Supports grid and table view modes)
+ */
+export function RepairDamageRecordsSkeleton({
+  viewMode = 'grid',
+  rows = 6,
+}: {
+  viewMode?: 'grid' | 'table';
+  rows?: number;
+}) {
+  if (viewMode === 'table') {
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label="Loading damage records table"
+        className="space-y-3"
+      >
+        <span className="sr-only">Loading damage records table...</span>
+        <div className="block lg:hidden space-y-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i} className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <CardContent className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-5 w-20 rounded-md" />
+                </div>
+                <Skeleton className="h-3.5 w-48" />
+                <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]">
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="h-7 w-20 rounded-lg" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        <div className="mts-surface-card hidden lg:block rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+          <div className="mts-table-header-row grid grid-cols-7 gap-3 px-4 py-3 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800">
+            {Array.from({ length: 7 }).map((_, idx) => (
+              <Skeleton key={idx} className="h-3 w-20" />
+            ))}
+          </div>
+          <div className="divide-y divide-[var(--border-subtle)]">
+            {Array.from({ length: rows }).map((_, i) => (
+              <div key={i} className="grid grid-cols-7 gap-3 items-center px-4 py-3.5">
+                <Skeleton className="h-3.5 w-24" />
+                <Skeleton className="h-3.5 w-28" />
+                <Skeleton className="h-5 w-20 rounded-md" />
+                <Skeleton className="h-3.5 w-20" />
+                <Skeleton className="h-3.5 w-24" />
+                <Skeleton className="h-5 w-16 rounded-md" />
+                <Skeleton className="h-7 w-20 rounded-lg ml-auto" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading damage records grid"
+      className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"
+    >
+      <span className="sr-only">Loading damage records grid...</span>
+      {Array.from({ length: rows }).map((_, i) => (
+        <Card key={i} className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+          <CardContent className="p-4 sm:p-5 space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1.5">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-3 w-20" />
+              </div>
+              <Skeleton className="h-5 w-20 rounded-full" />
+            </div>
+            <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
+              <Skeleton className="h-4 w-44" />
+              <Skeleton className="h-3 w-full" />
+            </div>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <Skeleton className="h-10 rounded-xl" />
+              <Skeleton className="h-10 rounded-xl" />
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]">
+              <Skeleton className="h-3 w-24" />
+              <div className="flex gap-1.5">
+                <Skeleton className="h-7 w-16 rounded-lg" />
+                <Skeleton className="h-7 w-7 rounded-lg" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Manager Workload Tracker 6-Card Skeleton (Matches Specialist Workload & Capacity Tracker)
+ */
+export function ManagerWorkloadTrackerSkeleton({ cards = 6 }: { cards?: number }) {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading specialist workload tracker"
+      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+    >
+      <span className="sr-only">Loading specialist workload tracker...</span>
+      {Array.from({ length: cards }).map((_, i) => (
+        <div
+          key={i}
+          className="mts-surface-card p-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <Skeleton className="w-10 h-10 rounded-2xl shrink-0" />
+              <div className="space-y-1.5">
+                <Skeleton className="h-3.5 w-28" />
+                <Skeleton className="h-2.5 w-20" />
+              </div>
+            </div>
+            <Skeleton className="h-5 w-16 rounded-full shrink-0" />
+          </div>
+          <div className="grid grid-cols-4 gap-2 pt-2 border-t border-[var(--border-subtle)]">
+            {Array.from({ length: 4 }).map((__, s) => (
+              <div key={s} className="p-2 rounded-xl bg-[var(--surface-secondary)] flex flex-col items-center gap-1">
+                <Skeleton className="h-2.5 w-8" />
+                <Skeleton className="h-4 w-5" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 
 
 

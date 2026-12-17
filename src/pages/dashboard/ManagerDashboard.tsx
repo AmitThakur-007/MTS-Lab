@@ -100,7 +100,8 @@ import {
 } from '@/components/repair/RepairTimelineTracker';
 import { getRepairTimelineMetrics } from '@/lib/repairTimeline';
 import { calculateRepairMetrics } from '@/lib/repairStatus';
-import { StatCardSkeleton, TableSkeleton } from '@/components/common/SkeletonLoaders';
+import { StatCardSkeleton, TableSkeleton, ManagerWorkloadTrackerSkeleton } from '@/components/common/SkeletonLoaders';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 
 
@@ -735,13 +736,19 @@ export default function ManagerDashboard() {
 
       {/* 2. Operations Overview KPI Metrics Grid */}
       {loading && !hasCachedRepairs ? (
-        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 min-w-0">
-          <StatCardSkeleton />
-          <StatCardSkeleton />
-          <StatCardSkeleton />
-          <StatCardSkeleton />
-          <StatCardSkeleton />
-          <StatCardSkeleton />
+        <div
+          role="status"
+          aria-busy="true"
+          aria-label="Loading manager operations summary"
+          className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 min-w-0"
+        >
+          <span className="sr-only">Loading manager operations summary...</span>
+          <StatCardSkeleton className="rounded-3xl" />
+          <StatCardSkeleton className="rounded-3xl" />
+          <StatCardSkeleton className="rounded-3xl" />
+          <StatCardSkeleton className="rounded-3xl" />
+          <StatCardSkeleton className="rounded-3xl" />
+          <StatCardSkeleton className="rounded-3xl" />
         </div>
       ) : (
         <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 min-w-0">
@@ -887,7 +894,9 @@ export default function ManagerDashboard() {
         </CardHeader>
 
         <CardContent className="p-4 sm:p-6 lg:p-8">
-          {workload.length === 0 ? (
+          {loading && !hasCachedRepairs && workload.length === 0 ? (
+            <ManagerWorkloadTrackerSkeleton cards={6} />
+          ) : workload.length === 0 ? (
             <div className="text-center py-8 text-slate-400 text-xs font-bold uppercase tracking-wider">
               No technician workload records detected.
             </div>
@@ -975,19 +984,41 @@ export default function ManagerDashboard() {
       </Card>
 
       {/* 4. Dedicated Repair Timeline & Bottleneck Monitor Banner */}
-      <RepairTimelineOverviewBanner
-        repairs={repairs}
-        now={currentTime}
-        activeStatusFilter={statusFilter}
-        onFilterUnassigned={() => {
-          setStatusFilter('UNASSIGNED');
-          setSortBy('longestUnassigned');
-        }}
-        onFilterProlonged={() => {
-          setStatusFilter('UNASSIGNED');
-          setSortBy('longestWaiting');
-        }}
-      />
+      {loading && !hasCachedRepairs ? (
+        <div
+          role="status"
+          aria-busy="true"
+          aria-label="Loading repair timeline metrics"
+          className="mts-surface-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+        >
+          <span className="sr-only">Loading repair timeline metrics...</span>
+          <div className="flex items-center gap-3">
+            <Skeleton className="w-9 h-9 rounded-xl shrink-0" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-3 w-64 max-w-full" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-9 w-32 rounded-xl" />
+            <Skeleton className="h-9 w-32 rounded-xl" />
+          </div>
+        </div>
+      ) : (
+        <RepairTimelineOverviewBanner
+          repairs={repairs}
+          now={currentTime}
+          activeStatusFilter={statusFilter}
+          onFilterUnassigned={() => {
+            setStatusFilter('UNASSIGNED');
+            setSortBy('longestUnassigned');
+          }}
+          onFilterProlonged={() => {
+            setStatusFilter('UNASSIGNED');
+            setSortBy('longestWaiting');
+          }}
+        />
+      )}
 
       {/* 5. Filter Toolbar & Search */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[24px] sm:rounded-[32px] p-4 sm:p-6 shadow-sm space-y-3.5 sm:space-y-4 min-w-0">

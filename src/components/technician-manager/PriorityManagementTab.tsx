@@ -49,6 +49,8 @@ import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pag
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 import { Tooltip } from '@/components/ui/tooltip';
+import { Skeleton } from '@/components/ui/skeleton';
+import { TechnicianManagerPrioritiesSkeleton } from '@/components/common/SkeletonLoaders';
 
 interface PriorityManagementTabProps {
   repairs: RepairItem[];
@@ -294,6 +296,28 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
       </div>
 
       {/* Metric Highlight Banners */}
+      {loading && repairs.length === 0 ? (
+        <div
+          role="status"
+          aria-busy="true"
+          aria-label="Loading priority summary cards"
+          className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 min-w-0"
+        >
+          <span className="sr-only">Loading priority summary cards...</span>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i} className="mts-surface-card border-border min-w-0">
+              <CardContent className="p-3.5 sm:p-4 flex items-center justify-between gap-2 min-w-0">
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-7 w-12" />
+                  <Skeleton className="h-2.5 w-28" />
+                </div>
+                <Skeleton className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl shrink-0" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : (
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 min-w-0">
         <Card className="border-red-500/30 bg-red-500/5 min-w-0">
           <CardContent className="p-3.5 sm:p-4 flex items-center justify-between gap-2 min-w-0">
@@ -349,6 +373,7 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
           </CardContent>
         </Card>
       </div>
+      )}
 
       {/* Sub Tabs: Urgent & High Queue vs All Priority Levels - Guaranteed zero clipping */}
       <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] pb-2.5 min-w-0">
@@ -453,7 +478,9 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
       </Card>
 
       {/* Repairs Display: Mobile/Tablet Card View + Desktop Table */}
-      {filteredRepairs.length === 0 ? (
+      {loading && repairs.length === 0 ? (
+        <TechnicianManagerPrioritiesSkeleton isCollapsed={isCollapsed} />
+      ) : filteredRepairs.length === 0 ? (
         <Card className="border-dashed p-8 sm:p-10 text-center">
           <div className="flex flex-col items-center justify-center max-w-sm mx-auto">
             <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-3 shrink-0">

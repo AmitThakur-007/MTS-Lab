@@ -1,7 +1,8 @@
 import React, { Suspense, lazy, useMemo } from 'react';
-import { Routes, Route, Outlet, useNavigate } from 'react-router-dom';
+import { Routes, Route, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import DashboardLayout from '@/components/DashboardLayout';
 import InactivityGuard from '@/components/InactivityGuard';
+import { Skeleton } from '@/components/ui/skeleton';
 import CustomerHub from './dashboard/CustomerHub';
 import CustomerProfile from './dashboard/CustomerProfile';
 
@@ -46,25 +47,81 @@ const ShopStorefrontPreviewPage = lazy(() => import('./dashboard/shop/ShopStoref
 const ShopPhasePlaceholderPage = lazy(() => import('./dashboard/shop/ShopPhasePlaceholderPage'));
 
 function DashboardRouteFallback() {
+  const location = useLocation();
+  const userRole = normalizeRole(useAuthStore((s) => s.user?.role) || '');
+  const isTechnicianPath = location.pathname.startsWith('/technician');
+  const isOverviewPath = location.pathname === '/dashboard' || location.pathname === '/dashboard/';
+
   return (
-    <div className="max-w-7xl 2xl:max-w-[1600px] w-full mx-auto px-1 sm:px-4 py-4 sm:py-6 space-y-5 animate-pulse" aria-label="Loading dashboard module">
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading dashboard module"
+      className="max-w-7xl 2xl:max-w-[1600px] w-full mx-auto px-1 sm:px-4 py-4 sm:py-6 space-y-5"
+    >
+      <span className="sr-only">Loading dashboard module...</span>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-2">
-          <div className="h-7 w-52 rounded-xl bg-slate-200 dark:bg-slate-800" />
-          <div className="h-3.5 w-72 rounded-lg bg-slate-200/80 dark:bg-slate-800/70" />
+          <Skeleton className="h-7 w-56 max-w-full rounded-xl" />
+          <Skeleton className="h-3.5 w-72 max-w-full rounded-lg" />
         </div>
-        <div className="h-9 w-28 rounded-xl bg-slate-200 dark:bg-slate-800" />
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-9 w-24 rounded-xl" />
+          <Skeleton className="h-9 w-28 rounded-xl" />
+        </div>
       </div>
-      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-28 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">
-            <div className="h-3 w-24 rounded bg-slate-200 dark:bg-slate-800" />
-            <div className="h-7 w-16 rounded bg-slate-200 dark:bg-slate-800" />
-            <div className="h-2.5 w-32 rounded bg-slate-200/70 dark:bg-slate-800/70" />
+
+      <div
+        className={
+          isTechnicianPath || isTechnicianRole(userRole)
+            ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4'
+            : 'grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4'
+        }
+      >
+        {Array.from({ length: isTechnicianPath || isTechnicianRole(userRole) ? 6 : 4 }).map((_, i) => (
+          <div
+            key={i}
+            className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-4 space-y-2.5 shadow-xs"
+          >
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-7 w-7 rounded-lg shrink-0" />
+            </div>
+            <Skeleton className="h-7 w-14" />
+            <Skeleton className="h-2.5 w-24" />
           </div>
         ))}
       </div>
-      <div className="h-72 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900" />
+
+      {isOverviewPath ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="mts-surface-card h-64 rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-5 space-y-4">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-44 w-full rounded-xl" />
+          </div>
+          <div className="mts-surface-card h-64 rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-5 space-y-3">
+            <Skeleton className="h-4 w-36" />
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <Skeleton key={idx} className="h-9 w-full rounded-xl" />
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-5 space-y-3 shadow-xs">
+          <div className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--border-subtle)]">
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="h-8 w-40 rounded-xl" />
+          </div>
+          {Array.from({ length: 5 }).map((_, idx) => (
+            <div key={idx} className="flex items-center justify-between gap-4 py-2">
+              <Skeleton className="h-4 w-40 max-w-full" />
+              <Skeleton className="h-4 w-28 hidden sm:block" />
+              <Skeleton className="h-5 w-20 rounded-md" />
+              <Skeleton className="h-7 w-20 rounded-lg" />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

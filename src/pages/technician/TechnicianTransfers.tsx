@@ -62,6 +62,7 @@ export default function TechnicianTransfers() {
 
   const [activeTab, setActiveTab] = useState<TransferTab>('INCOMING');
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [tabPages, setTabPages] = useState<Record<TransferTab, number>>({
     INCOMING: 1,
@@ -97,7 +98,10 @@ export default function TechnicianTransfers() {
     if (!user?.id) return;
     const reqSeq = ++fetchSeqRef.current;
     try {
-      if (!isBackground) setLoading(true);
+      if (!isBackground) {
+        setLoading(true);
+        setFetchError(null);
+      }
 
       const [myRequestsRes, repairsRes, staffRes] = await Promise.allSettled([
         api.get('/repair-transfers/my-requests'),
@@ -120,6 +124,9 @@ export default function TechnicianTransfers() {
           (a, b) => new Date(b.createdAt || b.requestDate).getTime() - new Date(a.createdAt || a.requestDate).getTime()
         );
         setHistoryTransfers(combined);
+        setFetchError(null);
+      } else {
+        setFetchError('Unable to load repair transfer requests. Please retry.');
       }
 
       if (repairsRes.status === 'fulfilled') {
@@ -146,6 +153,7 @@ export default function TechnicianTransfers() {
     } catch (err: any) {
       if (reqSeq !== fetchSeqRef.current) return;
       console.error('[FETCH TRANSFERS ERROR]', err);
+      setFetchError(err?.message || 'Unable to load repair transfer requests.');
     } finally {
       if (reqSeq === fetchSeqRef.current && !isBackground) setLoading(false);
     }
@@ -453,7 +461,20 @@ export default function TechnicianTransfers() {
       </div>
 
       {/* 4. Content Area */}
-      {filteredItems.length === 0 ? (
+      {fetchError && historyTransfers.length === 0 ? (
+        <div className="mts-surface-card p-10 rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/30 text-center space-y-3">
+          <AlertCircle className="h-9 w-9 mx-auto text-[var(--status-danger)]" />
+          <h3 className="font-bold text-[var(--text-primary)] text-base">{fetchError}</h3>
+          <Button
+            size="sm"
+            variant="accent"
+            onClick={() => fetchTransferData(false)}
+            className="rounded-xl font-semibold text-xs h-9 px-4 cursor-pointer"
+          >
+            Retry Loading Transfers
+          </Button>
+        </div>
+      ) : filteredItems.length === 0 ? (
         <div className="mts-surface-card p-12 rounded-2xl border border-dashed text-center space-y-3">
           <ArrowRightLeft className="h-10 w-10 mx-auto text-[var(--text-disabled)]" />
           <h3 className="font-bold text-[var(--text-primary)] text-lg">

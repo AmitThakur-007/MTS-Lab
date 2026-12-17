@@ -54,6 +54,7 @@ import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pag
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 import { Tooltip } from '@/components/ui/tooltip';
+import { TechnicianManagerTransfersSkeleton } from '@/components/common/SkeletonLoaders';
 
 interface TransferRequestsTabProps {
   transfers: EnrichedTransferRequest[];
@@ -368,7 +369,9 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
       {/* ====================================================================
           3. TRANSFER REQUESTS TABLE & MOBILE CARDS
          ==================================================================== */}
-      {filteredTransfers.length === 0 ? (
+      {loading && transfers.length === 0 ? (
+        <TechnicianManagerTransfersSkeleton isCollapsed={isCollapsed} />
+      ) : filteredTransfers.length === 0 ? (
         <Card className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 p-8 sm:p-12 text-center bg-white dark:bg-slate-900 shadow-xs">
           <ArrowRightLeft className="w-8 h-8 mx-auto mb-2 opacity-40 text-slate-400" />
           <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">No transfer requests found matching filter criteria.</p>

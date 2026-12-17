@@ -86,6 +86,7 @@ import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { format } from 'date-fns';
 import { InventoryFilesManager } from '@/components/inventory/InventoryFilesManager';
 import { StatCardSkeleton, TableSkeleton, FilterBarSkeleton } from '@/components/common/SkeletonLoaders';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
@@ -1383,21 +1384,30 @@ export default function Inventory() {
 
   if (loading) {
     return (
-      <div className="space-y-6 pb-32 animate-pulse">
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label="Loading internal inventory"
+        className="space-y-6 pb-32"
+      >
+        <span className="sr-only">Loading internal inventory...</span>
         {/* Header Skeleton */}
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-          <div className="space-y-2">
-            <div className="h-8 w-56 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-            <div className="h-4 w-72 bg-slate-100 dark:bg-slate-800/60 rounded" />
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-11 w-11 rounded-2xl shrink-0" />
+            <div className="space-y-2">
+              <Skeleton className="h-8 w-56 rounded-xl" />
+              <Skeleton className="h-4 w-72 max-w-full rounded" />
+            </div>
           </div>
           <div className="flex items-center gap-2">
-            <div className="h-10 w-28 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-            <div className="h-10 w-36 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+            <Skeleton className="h-10 w-28 rounded-xl" />
+            <Skeleton className="h-10 w-36 rounded-xl" />
           </div>
         </div>
 
         {/* 4 Stat Cards Skeleton */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <StatCardSkeleton />
           <StatCardSkeleton />
           <StatCardSkeleton />
@@ -1408,7 +1418,7 @@ export default function Inventory() {
         <FilterBarSkeleton />
 
         {/* Table Skeleton */}
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+        <div className="mts-surface-card bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-sm">
           <TableSkeleton rows={8} columns={8} />
         </div>
       </div>

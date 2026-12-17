@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE } from '@/lib/pagination';
+import { RepairDamageRecordsSkeleton } from '@/components/common/SkeletonLoaders';
 
 import { DamageRecord, DamageOverviewStats } from '@/components/repair-damage/types';
 import { DamageOverviewCards } from '@/components/repair-damage/DamageOverviewCards';
@@ -393,10 +394,7 @@ export default function RepairRelatedDamage() {
       {/* 4. RECORDS LIST (GRID OR TABLE VIEW) */}
       {/* ========================================================================= */}
       {loadingRecords ? (
-        <div className="mts-surface-card bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/70 dark:border-slate-800 p-8 sm:p-12 text-center flex flex-col items-center justify-center gap-3">
-          <Loader2 className="h-8 w-8 text-indigo-600 dark:text-indigo-400 animate-spin" />
-          <p className="text-xs font-bold text-slate-500 dark:text-slate-400">Retrieving repair-related damage records...</p>
-        </div>
+        <RepairDamageRecordsSkeleton viewMode={viewMode} rows={6} />
       ) : records.length === 0 ? (
         <div className="mts-surface-card bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/70 dark:border-slate-800 p-8 sm:p-12 text-center flex flex-col items-center justify-center gap-3">
           <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-100 dark:border-emerald-900/60 shadow-2xs">

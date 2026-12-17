@@ -69,7 +69,7 @@ export default function Overview() {
   if (loading && !data) {
     return (
       <div className="max-w-7xl 2xl:max-w-[1600px] w-full min-w-0 mx-auto px-1 sm:px-4 py-4 sm:py-6">
-        <OverviewLoadingSkeleton />
+        <OverviewLoadingSkeleton role={user?.role} />
       </div>
     );
   }
@@ -83,7 +83,14 @@ export default function Overview() {
   }
 
   if (!data) {
-    return null;
+    return (
+      <div className="max-w-7xl 2xl:max-w-[1600px] w-full min-w-0 mx-auto px-1 sm:px-4 py-4 sm:py-6">
+        <OverviewErrorState
+          error="Dashboard overview data is unavailable right now. Please retry."
+          onRetry={() => fetchOverview(true)}
+        />
+      </div>
+    );
   }
 
   const role = normalizeRole(data.role || user?.role || 'USER');

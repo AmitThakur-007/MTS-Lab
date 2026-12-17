@@ -29,6 +29,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import Footer from '@/components/Footer';
 import { api } from '@/services/api';
 import { toast } from 'sonner';
@@ -827,21 +828,49 @@ export default function Tracking() {
 
           {/* Loading Skeleton */}
           {loading && !trackingData && (
-            <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading repair tracking details">
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">
+            <div
+              role="status"
+              aria-busy="true"
+              aria-label="Loading repair tracking details"
+              className="space-y-4"
+            >
+              <span className="sr-only">Loading repair tracking details...</span>
+              <div className="mts-surface-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-5 shadow-xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-2">
-                    <div className="h-5 w-32 rounded-full bg-slate-200 dark:bg-slate-800" />
-                    <div className="h-7 w-52 rounded-lg bg-slate-200 dark:bg-slate-800" />
+                    <Skeleton className="h-5 w-32 rounded-full" />
+                    <Skeleton className="h-7 w-52 rounded-lg" />
                   </div>
-                  <div className="h-8 w-36 rounded-xl bg-slate-200 dark:bg-slate-800" />
+                  <Skeleton className="h-8 w-36 rounded-xl" />
                 </div>
-                <div className="h-12 w-full rounded-xl bg-slate-100 dark:bg-slate-800/80" />
+                <Skeleton className="h-12 w-full rounded-xl" />
                 <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 pt-2">
                   {Array.from({ length: 6 }).map((_, idx) => (
                     <div key={idx} className="flex flex-col items-center gap-2">
-                      <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800" />
-                      <div className="h-3 w-16 rounded bg-slate-200 dark:bg-slate-800" />
+                      <Skeleton className="w-9 h-9 rounded-full" />
+                      <Skeleton className="h-3 w-16 rounded" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div className="mts-surface-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 shadow-xs">
+                  <Skeleton className="h-4 w-44" />
+                  <Skeleton className="h-14 w-full rounded-xl" />
+                  <Skeleton className="h-14 w-full rounded-xl" />
+                  <Skeleton className="h-14 w-full rounded-xl" />
+                </div>
+                <div className="mts-surface-card lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 shadow-xs">
+                  <Skeleton className="h-4 w-48" />
+                  {Array.from({ length: 4 }).map((_, idx) => (
+                    <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-[var(--surface-secondary)]">
+                      <Skeleton className="w-7 h-7 rounded-full shrink-0" />
+                      <div className="space-y-1.5 flex-1">
+                        <Skeleton className="h-3.5 w-44" />
+                        <Skeleton className="h-3 w-64 max-w-full" />
+                      </div>
+                      <Skeleton className="h-3 w-16 shrink-0" />
                     </div>
                   ))}
                 </div>

@@ -31,6 +31,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useRealtimeSync } from '@/services/realtime';
@@ -76,6 +77,7 @@ export default function TechnicianOverview() {
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
   const [repairs, setRepairs] = useState<any[]>([]);
   const [serverStats, setServerStats] = useState<any>(null);
   const [transferRequests, setTransferRequests] = useState<{ incoming: any[]; outgoing: any[]; pendingIncomingCount: number }>({
@@ -90,6 +92,7 @@ export default function TechnicianOverview() {
     totalHoursWorked: string | null;
     monthlyStats: { presentDays: number; absentDays: number; totalDays: number; attendanceRate: number };
     loading: boolean;
+    error: string | null;
   }>({
     todayStatus: null,
     checkInTime: null,
@@ -97,6 +100,7 @@ export default function TechnicianOverview() {
     totalHoursWorked: null,
     monthlyStats: { presentDays: 0, absentDays: 0, totalDays: 0, attendanceRate: 100 },
     loading: true,
+    error: null,
   });
 
   const [respondingTransferId, setRespondingTransferId] = useState<string | null>(null);
@@ -120,7 +124,10 @@ export default function TechnicianOverview() {
     if (!user?.id) return;
     const reqSeq = ++fetchSeqRef.current;
     try {
-      if (!isBackground) setLoading(true);
+      if (!isBackground) {
+        setLoading(true);
+        setOverviewError(null);
+      }
 
       const [repairsRes, statsRes, transfersRes] = await Promise.allSettled([
         api.get('/repairs', { params: { assignedToMe: 'true' } }),
@@ -139,6 +146,9 @@ export default function TechnicianOverview() {
           r.status !== 'CANCELLED'
         );
         setRepairs(isolated);
+        setOverviewError(null);
+      } else if (statsRes.status === 'rejected') {
+        setOverviewError('Unable to load assigned workbench metrics. Please retry.');
       }
 
       if (statsRes.status === 'fulfilled' && statsRes.value) {
@@ -158,6 +168,7 @@ export default function TechnicianOverview() {
         return;
       }
       console.error('[TECHNICIAN OVERVIEW FETCH ERROR]', err);
+      setOverviewError(err?.message || 'Failed to load technician overview.');
     } finally {
       if (reqSeq === fetchSeqRef.current && !isBackground) setLoading(false);
     }
@@ -166,7 +177,7 @@ export default function TechnicianOverview() {
   // Fetch Attendance Integration
   const fetchMyAttendance = useCallback(async () => {
     try {
-      setAttendanceOverview(prev => ({ ...prev, loading: true }));
+      setAttendanceOverview(prev => ({ ...prev, loading: true, error: null }));
       const [res, timeRes] = await Promise.allSettled([
         api.get('/attendance/my'),
         api.get('/attendance/server-time'),
@@ -204,10 +215,21 @@ export default function TechnicianOverview() {
           totalHoursWorked: totalHours,
           monthlyStats: { presentDays: present, absentDays: absent, totalDays: total, attendanceRate: rate },
           loading: false,
+          error: null,
         });
+      } else {
+        setAttendanceOverview(prev => ({
+          ...prev,
+          loading: false,
+          error: 'Could not load attendance records.',
+        }));
       }
     } catch {
-      setAttendanceOverview(prev => ({ ...prev, loading: false }));
+      setAttendanceOverview(prev => ({
+        ...prev,
+        loading: false,
+        error: 'Could not load attendance records.',
+      }));
     }
   }, []);
 
@@ -349,6 +371,25 @@ export default function TechnicianOverview() {
 
   if (loading && repairs.length === 0) {
     return <TechnicianOverviewSkeleton />;
+  }
+
+  if (overviewError && repairs.length === 0) {
+    return (
+      <div className="space-y-6 pb-20 max-w-7xl mx-auto px-2 sm:px-4">
+        <div className="mts-surface-card rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/30 p-8 text-center space-y-3">
+          <AlertCircle className="h-9 w-9 mx-auto text-[var(--status-danger)]" />
+          <h3 className="text-base font-bold text-[var(--text-primary)]">{overviewError}</h3>
+          <Button
+            variant="accent"
+            size="sm"
+            onClick={() => fetchOverviewData(false)}
+            className="rounded-xl text-xs font-semibold h-9 px-4 cursor-pointer"
+          >
+            Retry Loading Bench
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -807,56 +848,91 @@ export default function TechnicianOverview() {
           </CardHeader>
 
           <CardContent className="p-4 sm:p-5 space-y-4 flex-1 flex flex-col justify-between">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
-                <span className="text-xs font-semibold text-[var(--text-muted)]">Today's Status</span>
-                <Badge className={cn(
-                  "font-bold text-xs px-2.5 py-0.5 rounded-md border",
-                  attendanceOverview.todayStatus === 'PRESENT' ? "bg-[var(--status-success-bg)] text-[var(--status-success)] border-[var(--status-success-border)]" :
-                  attendanceOverview.todayStatus === 'HALF_DAY' ? "bg-[var(--status-warning-bg)] text-[var(--status-warning)] border-[var(--status-warning-border)]" :
-                  "bg-[var(--surface-primary)] text-[var(--text-secondary)] border-[var(--border-default)]"
-                )}>
-                  {attendanceOverview.todayStatus || 'NOT CHECKED IN'}
-                </Badge>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
-                  <span className="text-[10px] text-[var(--text-muted)] font-bold uppercase block">Check In</span>
-                  <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">
-                    {attendanceOverview.checkInTime ? format(new Date(attendanceOverview.checkInTime), 'hh:mm a') : '—'}
-                  </span>
+            {attendanceOverview.loading ? (
+              <div
+                role="status"
+                aria-busy="true"
+                aria-label="Loading attendance overview"
+                className="space-y-3 flex-1 flex flex-col justify-between"
+              >
+                <span className="sr-only">Loading attendance overview...</span>
+                <div className="space-y-3">
+                  <Skeleton className="h-11 w-full rounded-2xl" />
+                  <div className="grid grid-cols-2 gap-2">
+                    <Skeleton className="h-14 rounded-xl" />
+                    <Skeleton className="h-14 rounded-xl" />
+                  </div>
+                  <Skeleton className="h-14 w-full rounded-2xl" />
                 </div>
-                <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
-                  <span className="text-[10px] text-[var(--text-muted)] font-bold uppercase block">Working Hours</span>
-                  <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">
-                    {attendanceOverview.totalHoursWorked || '0 hrs'}
-                  </span>
-                </div>
+                <Skeleton className="h-9 w-full rounded-xl mt-2" />
               </div>
-
-              <div className="p-3 rounded-2xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[var(--accent-light)] block">Monthly Rate</span>
-                  <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-                    {attendanceOverview.monthlyStats.presentDays} of {attendanceOverview.monthlyStats.totalDays} days
-                  </span>
-                </div>
-                <span className="text-xl font-black text-[var(--accent-primary)] dark:text-[var(--accent-light)] font-mono tabular-nums">
-                  {attendanceOverview.monthlyStats.attendanceRate}%
-                </span>
+            ) : attendanceOverview.error ? (
+              <div className="flex-1 flex flex-col items-center justify-center p-4 rounded-2xl bg-[var(--status-danger-bg)]/30 border border-[var(--status-danger-border)] text-center space-y-2.5">
+                <AlertCircle className="h-6 w-6 text-[var(--status-danger)]" />
+                <p className="text-xs font-semibold text-[var(--status-danger)]">{attendanceOverview.error}</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={fetchMyAttendance}
+                  className="rounded-xl text-xs font-semibold h-8 cursor-pointer"
+                >
+                  Retry
+                </Button>
               </div>
-            </div>
+            ) : (
+              <>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
+                    <span className="text-xs font-semibold text-[var(--text-muted)]">Today's Status</span>
+                    <Badge className={cn(
+                      "font-bold text-xs px-2.5 py-0.5 rounded-md border",
+                      attendanceOverview.todayStatus === 'PRESENT' ? "bg-[var(--status-success-bg)] text-[var(--status-success)] border-[var(--status-success-border)]" :
+                      attendanceOverview.todayStatus === 'HALF_DAY' ? "bg-[var(--status-warning-bg)] text-[var(--status-warning)] border-[var(--status-warning-border)]" :
+                      "bg-[var(--surface-primary)] text-[var(--text-secondary)] border-[var(--border-default)]"
+                    )}>
+                      {attendanceOverview.todayStatus || 'NOT CHECKED IN'}
+                    </Badge>
+                  </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate('/dashboard/attendance')}
-              className="w-full rounded-xl text-xs font-semibold h-9 cursor-pointer mt-2"
-            >
-              <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
-              <span>Open Attendance Hub</span>
-            </Button>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
+                      <span className="text-[10px] text-[var(--text-muted)] font-bold uppercase block">Check In</span>
+                      <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">
+                        {attendanceOverview.checkInTime ? format(new Date(attendanceOverview.checkInTime), 'hh:mm a') : '—'}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
+                      <span className="text-[10px] text-[var(--text-muted)] font-bold uppercase block">Working Hours</span>
+                      <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">
+                        {attendanceOverview.totalHoursWorked || '0 hrs'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[var(--accent-light)] block">Monthly Rate</span>
+                      <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+                        {attendanceOverview.monthlyStats.presentDays} of {attendanceOverview.monthlyStats.totalDays} days
+                      </span>
+                    </div>
+                    <span className="text-xl font-black text-[var(--accent-primary)] dark:text-[var(--accent-light)] font-mono tabular-nums">
+                      {attendanceOverview.monthlyStats.attendanceRate}%
+                    </span>
+                  </div>
+                </div>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate('/dashboard/attendance')}
+                  className="w-full rounded-xl text-xs font-semibold h-9 cursor-pointer mt-2"
+                >
+                  <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
+                  <span>Open Attendance Hub</span>
+                </Button>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>

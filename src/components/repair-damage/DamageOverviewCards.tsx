@@ -1,6 +1,7 @@
 import React from 'react';
-import { FileWarning, Calendar, Clock, DollarSign, Loader2 } from 'lucide-react';
+import { FileWarning, Calendar, Clock, DollarSign } from 'lucide-react';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { DamageOverviewStats } from './types';
 import { format } from 'date-fns';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -13,7 +14,11 @@ interface Props {
 
 export const DamageOverviewCards: React.FC<Props> = ({ stats, loading, isElevated }) => {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4" id="damage-overview-metrics">
+    <div
+      className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4"
+      id="damage-overview-metrics"
+      aria-busy={loading}
+    >
       {/* 1. Total Incidents */}
       <Card className="mts-surface-card rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden p-4 sm:p-5 flex items-center gap-3.5 sm:gap-4 min-w-0">
         <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0 shadow-2xs">
@@ -25,7 +30,7 @@ export const DamageOverviewCards: React.FC<Props> = ({ stats, loading, isElevate
           </p>
           <div className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5 break-words">
             {loading ? (
-              <Loader2 className="h-5 w-5 animate-spin text-slate-400 inline" />
+              <Skeleton className="h-7 w-16 rounded-lg my-0.5" />
             ) : (
               (stats?.totalRecords ?? 0).toLocaleString()
             )}
@@ -47,7 +52,7 @@ export const DamageOverviewCards: React.FC<Props> = ({ stats, loading, isElevate
           </p>
           <div className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5 break-words">
             {loading ? (
-              <Loader2 className="h-5 w-5 animate-spin text-slate-400 inline" />
+              <Skeleton className="h-7 w-14 rounded-lg my-0.5" />
             ) : (
               (stats?.thisMonthRecords ?? 0).toLocaleString()
             )}
@@ -69,7 +74,7 @@ export const DamageOverviewCards: React.FC<Props> = ({ stats, loading, isElevate
           </p>
           <div className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5 break-words">
             {loading ? (
-              <Loader2 className="h-5 w-5 animate-spin text-slate-400 inline" />
+              <Skeleton className="h-7 w-12 rounded-lg my-0.5" />
             ) : (
               (stats?.todayRecords ?? 0).toLocaleString()
             )}
@@ -95,7 +100,7 @@ export const DamageOverviewCards: React.FC<Props> = ({ stats, loading, isElevate
           >
             <div className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5 break-words">
               {loading ? (
-                <Loader2 className="h-5 w-5 animate-spin text-slate-400 inline" />
+                <Skeleton className="h-7 w-24 rounded-lg my-0.5" />
               ) : (
                 `NPR ${(stats?.totalEstimatedCost || 0).toLocaleString()}`
               )}

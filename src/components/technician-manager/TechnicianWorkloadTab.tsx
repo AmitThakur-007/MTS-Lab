@@ -31,6 +31,7 @@ import { formatTimeAgo } from '@/lib/timeUtils';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { formatDeviceName } from '@/lib/device';
+import { TechnicianManagerWorkloadSkeleton } from '@/components/common/SkeletonLoaders';
 
 interface TechnicianWorkloadTabProps {
   technicians: TechnicianPerformance[];
@@ -102,6 +103,10 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
       overloadedCount,
     };
   }, [technicians]);
+
+  if (loading && technicians.length === 0) {
+    return <TechnicianManagerWorkloadSkeleton containerWidth={containerWidth} />;
+  }
 
   return (
     <div className="space-y-6">

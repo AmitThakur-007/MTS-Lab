@@ -87,7 +87,8 @@ import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 import {
   TechnicianOverviewSkeleton,
   TechnicianRepairsSkeleton,
-  TechnicianTransfersSkeleton
+  TechnicianTransfersSkeleton,
+  TechnicianTableSkeleton
 } from '@/pages/technician/TechnicianSkeletons';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -1592,10 +1593,7 @@ export default function TechnicianDashboard() {
 
             <CardContent className="p-5 sm:p-6 pt-4 space-y-4">
               {completedWorkLoading ? (
-                <div className="py-12 flex flex-col items-center justify-center gap-2 text-slate-400">
-                  <Loader2 className="h-6 w-6 animate-spin text-teal-600" />
-                  <span className="text-xs font-bold">Retrieving completed records...</span>
-                </div>
+                <TechnicianTableSkeleton />
               ) : completedWorkList.length === 0 ? (
                 <div className="py-10 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/50 dark:bg-slate-800/20 space-y-2">
                   <Package className="h-8 w-8 mx-auto text-slate-400" />
@@ -2394,10 +2392,7 @@ export default function TechnicianDashboard() {
 
               {/* Completed Work Table */}
               {completedWorkLoading ? (
-                <div className="py-16 flex flex-col items-center justify-center gap-2 text-slate-400">
-                  <Loader2 className="h-8 w-8 animate-spin text-teal-600" />
-                  <span className="text-xs font-bold">Querying verified completion logs...</span>
-                </div>
+                <TechnicianTableSkeleton />
               ) : completedWorkList.length === 0 ? (
                 <div className="py-12 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-3xl bg-slate-50/50 dark:bg-slate-800/20 space-y-2">
                   <CheckCircle2 className="h-10 w-10 mx-auto text-slate-300 dark:text-slate-600" />

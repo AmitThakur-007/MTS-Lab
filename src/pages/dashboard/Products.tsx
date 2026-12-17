@@ -53,12 +53,15 @@ import { useRealtimeSync } from '@/services/realtime';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { Tooltip } from '@/components/ui/tooltip';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ProductsInventorySkeleton } from '@/components/common/SkeletonLoaders';
 
 export default function Products() {
   const { token } = useAuthStore();
   const { isCollapsed } = useDashboardSidebar();
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -80,10 +83,12 @@ export default function Products() {
   const [newProduct, setNewProduct] = useState(initialNewProductState);
 
   const fetchProducts = async () => {
+    setFetchError(null);
     try {
       const data = await api.get('/products');
       setProducts(data);
     } catch (err: any) {
+      setFetchError(err.message || 'Failed to fetch products');
       toast.error(err.message || 'Failed to fetch products');
       console.error(err);
     } finally {
@@ -174,8 +179,43 @@ export default function Products() {
 
   if (loading) {
     return (
-      <div className="h-full flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label="Loading product inventory"
+        className="space-y-6 sm:space-y-8 pb-24 min-w-0 w-full"
+      >
+        <span className="sr-only">Loading product inventory...</span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
+          <div className="space-y-2">
+            <Skeleton className="h-8 sm:h-10 w-56 rounded-xl" />
+            <Skeleton className="h-4 sm:h-5 w-80 max-w-full rounded-lg" />
+          </div>
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-10 w-36 rounded-xl" />
+            <Skeleton className="h-11 sm:h-12 w-44 rounded-2xl" />
+          </div>
+        </div>
+        <div className="mts-surface-card p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3">
+          <Skeleton className="h-10 w-full max-w-md rounded-xl" />
+          <Skeleton className="h-9 w-28 rounded-xl shrink-0" />
+        </div>
+        <ProductsInventorySkeleton cards={8} />
+      </div>
+    );
+  }
+
+  if (fetchError && products.length === 0) {
+    return (
+      <div className="mts-surface-card rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/30 p-8 sm:p-12 text-center space-y-3">
+        <Package className="h-9 w-9 mx-auto text-[var(--status-danger)]" />
+        <h3 className="text-base font-bold text-[var(--text-primary)]">{fetchError}</h3>
+        <Button
+          onClick={() => { setLoading(true); fetchProducts(); }}
+          className="rounded-xl text-xs font-semibold h-9 px-4 cursor-pointer"
+        >
+          Retry Loading Products
+        </Button>
       </div>
     );
   }

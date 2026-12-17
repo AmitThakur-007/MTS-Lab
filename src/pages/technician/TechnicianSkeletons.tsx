@@ -84,7 +84,13 @@ export const TechnicianRepairCardSkeleton: React.FC = () => {
  */
 export const TechnicianTableSkeleton: React.FC = () => {
   return (
-    <div className="mts-surface-card rounded-2xl border overflow-hidden shadow-xs min-w-0">
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading repairs table"
+      className="mts-surface-card rounded-2xl border overflow-hidden shadow-xs min-w-0"
+    >
+      <span className="sr-only">Loading repairs table...</span>
       <div className="mts-table-scroll">
         <table className="w-full min-w-[820px] xl:min-w-0 text-left text-xs">
           <thead className="mts-table-header-row border-b">
@@ -129,7 +135,13 @@ export const TechnicianTableSkeleton: React.FC = () => {
  */
 export const TechnicianOverviewSkeleton: React.FC = () => {
   return (
-    <div className="space-y-6 pb-20 max-w-7xl mx-auto px-2 sm:px-4">
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading technician dashboard overview"
+      className="space-y-6 pb-20 max-w-7xl mx-auto px-2 sm:px-4"
+    >
+      <span className="sr-only">Loading technician dashboard overview...</span>
       {/* Header Skeleton */}
       <div className="mts-surface-card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 p-4 sm:p-5 lg:p-6 rounded-2xl border shadow-xs">
         <div className="space-y-2 flex-1">
@@ -177,17 +189,56 @@ export const TechnicianOverviewSkeleton: React.FC = () => {
 
       {/* Bottom Grid Skeleton (Performance & Attendance) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="mts-surface-card lg:col-span-2 rounded-2xl border p-6 h-72 shadow-xs">
-          <Skeleton className="h-5 w-48 mb-4" />
+        <div className="mts-surface-card lg:col-span-2 rounded-2xl border p-4 sm:p-5 shadow-xs space-y-5">
+          <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
+            <Skeleton className="w-8 h-8 rounded-xl shrink-0" />
+            <div className="space-y-1">
+              <Skeleton className="h-4 w-44 rounded" />
+              <Skeleton className="h-3 w-56 max-w-full rounded" />
+            </div>
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)] space-y-2">
+                <Skeleton className="h-3 w-16 rounded" />
+                <Skeleton className="h-7 w-12 rounded" />
+                <Skeleton className="h-2.5 w-20 rounded" />
+              </div>
+            ))}
+          </div>
+          <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3">
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-3 w-48 rounded" />
+              <Skeleton className="h-3 w-24 rounded" />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+              {[1, 2, 3, 4, 5, 6].map((cat) => (
+                <div key={cat} className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-default)] flex flex-col items-center gap-1.5">
+                  <Skeleton className="h-4 w-4 rounded" />
+                  <Skeleton className="h-2.5 w-14 rounded" />
+                  <Skeleton className="h-4 w-6 rounded" />
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-        <div className="mts-surface-card rounded-2xl border p-6 h-72 shadow-xs space-y-3">
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-12 rounded-xl" />
-          <Skeleton className="h-16 rounded-xl" />
-          <Skeleton className="h-9 rounded-xl" />
+        <div className="mts-surface-card rounded-2xl border p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-4">
+          <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
+            <Skeleton className="w-8 h-8 rounded-xl shrink-0" />
+            <div className="space-y-1">
+              <Skeleton className="h-4 w-36 rounded" />
+              <Skeleton className="h-3 w-40 rounded" />
+            </div>
+          </div>
+          <div className="space-y-3 flex-1">
+            <Skeleton className="h-11 w-full rounded-2xl" />
+            <div className="grid grid-cols-2 gap-2">
+              <Skeleton className="h-14 rounded-xl" />
+              <Skeleton className="h-14 rounded-xl" />
+            </div>
+            <Skeleton className="h-14 w-full rounded-2xl" />
+          </div>
+          <Skeleton className="h-9 w-full rounded-xl" />
         </div>
       </div>
     </div>
@@ -199,7 +250,13 @@ export const TechnicianOverviewSkeleton: React.FC = () => {
  */
 export const TechnicianRepairsSkeleton: React.FC<{ viewMode?: 'CARDS' | 'TABLE' }> = ({ viewMode = 'CARDS' }) => {
   return (
-    <div className="space-y-6 pb-24 max-w-7xl mx-auto px-2 sm:px-4">
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading technician repairs bench"
+      className="space-y-6 pb-24 max-w-7xl mx-auto px-2 sm:px-4"
+    >
+      <span className="sr-only">Loading technician repairs bench...</span>
       {/* Header Skeleton */}
       <div className="mts-surface-card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 p-4 sm:p-5 lg:p-6 rounded-2xl border shadow-xs">
         <div className="space-y-2 flex-1">
@@ -263,7 +320,13 @@ export const TechnicianRepairsSkeleton: React.FC<{ viewMode?: 'CARDS' | 'TABLE' 
  */
 export const TechnicianTransfersSkeleton: React.FC = () => {
   return (
-    <div className="space-y-6 pb-24 max-w-7xl mx-auto px-2 sm:px-4">
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading technician transfer requests"
+      className="space-y-6 pb-24 max-w-7xl mx-auto px-2 sm:px-4"
+    >
+      <span className="sr-only">Loading technician transfer requests...</span>
       {/* Header Skeleton */}
       <div className="mts-surface-card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 p-4 sm:p-5 lg:p-6 rounded-2xl border shadow-xs">
         <div className="space-y-2 flex-1">
