@@ -160,6 +160,8 @@ export default function ShopProductDetailPage() {
   const activeImage = gallery.find((g) => g.url === selectedImageUrl) || gallery[0] || null;
 
   useEffect(() => {
+    setImageError(false);
+    setImageLoaded(false);
     const imgEl = mainImgRef.current;
     if (imgEl && imgEl.complete) {
       if (imgEl.naturalWidth > 0) {

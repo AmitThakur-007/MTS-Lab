@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -12,6 +13,7 @@ import { TooltipProvider } from '../src/components/ui/tooltip';
 import { createApp } from '../api/_server/app';
 import { config as serverConfig } from '../api/_server/config/supabase';
 import { hasValidBannerImageMagicBytes } from '../api/_server/routes/slidesCms';
+import { deleteAuthSessionById, insertAuthSession } from '../api/_server/services/sessionSecurity';
 import {
   buildViewportDimensionAdvisories,
   computeBannerLifecycleStatus,
@@ -36,8 +38,39 @@ describe('MTS Lab Promotional Slideshow CMS — Comprehensive Unit & Integration
 
   const createdBannerIds: string[] = [];
   const createdCategoryIds: string[] = [];
+  const createdSessionIds: string[] = [];
   const uploadedLocalFiles: string[] = [];
   let originalSettingsBackup: any = null;
+
+  async function issueSessionToken(userRow: any, expiresIn: jwt.SignOptions['expiresIn'] = '1h') {
+    const sessionId = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    const refreshHash = crypto.createHash('sha256').update(crypto.randomBytes(24)).digest('hex');
+    await insertAuthSession({
+      id: sessionId,
+      userId: userRow.id,
+      refreshToken: refreshHash,
+      deviceIdentifier: null,
+      deviceName: 'Test Suite Runner',
+      deviceType: 'DESKTOP',
+      isRevoked: false,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      lastActiveAt: nowIso,
+      createdAt: nowIso,
+    });
+    createdSessionIds.push(sessionId);
+    const payload: Record<string, any> = {
+      id: userRow.id,
+      email: userRow.email,
+      role: userRow.role,
+      name: userRow.name || userRow.role,
+      sid: sessionId,
+    };
+    if (typeof userRow.tokenVersion === 'number' && Number.isFinite(userRow.tokenVersion)) {
+      payload.tv = userRow.tokenVersion;
+    }
+    return jwt.sign(payload, JWT_SECRET, { expiresIn });
+  }
 
   before(async () => {
     const app = createApp();
@@ -52,12 +85,21 @@ describe('MTS Lab Promotional Slideshow CMS — Comprehensive Unit & Integration
     });
 
     const { supabaseAdmin } = await import('../api/_server/config/supabase');
-    const { data: activeStaff } = await supabaseAdmin
+    let { data: activeStaff, error: staffErr } = await supabaseAdmin
       .from('User')
-      .select('id, email, role, name')
+      .select('id, email, role, name, tokenVersion')
       .is('deletedAt', null)
       .eq('isActive', true)
       .in('role', ['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST']);
+    if (staffErr) {
+      const retry = await supabaseAdmin
+        .from('User')
+        .select('id, email, role, name')
+        .is('deletedAt', null)
+        .eq('isActive', true)
+        .in('role', ['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST']);
+      activeStaff = retry.data as any;
+    }
 
     const superAdminUser = (activeStaff || []).find((u: any) => u.role === 'SUPER_ADMIN') || {
       id: 'bd2bd9a4-f6a6-4168-871f-7ed8f9731591',
@@ -72,27 +114,8 @@ describe('MTS Lab Promotional Slideshow CMS — Comprehensive Unit & Integration
       name: 'Receptionist',
     };
 
-    superAdminToken = jwt.sign(
-      {
-        id: superAdminUser.id,
-        email: superAdminUser.email,
-        role: superAdminUser.role,
-        name: superAdminUser.name || 'Super Admin',
-      },
-      JWT_SECRET,
-      { expiresIn: '1h' }
-    );
-
-    receptionistToken = jwt.sign(
-      {
-        id: receptionistUser.id,
-        email: receptionistUser.email,
-        role: receptionistUser.role,
-        name: receptionistUser.name || 'Receptionist',
-      },
-      JWT_SECRET,
-      { expiresIn: '1h' }
-    );
+    superAdminToken = await issueSessionToken(superAdminUser, '1h');
+    receptionistToken = await issueSessionToken(receptionistUser, '1h');
 
     // Snapshot timing settings so test mutations restore cleanly
     const settingsRes = await fetch(`${baseUrl}/api/admin/slides-cms/settings`, {
@@ -128,6 +151,10 @@ describe('MTS Lab Promotional Slideshow CMS — Comprehensive Unit & Integration
         },
         body: JSON.stringify(originalSettingsBackup),
       }).catch(() => {});
+    }
+
+    for (const sid of createdSessionIds) {
+      await deleteAuthSessionById(sid).catch(() => {});
     }
 
     for (const relPath of uploadedLocalFiles) {
@@ -603,19 +630,24 @@ describe('MTS Lab Promotional Slideshow CMS — Comprehensive Unit & Integration
 
     // C. Real DB HTTP endpoint check against any additional non-admin roles present in DB
     const { supabaseAdmin } = await import('../api/_server/config/supabase');
-    const { data: staffUsers } = await supabaseAdmin
+    let { data: staffUsers, error: staffListErr } = await supabaseAdmin
       .from('User')
-      .select('id, email, role, name')
+      .select('id, email, role, name, tokenVersion')
       .is('deletedAt', null)
       .eq('isActive', true)
       .in('role', ['ADMIN', 'MANAGER', 'TECHNICIAN', 'ACCOUNTANT', 'RECEPTIONIST']);
+    if (staffListErr) {
+      const retry = await supabaseAdmin
+        .from('User')
+        .select('id, email, role, name')
+        .is('deletedAt', null)
+        .eq('isActive', true)
+        .in('role', ['ADMIN', 'MANAGER', 'TECHNICIAN', 'ACCOUNTANT', 'RECEPTIONIST']);
+      staffUsers = retry.data as any;
+    }
 
     for (const staffUser of staffUsers || []) {
-      const token = jwt.sign(
-        { id: staffUser.id, email: staffUser.email, role: staffUser.role, name: staffUser.name || staffUser.role },
-        JWT_SECRET,
-        { expiresIn: '15m' }
-      );
+      const token = await issueSessionToken(staffUser, '15m');
       const res = await fetch(`${baseUrl}/api/admin/slides-cms/overview`, {
         headers: { Authorization: `Bearer ${token}` },
       });

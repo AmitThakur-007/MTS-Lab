@@ -3,10 +3,12 @@ import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { supabaseAdmin } from '../config/supabase';
 import { broadcastServerChange } from './realtimeSync';
+import { serverCache } from './serverCache';
 import { deleteFromCloudinary, isCloudinaryConfigured } from './cloudinaryService';
 import {
+  isDevPermissionFallbackError,
   isLocalSnapshotEnabled,
-  isMissingSchemaError,
+  isSchemaOrDevPermissionUnavailableError,
   readLocalSnapshotJson,
   writeLocalSnapshotJson,
 } from '../utils/localSnapshot';
@@ -54,12 +56,19 @@ const VALID_CONTENT_POSITIONS = new Set<BannerContentPosition>(['left', 'center'
 const VALID_OVERLAY_STRENGTHS = new Set<BannerOverlayStrength>(['none', 'subtle', 'medium', 'strong']);
 const VALID_TRANSITIONS = new Set<SlideshowTransitionStyle>(['fade', 'slide', 'none']);
 
+const SCHEMA_RETRY_COOLDOWN_MS = 15_000;
+
 let promoBannerTableSupported: boolean | null = null;
 let promoCategoryTableSupported: boolean | null = null;
 let slideshowSettingsTableSupported: boolean | null = null;
+let lastSchemaProbeAt = 0;
 let schemaDetectPromise: Promise<void> | null = null;
 let snapshotHydratePromise: Promise<PromotionalCmsSnapshot> | null = null;
 let lastSupabaseHydrateAt = 0;
+
+function invalidatePromoBannersCache(): void {
+  serverCache.invalidateNamespace('promo-banners');
+}
 
 const emptySnapshot = (): PromotionalCmsSnapshot => ({
   banners: {},
@@ -75,10 +84,12 @@ export function resetPromotionalBannersCacheForTest(): void {
   promoBannerTableSupported = null;
   promoCategoryTableSupported = null;
   slideshowSettingsTableSupported = null;
+  lastSchemaProbeAt = 0;
   schemaDetectPromise = null;
   snapshotHydratePromise = null;
   lastSupabaseHydrateAt = 0;
   memorySnapshot = emptySnapshot();
+  invalidatePromoBannersCache();
 }
 
 function loadLocalSnapshot(): PromotionalCmsSnapshot {
@@ -104,6 +115,13 @@ function saveLocalSnapshot(snapshot: PromotionalCmsSnapshot) {
 }
 
 async function detectSchemaCapabilities(): Promise<void> {
+  const now = Date.now();
+  if (now - lastSchemaProbeAt >= SCHEMA_RETRY_COOLDOWN_MS) {
+    if (promoBannerTableSupported === false) promoBannerTableSupported = null;
+    if (promoCategoryTableSupported === false) promoCategoryTableSupported = null;
+    if (slideshowSettingsTableSupported === false) slideshowSettingsTableSupported = null;
+  }
+
   if (
     promoBannerTableSupported !== null &&
     promoCategoryTableSupported !== null &&
@@ -114,6 +132,7 @@ async function detectSchemaCapabilities(): Promise<void> {
 
   if (schemaDetectPromise) return schemaDetectPromise;
 
+  lastSchemaProbeAt = now;
   schemaDetectPromise = (async () => {
     const tasks: Array<Promise<void>> = [];
 
@@ -123,7 +142,7 @@ async function detectSchemaCapabilities(): Promise<void> {
           const { error } = await supabaseAdmin.from('PromotionalBanner').select('id').limit(1);
           if (!error) {
             promoBannerTableSupported = true;
-          } else if (isMissingSchemaError(error)) {
+          } else if (isSchemaOrDevPermissionUnavailableError(error)) {
             promoBannerTableSupported = false;
           } else {
             console.error('[PROMO BANNER SCHEMA CHECK ERROR]', {
@@ -144,7 +163,7 @@ async function detectSchemaCapabilities(): Promise<void> {
           const { error } = await supabaseAdmin.from('BannerCategory').select('id').limit(1);
           if (!error) {
             promoCategoryTableSupported = true;
-          } else if (isMissingSchemaError(error)) {
+          } else if (isSchemaOrDevPermissionUnavailableError(error)) {
             promoCategoryTableSupported = false;
           } else {
             console.error('[BANNER CATEGORY SCHEMA CHECK ERROR]', {
@@ -165,7 +184,7 @@ async function detectSchemaCapabilities(): Promise<void> {
           const { error } = await supabaseAdmin.from('SlideshowSettings').select('id').limit(1);
           if (!error) {
             slideshowSettingsTableSupported = true;
-          } else if (isMissingSchemaError(error)) {
+          } else if (isSchemaOrDevPermissionUnavailableError(error)) {
             slideshowSettingsTableSupported = false;
           } else {
             console.error('[SLIDESHOW SETTINGS SCHEMA CHECK ERROR]', {
@@ -421,10 +440,13 @@ export async function listBannerCategories(options?: {
       .select('*')
       .order('displayOrder', { ascending: true });
     if (error) {
-      console.error('[BANNER CATEGORY DB READ ERROR]', { code: error.code, message: error.message });
-      throw Object.assign(new Error('Failed to load banner categories from database.'), { status: 503 });
-    }
-    if (Array.isArray(data)) {
+      if (isDevPermissionFallbackError(error)) {
+        promoCategoryTableSupported = false;
+      } else {
+        console.error('[BANNER CATEGORY DB READ ERROR]', { code: error.code, message: error.message });
+        throw Object.assign(new Error('Failed to load banner categories from database.'), { status: 503 });
+      }
+    } else if (Array.isArray(data)) {
       for (const row of data) {
         if (!snapshot.deletedCategoryIds.includes(row.id)) {
           map.set(row.id, row);
@@ -513,6 +535,8 @@ export async function createBannerCategory(
       console.error('[BANNER CATEGORY INSERT ERROR]', { code: error.code, message: error.message });
       throw Object.assign(new Error('Failed to save banner category to database.'), { status: 503 });
     }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Banner category database table is not available.'), { status: 503 });
   }
 
   if (isLocalSnapshotEnabled()) {
@@ -520,6 +544,7 @@ export async function createBannerCategory(
     memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
     saveLocalSnapshot(memorySnapshot);
   }
+  invalidatePromoBannersCache();
   await broadcastServerChange('BannerCategory', 'CREATE', record.id, record);
 
   return { ...record, bannerCount: 0 };
@@ -531,6 +556,9 @@ export async function updateBannerCategory(
   actor: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<BannerCategoryRecord> {
   await detectSchemaCapabilities();
+  if (!promoCategoryTableSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Banner category database table is not available.'), { status: 503 });
+  }
   await hydrateSnapshotFromSupabase();
 
   const existingList = await listBannerCategories();
@@ -577,6 +605,8 @@ export async function updateBannerCategory(
       console.error('[BANNER CATEGORY UPDATE ERROR]', { code: error.code, message: error.message });
       throw Object.assign(new Error('Failed to update banner category in database.'), { status: 503 });
     }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Banner category database table is not available.'), { status: 503 });
   }
 
   if (isLocalSnapshotEnabled()) {
@@ -594,6 +624,7 @@ export async function updateBannerCategory(
     }
   }
 
+  invalidatePromoBannersCache();
   await broadcastServerChange('BannerCategory', 'UPDATE', id, updated);
   return { ...updated, bannerCount: existing.bannerCount || 0 };
 }
@@ -603,6 +634,9 @@ export async function deleteBannerCategory(
   actor: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<void> {
   await detectSchemaCapabilities();
+  if (!promoCategoryTableSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Banner category database table is not available.'), { status: 503 });
+  }
   await hydrateSnapshotFromSupabase();
 
   const existingList = await listBannerCategories();
@@ -628,6 +662,8 @@ export async function deleteBannerCategory(
       console.error('[BANNER CATEGORY DELETE ERROR]', { code: error.code, message: error.message });
       throw Object.assign(new Error('Failed to delete banner category from database.'), { status: 503 });
     }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Banner category database table is not available.'), { status: 503 });
   }
 
   if (isLocalSnapshotEnabled()) {
@@ -637,6 +673,7 @@ export async function deleteBannerCategory(
     }
     saveLocalSnapshot(memorySnapshot);
   }
+  invalidatePromoBannersCache();
   await broadcastServerChange('BannerCategory', 'DELETE', id);
 }
 
@@ -657,10 +694,13 @@ export async function getSlideshowTimingSettings(options?: {
       .eq('id', 'default')
       .maybeSingle();
     if (error) {
-      console.error('[SLIDESHOW SETTINGS DB READ ERROR]', { code: error.code, message: error.message });
-      throw Object.assign(new Error('Failed to load slideshow timing settings from database.'), { status: 503 });
-    }
-    if (data) {
+      if (isDevPermissionFallbackError(error)) {
+        slideshowSettingsTableSupported = false;
+      } else {
+        console.error('[SLIDESHOW SETTINGS DB READ ERROR]', { code: error.code, message: error.message });
+        throw Object.assign(new Error('Failed to load slideshow timing settings from database.'), { status: 503 });
+      }
+    } else if (data) {
       return normalizeTimingSettings(data);
     }
   }
@@ -740,12 +780,15 @@ export async function updateSlideshowTimingSettings(
       console.error('[SLIDESHOW SETTINGS UPSERT ERROR]', { code: error.code, message: error.message });
       throw Object.assign(new Error('Failed to save slideshow settings to database.'), { status: 503 });
     }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Slideshow settings database table is not available.'), { status: 503 });
   }
 
   if (isLocalSnapshotEnabled()) {
     memorySnapshot.settings = next;
     saveLocalSnapshot(memorySnapshot);
   }
+  invalidatePromoBannersCache();
   await broadcastServerChange('SlideshowSettings', 'UPDATE', 'default', next);
 
   return next;
@@ -774,10 +817,13 @@ export async function listPromotionalBanners(filters?: {
       .select('*')
       .order('displayOrder', { ascending: true });
     if (error) {
-      console.error('[PROMO BANNER DB READ ERROR]', { code: error.code, message: error.message });
-      throw Object.assign(new Error('Failed to load promotional banners from database.'), { status: 503 });
-    }
-    if (Array.isArray(data)) {
+      if (isDevPermissionFallbackError(error)) {
+        promoBannerTableSupported = false;
+      } else {
+        console.error('[PROMO BANNER DB READ ERROR]', { code: error.code, message: error.message });
+        throw Object.assign(new Error('Failed to load promotional banners from database.'), { status: 503 });
+      }
+    } else if (Array.isArray(data)) {
       for (const row of data) {
         if (!snapshot.deletedBannerIds.includes(row.id)) {
           bannerMap.set(row.id, row);
@@ -1059,6 +1105,8 @@ export async function createPromotionalBanner(
       console.error('[PROMO BANNER INSERT ERROR]', { code: error.code, message: error.message });
       throw Object.assign(new Error('Failed to create promotional banner in database.'), { status: 503 });
     }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Promotional banner database table is not available.'), { status: 503 });
   }
 
   if (isLocalSnapshotEnabled()) {
@@ -1066,6 +1114,7 @@ export async function createPromotionalBanner(
     memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
     saveLocalSnapshot(memorySnapshot);
   }
+  invalidatePromoBannersCache();
   await broadcastServerChange('PromotionalBanner', 'CREATE', record.id, record);
 
   return record;
@@ -1077,6 +1126,9 @@ export async function updatePromotionalBanner(
   actor: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<PromotionalBannerRecord> {
   await detectSchemaCapabilities();
+  if (!promoBannerTableSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Promotional banner database table is not available.'), { status: 503 });
+  }
   await hydrateSnapshotFromSupabase();
 
   const existing = await getPromotionalBannerById(id);
@@ -1196,12 +1248,15 @@ export async function updatePromotionalBanner(
       console.error('[PROMO BANNER UPDATE ERROR]', { code: error.code, message: error.message });
       throw Object.assign(new Error('Failed to update promotional banner in database.'), { status: 503 });
     }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Promotional banner database table is not available.'), { status: 503 });
   }
 
   if (isLocalSnapshotEnabled()) {
     memorySnapshot.banners[id] = updated;
     saveLocalSnapshot(memorySnapshot);
   }
+  invalidatePromoBannersCache();
   await broadcastServerChange('PromotionalBanner', 'UPDATE', id, updated);
 
   return updated;
@@ -1239,6 +1294,11 @@ export async function reorderPromotionalBanners(
     throw Object.assign(new Error('orderedIds array is required.'), { status: 400 });
   }
 
+  await detectSchemaCapabilities();
+  if (!promoBannerTableSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Promotional banner database table is not available.'), { status: 503 });
+  }
+
   const banners = await listPromotionalBanners({ sortBy: 'displayOrder', sortDir: 'asc' });
   const byId = new Map(banners.map((b) => [b.id, b]));
   const seen = new Set<string>();
@@ -1262,6 +1322,7 @@ export async function reorderPromotionalBanners(
     }
   }
 
+  invalidatePromoBannersCache();
   return listPromotionalBanners({ sortBy: 'displayOrder', sortDir: 'asc' });
 }
 
@@ -1270,6 +1331,9 @@ export async function deletePromotionalBanner(
   actor: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<void> {
   await detectSchemaCapabilities();
+  if (!promoBannerTableSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Promotional banner database table is not available.'), { status: 503 });
+  }
   await hydrateSnapshotFromSupabase();
 
   const existing = await getPromotionalBannerById(id);
@@ -1279,18 +1343,50 @@ export async function deletePromotionalBanner(
 
   const all = await listPromotionalBanners();
   const otherBanners = all.filter((b) => b.id !== id);
-  const stillReferenced = (url?: string | null) =>
-    Boolean(url) &&
-    otherBanners.some((b) => b.desktopImageUrl === url || b.mobileImageUrl === url);
+  const stillReferenced = async (url?: string | null): Promise<boolean> => {
+    if (!url) return false;
+    if (otherBanners.some((b) => b.desktopImageUrl === url || b.mobileImageUrl === url)) {
+      return true;
+    }
+    try {
+      const [{ data: mediaRows }, { data: shopBanners }, { data: homeSlides }] = await Promise.all([
+        supabaseAdmin.from('ShopMedia').select('id').eq('url', url).limit(1),
+        supabaseAdmin
+          .from('ShopBanner')
+          .select('id')
+          .or(`desktopImageUrl.eq.${url},tabletImageUrl.eq.${url},mobileImageUrl.eq.${url}`)
+          .limit(1),
+        supabaseAdmin.from('HomeSlide').select('id').eq('imageUrl', url).limit(1),
+      ]);
+      if (
+        (Array.isArray(mediaRows) && mediaRows.length > 0) ||
+        (Array.isArray(shopBanners) && shopBanners.length > 0) ||
+        (Array.isArray(homeSlides) && homeSlides.length > 0)
+      ) {
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  };
 
-  // Clean up orphaned local/cloudinary files only if no duplicate/other banner references them
+  if (promoBannerTableSupported) {
+    const { error } = await supabaseAdmin.from('PromotionalBanner').delete().eq('id', id);
+    if (error) {
+      console.error('[PROMO BANNER DELETE ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to delete promotional banner from database.'), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error('Promotional banner database table is not available.'), { status: 503 });
+  }
+
+  // Clean up orphaned local/cloudinary files ONLY AFTER DB deletion succeeded & no other banners/media use them
   const cleanupTargets = [
     { url: existing.desktopImageUrl, meta: existing.desktopImageMeta },
     { url: existing.mobileImageUrl, meta: existing.mobileImageMeta },
   ];
 
   for (const target of cleanupTargets) {
-    if (!target.url || stillReferenced(target.url)) continue;
+    if (!target.url || (await stillReferenced(target.url))) continue;
     if (target.meta?.storageProvider === 'CLOUDINARY' && target.meta.publicId && isCloudinaryConfigured()) {
       try {
         await deleteFromCloudinary(target.meta.publicId, 'image');
@@ -1308,14 +1404,6 @@ export async function deletePromotionalBanner(
     }
   }
 
-  if (promoBannerTableSupported) {
-    const { error } = await supabaseAdmin.from('PromotionalBanner').delete().eq('id', id);
-    if (error) {
-      console.error('[PROMO BANNER DELETE ERROR]', { code: error.code, message: error.message });
-      throw Object.assign(new Error('Failed to delete promotional banner from database.'), { status: 503 });
-    }
-  }
-
   if (isLocalSnapshotEnabled()) {
     delete memorySnapshot.banners[id];
     if (!memorySnapshot.deletedBannerIds.includes(id)) {
@@ -1323,5 +1411,6 @@ export async function deletePromotionalBanner(
     }
     saveLocalSnapshot(memorySnapshot);
   }
+  invalidatePromoBannersCache();
   await broadcastServerChange('PromotionalBanner', 'DELETE', id);
 }

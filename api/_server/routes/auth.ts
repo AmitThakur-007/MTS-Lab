@@ -49,25 +49,36 @@ function getClientIp(req: Request): string {
   return req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
-function getCookieBaseOptions(path = '/api') {
+function getCookieBaseOptions(path = '/api', req?: Request) {
+  const host = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').toLowerCase();
+  const isHttps = Boolean(
+    req &&
+      (req.secure ||
+        String(req.headers?.['x-forwarded-proto'] || '')
+          .toLowerCase()
+          .includes('https'))
+  );
+  const isAiStudioPreview = host.includes('.run.app') || host.includes('aistudio.google.com');
   return {
     httpOnly: true,
-    sameSite: 'lax' as const,
-    secure: process.env.NODE_ENV === 'production' || process.env.VERCEL === '1',
+    sameSite: (isAiStudioPreview && isHttps ? 'none' : 'lax') as 'none' | 'lax',
+    secure: isHttps || process.env.NODE_ENV === 'production' || process.env.VERCEL === '1',
     path,
   };
 }
 
 function setAuthCookies(res: Response, token: string, refreshToken: string) {
-  res.cookie('token', token, { ...getCookieBaseOptions('/api'), maxAge: 15 * 60 * 1000 });
-  res.cookie('refreshToken', refreshToken, { ...getCookieBaseOptions('/api/auth'), maxAge: 7 * 24 * 60 * 60 * 1000 });
+  const req = res.req as Request | undefined;
+  res.cookie('token', token, { ...getCookieBaseOptions('/api', req), maxAge: 15 * 60 * 1000 });
+  res.cookie('refreshToken', refreshToken, { ...getCookieBaseOptions('/api/auth', req), maxAge: 7 * 24 * 60 * 60 * 1000 });
 }
 
 function clearAuthCookies(res: Response) {
-  res.clearCookie('token', getCookieBaseOptions('/api'));
-  res.clearCookie('token', getCookieBaseOptions('/'));
-  res.clearCookie('refreshToken', getCookieBaseOptions('/api/auth'));
-  res.clearCookie('refreshToken', getCookieBaseOptions('/'));
+  const req = res.req as Request | undefined;
+  res.clearCookie('token', getCookieBaseOptions('/api', req));
+  res.clearCookie('token', getCookieBaseOptions('/', req));
+  res.clearCookie('refreshToken', getCookieBaseOptions('/api/auth', req));
+  res.clearCookie('refreshToken', getCookieBaseOptions('/', req));
 }
 
 interface PendingPasswordChange {

@@ -27,9 +27,13 @@ const VALID_WEBP_BYTES = Buffer.concat([
   Buffer.from([0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]),
 ]);
 
-function createInMemorySupabaseStub(testAdminUser: Record<string, any>) {
+function createInMemorySupabaseStub(
+  testAdminUser: Record<string, any>,
+  testSession: Record<string, any>
+) {
   const tables: Record<string, any[]> = {
     User: [testAdminUser],
+    Session: [testSession],
     Product: [],
     ShopCategory: [],
     ShopMedia: [],
@@ -273,20 +277,31 @@ test('Shop Product Image Upload Reset Fix — Realtime Isolation, Modal Draft Pe
     const cacheBackup = hadCacheBefore ? fs.readFileSync(shopCachePath, 'utf-8') : null;
     const uploadsBefore = new Set(fs.existsSync(uploadsDir) ? fs.readdirSync(uploadsDir) : []);
 
+    const adminSessionId = '22222222-2222-4222-8222-222222222222';
     const adminUser = {
-      id: 'test-admin-1',
+      id: '11111111-1111-4111-8111-111111111111',
       email: 'test-shop-admin@mtslab.local',
       name: 'Test Shop Admin',
       role: 'ADMIN',
       accountStatus: 'ACTIVE',
       isActive: true,
       emailVerified: true,
+      deletedAt: null,
+      tokenVersion: 1,
+    };
+    const adminSession = {
+      id: adminSessionId,
+      userId: adminUser.id,
+      deviceIdentifier: null,
+      isRevoked: false,
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
     };
 
     const originalFrom = supabaseAdmin.from.bind(supabaseAdmin);
     const originalChannel = supabaseAdmin.channel.bind(supabaseAdmin);
     const originalRemoveChannel = supabaseAdmin.removeChannel.bind(supabaseAdmin);
-    const dbStub = createInMemorySupabaseStub(adminUser);
+    const dbStub = createInMemorySupabaseStub(adminUser, adminSession);
     (supabaseAdmin as any).from = dbStub.from;
     (supabaseAdmin as any).channel = () => ({
       httpSend: async () => ({ status: 'ok' }),
@@ -300,7 +315,13 @@ test('Shop Product Image Upload Reset Fix — Realtime Isolation, Modal Draft Pe
     const baseUrl = `http://127.0.0.1:${addr.port}`;
 
     const token = jwt.sign(
-      { id: adminUser.id, email: adminUser.email, role: adminUser.role },
+      {
+        id: adminUser.id,
+        email: adminUser.email,
+        role: adminUser.role,
+        sid: adminSessionId,
+        tv: adminUser.tokenVersion,
+      },
       config.jwtSecret,
       { expiresIn: '1h' }
     );

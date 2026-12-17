@@ -47,9 +47,20 @@ export function createApp() {
   app.use(cookieParser());
 
   // Production Security Headers
-  app.use((_req, res, next) => {
+  app.use((req, res, next) => {
+    const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase();
+    const isAiStudioPreviewHost =
+      reqHost.includes('.run.app') || reqHost.includes('aistudio.google.com');
+
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    if (isAiStudioPreviewHost) {
+      res.setHeader(
+        'Content-Security-Policy',
+        "frame-ancestors 'self' https://aistudio.google.com https://*.google.com https://*.googleusercontent.com"
+      );
+    } else {
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    }
     res.setHeader('X-XSS-Protection', '0');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');

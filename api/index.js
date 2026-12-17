@@ -2068,23 +2068,30 @@ function hashRefreshToken(rawToken) {
 function getClientIp(req) {
   return req.ip || req.socket?.remoteAddress || "unknown";
 }
-function getCookieBaseOptions(path20 = "/api") {
+function getCookieBaseOptions(path20 = "/api", req) {
+  const host = String(req?.headers?.["x-forwarded-host"] || req?.headers?.host || "").toLowerCase();
+  const isHttps = Boolean(
+    req && (req.secure || String(req.headers?.["x-forwarded-proto"] || "").toLowerCase().includes("https"))
+  );
+  const isAiStudioPreview = host.includes(".run.app") || host.includes("aistudio.google.com");
   return {
     httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production" || process.env.VERCEL === "1",
+    sameSite: isAiStudioPreview && isHttps ? "none" : "lax",
+    secure: isHttps || process.env.NODE_ENV === "production" || process.env.VERCEL === "1",
     path: path20
   };
 }
 function setAuthCookies(res, token, refreshToken) {
-  res.cookie("token", token, { ...getCookieBaseOptions("/api"), maxAge: 15 * 60 * 1e3 });
-  res.cookie("refreshToken", refreshToken, { ...getCookieBaseOptions("/api/auth"), maxAge: 7 * 24 * 60 * 60 * 1e3 });
+  const req = res.req;
+  res.cookie("token", token, { ...getCookieBaseOptions("/api", req), maxAge: 15 * 60 * 1e3 });
+  res.cookie("refreshToken", refreshToken, { ...getCookieBaseOptions("/api/auth", req), maxAge: 7 * 24 * 60 * 60 * 1e3 });
 }
 function clearAuthCookies(res) {
-  res.clearCookie("token", getCookieBaseOptions("/api"));
-  res.clearCookie("token", getCookieBaseOptions("/"));
-  res.clearCookie("refreshToken", getCookieBaseOptions("/api/auth"));
-  res.clearCookie("refreshToken", getCookieBaseOptions("/"));
+  const req = res.req;
+  res.clearCookie("token", getCookieBaseOptions("/api", req));
+  res.clearCookie("token", getCookieBaseOptions("/", req));
+  res.clearCookie("refreshToken", getCookieBaseOptions("/api/auth", req));
+  res.clearCookie("refreshToken", getCookieBaseOptions("/", req));
 }
 var pendingPasswordChanges = /* @__PURE__ */ new Map();
 function prunePendingPasswordChanges() {
@@ -21536,7 +21543,10 @@ async function updateSlide(id, updates, userId) {
   slidesCache.set(id, updated);
   saveLocalFile3(Array.from(slidesCache.values()));
   if (updates.imageUrl && oldImageUrl && updates.imageUrl !== oldImageUrl && oldImageUrl.includes("cloudinary.com") && !isPresetAsset(oldImageUrl)) {
-    if (isCloudinaryConfigured()) {
+    const stillUsedByAnotherSlide = Array.from(slidesCache.values()).some(
+      (s) => s.id !== id && (s.imageUrl === oldImageUrl || s.mobileImageUrl === oldImageUrl)
+    );
+    if (!stillUsedByAnotherSlide && isCloudinaryConfigured()) {
       try {
         await deleteFromCloudinary(oldImageUrl);
       } catch (cleanErr) {
@@ -21589,7 +21599,10 @@ async function deleteSlide(id) {
   slidesCache.delete(id);
   saveLocalFile3(Array.from(slidesCache.values()));
   if (existing.imageUrl && existing.imageUrl.includes("cloudinary.com") && !isPresetAsset(existing.imageUrl)) {
-    if (isCloudinaryConfigured()) {
+    const stillUsedByAnotherSlide = Array.from(slidesCache.values()).some(
+      (s) => s.id !== id && (s.imageUrl === existing.imageUrl || s.mobileImageUrl === existing.imageUrl)
+    );
+    if (!stillUsedByAnotherSlide && isCloudinaryConfigured()) {
       try {
         await deleteFromCloudinary(existing.imageUrl);
       } catch (cleanErr) {
@@ -22234,12 +22247,17 @@ var VALID_TEXT_ALIGNS = /* @__PURE__ */ new Set(["left", "center", "right"]);
 var VALID_CONTENT_POSITIONS = /* @__PURE__ */ new Set(["left", "center", "right"]);
 var VALID_OVERLAY_STRENGTHS = /* @__PURE__ */ new Set(["none", "subtle", "medium", "strong"]);
 var VALID_TRANSITIONS = /* @__PURE__ */ new Set(["fade", "slide", "none"]);
+var SCHEMA_RETRY_COOLDOWN_MS = 15e3;
 var promoBannerTableSupported = null;
 var promoCategoryTableSupported = null;
 var slideshowSettingsTableSupported = null;
+var lastSchemaProbeAt = 0;
 var schemaDetectPromise = null;
 var snapshotHydratePromise = null;
 var lastSupabaseHydrateAt = 0;
+function invalidatePromoBannersCache() {
+  serverCache.invalidateNamespace("promo-banners");
+}
 var emptySnapshot = () => ({
   banners: {},
   categories: {},
@@ -22269,10 +22287,17 @@ function saveLocalSnapshot(snapshot) {
   );
 }
 async function detectSchemaCapabilities() {
+  const now = Date.now();
+  if (now - lastSchemaProbeAt >= SCHEMA_RETRY_COOLDOWN_MS) {
+    if (promoBannerTableSupported === false) promoBannerTableSupported = null;
+    if (promoCategoryTableSupported === false) promoCategoryTableSupported = null;
+    if (slideshowSettingsTableSupported === false) slideshowSettingsTableSupported = null;
+  }
   if (promoBannerTableSupported !== null && promoCategoryTableSupported !== null && slideshowSettingsTableSupported !== null) {
     return;
   }
   if (schemaDetectPromise) return schemaDetectPromise;
+  lastSchemaProbeAt = now;
   schemaDetectPromise = (async () => {
     const tasks = [];
     if (promoBannerTableSupported === null) {
@@ -22591,17 +22616,23 @@ async function createBannerCategory(input, actor) {
       console.error("[BANNER CATEGORY INSERT ERROR]", { code: error.code, message: error.message });
       throw Object.assign(new Error("Failed to save banner category to database."), { status: 503 });
     }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Banner category database table is not available."), { status: 503 });
   }
   if (isLocalSnapshotEnabled()) {
     memorySnapshot.categories[record.id] = record;
     memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
     saveLocalSnapshot(memorySnapshot);
   }
+  invalidatePromoBannersCache();
   await broadcastServerChange("BannerCategory", "CREATE", record.id, record);
   return { ...record, bannerCount: 0 };
 }
 async function updateBannerCategory(id, input, actor) {
   await detectSchemaCapabilities();
+  if (!promoCategoryTableSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Banner category database table is not available."), { status: 503 });
+  }
   await hydrateSnapshotFromSupabase();
   const existingList = await listBannerCategories();
   const existing = existingList.find((c) => c.id === id);
@@ -22638,6 +22669,8 @@ async function updateBannerCategory(id, input, actor) {
       console.error("[BANNER CATEGORY UPDATE ERROR]", { code: error.code, message: error.message });
       throw Object.assign(new Error("Failed to update banner category in database."), { status: 503 });
     }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Banner category database table is not available."), { status: 503 });
   }
   if (isLocalSnapshotEnabled()) {
     memorySnapshot.categories[id] = updated;
@@ -22651,11 +22684,15 @@ async function updateBannerCategory(id, input, actor) {
       }
     }
   }
+  invalidatePromoBannersCache();
   await broadcastServerChange("BannerCategory", "UPDATE", id, updated);
   return { ...updated, bannerCount: existing.bannerCount || 0 };
 }
 async function deleteBannerCategory(id, actor) {
   await detectSchemaCapabilities();
+  if (!promoCategoryTableSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Banner category database table is not available."), { status: 503 });
+  }
   await hydrateSnapshotFromSupabase();
   const existingList = await listBannerCategories();
   const existing = existingList.find((c) => c.id === id);
@@ -22678,6 +22715,8 @@ async function deleteBannerCategory(id, actor) {
       console.error("[BANNER CATEGORY DELETE ERROR]", { code: error.code, message: error.message });
       throw Object.assign(new Error("Failed to delete banner category from database."), { status: 503 });
     }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Banner category database table is not available."), { status: 503 });
   }
   if (isLocalSnapshotEnabled()) {
     delete memorySnapshot.categories[id];
@@ -22686,6 +22725,7 @@ async function deleteBannerCategory(id, actor) {
     }
     saveLocalSnapshot(memorySnapshot);
   }
+  invalidatePromoBannersCache();
   await broadcastServerChange("BannerCategory", "DELETE", id);
 }
 async function getSlideshowTimingSettings(options) {
@@ -22754,11 +22794,14 @@ async function updateSlideshowTimingSettings(input, actor) {
       console.error("[SLIDESHOW SETTINGS UPSERT ERROR]", { code: error.code, message: error.message });
       throw Object.assign(new Error("Failed to save slideshow settings to database."), { status: 503 });
     }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Slideshow settings database table is not available."), { status: 503 });
   }
   if (isLocalSnapshotEnabled()) {
     memorySnapshot.settings = next;
     saveLocalSnapshot(memorySnapshot);
   }
+  invalidatePromoBannersCache();
   await broadcastServerChange("SlideshowSettings", "UPDATE", "default", next);
   return next;
 }
@@ -23002,17 +23045,23 @@ async function createPromotionalBanner(input, actor) {
       console.error("[PROMO BANNER INSERT ERROR]", { code: error.code, message: error.message });
       throw Object.assign(new Error("Failed to create promotional banner in database."), { status: 503 });
     }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Promotional banner database table is not available."), { status: 503 });
   }
   if (isLocalSnapshotEnabled()) {
     memorySnapshot.banners[record.id] = record;
     memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
     saveLocalSnapshot(memorySnapshot);
   }
+  invalidatePromoBannersCache();
   await broadcastServerChange("PromotionalBanner", "CREATE", record.id, record);
   return record;
 }
 async function updatePromotionalBanner(id, input, actor) {
   await detectSchemaCapabilities();
+  if (!promoBannerTableSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Promotional banner database table is not available."), { status: 503 });
+  }
   await hydrateSnapshotFromSupabase();
   const existing = await getPromotionalBannerById(id);
   if (!existing) {
@@ -23090,11 +23139,14 @@ async function updatePromotionalBanner(id, input, actor) {
       console.error("[PROMO BANNER UPDATE ERROR]", { code: error.code, message: error.message });
       throw Object.assign(new Error("Failed to update promotional banner in database."), { status: 503 });
     }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Promotional banner database table is not available."), { status: 503 });
   }
   if (isLocalSnapshotEnabled()) {
     memorySnapshot.banners[id] = updated;
     saveLocalSnapshot(memorySnapshot);
   }
+  invalidatePromoBannersCache();
   await broadcastServerChange("PromotionalBanner", "UPDATE", id, updated);
   return updated;
 }
@@ -23121,6 +23173,10 @@ async function reorderPromotionalBanners(orderedIds, actor) {
   if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
     throw Object.assign(new Error("orderedIds array is required."), { status: 400 });
   }
+  await detectSchemaCapabilities();
+  if (!promoBannerTableSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Promotional banner database table is not available."), { status: 503 });
+  }
   const banners = await listPromotionalBanners({ sortBy: "displayOrder", sortDir: "asc" });
   const byId = new Map(banners.map((b) => [b.id, b]));
   const seen = /* @__PURE__ */ new Set();
@@ -23141,10 +23197,14 @@ async function reorderPromotionalBanners(orderedIds, actor) {
       await updatePromotionalBanner(bannerId, { displayOrder: i + 1 }, actor);
     }
   }
+  invalidatePromoBannersCache();
   return listPromotionalBanners({ sortBy: "displayOrder", sortDir: "asc" });
 }
 async function deletePromotionalBanner(id, actor) {
   await detectSchemaCapabilities();
+  if (!promoBannerTableSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Promotional banner database table is not available."), { status: 503 });
+  }
   await hydrateSnapshotFromSupabase();
   const existing = await getPromotionalBannerById(id);
   if (!existing) {
@@ -23152,13 +23212,39 @@ async function deletePromotionalBanner(id, actor) {
   }
   const all = await listPromotionalBanners();
   const otherBanners = all.filter((b) => b.id !== id);
-  const stillReferenced = (url) => Boolean(url) && otherBanners.some((b) => b.desktopImageUrl === url || b.mobileImageUrl === url);
+  const stillReferenced = async (url) => {
+    if (!url) return false;
+    if (otherBanners.some((b) => b.desktopImageUrl === url || b.mobileImageUrl === url)) {
+      return true;
+    }
+    try {
+      const [{ data: mediaRows }, { data: shopBanners }, { data: homeSlides }] = await Promise.all([
+        supabaseAdmin.from("ShopMedia").select("id").eq("url", url).limit(1),
+        supabaseAdmin.from("ShopBanner").select("id").or(`desktopImageUrl.eq.${url},tabletImageUrl.eq.${url},mobileImageUrl.eq.${url}`).limit(1),
+        supabaseAdmin.from("HomeSlide").select("id").eq("imageUrl", url).limit(1)
+      ]);
+      if (Array.isArray(mediaRows) && mediaRows.length > 0 || Array.isArray(shopBanners) && shopBanners.length > 0 || Array.isArray(homeSlides) && homeSlides.length > 0) {
+        return true;
+      }
+    } catch (_) {
+    }
+    return false;
+  };
+  if (promoBannerTableSupported) {
+    const { error } = await supabaseAdmin.from("PromotionalBanner").delete().eq("id", id);
+    if (error) {
+      console.error("[PROMO BANNER DELETE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to delete promotional banner from database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Promotional banner database table is not available."), { status: 503 });
+  }
   const cleanupTargets = [
     { url: existing.desktopImageUrl, meta: existing.desktopImageMeta },
     { url: existing.mobileImageUrl, meta: existing.mobileImageMeta }
   ];
   for (const target of cleanupTargets) {
-    if (!target.url || stillReferenced(target.url)) continue;
+    if (!target.url || await stillReferenced(target.url)) continue;
     if (target.meta?.storageProvider === "CLOUDINARY" && target.meta.publicId && isCloudinaryConfigured()) {
       try {
         await deleteFromCloudinary(target.meta.publicId, "image");
@@ -23176,13 +23262,6 @@ async function deletePromotionalBanner(id, actor) {
       }
     }
   }
-  if (promoBannerTableSupported) {
-    const { error } = await supabaseAdmin.from("PromotionalBanner").delete().eq("id", id);
-    if (error) {
-      console.error("[PROMO BANNER DELETE ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to delete promotional banner from database."), { status: 503 });
-    }
-  }
   if (isLocalSnapshotEnabled()) {
     delete memorySnapshot.banners[id];
     if (!memorySnapshot.deletedBannerIds.includes(id)) {
@@ -23190,6 +23269,7 @@ async function deletePromotionalBanner(id, actor) {
     }
     saveLocalSnapshot(memorySnapshot);
   }
+  invalidatePromoBannersCache();
   await broadcastServerChange("PromotionalBanner", "DELETE", id);
 }
 
@@ -23364,7 +23444,7 @@ async function handlePublicPromotionalBanners(req, res) {
       }
     );
     return sendJsonWithEtag(req, res, payload, {
-      cacheControl: "public, max-age=15, s-maxage=60, stale-while-revalidate=300",
+      cacheControl: "public, max-age=0, must-revalidate",
       cacheStatus
     });
   } catch (err) {
@@ -25185,6 +25265,7 @@ var VALID_ENQUIRY_SOURCES = /* @__PURE__ */ new Set([
   "BANNER_CTA",
   "STOREFRONT"
 ]);
+var SCHEMA_RETRY_COOLDOWN_MS2 = 15e3;
 var extendedProductColumnsSupported = null;
 var productSeoColumnsSupported = null;
 var shopCategoryTableSupported = null;
@@ -25194,6 +25275,7 @@ var shopBannerExtendedColumnsSupported = null;
 var shopEnquiryTableSupported = null;
 var shopSettingsTableSupported = null;
 var shopRedirectTableSupported = null;
+var lastSchemaProbeAt2 = 0;
 var lastSupabaseHydrateAt2 = 0;
 var schemaCapabilityDetectPromise = null;
 var snapshotHydrationPromise = null;
@@ -25264,12 +25346,25 @@ function saveLocalSnapshot2(snapshot) {
   );
 }
 async function detectSchemaCapabilities2() {
+  const now = Date.now();
+  if (now - lastSchemaProbeAt2 >= SCHEMA_RETRY_COOLDOWN_MS2) {
+    if (extendedProductColumnsSupported === false) extendedProductColumnsSupported = null;
+    if (productSeoColumnsSupported === false) productSeoColumnsSupported = null;
+    if (shopCategoryTableSupported === false) shopCategoryTableSupported = null;
+    if (shopMediaTableSupported === false) shopMediaTableSupported = null;
+    if (shopBannerTableSupported === false) shopBannerTableSupported = null;
+    if (shopBannerExtendedColumnsSupported === false) shopBannerExtendedColumnsSupported = null;
+    if (shopEnquiryTableSupported === false) shopEnquiryTableSupported = null;
+    if (shopSettingsTableSupported === false) shopSettingsTableSupported = null;
+    if (shopRedirectTableSupported === false) shopRedirectTableSupported = null;
+  }
   if (extendedProductColumnsSupported !== null && productSeoColumnsSupported !== null && shopCategoryTableSupported !== null && shopMediaTableSupported !== null && shopBannerTableSupported !== null && shopBannerExtendedColumnsSupported !== null && shopEnquiryTableSupported !== null && shopSettingsTableSupported !== null && shopRedirectTableSupported !== null) {
     return;
   }
   if (schemaCapabilityDetectPromise) {
     return schemaCapabilityDetectPromise;
   }
+  lastSchemaProbeAt2 = now;
   const probeCapability = async (label, queryFn) => {
     try {
       const { error } = await queryFn();
@@ -25886,6 +25981,12 @@ async function generateUniqueProductSlug(baseInput, excludeId) {
 }
 async function createShopProduct(input, actor) {
   await detectSchemaCapabilities2();
+  if (!extendedProductColumnsSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(
+      new Error("Product extended database columns are not available. Please run the latest database migration."),
+      { status: 503 }
+    );
+  }
   await hydrateSnapshotFromSupabase2();
   const name = sanitizeSafeText(input?.name, 200);
   if (!name) {
@@ -26019,6 +26120,11 @@ async function createShopProduct(input, actor) {
       createdById: record.createdById,
       updatedById: record.updatedById
     });
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(
+      new Error("Product extended database columns are not available. Please run the latest database migration."),
+      { status: 503 }
+    );
   }
   if (productSeoColumnsSupported) {
     Object.assign(dbPayload, {
@@ -26053,6 +26159,12 @@ async function createShopProduct(input, actor) {
 }
 async function updateShopProduct(id, input, actor) {
   await detectSchemaCapabilities2();
+  if (!extendedProductColumnsSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(
+      new Error("Product extended database columns are not available. Please run the latest database migration."),
+      { status: 503 }
+    );
+  }
   await hydrateSnapshotFromSupabase2();
   const existingProducts = await listShopProducts();
   const existing = existingProducts.find((p) => p.id === id);
@@ -26114,13 +26226,42 @@ async function updateShopProduct(id, input, actor) {
   const discountPrice = input?.discountPrice !== void 0 ? input.discountPrice !== null && input.discountPrice !== "" && Number(input.discountPrice) > 0 ? Number(input.discountPrice) : null : existing.discountPrice;
   const status = input?.status !== void 0 ? normalizeProductStatus(input.status, existing.status) : existing.status;
   const availabilityStatus = input?.availabilityStatus !== void 0 ? normalizeAvailabilityStatus(input.availabilityStatus, stockQuantity, trackStock) : normalizeAvailabilityStatus(existing.availabilityStatus, stockQuantity, trackStock);
-  const galleryImages = input?.galleryImages !== void 0 || input?.imageUrl !== void 0 ? normalizeGalleryImages(
-    input?.galleryImages !== void 0 ? input.galleryImages : existing.galleryImages,
-    input?.imageUrl !== void 0 ? input.imageUrl : existing.imageUrl,
-    name
-  ) : existing.galleryImages;
-  const mainImage = galleryImages.find((g) => g.isMain) || galleryImages[0];
-  const imageUrl = input?.imageUrl === "" && (!input?.galleryImages || input.galleryImages.length === 0) ? null : mainImage?.url || (input?.imageUrl !== void 0 ? isValidShopImageUrl(input.imageUrl) ? String(input.imageUrl).trim() : null : existing.imageUrl);
+  let galleryImages;
+  let imageUrl;
+  if (input?.galleryImages !== void 0) {
+    galleryImages = normalizeGalleryImages(
+      input.galleryImages,
+      input?.imageUrl !== void 0 ? input.imageUrl : existing.imageUrl,
+      name
+    );
+    const mainImage = galleryImages.find((g) => g.isMain) || galleryImages[0];
+    imageUrl = mainImage?.url || (input?.imageUrl !== void 0 ? isValidShopImageUrl(input.imageUrl) ? String(input.imageUrl).trim() : null : existing.imageUrl);
+  } else if (input?.imageUrl !== void 0) {
+    const rawImg = input.imageUrl ? String(input.imageUrl).trim() : "";
+    if (!rawImg) {
+      galleryImages = [];
+      imageUrl = null;
+    } else if (isValidShopImageUrl(rawImg)) {
+      const otherExisting = (existing.galleryImages || []).filter((g) => g.url !== rawImg).map((g, idx) => ({ ...g, isMain: false, sortOrder: idx + 1 }));
+      const existingMatch = (existing.galleryImages || []).find((g) => g.url === rawImg);
+      const primaryItem = {
+        id: existingMatch?.id || uuidv419(),
+        mediaId: existingMatch?.mediaId || null,
+        url: rawImg,
+        altText: existingMatch?.altText || name,
+        sortOrder: 0,
+        isMain: true
+      };
+      galleryImages = [primaryItem, ...otherExisting];
+      imageUrl = rawImg;
+    } else {
+      galleryImages = existing.galleryImages;
+      imageUrl = existing.imageUrl;
+    }
+  } else {
+    galleryImages = existing.galleryImages;
+    imageUrl = existing.imageUrl;
+  }
   const specifications = input?.specifications !== void 0 ? normalizeSpecifications(input.specifications) : existing.specifications;
   const shortDescription = input?.shortDescription !== void 0 ? sanitizeOptionalText(input.shortDescription, 500) : existing.shortDescription;
   const fullDescription = input?.fullDescription !== void 0 || input?.description !== void 0 ? sanitizeOptionalText(input?.fullDescription ?? input?.description, 1e4) : existing.fullDescription;
@@ -26197,6 +26338,11 @@ async function updateShopProduct(id, input, actor) {
       publishedAt: updated.publishedAt,
       updatedById: updated.updatedById
     });
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(
+      new Error("Product extended database columns are not available. Please run the latest database migration."),
+      { status: 503 }
+    );
   }
   if (productSeoColumnsSupported) {
     Object.assign(dbPayload, {
@@ -26326,6 +26472,7 @@ async function createShopCategory(input, actor) {
     memorySnapshot2.deletedCategoryIds = memorySnapshot2.deletedCategoryIds.filter((d) => d !== record.id);
     saveLocalSnapshot2(memorySnapshot2);
   }
+  await attachEntityMediaReferences("CATEGORY", record.id, [record.imageUrl]);
   notifyShopSeoChanged();
   await broadcastServerChange("ShopCategory", "CREATE", record.id, record);
   return record;
@@ -26388,6 +26535,7 @@ async function updateShopCategory(id, input, actor) {
     memorySnapshot2.categories[id] = updated;
     saveLocalSnapshot2(memorySnapshot2);
   }
+  await attachEntityMediaReferences("CATEGORY", updated.id, [updated.imageUrl]);
   if (existing.name !== updated.name) {
     const products = await listShopProducts();
     for (const prod of products) {
@@ -26522,7 +26670,7 @@ async function listShopMedia(filters) {
       if (c.imageUrl === asset.url) usedByTitles.push(`Category: ${c.name}`);
     }
     for (const b of banners) {
-      if (b.desktopImageUrl === asset.url || b.mobileImageUrl === asset.url) {
+      if (b.desktopImageUrl === asset.url || b.tabletImageUrl === asset.url || b.mobileImageUrl === asset.url) {
         usedByTitles.push(`Banner: ${b.title}`);
       }
     }
@@ -26667,7 +26815,38 @@ async function deleteShopMediaAsset(id, actor) {
   }
   await broadcastServerChange("ShopMedia", "DELETE", id);
 }
-async function attachProductMediaReferences(productId, galleryImages, mainImageUrl, actor) {
+async function attachEntityMediaReferences(entityType, entityId, urls) {
+  const referencedUrls = new Set(
+    urls.map((u) => u ? String(u).trim() : "").filter(Boolean)
+  );
+  if (referencedUrls.size === 0) return;
+  const mediaList = await listShopMedia();
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  for (const asset of mediaList) {
+    if (!referencedUrls.has(asset.url)) continue;
+    if (asset.entityType === entityType && !asset.entityId) {
+      const updatedAsset = {
+        ...asset,
+        entityId,
+        updatedAt: now
+      };
+      const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updatedAsset;
+      if (shopMediaTableSupported) {
+        try {
+          await supabaseAdmin.from("ShopMedia").update({ entityId, updatedAt: now }).eq("id", asset.id);
+        } catch (_) {
+        }
+      }
+      if (isLocalSnapshotEnabled()) {
+        memorySnapshot2.media[asset.id] = cleanRecord;
+      }
+    }
+  }
+  if (isLocalSnapshotEnabled()) {
+    saveLocalSnapshot2(memorySnapshot2);
+  }
+}
+async function attachProductMediaReferences(productId, galleryImages, mainImageUrl, _actor) {
   const referencedIds = /* @__PURE__ */ new Set();
   const referencedUrls = /* @__PURE__ */ new Set();
   for (const img of galleryImages || []) {
@@ -27065,6 +27244,11 @@ async function createShopBanner(input, actor) {
     memorySnapshot2.deletedBannerIds = memorySnapshot2.deletedBannerIds.filter((d) => d !== record.id);
     saveLocalSnapshot2(memorySnapshot2);
   }
+  await attachEntityMediaReferences("BANNER", record.id, [
+    record.desktopImageUrl,
+    record.tabletImageUrl,
+    record.mobileImageUrl
+  ]);
   if (!saveAsDraft) {
     notifyShopSeoChanged();
   }
@@ -27215,6 +27399,11 @@ async function updateShopBanner(id, input, actor) {
     memorySnapshot2.banners[id] = updated;
     saveLocalSnapshot2(memorySnapshot2);
   }
+  await attachEntityMediaReferences("BANNER", updated.id, [
+    updated.desktopImageUrl,
+    updated.tabletImageUrl,
+    updated.mobileImageUrl
+  ]);
   if (!isDraftSave) {
     notifyShopSeoChanged();
   }
@@ -27297,7 +27486,14 @@ async function reorderShopBanners(orderedIds, actor) {
         updatedAt: now
       };
       if (shopBannerTableSupported) {
-        const { error } = await supabaseAdmin.from("ShopBanner").update({ displayOrder: nextOrder, updatedAt: now }).eq("id", id);
+        const reorderPatch = {
+          displayOrder: nextOrder,
+          updatedAt: now
+        };
+        if (shopBannerExtendedColumnsSupported && updated.publishedSnapshot !== void 0) {
+          reorderPatch.publishedSnapshotJson = updated.publishedSnapshot;
+        }
+        const { error } = await supabaseAdmin.from("ShopBanner").update(reorderPatch).eq("id", id);
         if (error) {
           console.error("[SHOP BANNER REORDER ERROR]", { code: error.code, message: error.message });
           throw Object.assign(new Error("Failed to reorder shop banners in database."), { status: 503 });
@@ -28564,7 +28760,7 @@ router14.get(
           })
         );
         return sendJsonWithEtag(req, res, products2, {
-          cacheControl: "public, max-age=15, s-maxage=60, stale-while-revalidate=300",
+          cacheControl: "public, max-age=0, must-revalidate",
           cacheStatus
         });
       }
@@ -41815,9 +42011,18 @@ function createApp() {
   app.use(express.json({ limit: "15mb" }));
   app.use(express.urlencoded({ extended: true, limit: "15mb" }));
   app.use(cookieParser());
-  app.use((_req, res, next) => {
+  app.use((req, res, next) => {
+    const reqHost = String(req.headers["x-forwarded-host"] || req.headers.host || "").toLowerCase();
+    const isAiStudioPreviewHost = reqHost.includes(".run.app") || reqHost.includes("aistudio.google.com");
     res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("X-Frame-Options", "SAMEORIGIN");
+    if (isAiStudioPreviewHost) {
+      res.setHeader(
+        "Content-Security-Policy",
+        "frame-ancestors 'self' https://aistudio.google.com https://*.google.com https://*.googleusercontent.com"
+      );
+    } else {
+      res.setHeader("X-Frame-Options", "SAMEORIGIN");
+    }
     res.setHeader("X-XSS-Protection", "0");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");

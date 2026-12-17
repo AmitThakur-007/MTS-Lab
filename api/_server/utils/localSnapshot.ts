@@ -49,6 +49,36 @@ export function isMissingSchemaError(err: unknown): boolean {
   );
 }
 
+/**
+ * In non-production local development without SUPABASE_SERVICE_ROLE_KEY, Supabase
+ * queries run under the public anon key and may receive PostgreSQL 42501
+ * ("permission denied for table ...") for RLS-protected admin/CMS tables.
+ * In production, Vercel/serverless runtimes, or whenever SUPABASE_SERVICE_ROLE_KEY
+ * is configured, this ALWAYS returns false so permission errors fail closed.
+ */
+export function isDevPermissionFallbackError(err: unknown): boolean {
+  if (!isLocalSnapshotEnabled()) return false;
+  const rawServiceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const hasValidServiceKey =
+    rawServiceKey.length > 50 && !rawServiceKey.toLowerCase().includes('placeholder');
+  if (hasValidServiceKey) return false;
+  if (!err || typeof err !== 'object') return false;
+
+  const record = err as Record<string, unknown>;
+  const code = String(record.code || '').toUpperCase();
+  const msg = String(record.message || record.details || '').toLowerCase();
+  return (
+    code === '42501' ||
+    msg.includes('permission denied for table') ||
+    msg.includes('permission denied for relation') ||
+    msg.includes('row-level security policy')
+  );
+}
+
+export function isSchemaOrDevPermissionUnavailableError(err: unknown): boolean {
+  return isMissingSchemaError(err) || isDevPermissionFallbackError(err);
+}
+
 export function readLocalSnapshotJson<T>(
   filePath: string,
   fallback: () => T,

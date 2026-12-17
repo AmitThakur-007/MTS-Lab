@@ -7,8 +7,9 @@ import { serverCache } from './serverCache';
 import { deleteFromCloudinary, isCloudinaryConfigured } from './cloudinaryService';
 import { isSafeHttpOrUploadUrl } from '../utils/securityHelpers';
 import {
+  isDevPermissionFallbackError,
   isLocalSnapshotEnabled,
-  isMissingSchemaError,
+  isSchemaOrDevPermissionUnavailableError,
   readLocalSnapshotJson,
   writeLocalSnapshotJson,
 } from '../utils/localSnapshot';
@@ -112,6 +113,8 @@ const VALID_ENQUIRY_SOURCES = new Set<ShopEnquirySource>([
   'STOREFRONT',
 ]);
 
+const SCHEMA_RETRY_COOLDOWN_MS = 15_000;
+
 let extendedProductColumnsSupported: boolean | null = null;
 let productSeoColumnsSupported: boolean | null = null;
 let shopCategoryTableSupported: boolean | null = null;
@@ -121,6 +124,7 @@ let shopBannerExtendedColumnsSupported: boolean | null = null;
 let shopEnquiryTableSupported: boolean | null = null;
 let shopSettingsTableSupported: boolean | null = null;
 let shopRedirectTableSupported: boolean | null = null;
+let lastSchemaProbeAt = 0;
 let lastSupabaseHydrateAt = 0;
 let schemaCapabilityDetectPromise: Promise<void> | null = null;
 let snapshotHydrationPromise: Promise<ShopFoundationSnapshot> | null = null;
@@ -170,6 +174,7 @@ export function resetShopStorageCacheForTest(): void {
   shopEnquiryTableSupported = null;
   shopSettingsTableSupported = null;
   shopRedirectTableSupported = null;
+  lastSchemaProbeAt = 0;
   lastSupabaseHydrateAt = 0;
   schemaCapabilityDetectPromise = null;
   snapshotHydrationPromise = null;
@@ -214,6 +219,19 @@ function saveLocalSnapshot(snapshot: ShopFoundationSnapshot) {
 }
 
 async function detectSchemaCapabilities(): Promise<void> {
+  const now = Date.now();
+  if (now - lastSchemaProbeAt >= SCHEMA_RETRY_COOLDOWN_MS) {
+    if (extendedProductColumnsSupported === false) extendedProductColumnsSupported = null;
+    if (productSeoColumnsSupported === false) productSeoColumnsSupported = null;
+    if (shopCategoryTableSupported === false) shopCategoryTableSupported = null;
+    if (shopMediaTableSupported === false) shopMediaTableSupported = null;
+    if (shopBannerTableSupported === false) shopBannerTableSupported = null;
+    if (shopBannerExtendedColumnsSupported === false) shopBannerExtendedColumnsSupported = null;
+    if (shopEnquiryTableSupported === false) shopEnquiryTableSupported = null;
+    if (shopSettingsTableSupported === false) shopSettingsTableSupported = null;
+    if (shopRedirectTableSupported === false) shopRedirectTableSupported = null;
+  }
+
   if (
     extendedProductColumnsSupported !== null &&
     productSeoColumnsSupported !== null &&
@@ -232,6 +250,8 @@ async function detectSchemaCapabilities(): Promise<void> {
     return schemaCapabilityDetectPromise;
   }
 
+  lastSchemaProbeAt = now;
+
   const probeCapability = async (
     label: string,
     queryFn: () => PromiseLike<{ error: any }>
@@ -239,7 +259,7 @@ async function detectSchemaCapabilities(): Promise<void> {
     try {
       const { error } = await queryFn();
       if (!error) return true;
-      if (isMissingSchemaError(error)) return false;
+      if (isSchemaOrDevPermissionUnavailableError(error)) return false;
       console.error(`[SHOP SCHEMA CHECK ERROR] ${label}`, {
         code: error.code,
         message: error.message,
@@ -247,7 +267,7 @@ async function detectSchemaCapabilities(): Promise<void> {
       throw Object.assign(new Error('Shop database is temporarily unavailable.'), { status: 503 });
     } catch (err: any) {
       if (err?.status === 503) throw err;
-      if (isMissingSchemaError(err)) return false;
+      if (isSchemaOrDevPermissionUnavailableError(err)) return false;
       console.error(`[SHOP SCHEMA CHECK EXCEPTION] ${label}`, {
         message: err?.message || 'Unknown database error',
       });
@@ -762,7 +782,7 @@ export async function listShopCategories(options?: {
       .select('*')
       .order('displayOrder', { ascending: true });
     if (error) {
-      if (isMissingSchemaError(error)) {
+      if (isSchemaOrDevPermissionUnavailableError(error)) {
         shopCategoryTableSupported = false;
         return [] as any[];
       }
@@ -844,7 +864,7 @@ export async function listShopProducts(filters?: {
   if (shopCategoryTableSupported) {
     const { data, error: catErr } = await supabaseAdmin.from('ShopCategory').select('*');
     if (catErr) {
-      if (isMissingSchemaError(catErr)) {
+      if (isSchemaOrDevPermissionUnavailableError(catErr)) {
         shopCategoryTableSupported = false;
       } else {
         console.error('[SHOP PRODUCT CATEGORIES READ ERROR]', { code: catErr.code, message: catErr.message });
@@ -872,10 +892,11 @@ export async function listShopProducts(filters?: {
     .select('*')
     .order('createdAt', { ascending: false });
   if (error) {
-    console.error('[SHOP PRODUCTS DB READ ERROR]', { code: error.code, message: error.message });
-    throw Object.assign(new Error('Failed to load shop products from database.'), { status: 503 });
-  }
-  if (Array.isArray(data)) {
+    if (!isDevPermissionFallbackError(error)) {
+      console.error('[SHOP PRODUCTS DB READ ERROR]', { code: error.code, message: error.message });
+      throw Object.assign(new Error('Failed to load shop products from database.'), { status: 503 });
+    }
+  } else if (Array.isArray(data)) {
     for (const row of data) {
       if (!useLocalSnapshot || !snapshot.deletedProductIds.includes(row.id)) {
         dbRowsMap.set(row.id, row);
@@ -1007,6 +1028,12 @@ export async function createShopProduct(
   actor: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<ShopProductRecord> {
   await detectSchemaCapabilities();
+  if (!extendedProductColumnsSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(
+      new Error('Product extended database columns are not available. Please run the latest database migration.'),
+      { status: 503 }
+    );
+  }
   await hydrateSnapshotFromSupabase();
 
   const name = sanitizeSafeText(input?.name, 200);
@@ -1157,6 +1184,11 @@ export async function createShopProduct(
       createdById: record.createdById,
       updatedById: record.updatedById,
     });
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(
+      new Error('Product extended database columns are not available. Please run the latest database migration.'),
+      { status: 503 }
+    );
   }
 
   if (productSeoColumnsSupported) {
@@ -1201,6 +1233,12 @@ export async function updateShopProduct(
   actor: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<ShopProductRecord> {
   await detectSchemaCapabilities();
+  if (!extendedProductColumnsSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(
+      new Error('Product extended database columns are not available. Please run the latest database migration.'),
+      { status: 503 }
+    );
+  }
   await hydrateSnapshotFromSupabase();
 
   const existingProducts = await listShopProducts();
@@ -1284,20 +1322,51 @@ export async function updateShopProduct(
       ? normalizeAvailabilityStatus(input.availabilityStatus, stockQuantity, trackStock)
       : normalizeAvailabilityStatus(existing.availabilityStatus, stockQuantity, trackStock);
 
-  const galleryImages =
-    input?.galleryImages !== undefined || input?.imageUrl !== undefined
-      ? normalizeGalleryImages(
-          input?.galleryImages !== undefined ? input.galleryImages : existing.galleryImages,
-          input?.imageUrl !== undefined ? input.imageUrl : existing.imageUrl,
-          name
-        )
-      : existing.galleryImages;
+  let galleryImages: ShopProductImage[];
+  let imageUrl: string | null;
 
-  const mainImage = galleryImages.find((g) => g.isMain) || galleryImages[0];
-  const imageUrl =
-    input?.imageUrl === '' && (!input?.galleryImages || input.galleryImages.length === 0)
-      ? null
-      : mainImage?.url || (input?.imageUrl !== undefined ? (isValidShopImageUrl(input.imageUrl) ? String(input.imageUrl).trim() : null) : existing.imageUrl);
+  if (input?.galleryImages !== undefined) {
+    galleryImages = normalizeGalleryImages(
+      input.galleryImages,
+      input?.imageUrl !== undefined ? input.imageUrl : existing.imageUrl,
+      name
+    );
+    const mainImage = galleryImages.find((g) => g.isMain) || galleryImages[0];
+    imageUrl =
+      mainImage?.url ||
+      (input?.imageUrl !== undefined
+        ? isValidShopImageUrl(input.imageUrl)
+          ? String(input.imageUrl).trim()
+          : null
+        : existing.imageUrl);
+  } else if (input?.imageUrl !== undefined) {
+    const rawImg = input.imageUrl ? String(input.imageUrl).trim() : '';
+    if (!rawImg) {
+      galleryImages = [];
+      imageUrl = null;
+    } else if (isValidShopImageUrl(rawImg)) {
+      const otherExisting = (existing.galleryImages || [])
+        .filter((g) => g.url !== rawImg)
+        .map((g, idx) => ({ ...g, isMain: false, sortOrder: idx + 1 }));
+      const existingMatch = (existing.galleryImages || []).find((g) => g.url === rawImg);
+      const primaryItem: ShopProductImage = {
+        id: existingMatch?.id || uuidv4(),
+        mediaId: existingMatch?.mediaId || null,
+        url: rawImg,
+        altText: existingMatch?.altText || name,
+        sortOrder: 0,
+        isMain: true,
+      };
+      galleryImages = [primaryItem, ...otherExisting];
+      imageUrl = rawImg;
+    } else {
+      galleryImages = existing.galleryImages;
+      imageUrl = existing.imageUrl;
+    }
+  } else {
+    galleryImages = existing.galleryImages;
+    imageUrl = existing.imageUrl;
+  }
 
   const specifications =
     input?.specifications !== undefined ? normalizeSpecifications(input.specifications) : existing.specifications;
@@ -1406,6 +1475,11 @@ export async function updateShopProduct(
       publishedAt: updated.publishedAt,
       updatedById: updated.updatedById,
     });
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(
+      new Error('Product extended database columns are not available. Please run the latest database migration.'),
+      { status: 503 }
+    );
   }
 
   if (productSeoColumnsSupported) {
@@ -1566,6 +1640,7 @@ export async function createShopCategory(
     memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
     saveLocalSnapshot(memorySnapshot);
   }
+  await attachEntityMediaReferences('CATEGORY', record.id, [record.imageUrl]);
 
   notifyShopSeoChanged();
   await broadcastServerChange('ShopCategory', 'CREATE', record.id, record);
@@ -1665,6 +1740,7 @@ export async function updateShopCategory(
     memorySnapshot.categories[id] = updated;
     saveLocalSnapshot(memorySnapshot);
   }
+  await attachEntityMediaReferences('CATEGORY', updated.id, [updated.imageUrl]);
 
   // If category renamed, keep linked products synchronized
   if (existing.name !== updated.name) {
@@ -1792,7 +1868,7 @@ export async function listShopMedia(filters?: { entityType?: string; search?: st
       .select('*')
       .order('createdAt', { ascending: false });
     if (error) {
-      if (isMissingSchemaError(error)) {
+      if (isSchemaOrDevPermissionUnavailableError(error)) {
         shopMediaTableSupported = false;
       } else {
         console.error('[SHOP MEDIA DB READ ERROR]', { code: error.code, message: error.message });
@@ -1832,7 +1908,11 @@ export async function listShopMedia(filters?: { entityType?: string; search?: st
       if (c.imageUrl === asset.url) usedByTitles.push(`Category: ${c.name}`);
     }
     for (const b of banners) {
-      if (b.desktopImageUrl === asset.url || b.mobileImageUrl === asset.url) {
+      if (
+        b.desktopImageUrl === asset.url ||
+        b.tabletImageUrl === asset.url ||
+        b.mobileImageUrl === asset.url
+      ) {
         usedByTitles.push(`Banner: ${b.title}`);
       }
     }
@@ -2014,11 +2094,51 @@ export async function deleteShopMediaAsset(
   await broadcastServerChange('ShopMedia', 'DELETE', id);
 }
 
+async function attachEntityMediaReferences(
+  entityType: 'BANNER' | 'CATEGORY',
+  entityId: string,
+  urls: Array<string | null | undefined>
+): Promise<void> {
+  const referencedUrls = new Set(
+    urls.map((u) => (u ? String(u).trim() : '')).filter(Boolean)
+  );
+  if (referencedUrls.size === 0) return;
+
+  const mediaList = await listShopMedia();
+  const now = new Date().toISOString();
+
+  for (const asset of mediaList) {
+    if (!referencedUrls.has(asset.url)) continue;
+    if (asset.entityType === entityType && !asset.entityId) {
+      const updatedAsset: ShopMediaRecord = {
+        ...asset,
+        entityId,
+        updatedAt: now,
+      };
+      const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updatedAsset;
+      if (shopMediaTableSupported) {
+        try {
+          await supabaseAdmin
+            .from('ShopMedia')
+            .update({ entityId, updatedAt: now })
+            .eq('id', asset.id);
+        } catch (_) {}
+      }
+      if (isLocalSnapshotEnabled()) {
+        memorySnapshot.media[asset.id] = cleanRecord;
+      }
+    }
+  }
+  if (isLocalSnapshotEnabled()) {
+    saveLocalSnapshot(memorySnapshot);
+  }
+}
+
 async function attachProductMediaReferences(
   productId: string,
   galleryImages: ShopProductImage[],
   mainImageUrl: string | null,
-  actor?: { id?: string; email?: string; name?: string; role?: string }
+  _actor?: { id?: string; email?: string; name?: string; role?: string }
 ): Promise<void> {
   const referencedIds = new Set<string>();
   const referencedUrls = new Set<string>();
@@ -2308,7 +2428,7 @@ export async function listShopBanners(filters?: {
       .select('*')
       .order('displayOrder', { ascending: true });
     if (error) {
-      if (isMissingSchemaError(error)) {
+      if (isSchemaOrDevPermissionUnavailableError(error)) {
         shopBannerTableSupported = false;
       } else {
         console.error('[SHOP BANNERS DB READ ERROR]', { code: error.code, message: error.message });
@@ -2524,6 +2644,11 @@ export async function createShopBanner(
     memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
     saveLocalSnapshot(memorySnapshot);
   }
+  await attachEntityMediaReferences('BANNER', record.id, [
+    record.desktopImageUrl,
+    record.tabletImageUrl,
+    record.mobileImageUrl,
+  ]);
   if (!saveAsDraft) {
     notifyShopSeoChanged();
   }
@@ -2726,6 +2851,11 @@ export async function updateShopBanner(
     memorySnapshot.banners[id] = updated;
     saveLocalSnapshot(memorySnapshot);
   }
+  await attachEntityMediaReferences('BANNER', updated.id, [
+    updated.desktopImageUrl,
+    updated.tabletImageUrl,
+    updated.mobileImageUrl,
+  ]);
   if (!isDraftSave) {
     notifyShopSeoChanged();
   }
@@ -2830,9 +2960,16 @@ export async function reorderShopBanners(
         updatedAt: now,
       };
       if (shopBannerTableSupported) {
+        const reorderPatch: Record<string, any> = {
+          displayOrder: nextOrder,
+          updatedAt: now,
+        };
+        if (shopBannerExtendedColumnsSupported && updated.publishedSnapshot !== undefined) {
+          reorderPatch.publishedSnapshotJson = updated.publishedSnapshot;
+        }
         const { error } = await supabaseAdmin
           .from('ShopBanner')
-          .update({ displayOrder: nextOrder, updatedAt: now })
+          .update(reorderPatch)
           .eq('id', id);
         if (error) {
           console.error('[SHOP BANNER REORDER ERROR]', { code: error.code, message: error.message });
@@ -3360,7 +3497,7 @@ export async function listShopEnquiries(filters?: {
       .order('createdAt', { ascending: false })
       .limit(1000);
     if (error) {
-      if (isMissingSchemaError(error)) {
+      if (isSchemaOrDevPermissionUnavailableError(error)) {
         shopEnquiryTableSupported = false;
       } else {
         console.error('[SHOP ENQUIRIES DB READ ERROR]', { code: error.code, message: error.message });
@@ -3752,7 +3889,7 @@ export async function getShopSettings(): Promise<ShopSettingsPayload> {
       .eq('id', 'default')
       .maybeSingle();
     if (error) {
-      if (isMissingSchemaError(error)) {
+      if (isSchemaOrDevPermissionUnavailableError(error)) {
         shopSettingsTableSupported = false;
       } else {
         console.error('[SHOP SETTINGS DB READ ERROR]', { code: error.code, message: error.message });
@@ -3928,7 +4065,7 @@ export async function listShopRedirects(): Promise<ShopRedirectRecord[]> {
       .select('*')
       .order('updatedAt', { ascending: false });
     if (error) {
-      if (isMissingSchemaError(error)) {
+      if (isSchemaOrDevPermissionUnavailableError(error)) {
         shopRedirectTableSupported = false;
       } else {
         console.error('[SHOP REDIRECTS DB READ ERROR]', { code: error.code, message: error.message });

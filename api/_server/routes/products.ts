@@ -44,7 +44,7 @@ router.get(
             })
         );
         return sendJsonWithEtag(req, res, products, {
-          cacheControl: 'public, max-age=15, s-maxage=60, stale-while-revalidate=300',
+          cacheControl: 'public, max-age=0, must-revalidate',
           cacheStatus,
         });
       }

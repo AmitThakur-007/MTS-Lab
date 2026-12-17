@@ -65,7 +65,7 @@ export default function Products() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any>(null);
-  const [newProduct, setNewProduct] = useState({
+  const initialNewProductState = {
     name: '',
     description: '',
     price: 0,
@@ -73,9 +73,11 @@ export default function Products() {
     category: '',
     stockQuantity: 0,
     imageUrl: '',
+    galleryImages: [] as any[],
     isFeatured: false,
-    isBestSeller: false
-  });
+    isBestSeller: false,
+  };
+  const [newProduct, setNewProduct] = useState(initialNewProductState);
 
   const fetchProducts = async () => {
     try {
@@ -106,9 +108,10 @@ export default function Products() {
         ...newProduct,
         price: Number(newProduct.price),
         discountPrice: newProduct.discountPrice ? Number(newProduct.discountPrice) : null,
-        stockQuantity: Number(newProduct.stockQuantity)
+        stockQuantity: Number(newProduct.stockQuantity),
       });
       setIsAddDialogOpen(false);
+      setNewProduct(initialNewProductState);
       fetchProducts();
       toast.success('Product added successfully');
     } catch (err: any) {
@@ -251,8 +254,16 @@ export default function Products() {
                 <label className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">Product Image</label>
                 <ImageUpload 
                   value={newProduct.imageUrl || ''} 
-                  onChange={(url) => setNewProduct({...newProduct, imageUrl: url})}
-                  onRemove={() => setNewProduct({...newProduct, imageUrl: ''})}
+                  onChange={(url) =>
+                    setNewProduct({
+                      ...newProduct,
+                      imageUrl: url,
+                      galleryImages: url
+                        ? [{ id: 'main', url, altText: newProduct.name || 'Product image', sortOrder: 0, isMain: true }]
+                        : [],
+                    })
+                  }
+                  onRemove={() => setNewProduct({...newProduct, imageUrl: '', galleryImages: []})}
                 />
               </div>
               <div className="flex flex-wrap gap-6 pt-2">
@@ -352,8 +363,28 @@ export default function Products() {
                   <label className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">Product Image</label>
                   <ImageUpload 
                     value={editingProduct.imageUrl || ''} 
-                    onChange={(url) => setEditingProduct({...editingProduct, imageUrl: url})}
-                    onRemove={() => setEditingProduct({...editingProduct, imageUrl: ''})}
+                    onChange={(url) =>
+                      setEditingProduct((prev: any) => {
+                        if (!prev) return prev;
+                        const remaining = Array.isArray(prev.galleryImages)
+                          ? prev.galleryImages
+                              .filter((g: any) => g?.url && g.url !== url && !g.isMain)
+                              .map((g: any, idx: number) => ({ ...g, isMain: false, sortOrder: idx + 1 }))
+                          : [];
+                        return {
+                          ...prev,
+                          imageUrl: url,
+                          galleryImages: url
+                            ? [{ id: 'main', url, altText: prev.name || 'Product image', sortOrder: 0, isMain: true }, ...remaining]
+                            : remaining,
+                        };
+                      })
+                    }
+                    onRemove={() =>
+                      setEditingProduct((prev: any) =>
+                        prev ? { ...prev, imageUrl: '', galleryImages: [] } : prev
+                      )
+                    }
                   />
                 </div>
                 <div className="flex flex-wrap gap-6 pt-2">

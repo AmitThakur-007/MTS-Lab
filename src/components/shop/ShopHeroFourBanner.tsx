@@ -735,7 +735,8 @@ export function ShopHeroFourBanner({
             const isCurrent = idx === activeIndex;
             const slideCtaSafe = sanitizeShopCtaUrl(slide.ctaUrl);
             const fallbackHeroUrl = resolveBannerImageForDevice(slide, viewport);
-            const showHeroImage = Boolean(fallbackHeroUrl) && !failedHeroIds.has(slide.id);
+            const heroErrorKey = `${slide.id}:${fallbackHeroUrl || ''}`;
+            const showHeroImage = Boolean(fallbackHeroUrl) && !failedHeroIds.has(heroErrorKey);
             const slideCfg = resolveBannerDeviceConfig(slide, viewport);
 
             return (
@@ -766,7 +767,7 @@ export function ShopHeroFourBanner({
                       src={optimizeImageUrl(fallbackHeroUrl!, { width: 1600, quality: 'auto:good' })}
                       alt={slide.title}
                       referrerPolicy="no-referrer"
-                      onError={() => markHeroImgFailed(slide.id)}
+                      onError={() => markHeroImgFailed(heroErrorKey)}
                       style={{ objectPosition: FOCAL_TO_CSS[slideCfg.focalPoint] || 'center center' }}
                       className={cn(
                         'w-full h-full',
@@ -863,7 +864,8 @@ export function ShopHeroFourBanner({
           {slides.length > 1 && (() => {
             const currentSlide = slides[activeIndex] || slides[0];
             const currentUrl = currentSlide ? resolveBannerImageForDevice(currentSlide, viewport) : null;
-            const currentHasImage = Boolean(currentUrl) && Boolean(currentSlide) && !failedHeroIds.has(currentSlide.id);
+            const currentErrorKey = currentSlide ? `${currentSlide.id}:${currentUrl || ''}` : '';
+            const currentHasImage = Boolean(currentUrl) && Boolean(currentSlide) && !failedHeroIds.has(currentErrorKey);
 
             return (
               <>

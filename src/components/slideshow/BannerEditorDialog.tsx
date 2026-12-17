@@ -174,8 +174,23 @@ export function BannerEditorDialog({
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [previewTheme, setPreviewTheme] = useState<'light' | 'dark'>('dark');
 
+  const initializedSessionKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initializedSessionKeyRef.current = null;
+      return;
+    }
+
+    const nextSessionKey = banner?.id ? `edit:${banner.id}` : 'create';
+    if (initializedSessionKeyRef.current === nextSessionKey) {
+      if (!categoryId && categories.length > 0) {
+        setCategoryId(categories[0].id);
+      }
+      return;
+    }
+    initializedSessionKeyRef.current = nextSessionKey;
+
     setActiveTab('content');
     setDesktopUploadError(null);
     setMobileUploadError(null);
@@ -242,7 +257,7 @@ export function BannerEditorDialog({
       setEndDate('');
       setEndTime('');
     }
-  }, [open, banner, categories, nextDisplayOrder]);
+  }, [open, banner, categories, nextDisplayOrder, categoryId]);
 
   const scheduleValidation = useMemo(() => {
     const startRes = startDate

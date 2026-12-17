@@ -878,7 +878,8 @@ export default function Shop() {
                 >
                   {filteredProducts.map((product) => {
                     const realImageUrl = getRealProductImageUrl(product);
-                    const hasValidImage = Boolean(realImageUrl) && !failedImageIds.has(product.id);
+                    const imageErrorKey = `${product.id}:${realImageUrl || ''}`;
+                    const hasValidImage = Boolean(realImageUrl) && !failedImageIds.has(imageErrorKey);
                     const basePrice = Number(product.price ?? 0);
                     const discountVal =
                       product.discountPrice !== null && product.discountPrice !== undefined
@@ -933,7 +934,7 @@ export default function Shop() {
                                   onError={() => {
                                     setFailedImageIds((prev) => {
                                       const next = new Set(prev);
-                                      next.add(product.id);
+                                      next.add(imageErrorKey);
                                       return next;
                                     });
                                   }}

@@ -139,6 +139,51 @@ export async function prepareBannerImageFile(
   }
 }
 
+function sendBannerUploadXhr(
+  formData: FormData,
+  token: string | null | undefined,
+  onProgress?: (percent: number) => void
+): Promise<{ status: number; parsed: any }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/admin/slides-cms/upload-image', true);
+    xhr.withCredentials = true;
+
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+    xhr.setRequestHeader('x-device-identifier', getDeviceIdentifier());
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable && onProgress) {
+        const pct = Math.min(99, Math.round((evt.loaded / evt.total) * 100));
+        onProgress(pct);
+      }
+    };
+
+    xhr.onload = () => {
+      let parsed: any = {};
+      try {
+        parsed = xhr.responseText ? JSON.parse(xhr.responseText) : {};
+      } catch {
+        parsed = {};
+      }
+      resolve({ status: xhr.status, parsed });
+    };
+
+    xhr.onerror = () => {
+      reject(new Error('Network error while uploading banner image. Please check your connection.'));
+    };
+
+    xhr.onabort = () => {
+      reject(new Error('Image upload was cancelled.'));
+    };
+
+    xhr.send(formData);
+  });
+}
+
 export async function uploadBannerImageWithProgress(
   rawFile: File,
   viewport: 'desktop' | 'mobile',
@@ -152,56 +197,35 @@ export async function uploadBannerImageWithProgress(
     token = refreshed.token || token;
   }
 
-  const formData = new FormData();
-  formData.append('image', prepared.file);
-  formData.append('viewport', viewport);
-  if (prepared.width) formData.append('width', String(prepared.width));
-  if (prepared.height) formData.append('height', String(prepared.height));
+  const buildFormData = () => {
+    const formData = new FormData();
+    formData.append('image', prepared.file);
+    formData.append('viewport', viewport);
+    if (prepared.width) formData.append('width', String(prepared.width));
+    if (prepared.height) formData.append('height', String(prepared.height));
+    return formData;
+  };
 
-  return new Promise<BannerUploadResult>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/admin/slides-cms/upload-image', true);
-    xhr.withCredentials = true;
+  let res = await sendBannerUploadXhr(buildFormData(), token, onProgress);
 
-    if (token) {
-      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+  if (res.status === 401) {
+    const refreshed = await refreshAuthSession();
+    if (refreshed.token) {
+      res = await sendBannerUploadXhr(buildFormData(), refreshed.token, onProgress);
     }
-    xhr.setRequestHeader('x-device-id', getDeviceIdentifier());
+  }
 
-    xhr.upload.onprogress = (evt) => {
-      if (evt.lengthComputable && onProgress) {
-        const pct = Math.min(99, Math.round((evt.loaded / evt.total) * 100));
-        onProgress(pct);
-      }
+  if (onProgress) onProgress(100);
+
+  if (res.status >= 200 && res.status < 300 && res.parsed?.url) {
+    return {
+      ...res.parsed,
+      width: res.parsed.width ?? prepared.width,
+      height: res.parsed.height ?? prepared.height,
     };
+  }
 
-    xhr.onload = () => {
-      if (onProgress) onProgress(100);
-      let parsed: any = {};
-      try {
-        parsed = xhr.responseText ? JSON.parse(xhr.responseText) : {};
-      } catch {
-        parsed = {};
-      }
-      if (xhr.status >= 200 && xhr.status < 300 && parsed?.url) {
-        resolve({
-          ...parsed,
-          width: parsed.width ?? prepared.width,
-          height: parsed.height ?? prepared.height,
-        });
-      } else {
-        reject(new Error(parsed?.error || parsed?.message || `Upload failed (HTTP ${xhr.status}).`));
-      }
-    };
-
-    xhr.onerror = () => {
-      reject(new Error('Network error while uploading banner image. Please check your connection.'));
-    };
-
-    xhr.onabort = () => {
-      reject(new Error('Image upload was cancelled.'));
-    };
-
-    xhr.send(formData);
-  });
+  throw new Error(
+    res.parsed?.error || res.parsed?.message || `Upload failed (HTTP ${res.status}).`
+  );
 }

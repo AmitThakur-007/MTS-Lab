@@ -449,8 +449,22 @@ export function ShopBannerFormDialog({
   const [staticSlotConfig, setStaticSlotConfig] = useState<ShopBannerLayoutConfig>({});
   const [deviceConfigs, setDeviceConfigs] = useState<ShopBannerDeviceConfigs>({});
 
+  const initializedSessionKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initializedSessionKeyRef.current = null;
+      return;
+    }
+
+    const nextSessionKey = banner?.id
+      ? `edit:${banner.id}`
+      : `create:${defaultPlacement || 'SHOP_HERO'}`;
+    if (initializedSessionKeyRef.current === nextSessionKey) {
+      return;
+    }
+    initializedSessionKeyRef.current = nextSessionKey;
+
     setLibraryTarget(null);
     setActiveTab('content');
     setConfigScope('base');

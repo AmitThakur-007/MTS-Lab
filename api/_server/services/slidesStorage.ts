@@ -556,7 +556,10 @@ export async function updateSlide(id: string, updates: Partial<HomeSlideRecord>,
     oldImageUrl.includes('cloudinary.com') &&
     !isPresetAsset(oldImageUrl)
   ) {
-    if (isCloudinaryConfigured()) {
+    const stillUsedByAnotherSlide = Array.from(slidesCache.values()).some(
+      (s) => s.id !== id && (s.imageUrl === oldImageUrl || s.mobileImageUrl === oldImageUrl)
+    );
+    if (!stillUsedByAnotherSlide && isCloudinaryConfigured()) {
       try {
         await deleteFromCloudinary(oldImageUrl);
       } catch (cleanErr: any) {
@@ -638,7 +641,10 @@ export async function deleteSlide(id: string): Promise<void> {
 
   // 3. Safe Cloudinary cleanup: ONLY for real Cloudinary assets (never preset images)
   if (existing.imageUrl && existing.imageUrl.includes('cloudinary.com') && !isPresetAsset(existing.imageUrl)) {
-    if (isCloudinaryConfigured()) {
+    const stillUsedByAnotherSlide = Array.from(slidesCache.values()).some(
+      (s) => s.id !== id && (s.imageUrl === existing.imageUrl || s.mobileImageUrl === existing.imageUrl)
+    );
+    if (!stillUsedByAnotherSlide && isCloudinaryConfigured()) {
       try {
         await deleteFromCloudinary(existing.imageUrl);
       } catch (cleanErr: any) {

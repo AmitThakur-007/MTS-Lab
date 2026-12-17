@@ -1,65 +1,121 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const PRODUCTION_SUPABASE_URL = 'https://pirynpugkiurjobrqiqg.supabase.co';
-const PRODUCTION_SUPABASE_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w';
+export interface PublicSupabaseEnv {
+  VITE_SUPABASE_URL?: string;
+  VITE_SUPABASE_ANON_KEY?: string;
+}
 
-// Safe environment variable resolution for Vite and Node with placeholder sanitizer
-const resolveSupabaseUrl = (): string => {
-  let url = '';
+export interface PublicSupabaseConfig {
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+}
+
+const MISSING_PUBLIC_CONFIG_ERROR =
+  'Missing public Supabase configuration. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.';
+
+function isPlaceholderConfigValue(val: string): boolean {
+  if (!val) return true;
+  const lower = val.toLowerCase();
+  return (
+    lower.includes('your-project') ||
+    lower.includes('example.com') ||
+    lower.includes('placeholder') ||
+    lower.includes('changeme') ||
+    val.includes('...')
+  );
+}
+
+function decodeJwtRole(token: string): string | null {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
   try {
-    if (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_SUPABASE_URL) {
-      url = String((import.meta as any).env.VITE_SUPABASE_URL).trim();
-    }
-  } catch (_) { }
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const decoded =
+      typeof atob === 'function'
+        ? atob(padded)
+        : Buffer.from(padded, 'base64').toString('utf-8');
+    const payload = JSON.parse(decoded);
+    return typeof payload?.role === 'string' ? payload.role : null;
+  } catch {
+    return null;
+  }
+}
 
-  if (!url) {
-    try {
-      if (typeof process !== 'undefined' && process.env) {
-        url = String(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
-      }
-    } catch (_) { }
+function readPublicEnvValue(
+  key: 'VITE_SUPABASE_URL' | 'VITE_SUPABASE_ANON_KEY',
+  envOverride?: PublicSupabaseEnv
+): string {
+  if (envOverride) {
+    return String(envOverride[key] ?? '').trim();
   }
 
-  if (!url || url.includes('your-project') || url.includes('example.com') || !url.startsWith('http')) {
-    return PRODUCTION_SUPABASE_URL;
-  }
-  return url;
-};
-
-const resolveSupabaseKey = (): string => {
-  let key = '';
+  let viteValue = '';
   try {
-    if (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_SUPABASE_ANON_KEY) {
-      key = String((import.meta as any).env.VITE_SUPABASE_ANON_KEY).trim();
+    if (typeof import.meta !== 'undefined' && (import.meta as any).env) {
+      viteValue = String((import.meta as any).env[key] ?? '').trim();
     }
-  } catch (_) { }
-
-  if (!key) {
-    try {
-      if (typeof process !== 'undefined' && process.env) {
-        key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
-      }
-    } catch (_) { }
+  } catch {
+    viteValue = '';
   }
 
-  if (!key || key.includes('...') || key.length < 50) {
-    return PRODUCTION_SUPABASE_ANON_KEY;
+  if (viteValue) {
+    return viteValue;
   }
-  return key;
-};
 
-const SUPABASE_URL = resolveSupabaseUrl();
-const SUPABASE_ANON_KEY = resolveSupabaseKey();
+  try {
+    if (typeof process !== 'undefined' && process.env) {
+      return String(process.env[key] ?? '').trim();
+    }
+  } catch {
+    return '';
+  }
+
+  return '';
+}
+
+/**
+ * Resolves browser-safe public Supabase configuration exclusively from VITE_SUPABASE_URL
+ * and VITE_SUPABASE_ANON_KEY. Never falls back to server-only credentials or hardcoded keys.
+ */
+export function resolvePublicSupabaseConfig(envOverride?: PublicSupabaseEnv): PublicSupabaseConfig {
+  const rawUrl = readPublicEnvValue('VITE_SUPABASE_URL', envOverride);
+  const rawAnonKey = readPublicEnvValue('VITE_SUPABASE_ANON_KEY', envOverride);
+
+  if (
+    !rawUrl ||
+    isPlaceholderConfigValue(rawUrl) ||
+    (!rawUrl.startsWith('https://') && !rawUrl.startsWith('http://'))
+  ) {
+    throw new Error(MISSING_PUBLIC_CONFIG_ERROR);
+  }
+
+  if (!rawAnonKey || isPlaceholderConfigValue(rawAnonKey) || rawAnonKey.length < 20) {
+    throw new Error(MISSING_PUBLIC_CONFIG_ERROR);
+  }
+
+  const jwtRole = decodeJwtRole(rawAnonKey);
+  if (jwtRole === ['service', 'role'].join('_')) {
+    throw new Error(
+      'Invalid public Supabase configuration: privileged server keys must never be exposed in VITE_SUPABASE_ANON_KEY.'
+    );
+  }
+
+  return {
+    supabaseUrl: rawUrl,
+    supabaseAnonKey: rawAnonKey,
+  };
+}
 
 let supabaseInstance: SupabaseClient | null = null;
+let supabaseInstanceSignature: string | null = null;
 
 export function getSupabaseClient(): SupabaseClient {
-  if (!supabaseInstance) {
-    if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-      console.error('[SUPABASE ERROR] Missing Supabase URL or Anon Key configuration.');
-    }
-    supabaseInstance = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  const { supabaseUrl, supabaseAnonKey } = resolvePublicSupabaseConfig();
+  const signature = `${supabaseUrl}::${supabaseAnonKey}`;
+
+  if (!supabaseInstance || supabaseInstanceSignature !== signature) {
+    supabaseInstance = createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
         persistSession: typeof window !== 'undefined',
         autoRefreshToken: true,
@@ -71,11 +127,20 @@ export function getSupabaseClient(): SupabaseClient {
         },
       },
     });
+    supabaseInstanceSignature = signature;
   }
+
   return supabaseInstance;
 }
 
-export const supabase = getSupabaseClient();
+export const supabase: SupabaseClient = new Proxy({} as SupabaseClient, {
+  get(_target, prop) {
+    const client = getSupabaseClient();
+    const value = Reflect.get(client, prop, client);
+    return typeof value === 'function' ? value.bind(client) : value;
+  },
+});
+
 export default supabase;
 
 /**

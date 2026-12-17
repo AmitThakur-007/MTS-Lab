@@ -297,13 +297,13 @@ test('Static Slot Banner System — Root-Cause Fixes, Responsive Configs, Draft/
     assert.doesNotMatch(html, /\/assets\/images\//);
   });
 
-  await t.test('6. Backend persistence, paginated AuditLog hydration, cache invalidation & publish APIs are properly wired', async () => {
+  await t.test('6. Backend persistence, ShopBanner DB storage, cache invalidation & publish APIs are properly wired', async () => {
     const storageCode = read('api/_server/services/shopStorage.ts');
     const routeCode = read('api/_server/routes/shop.ts');
     const shopPageCode = read('src/pages/Shop.tsx');
 
-    // AuditLog pagination prevents dropping SHOP_BANNER events after 3,500 rows
-    assert.match(storageCode, /\.range\(offset,\s*offset \+ pageSize - 1\)/);
+    // Direct ShopBanner table persistence replaces legacy AuditLog pagination
+    assert.match(storageCode, /from\('ShopBanner'\)/);
     assert.match(storageCode, /export async function publishShopBanner/);
     assert.match(storageCode, /export async function publishAllPendingShopBanners/);
     assert.match(storageCode, /notifyShopSeoChanged\(\)/);

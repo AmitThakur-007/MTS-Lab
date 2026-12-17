@@ -232,7 +232,7 @@ async function handlePublicPromotionalBanners(req: Request, res: Response) {
     );
 
     return sendJsonWithEtag(req, res, payload, {
-      cacheControl: 'public, max-age=15, s-maxage=60, stale-while-revalidate=300',
+      cacheControl: 'public, max-age=0, must-revalidate',
       cacheStatus,
     });
   } catch (err: any) {

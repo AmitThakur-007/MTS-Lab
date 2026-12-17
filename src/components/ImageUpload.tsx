@@ -19,6 +19,9 @@ export function ImageUpload({ value, onChange, onRemove, className }: ImageUploa
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
