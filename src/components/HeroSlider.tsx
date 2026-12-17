@@ -792,15 +792,15 @@ export default function HeroSlider() {
 
         {/* Bottom-Left Unified Slideshow Controls: Counter -> Progress Bar -> Pause/Play -> Previous -> Next */}
         {total > 1 && (
-          <div className="mts-home-hero-controls flex items-center justify-start w-full pt-4 pr-16 sm:pr-0 lg:pt-0 lg:pr-0 lg:absolute lg:bottom-8 lg:left-0 lg:right-0 lg:px-12 2xl:px-16 lg:z-20 lg:pointer-events-none">
+          <div className="mts-home-hero-controls flex items-center justify-start w-full min-w-0 pt-4 pr-16 sm:pr-0 lg:pt-0 lg:pr-0 lg:absolute lg:bottom-8 lg:left-0 lg:right-0 lg:px-12 2xl:px-16 lg:z-20 lg:pointer-events-none">
             <div
               data-hero-controls="true"
-              className="inline-flex items-center gap-2 min-[375px]:gap-2.5 sm:gap-3.5 max-w-full lg:pointer-events-auto"
+              className="flex items-center w-full min-w-0 max-w-full gap-1.5 min-[375px]:gap-2.5 sm:gap-3.5 lg:inline-flex lg:w-auto lg:pointer-events-auto"
               role="group"
               aria-label="Slideshow playback and navigation controls"
             >
               {/* 1. Slide Counter (e.g. 01 / 02) */}
-              <div className="flex items-baseline gap-1 font-mono select-none shrink-0 tabular-nums">
+              <div className="flex items-baseline gap-1 font-mono select-none shrink-0 whitespace-nowrap tabular-nums">
                 <span className="font-black text-white text-sm min-[375px]:text-base sm:text-lg tracking-tight">
                   {String(activeIndex + 1).padStart(2, '0')}
                 </span>
@@ -811,7 +811,17 @@ export default function HeroSlider() {
 
               {/* 2. Progress Indicator Bar */}
               {settings.showIndicators && (
-                <div className="flex items-center gap-1 min-[375px]:gap-1.5 sm:gap-2 min-w-0 shrink">
+                <div
+                  data-hero-indicators="true"
+                  className={cn(
+                    'flex-1 min-w-0 overflow-hidden flex items-center justify-center lg:flex-initial lg:justify-start lg:max-w-full',
+                    total > 12
+                      ? 'gap-[1px] min-[430px]:gap-0.5 sm:gap-1.5 lg:gap-2'
+                      : total > 6
+                        ? 'gap-0.5 min-[375px]:gap-1 sm:gap-1.5 lg:gap-2'
+                        : 'gap-1 min-[375px]:gap-1.5 sm:gap-2'
+                  )}
+                >
                   {slides.map((slideItem, i) => {
                     const isActive = activeIndex === i;
                     return (
@@ -822,14 +832,14 @@ export default function HeroSlider() {
                         aria-label={`Go to slide ${i + 1}: ${slideItem.title}`}
                         aria-current={isActive ? 'true' : undefined}
                         className={cn(
-                          'h-1.5 sm:h-2 rounded-full transition-all duration-300 cursor-pointer overflow-hidden relative shrink-0',
+                          'h-1.5 sm:h-2 rounded-full transition-all duration-300 cursor-pointer overflow-hidden relative min-w-0',
                           isActive
                             ? total > 3
-                              ? 'w-5 min-[375px]:w-7 sm:w-11 bg-white/30'
-                              : 'w-7 min-[375px]:w-8 sm:w-11 bg-white/30'
+                              ? 'flex-[4_1_0%] min-w-[4px] max-w-5 min-[375px]:max-w-7 sm:max-w-11 lg:flex-[0_1_2.75rem] lg:w-11 bg-white/30'
+                              : 'flex-[2_1_0%] min-w-[4px] max-w-7 min-[375px]:max-w-8 sm:max-w-11 lg:flex-[0_1_2.75rem] lg:w-11 bg-white/30'
                             : total > 3
-                              ? 'w-2 min-[375px]:w-3 sm:w-6 bg-white/25 hover:bg-white/45'
-                              : 'w-3 min-[375px]:w-4 sm:w-6 bg-white/25 hover:bg-white/45'
+                              ? 'flex-1 max-w-2 min-[375px]:max-w-3 sm:max-w-6 lg:flex-[0_1_1.5rem] lg:w-6 bg-white/25 hover:bg-white/45'
+                              : 'flex-1 max-w-3 min-[375px]:max-w-4 sm:max-w-6 lg:flex-[0_1_1.5rem] lg:w-6 bg-white/25 hover:bg-white/45'
                         )}
                       >
                         {isActive && (
@@ -857,7 +867,7 @@ export default function HeroSlider() {
 
               {/* 3, 4, 5. Unified Action Controls: Pause/Play -> Previous (<) -> Next (>) */}
               {(settings.autoplayEnabled || settings.showControls) && (
-                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <div className="flex items-center gap-1 min-[375px]:gap-1.5 sm:gap-2 shrink-0">
                   {/* 3. Pause / Play Autoplay Toggle */}
                   {settings.autoplayEnabled && (
                     <Tooltip content={isManuallyPaused ? 'Resume slideshow' : 'Pause slideshow'} side="top">
