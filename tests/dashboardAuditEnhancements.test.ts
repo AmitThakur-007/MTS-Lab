@@ -98,13 +98,13 @@ test('System-Wide Dashboard Responsive Layout, Icon, Dark Mode & Pagination Audi
 
     for (const relPath of darkModeAndSkeletonTargets) {
       const src = readSrc(relPath);
-      assert.match(src, /dark:bg-slate-900/, `${relPath} must support dark mode surface styling`);
-      assert.match(src, /TableSkeleton/, `${relPath} must render unified TableSkeleton while loading`);
+      assert.match(src, /bg-\[var\(--surface\)\]/, `${relPath} must use semantic surface CSS token`);
+      assert.match(src, /TableSkeleton|FinancialTransactionsJournalSkeleton/, `${relPath} must render unified TableSkeleton while loading`);
     }
 
     const summaryCards = readSrc('src/components/revenue/RevenueSummaryCards.tsx');
     assert.match(summaryCards, /lg:grid-cols-3 2xl:grid-cols-6/, 'RevenueSummaryCards uses responsive 6-card grid');
-    assert.match(summaryCards, /dark:bg-slate-900/, 'RevenueSummaryCards KPI cards support Dark Mode');
+    assert.match(summaryCards, /bg-\[var\(--surface\)\]/, 'RevenueSummaryCards KPI cards use semantic surface token');
   });
 
   await t.test('5. Newly paginated Attendance Personal History & Revenue Technician Leaderboard enforce 35/page while preserving existing configured sizes', () => {

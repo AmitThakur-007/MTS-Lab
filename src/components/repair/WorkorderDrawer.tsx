@@ -563,7 +563,7 @@ export function WorkorderDrawer({
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label="Message on WhatsApp"
-                            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[#25D366]/10 hover:bg-[#25D366]/20 text-[#128C7E] border border-[#25D366]/30 dark:bg-[#25D366]/15 dark:hover:bg-[#25D366]/25 dark:text-[#4ade80] dark:border-[#25D366]/30 text-xs font-semibold transition-colors"
+                            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[var(--ok-soft)] hover:opacity-90 text-[var(--ok)] border border-[var(--line)] text-xs font-semibold transition-colors"
                           >
                             <MessageCircle className="w-4 h-4" />
                             WhatsApp

@@ -17,7 +17,7 @@ test('Battery Warranty Hub Responsive Layout, Fixed 8-Column Table & Overflow Me
   await t.test('1. Removes double container padding, uses 1800px 4K cap, and preserves dark navy identity', () => {
     assert.match(warrantySrc, /max-w-\[1800px\] min-w-0 mx-auto space-y-5 sm:space-y-6/, 'Outer container uses max-w-[1800px] without redundant horizontal padding');
     assert.doesNotMatch(warrantySrc, /\bxs:/, 'BatteryWarrantyManagement.tsx must not use undefined xs: Tailwind prefix');
-    assert.match(warrantySrc, /bg-slate-900 dark:bg-slate-950 text-white/, 'Dark navy header and table card header identity preserved');
+    assert.match(warrantySrc, /bg-\[var\(--surface\)\]/, 'Surface card identity preserved via CSS token');
     assert.match(warrantySrc, /clamp\(1\.2rem,2vw,1\.5rem\)/, 'Responsive fluid heading clamp applied');
   });
 

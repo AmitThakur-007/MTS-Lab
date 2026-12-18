@@ -84,7 +84,7 @@ export const ReadyForPickupWidget: React.FC<ReadyForPickupWidgetProps> = ({ repa
 
                 <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-[var(--border-subtle)]">
                   <div className="text-right">
-                    <span className="text-[10px] text-[var(--text-muted)] block">Balance Due</span>
+                    <span className="text-[11px] text-[var(--ink-2)] block">Balance Due</span>
                     <span className={`text-xs sm:text-sm font-bold font-mono tabular-nums ${balanceDue > 0 ? 'text-[var(--status-danger)]' : 'text-[var(--status-success)]'}`}>
                       {balanceDue > 0 ? `NPR ${balanceDue.toLocaleString()}` : 'PAID IN FULL'}
                     </span>

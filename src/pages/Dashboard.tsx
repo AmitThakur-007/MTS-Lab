@@ -82,7 +82,7 @@ function DashboardRouteFallback() {
         {Array.from({ length: isTechnicianPath || isTechnicianRole(userRole) ? 6 : 4 }).map((_, i) => (
           <div
             key={i}
-            className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-4 space-y-2.5 shadow-xs"
+            className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-4 space-y-2.5 shadow-[var(--shadow)]"
           >
             <div className="flex items-center justify-between">
               <Skeleton className="h-3 w-20" />
@@ -108,7 +108,7 @@ function DashboardRouteFallback() {
           </div>
         </div>
       ) : (
-        <div className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-5 space-y-3 shadow-xs">
+        <div className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-5 space-y-3 shadow-[var(--shadow)]">
           <div className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--border-subtle)]">
             <Skeleton className="h-4 w-36" />
             <Skeleton className="h-8 w-40 rounded-xl" />

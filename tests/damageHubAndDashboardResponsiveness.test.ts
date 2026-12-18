@@ -26,7 +26,7 @@ test('Repair-Related Damage Hub & Dashboard-Wide Responsiveness Suite', async (t
 
     assert.match(src, /grid grid-cols-2 sm:flex sm:flex-wrap/, 'Header action bar uses 2-col mobile grid stacking cleanly into desktop flex');
     assert.match(src, /min-h-\[44px\]/, 'Mobile header buttons satisfy 44px touch targets');
-    assert.match(src, /dark:bg-slate-900[\s\S]*dark:border-slate-800/, 'Header & containers include Dark Mode styling');
+    assert.match(src, /bg-\[var\(--surface\)\][\s\S]*border-\[var\(--line\)\]/, 'Header & containers use semantic surface and line tokens');
   });
 
   await t.test('2. DamageOverviewCards, DamageFilters, DamageCard, and DamageTableView prevent truncation & preserve table scroll', () => {
@@ -40,8 +40,8 @@ test('Repair-Related Damage Hub & Dashboard-Wide Responsiveness Suite', async (t
     assert.match(cardsSrc, /xl:grid-cols-4/, 'KPI cards scale cleanly to 4 columns on desktop');
 
     assert.match(filtersSrc, /w-full/, 'Filter SelectTriggers stretch full width on mobile grids');
-    assert.match(filtersSrc, /dark:bg-slate-900/, 'Filters support Dark Mode');
-    assert.match(cardSrc, /dark:bg-slate-800/, 'Damage cards support Dark Mode');
+    assert.match(filtersSrc, /bg-\[var\(--surface\)\]/, 'Filters use semantic surface tokens');
+    assert.match(cardSrc, /bg-\[var\(--raised\)\]/, 'Damage cards use semantic raised tokens');
 
     assert.match(tableSrc, /className="mts-table-scroll"/, 'DamageTableView renders inside horizontal mts-table-scroll wrapper');
     assert.match(tableSrc, /min-w-\[820px\]/, 'DamageTableView preserves full desktop column widths via horizontal scroll');
@@ -127,6 +127,6 @@ test('Repair-Related Damage Hub & Dashboard-Wide Responsiveness Suite', async (t
 
     const securitySrc = read('src/pages/dashboard/SecuritySurveillance.tsx');
     assert.match(securitySrc, /grid-cols-1 min-\[420px\]:grid-cols-2 md:grid-cols-4/, 'SecuritySurveillance tabs stack cleanly on narrow phones');
-    assert.match(securitySrc, /dark:bg-slate-900/, 'SecuritySurveillance includes Dark Mode surfaces');
+    assert.match(securitySrc, /bg-\[var\(--surface\)\]/, 'SecuritySurveillance uses semantic surface tokens');
   });
 });

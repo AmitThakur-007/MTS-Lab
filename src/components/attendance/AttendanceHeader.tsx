@@ -142,23 +142,23 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
               className={cn(
                 'px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 shrink-0 tabular-nums',
                 isWithinWindow
-                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                  : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                  ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--line)]'
+                  : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
               )}
             >
               {isWithinWindow ? (
                 <>
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping motion-reduce:animate-none shrink-0" />
+                  <span className="w-2 h-2 rounded-full bg-[var(--ok)] shrink-0" />
                   <span>Window Closes: {formatCountdown(secondsRemaining)}</span>
                 </>
               ) : secondsUntilOpen > 0 ? (
                 <>
-                  <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <Lock className="w-3.5 h-3.5 text-[var(--ink-2)] shrink-0" />
                   <span>Opens in: {formatCountdown(secondsUntilOpen)}</span>
                 </>
               ) : (
                 <>
-                  <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <Lock className="w-3.5 h-3.5 text-[var(--ink-2)] shrink-0" />
                   <span>Window Closed</span>
                 </>
               )}

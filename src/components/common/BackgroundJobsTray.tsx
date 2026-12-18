@@ -30,29 +30,29 @@ function StatusBadge({ status }: { status: BackgroundJobItem['status'] }) {
   switch (status) {
     case 'QUEUED':
       return (
-        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-          <Clock className="w-3 h-3" />
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--warn-soft)] text-[var(--warn)]">
+          <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[var(--warn)] shrink-0" />
           Queued
         </span>
       );
     case 'PROCESSING':
       return (
-        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--info-soft)] text-[var(--info)]">
           <Loader2 className="w-3 h-3 animate-spin" />
           Processing
         </span>
       );
     case 'COMPLETED':
       return (
-        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-          <CheckCircle2 className="w-3 h-3" />
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--ok-soft)] text-[var(--ok)]">
+          <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[var(--ok)] shrink-0" />
           Completed
         </span>
       );
     case 'FAILED':
       return (
-        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
-          <XCircle className="w-3 h-3" />
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--bad-soft)] text-[var(--bad)]">
+          <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[var(--bad)] shrink-0" />
           Failed
         </span>
       );
@@ -81,18 +81,18 @@ export function BackgroundJobsTray() {
         <DropdownMenuTrigger
           aria-label="Background export jobs"
           data-testid="background-jobs-trigger"
-          className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+          className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
         >
           {activeCount > 0 ? (
-            <Loader2 className="h-4 w-4 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
+            <Loader2 className="h-4 w-4 text-[var(--info)] animate-spin shrink-0" />
           ) : (
-            <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <FileSpreadsheet className="h-4 w-4 text-[var(--ok)] shrink-0" />
           )}
           {(activeCount > 0 || completedCount > 0) && (
             <span
               className={cn(
-                'absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black text-white flex items-center justify-center shadow-xs',
-                activeCount > 0 ? 'bg-blue-600' : 'bg-emerald-600'
+                'absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold text-[var(--on-brand)] flex items-center justify-center',
+                activeCount > 0 ? 'bg-[var(--info)]' : 'bg-[var(--ok)]'
               )}
             >
               {activeCount > 0 ? activeCount : completedCount}
@@ -148,7 +148,7 @@ export function BackgroundJobsTray() {
               </div>
 
               {job.status === 'FAILED' && job.error && (
-                <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium line-clamp-2">
+                <p className="text-[11px] text-[var(--bad)] font-medium line-clamp-2">
                   {job.error}
                 </p>
               )}
@@ -158,7 +158,7 @@ export function BackgroundJobsTray() {
                   <Button
                     size="sm"
                     onClick={() => downloadJob(job.id, job.filename)}
-                    className="h-7 px-2.5 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                    className="h-7 px-2.5 rounded-lg text-[11px] font-bold bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)]"
                   >
                     <Download className="w-3 h-3 mr-1" />
                     Download File
@@ -170,7 +170,7 @@ export function BackgroundJobsTray() {
                     size="sm"
                     variant="outline"
                     onClick={() => retryJob(job.id)}
-                    className="h-7 px-2.5 rounded-lg text-[11px] font-bold border-slate-200 dark:border-slate-700"
+                    className="h-7 px-2.5 rounded-lg text-[11px] font-bold border-[var(--line-strong)]"
                   >
                     <RotateCcw className="w-3 h-3 mr-1" />
                     Retry Export

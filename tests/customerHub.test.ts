@@ -220,10 +220,10 @@ test('CustomerHub Component: provides data table, overview stats, bulk selection
   assert.ok(content.includes('searchQuery'), 'CustomerHub must support live search');
   assert.ok(content.includes('NEPAL_DISTRICTS'), 'CustomerHub must support district filtering');
 
-  // Verify Dark Mode compatibility
-  assert.ok(content.includes('dark:bg-slate-900'), 'CustomerHub must support dark mode backgrounds');
-  assert.ok(content.includes('dark:text-slate-100') || content.includes('dark:text-white'), 'CustomerHub must support dark mode typography');
-  assert.ok(content.includes('dark:border-slate-800'), 'CustomerHub must support dark mode borders');
+  // Verify Theme token compatibility
+  assert.ok(content.includes('bg-[var(--surface)]'), 'CustomerHub must use semantic surface background tokens');
+  assert.ok(content.includes('text-[var(--ink)]'), 'CustomerHub must use semantic ink typography tokens');
+  assert.ok(content.includes('border-[var(--line)]'), 'CustomerHub must use semantic border tokens');
 });
 
 // =========================================================================
@@ -300,7 +300,7 @@ test('CustomerProfile: enforces 1:1 layout skeleton, non-destructive background 
   assert.ok(skeletons.includes('export function CustomerProfileSkeleton'), 'SkeletonLoaders exports CustomerProfileSkeleton');
   assert.ok(skeletons.includes('export function CustomerProfileRepairListSkeleton'), 'SkeletonLoaders exports CustomerProfileRepairListSkeleton');
   assert.match(skeletons, /grid-cols-1 lg:grid-cols-\[340px_1fr\] xl:grid-cols-\[360px_1fr\]/, 'CustomerProfileSkeleton matches 2-column responsive layout');
-  assert.match(skeletons, /bg-slate-950[\s\S]*bg-white\/15/, 'Dark hero header skeleton uses visible translucent placeholders in both themes');
+  assert.match(skeletons, /bg-\[var\(--surface\)\][\s\S]*bg-\[var\(--raised\)\]/, 'CustomerProfileSkeleton uses semantic surface placeholders in both themes');
   assert.match(skeletons, /motion-reduce:animate-none/, 'Base Skeleton respects prefers-reduced-motion');
 
   // Non-destructive background refresh & dedicated error/not-found UI
@@ -313,7 +313,7 @@ test('CustomerProfile: enforces 1:1 layout skeleton, non-destructive background 
   assert.match(profile, /w-full max-w-full min-w-0 box-border[\s\S]*overflow-x-clip/, 'Root uses fluid width, min-w-0, and overflow-x-clip');
   assert.doesNotMatch(profile, /overflow-x-hidden/, 'CustomerProfile does not clip columns with overflow-x-hidden');
   assert.doesNotMatch(profile, /\bxs:/, 'CustomerProfile does not use undefined xs: Tailwind prefix');
-  assert.ok(profile.includes('mts-surface-card') && profile.includes('dark:bg-slate-900'), 'CustomerProfile uses MTS LAB surface cards and dark backgrounds');
+  assert.ok(profile.includes('mts-surface-card') && profile.includes('bg-[var(--surface)]'), 'CustomerProfile uses MTS LAB surface cards and semantic surface tokens');
   assert.ok(profile.includes('mts-input-surface') && profile.includes('mts-btn-primary'), 'CustomerProfile uses theme-aware input and primary CTA tokens');
 });
 

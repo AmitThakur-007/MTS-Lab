@@ -130,7 +130,7 @@ export default function ThemeToggle({
           )}
         >
           <Laptop className="h-3.5 w-3.5 text-[#64748B] dark:text-[#94A3B8]" />
-          <span>Auto</span>
+          <span>System</span>
         </button>
       </div>
     );

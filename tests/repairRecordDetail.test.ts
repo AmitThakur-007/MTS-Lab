@@ -124,7 +124,7 @@ test('4. RepairRecordDetail.tsx implements all 6 required sections with dark mod
   assert.ok(content.includes('Record Payment'), 'Must include Record Payment action');
   assert.ok(content.includes('formatNPR'), 'Must format currency using formatNPR');
   assert.ok(content.includes('getRepairDeviceDisplay'), 'Must use getRepairDeviceDisplay');
-  assert.ok(content.includes('dark:bg-slate-900'), 'Must support dark mode');
+  assert.ok(content.includes('bg-[var(--surface)]'), 'Must use semantic surface CSS token');
   assert.ok(content.includes('grid-cols-1 md:grid-cols-2 lg:grid-cols-3'), 'Must have responsive grid');
 });
 

@@ -19,11 +19,11 @@ function Card({
       data-slot="card"
       data-size={size}
       className={cn(
-        "group/card flex flex-col min-w-0 gap-4 overflow-hidden rounded-xl border border-border bg-[var(--surface-primary)] py-4 text-sm text-[var(--text-primary)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+        "group/card flex flex-col min-w-0 gap-4 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] py-4 text-sm text-[var(--ink)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
         className,
         hasBgWhite && !hasDarkBg && "mts-surface-card",
-        hasLightBorder && !hasDarkBorder && "border-[var(--border-default)]",
-        hasDarkSlateText && !hasDarkText && "text-[var(--text-primary)]"
+        hasLightBorder && !hasDarkBorder && "border-[var(--line)]",
+        hasDarkSlateText && !hasDarkText && "text-[var(--ink)]"
       )}
       {...props}
     />

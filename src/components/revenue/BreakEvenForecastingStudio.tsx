@@ -42,7 +42,6 @@ import {
   calculateTargetSellingPrice,
   calculateVolumePointMetrics,
 } from '@/lib/financialEngine';
-import { useTheme } from '@/context/ThemeContext';
 import { BreakEvenStudioSkeleton } from '@/components/common/SkeletonLoaders';
 import { toast } from 'sonner';
 
@@ -59,8 +58,6 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
   onReportingMonthChange,
   refreshSignal = 0,
 }) => {
-  const { effectiveTheme } = useTheme();
-  const isDark = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
 
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -229,8 +226,8 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
     };
   }, [validation, selectedScenarioQ]);
 
-  const gridColor = isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0';
-  const tickColor = isDark ? '#94a3b8' : '#64748b';
+  const gridColor = 'var(--line)';
+  const tickColor = 'var(--ink-2)';
   const selectedSavedName =
     selectedLineId !== '__CUSTOM__'
       ? allocation?.lines.find((l) => l.id === selectedLineId)?.name || 'Saved Line'
@@ -628,30 +625,30 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                         labelFormatter={(v) => `Sales Volume: ${v} units`}
                         formatter={(val: any, name: any) => [formatNPR(Number(val)), String(name)]}
                         contentStyle={{
-                          backgroundColor: '#020617',
-                          borderColor: '#1e293b',
+                          backgroundColor: 'var(--raised)',
+                          borderColor: 'var(--line-strong)',
                           borderRadius: '12px',
-                          color: '#fff',
+                          color: 'var(--ink)',
                           fontSize: '12px',
                         }}
                       />
                       <Legend
                         wrapperStyle={{ fontSize: '12px' }}
                         formatter={(value) => (
-                          <span className="text-slate-700 dark:text-slate-200 font-semibold">{value}</span>
+                          <span className="text-[var(--ink)] font-semibold">{value}</span>
                         )}
                       />
-                      <ReferenceLine y={0} stroke={isDark ? '#64748b' : '#94a3b8'} strokeDasharray="4 4" />
+                      <ReferenceLine y={0} stroke="var(--line-strong)" strokeDasharray="4 4" />
                       {analysis.breakEven.reachable && analysis.breakEven.units !== null && (
                         <ReferenceLine
                           x={analysis.breakEven.units}
-                          stroke="#6366f1"
+                          stroke="var(--brand)"
                           strokeWidth={2}
                           strokeDasharray="4 4"
                           label={{
                             value: `BE: ${analysis.breakEven.units}u`,
                             position: 'top',
-                            fill: isDark ? '#a5b4fc' : '#4f46e5',
+                            fill: 'var(--brand)',
                             fontSize: 11,
                             fontWeight: 700,
                           }}
@@ -661,7 +658,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                         type="monotone"
                         dataKey="revenue"
                         name="Revenue(Q)"
-                        stroke="#3b82f6"
+                        stroke="var(--info)"
                         strokeWidth={2.5}
                         dot={{ r: 3 }}
                       />
@@ -669,7 +666,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                         type="monotone"
                         dataKey="totalCost"
                         name="Total Cost(Q)"
-                        stroke="#f59e0b"
+                        stroke="var(--warn)"
                         strokeWidth={2.5}
                         dot={{ r: 3 }}
                       />
@@ -677,7 +674,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                         type="monotone"
                         dataKey="profit"
                         name="Profit(Q)"
-                        stroke="#10b981"
+                        stroke="var(--ok)"
                         strokeWidth={2.5}
                         dot={{ r: 3 }}
                       />

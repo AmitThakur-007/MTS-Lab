@@ -152,10 +152,10 @@ test('Super Admin Dashboard & Audit Table Responsive Layout, Theme & Skeleton Su
       'Desktop action buttons preserve >=32px x 32px target dimensions'
     );
 
-    // Dark mode action badges & Purge Audit Log
-    assert.match(superAdminSrc, /dark:bg-emerald-950\/50/, 'Action success badge supports Dark Mode');
-    assert.match(superAdminSrc, /dark:bg-rose-950\/50/, 'Action failure badge supports Dark Mode');
-    assert.match(superAdminSrc, /dark:bg-amber-950\/50/, 'Action warning/OTP badge supports Dark Mode');
+    // Semantic action badges & Purge Audit Log
+    assert.match(superAdminSrc, /bg-\[var\(--ok-soft\)\]/, 'Action success badge uses semantic ok-soft token');
+    assert.match(superAdminSrc, /bg-\[var\(--bad-soft\)\]/, 'Action failure badge uses semantic bad-soft token');
+    assert.match(superAdminSrc, /bg-\[var\(--warn-soft\)\]/, 'Action warning/OTP badge uses semantic warn-soft token');
     assert.match(superAdminSrc, /py-0 gap-0 rounded-3xl sm:rounded-\[32px\]/, 'Cards strip stray default py-4 gap-4 spacing');
     assert.match(superAdminSrc, /grid grid-cols-1 min-\[420px\]:grid-cols-2 md:grid-cols-3 xl:grid-cols-6/, 'Search filter bar adapts cleanly across phone, tablet, and desktop');
     assert.match(superAdminSrc, /whitespace-pre-wrap break-words \[overflow-wrap:anywhere\]/, 'Log inspection modal wraps long JSON blocks without overflow');

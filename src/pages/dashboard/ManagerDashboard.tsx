@@ -678,59 +678,59 @@ export default function ManagerDashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
         <div
           onClick={() => navigate('/dashboard/attendance')}
-          className="group flex items-center justify-between p-4 sm:p-5 rounded-[22px] sm:rounded-[24px] bg-gradient-to-r from-blue-950 to-indigo-900 text-white shadow-md hover:shadow-xl transition-all cursor-pointer border border-blue-800/60"
+          className="group flex items-center justify-between p-4 sm:p-5 rounded-2xl bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow)] transition-colors cursor-pointer border border-[var(--line)] hover:border-[var(--line-strong)]"
         >
           <div className="flex items-center gap-3 sm:gap-4 min-w-0 pr-2">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/10 flex items-center justify-center text-blue-300 group-hover:scale-110 transition-transform shrink-0">
-              <UserCheck className="h-5 w-5 sm:h-6 sm:w-6" />
+            <div className="w-11 h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] flex items-center justify-center text-[var(--ink-2)] shrink-0">
+              <UserCheck className="h-5 w-5" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <h3 className="font-black text-sm tracking-tight text-white truncate">Attendance</h3>
-                <Badge className="bg-blue-500/20 text-blue-200 border-0 text-[10px] font-bold shrink-0">10:00–10:45 AM</Badge>
+                <h3 className="font-bold text-sm tracking-tight text-[var(--ink)] truncate">Attendance</h3>
+                <Badge className="bg-[var(--raised)] text-[var(--ink-2)] border border-[var(--line)] text-[11px] font-semibold shrink-0">10:00–10:45 AM</Badge>
               </div>
-              <p className="text-xs text-blue-200/90 font-medium mt-0.5 line-clamp-1">Mark attendance & confirm staff presence</p>
+              <p className="text-xs text-[var(--ink-2)] font-medium mt-0.5 line-clamp-1">Mark attendance &amp; confirm staff presence</p>
             </div>
           </div>
-          <ArrowRight className="h-5 w-5 text-blue-300 group-hover:text-white group-hover:translate-x-1 transition-all shrink-0" />
+          <ArrowRight className="h-5 w-5 text-[var(--ink-2)] group-hover:text-[var(--ink)] transition-colors shrink-0" />
         </div>
 
         <div
           onClick={() => navigate('/dashboard/inventory')}
-          className="group flex items-center justify-between p-4 sm:p-5 rounded-[22px] sm:rounded-[24px] bg-gradient-to-r from-slate-900 to-slate-800 text-white shadow-md hover:shadow-xl transition-all cursor-pointer border border-slate-700/60"
+          className="group flex items-center justify-between p-4 sm:p-5 rounded-2xl bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow)] transition-colors cursor-pointer border border-[var(--line)] hover:border-[var(--line-strong)]"
         >
           <div className="flex items-center gap-3 sm:gap-4 min-w-0 pr-2">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/10 flex items-center justify-center text-emerald-400 group-hover:scale-110 transition-transform shrink-0">
-              <Package className="h-5 w-5 sm:h-6 sm:w-6" />
+            <div className="w-11 h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] flex items-center justify-center text-[var(--ink-2)] shrink-0">
+              <Package className="h-5 w-5" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <h3 className="font-black text-sm tracking-tight text-white truncate">Inventory Hub</h3>
-                <Badge className="bg-emerald-500/20 text-emerald-300 border-0 text-[10px] font-bold shrink-0">Parts & Stock</Badge>
+                <h3 className="font-bold text-sm tracking-tight text-[var(--ink)] truncate">Inventory Hub</h3>
+                <Badge className="bg-[var(--raised)] text-[var(--ink-2)] border border-[var(--line)] text-[11px] font-semibold shrink-0">Parts &amp; Stock</Badge>
               </div>
-              <p className="text-xs text-slate-300 font-medium mt-0.5 line-clamp-1">Manage stock-in, stock-out & parts catalog</p>
+              <p className="text-xs text-[var(--ink-2)] font-medium mt-0.5 line-clamp-1">Manage stock-in, stock-out &amp; parts catalog</p>
             </div>
           </div>
-          <ArrowRight className="h-5 w-5 text-slate-400 group-hover:text-white group-hover:translate-x-1 transition-all shrink-0" />
+          <ArrowRight className="h-5 w-5 text-[var(--ink-2)] group-hover:text-[var(--ink)] transition-colors shrink-0" />
         </div>
 
         <div
           onClick={() => navigate('/dashboard/battery-warranty')}
-          className="group flex items-center justify-between p-4 sm:p-5 rounded-[22px] sm:rounded-[24px] bg-gradient-to-r from-emerald-950 to-teal-900 text-white shadow-md hover:shadow-xl transition-all cursor-pointer border border-emerald-800/60 sm:col-span-2 lg:col-span-1"
+          className="group flex items-center justify-between p-4 sm:p-5 rounded-2xl bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow)] transition-colors cursor-pointer border border-[var(--line)] hover:border-[var(--line-strong)] sm:col-span-2 lg:col-span-1"
         >
           <div className="flex items-center gap-3 sm:gap-4 min-w-0 pr-2">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/10 flex items-center justify-center text-teal-300 group-hover:scale-110 transition-transform shrink-0">
-              <BatteryCharging className="h-5 w-5 sm:h-6 sm:w-6" />
+            <div className="w-11 h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] flex items-center justify-center text-[var(--ink-2)] shrink-0">
+              <BatteryCharging className="h-5 w-5" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <h3 className="font-black text-sm tracking-tight text-white truncate">Battery Warranty Hub</h3>
-                <Badge className="bg-teal-500/20 text-teal-200 border-0 text-[10px] font-bold shrink-0">Active Coverage</Badge>
+                <h3 className="font-bold text-sm tracking-tight text-[var(--ink)] truncate">Battery Warranty Hub</h3>
+                <Badge className="bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--line)] text-[11px] font-semibold shrink-0">Active Coverage</Badge>
               </div>
-              <p className="text-xs text-emerald-200/90 font-medium mt-0.5 line-clamp-1">Track warranty claims & certificates</p>
+              <p className="text-xs text-[var(--ink-2)] font-medium mt-0.5 line-clamp-1">Track warranty claims &amp; certificates</p>
             </div>
           </div>
-          <ArrowRight className="h-5 w-5 text-emerald-300 group-hover:text-white group-hover:translate-x-1 transition-all shrink-0" />
+          <ArrowRight className="h-5 w-5 text-[var(--ink-2)] group-hover:text-[var(--ink)] transition-colors shrink-0" />
         </div>
       </div>
 

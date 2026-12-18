@@ -74,19 +74,19 @@ export const NavCountBadge: React.FC<NavCountBadgeProps> = ({
 
   const toneClasses =
     tone === 'amber'
-      ? 'bg-amber-500 text-slate-950'
+      ? 'bg-[var(--warn-soft)] text-[var(--warn)]'
       : variant === 'bell'
-      ? 'bg-rose-600 text-white'
-      : 'bg-rose-500 text-white';
+      ? 'bg-[var(--bad)] text-[var(--on-brand)]'
+      : 'bg-[var(--bad-soft)] text-[var(--bad)]';
 
   const variantClasses: Record<NavCountBadgeVariant, string> = {
     default:
-      'flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[10px] font-black rounded-full shadow-xs animate-pulse shrink-0',
+      'flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[11px] font-bold rounded-full shrink-0',
     collapsed:
-      'absolute -top-1 -right-1 flex items-center justify-center min-w-[18px] h-4.5 px-1 text-[9px] font-black rounded-full shadow-xs animate-pulse',
-    tooltip: 'px-1.5 py-0.2 rounded-full text-[9px] font-black',
+      'absolute -top-1 -right-1 flex items-center justify-center min-w-[18px] h-4.5 px-1 text-[10px] font-bold rounded-full',
+    tooltip: 'px-1.5 py-0.5 rounded-full text-[11px] font-bold',
     bell:
-      'absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full border-2 border-white dark:border-slate-900 shadow-xs flex items-center justify-center text-[9px] font-black leading-none',
+      'absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full border-2 border-[var(--surface)] flex items-center justify-center text-[10px] font-bold leading-none',
   };
 
   return (

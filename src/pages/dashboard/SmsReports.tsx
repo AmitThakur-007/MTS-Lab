@@ -763,22 +763,22 @@ export default function SmsReports() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/20 border border-indigo-400/40 shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[var(--raised)] border border-[var(--line)] text-[var(--ink-2)] flex items-center justify-center shrink-0">
             <BarChart3 className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
-                SMS & Messaging Reports
+              <h1 className="text-xl sm:text-2xl font-bold text-[var(--ink)] tracking-tight">
+                SMS &amp; Messaging Reports
               </h1>
               <Badge
                 variant="outline"
-                className="text-[10px] font-bold border-amber-300 dark:border-amber-700/80 text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40"
+                className="text-[11px] font-bold border-[var(--line)] text-[var(--warn)] bg-[var(--warn-soft)]"
               >
                 Strictly Read-Only
               </Badge>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-[var(--ink-2)] mt-0.5">
               Operational analytics, staff-wise notification volume, and delivery compliance audit.
             </p>
           </div>

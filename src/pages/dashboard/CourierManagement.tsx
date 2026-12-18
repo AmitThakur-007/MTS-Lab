@@ -1646,9 +1646,9 @@ export default function CourierManagement() {
 
       {/* 4. Bulk Action Toolbar */}
       {selectedIds.length > 0 && (
-        <div className="sticky top-2 z-30 flex flex-wrap items-center justify-between gap-2.5 p-3 bg-slate-950 text-white rounded-2xl shadow-xl border border-slate-800">
+        <div className="sticky top-2 z-30 flex flex-wrap items-center justify-between gap-2.5 p-3 bg-[var(--surface)] text-[var(--ink)] rounded-2xl shadow-[var(--shadow)] border border-[var(--line-strong)]">
           <div className="flex items-center gap-2 text-xs font-bold pl-1 tabular-nums">
-            <CheckSquare className="w-4 h-4 text-cyan-400 shrink-0" />
+            <CheckSquare className="w-4 h-4 text-[var(--brand)] shrink-0" />
             <span>
               {selectedIds.length} shipment{selectedIds.length > 1 ? 's' : ''} selected
             </span>
@@ -1666,7 +1666,7 @@ export default function CourierManagement() {
                 });
                 setBulkStatusModalOpen(true);
               }}
-              className="h-8 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold cursor-pointer gap-1.5"
+              className="h-8 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] text-xs font-bold cursor-pointer gap-1.5"
             >
               <RotateCw className="w-3 h-3" />
               <span>Update Status</span>
@@ -1677,7 +1677,7 @@ export default function CourierManagement() {
                 type="button"
                 size="sm"
                 onClick={() => setBulkArchiveModalOpen(true)}
-                className="h-8 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer gap-1.5"
+                className="h-8 rounded-xl bg-[var(--bad-soft)] text-[var(--bad)] border border-[var(--line)] hover:border-[var(--bad)] text-xs font-bold cursor-pointer gap-1.5"
               >
                 <Trash2 className="w-3 h-3" />
                 <span>Archive</span>
@@ -1689,7 +1689,7 @@ export default function CourierManagement() {
               size="sm"
               variant="outline"
               onClick={handleExportCSV}
-              className="h-8 rounded-xl border-slate-700 bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer gap-1.5"
+              className="h-8 rounded-xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-bold hover:border-[var(--line-strong)] cursor-pointer gap-1.5"
             >
               <Download className="w-3 h-3" />
               <span>Export</span>

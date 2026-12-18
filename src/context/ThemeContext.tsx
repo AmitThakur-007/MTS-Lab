@@ -325,7 +325,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (metaThemeColor) {
       metaThemeColor.setAttribute(
         'content',
-        effectiveTheme === 'night' ? '#05070C' : isDark ? '#0B0D13' : '#FFFFFF'
+        effectiveTheme === 'night' ? '#05070C' : isDark ? '#111116' : '#F3F3F6'
       );
     }
 

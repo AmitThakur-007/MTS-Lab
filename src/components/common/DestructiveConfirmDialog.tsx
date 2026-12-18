@@ -140,7 +140,7 @@ export function DestructiveConfirmDialog({
             onClick={handleExecute}
             disabled={!canConfirm || isProcessing}
             className={cn(
-              'rounded-xl text-xs sm:text-sm font-bold cursor-pointer shadow-sm',
+              'rounded-xl text-xs sm:text-sm font-bold cursor-pointer',
               (!canConfirm || isProcessing) && 'opacity-50 cursor-not-allowed'
             )}
           >

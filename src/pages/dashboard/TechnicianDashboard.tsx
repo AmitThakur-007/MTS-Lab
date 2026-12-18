@@ -145,49 +145,49 @@ export function getPriorityMeta(repair: any) {
       return {
         tier: 'URGENT' as const,
         label: 'Urgent',
-        badgeClass: 'bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-200 border border-rose-400 dark:border-rose-700 font-extrabold shadow-xs',
-        cardBorder: 'border-rose-300 dark:border-rose-800 ring-2 ring-rose-500/20 dark:ring-rose-500/30 shadow-sm',
-        headerBg: 'bg-rose-50/70 dark:bg-rose-950/30',
+        badgeClass: 'bg-[var(--bad-soft)] text-[var(--bad)] border border-[var(--line)] font-bold',
+        cardBorder: 'border-[var(--bad)]',
+        headerBg: 'bg-[var(--bad-soft)]',
         icon: Flame,
-        iconColor: 'text-rose-600 dark:text-rose-400',
-        tagColor: 'text-rose-700 dark:text-rose-300',
-        indicatorText: '🔴 Urgent'
+        iconColor: 'text-[var(--bad)]',
+        tagColor: 'text-[var(--bad)]',
+        indicatorText: 'Urgent'
       };
     case 'HIGH':
       return {
         tier: 'HIGH' as const,
         label: 'High',
-        badgeClass: 'bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border border-amber-400 dark:border-amber-700 font-bold shadow-xs',
-        cardBorder: 'border-amber-300 dark:border-amber-800 ring-1 ring-amber-400/20 dark:ring-amber-400/30 shadow-sm',
-        headerBg: 'bg-amber-50/60 dark:bg-amber-950/30',
+        badgeClass: 'bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--line)] font-bold',
+        cardBorder: 'border-[var(--warn)]',
+        headerBg: 'bg-[var(--warn-soft)]',
         icon: Zap,
-        iconColor: 'text-amber-600 dark:text-amber-400',
-        tagColor: 'text-amber-800 dark:text-amber-300',
-        indicatorText: '🟠 High'
+        iconColor: 'text-[var(--warn)]',
+        tagColor: 'text-[var(--warn)]',
+        indicatorText: 'High'
       };
     case 'MEDIUM':
       return {
         tier: 'MEDIUM' as const,
         label: 'Medium',
-        badgeClass: 'bg-sky-100 dark:bg-sky-950/80 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-700 font-semibold shadow-xs',
-        cardBorder: 'border-sky-200 dark:border-sky-800 shadow-xs',
-        headerBg: 'bg-sky-50/40 dark:bg-sky-950/20',
+        badgeClass: 'bg-[var(--info-soft)] text-[var(--info)] border border-[var(--line)] font-semibold',
+        cardBorder: 'border-[var(--line-strong)]',
+        headerBg: 'bg-[var(--info-soft)]',
         icon: Clock,
-        iconColor: 'text-sky-600 dark:text-sky-400',
-        tagColor: 'text-sky-700 dark:text-sky-300',
-        indicatorText: '🟡 Medium'
+        iconColor: 'text-[var(--info)]',
+        tagColor: 'text-[var(--info)]',
+        indicatorText: 'Medium'
       };
     default:
       return {
         tier: 'NORMAL' as const,
         label: 'Normal',
-        badgeClass: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 font-medium',
-        cardBorder: 'border-slate-200/90 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700',
+        badgeClass: 'bg-[var(--raised)] text-[var(--ink-2)] border border-[var(--line)] font-medium',
+        cardBorder: 'border-[var(--line)] hover:border-[var(--line-strong)]',
         headerBg: 'bg-transparent',
         icon: ShieldCheck,
-        iconColor: 'text-slate-500 dark:text-slate-400',
-        tagColor: 'text-slate-600 dark:text-slate-400',
-        indicatorText: '⚪ Normal'
+        iconColor: 'text-[var(--ink-2)]',
+        tagColor: 'text-[var(--ink-2)]',
+        indicatorText: 'Normal'
       };
   }
 }
@@ -1902,10 +1902,10 @@ export default function TechnicianDashboard() {
                   </SelectTrigger>
                   <SelectContent className="mts-modal-surface rounded-2xl dark:bg-slate-900 dark:border-slate-800">
                     <SelectItem value="ALL" className="text-xs font-bold">Priority: All</SelectItem>
-                    <SelectItem value="URGENT" className="text-xs font-bold text-rose-600">🔴 Urgent Only</SelectItem>
-                    <SelectItem value="HIGH" className="text-xs font-bold text-amber-600">🟠 High Only</SelectItem>
-                    <SelectItem value="MEDIUM" className="text-xs font-bold text-sky-600">🟡 Medium Only</SelectItem>
-                    <SelectItem value="NORMAL" className="text-xs font-bold">⚪ Normal Only</SelectItem>
+                    <SelectItem value="URGENT" className="text-xs font-bold text-[var(--bad)]">Urgent Only</SelectItem>
+                    <SelectItem value="HIGH" className="text-xs font-bold text-[var(--warn)]">High Only</SelectItem>
+                    <SelectItem value="MEDIUM" className="text-xs font-bold text-[var(--info)]">Medium Only</SelectItem>
+                    <SelectItem value="NORMAL" className="text-xs font-bold">Normal Only</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

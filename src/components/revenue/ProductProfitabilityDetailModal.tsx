@@ -35,7 +35,6 @@ import {
   ProductUnitEconomicsResult,
   calculateUnitCostProfitBreakdown,
 } from '@/lib/financialEngine';
-import { useTheme } from '@/context/ThemeContext';
 
 interface ProductProfitabilityDetailModalProps {
   open: boolean;
@@ -56,8 +55,6 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
   canEdit = false,
   onEditRequested,
 }) => {
-  const { effectiveTheme } = useTheme();
-  const isDark = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
 
   const breakdown = useMemo(() => {
     if (!line) return null;
@@ -86,30 +83,30 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
   if (!line || !breakdown) return null;
 
   const hasVolume = line.monthlyVolume > 0;
-  const gridColor = isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0';
-  const tickColor = isDark ? '#94a3b8' : '#64748b';
+  const gridColor = 'var(--line)';
+  const tickColor = 'var(--ink-2)';
 
   const barChartData = hasVolume
     ? [
         {
           label: 'Selling Price',
           amount: line.sellingPricePerUnit,
-          fill: isDark ? '#60a5fa' : '#0f172a',
+          fill: 'var(--info)',
         },
         {
           label: 'Direct Cost / Unit',
           amount: breakdown.directCostPerUnit,
-          fill: '#f59e0b',
+          fill: 'var(--warn)',
         },
         {
           label: 'Overhead / Unit',
           amount: breakdown.allocatedOverheadPerUnit,
-          fill: '#6366f1',
+          fill: 'var(--brand)',
         },
         {
           label: breakdown.isLoss ? 'Net Loss / Unit' : 'Net Profit / Unit',
           amount: breakdown.netProfitPerUnit,
-          fill: breakdown.isLoss ? '#ef4444' : '#10b981',
+          fill: breakdown.isLoss ? 'var(--bad)' : 'var(--ok)',
         },
       ]
     : [];
@@ -297,14 +294,14 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
                       <Tooltip
                         formatter={(val: any) => formatNPR(Number(val))}
                         contentStyle={{
-                          backgroundColor: '#020617',
-                          borderColor: '#1e293b',
+                          backgroundColor: 'var(--raised)',
+                          borderColor: 'var(--line-strong)',
                           borderRadius: '12px',
-                          color: '#fff',
+                          color: 'var(--ink)',
                           fontSize: '12px',
                         }}
                       />
-                      <ReferenceLine y={0} stroke={isDark ? '#64748b' : '#94a3b8'} strokeWidth={1.5} />
+                      <ReferenceLine y={0} stroke="var(--line-strong)" strokeWidth={1.5} />
                       <Bar dataKey="amount" radius={[6, 6, 0, 0]} maxBarSize={56}>
                         {barChartData.map((entry, idx) => (
                           <Cell key={idx} fill={entry.fill} />

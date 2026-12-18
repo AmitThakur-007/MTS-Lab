@@ -201,7 +201,7 @@ test('7. NewRepair.tsx uses manual Model Name input, keeps manufacturer selector
   assert.match(newRepairSrc, /xl:grid-cols-12/);
   assert.match(newRepairSrc, /min-h-\[44px\]/);
   assert.match(newRepairSrc, /tabular-nums/);
-  assert.match(newRepairSrc, /dark:bg-slate-900/);
+  assert.match(newRepairSrc, /bg-\[var\(--surface\)\]/);
   assert.doesNotMatch(newRepairSrc, /window\.open\(/);
   assert.doesNotMatch(newRepairSrc, /window\.alert\(/);
   assert.doesNotMatch(newRepairSrc, /SelectItem value="apple">Apple iPhone/);
@@ -212,7 +212,7 @@ test('7. NewRepair.tsx uses manual Model Name input, keeps manufacturer selector
   assert.match(comboboxSrc, /ArrowDown/);
   assert.match(comboboxSrc, /Escape/);
   assert.match(comboboxSrc, /min-h-\[44px\]/);
-  assert.match(comboboxSrc, /dark:bg-slate-900/);
+  assert.match(comboboxSrc, /bg-\[var\(--surface\)\]/);
 
   assert.match(repairsRouteSrc, /ALLOWED_INTAKE_PAYMENT_METHODS/);
   assert.match(repairsRouteSrc, /getIntakeIdempotencyKey/);

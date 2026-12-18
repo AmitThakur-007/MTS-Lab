@@ -224,9 +224,9 @@ export function getAssignmentLatencyStatus(repair: any, now: Date = new Date()):
       return {
         level: 'critical',
         label: 'Critical Delay (>24h)',
-        badgeClass: 'bg-rose-100 text-rose-800 border-rose-300 font-black animate-pulse',
-        textClass: 'text-rose-700',
-        borderClass: 'border-rose-300 bg-rose-50/50',
+        badgeClass: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--line)] font-semibold',
+        textClass: 'text-[var(--bad)]',
+        borderClass: 'border-[var(--line)] bg-[var(--bad-soft)]',
         isProlonged: true,
         hoursWaiting: Math.round(hours * 10) / 10,
       };
@@ -235,9 +235,9 @@ export function getAssignmentLatencyStatus(repair: any, now: Date = new Date()):
       return {
         level: 'moderate',
         label: 'Moderate Delay (>2h)',
-        badgeClass: 'bg-amber-100 text-amber-800 border-amber-300 font-bold',
-        textClass: 'text-amber-700',
-        borderClass: 'border-amber-200 bg-amber-50/40',
+        badgeClass: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--line)] font-semibold',
+        textClass: 'text-[var(--warn)]',
+        borderClass: 'border-[var(--line)] bg-[var(--warn-soft)]',
         isProlonged: true,
         hoursWaiting: Math.round(hours * 10) / 10,
       };
@@ -245,9 +245,9 @@ export function getAssignmentLatencyStatus(repair: any, now: Date = new Date()):
     return {
       level: 'normal',
       label: 'Prompt Queue (<2h)',
-      badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200 font-bold',
-      textClass: 'text-emerald-700',
-      borderClass: 'border-emerald-200 bg-emerald-50/30',
+      badgeClass: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--line)] font-semibold',
+      textClass: 'text-[var(--ok)]',
+      borderClass: 'border-[var(--line)] bg-[var(--ok-soft)]',
       isProlonged: false,
       hoursWaiting: Math.round(hours * 10) / 10,
     };
@@ -258,9 +258,9 @@ export function getAssignmentLatencyStatus(repair: any, now: Date = new Date()):
     return {
       level: 'critical',
       label: 'Delayed Assignment (>24h)',
-      badgeClass: 'bg-rose-50 text-rose-800 border-rose-200 font-bold',
-      textClass: 'text-rose-700',
-      borderClass: 'border-rose-200',
+      badgeClass: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--line)] font-semibold',
+      textClass: 'text-[var(--bad)]',
+      borderClass: 'border-[var(--line)]',
       isProlonged: true,
       hoursWaiting: Math.round(hours * 10) / 10,
     };
@@ -269,9 +269,9 @@ export function getAssignmentLatencyStatus(repair: any, now: Date = new Date()):
     return {
       level: 'moderate',
       label: 'Standard Assignment',
-      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200 font-semibold',
-      textClass: 'text-amber-700',
-      borderClass: 'border-amber-200',
+      badgeClass: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--line)] font-semibold',
+      textClass: 'text-[var(--warn)]',
+      borderClass: 'border-[var(--line)]',
       isProlonged: false,
       hoursWaiting: Math.round(hours * 10) / 10,
     };
@@ -279,9 +279,9 @@ export function getAssignmentLatencyStatus(repair: any, now: Date = new Date()):
   return {
     level: 'normal',
     label: 'Fast Assignment (<2h)',
-    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200 font-semibold',
-    textClass: 'text-emerald-700',
-    borderClass: 'border-emerald-200',
+    badgeClass: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--line)] font-semibold',
+    textClass: 'text-[var(--ok)]',
+    borderClass: 'border-[var(--line)]',
     isProlonged: false,
     hoursWaiting: Math.round(hours * 10) / 10,
   };

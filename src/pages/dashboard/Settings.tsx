@@ -82,42 +82,42 @@ const THEME_OPTIONS: {
     label: 'Global System Default',
     description: 'Follow the central theme configured by MTS Lab leadership.',
     icon: Globe,
-    swatch: 'from-indigo-500 to-slate-700',
+    swatch: 'bg-[var(--brand-fill)]',
   },
   {
     id: 'system',
     label: 'System (Auto)',
     description: 'Automatically match your operating system Light or Dark appearance.',
     icon: LaptopMinimal,
-    swatch: 'from-slate-100 to-slate-900',
+    swatch: 'bg-[var(--raised)]',
   },
   {
     id: 'light',
     label: 'Crisp Light',
     description: 'Bright high-clarity workspace surface for daytime lab lighting.',
     icon: Sun,
-    swatch: 'from-[#FFFFFF] to-[#F4F6FA]',
+    swatch: 'bg-[#FFFFFF]',
   },
   {
     id: 'dark',
     label: 'Studio Dark',
     description: 'Low-glare dark workspace surface for bench diagnostics.',
     icon: Moon,
-    swatch: 'from-[#161A26] to-[#0B0D13]',
+    swatch: 'bg-[#191920]',
   },
   {
     id: 'night',
     label: 'Midnight Night',
     description: 'Deep slate night theme tuned for extended evening shifts.',
     icon: Moon,
-    swatch: 'from-indigo-950 to-slate-950',
+    swatch: 'bg-[#111116]',
   },
   {
     id: 'neutral-default',
     label: 'Neutral Default',
     description: 'Balanced neutral lab surface with minimal visual contrast.',
     icon: Palette,
-    swatch: 'from-zinc-200 to-zinc-400',
+    swatch: 'bg-[#F3F3F6]',
   },
 ];
 
@@ -600,19 +600,18 @@ export default function Settings() {
 
         {/* 1. Identity & Profile */}
         <TabsContent value="profile" className="space-y-6">
-          <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900">
-            <div className="h-32 sm:h-40 bg-gradient-to-r from-indigo-50 via-slate-100 to-blue-50 dark:from-slate-800 dark:via-slate-900 dark:to-indigo-950/60 relative">
+          <Card className="mts-surface-card rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] overflow-hidden bg-[var(--surface)]">
+            <div className="h-28 sm:h-32 bg-[var(--raised)] border-b border-[var(--line)] relative">
               <SafeImage
                 src={user?.profileImage}
                 optimize={{ width: 800 }}
-                className="w-full h-full object-cover blur-sm opacity-20"
+                className="w-full h-full object-cover opacity-15"
                 alt=""
                 fallback={null}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-white dark:from-slate-900 via-transparent to-transparent" />
               <div className="absolute -bottom-10 left-5 sm:left-8">
-                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white dark:bg-slate-800 p-1 shadow-md border border-slate-200 dark:border-slate-700">
-                  <div className="w-full h-full rounded-xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center text-slate-400 dark:text-slate-500 overflow-hidden">
+                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-[var(--surface)] p-1 shadow-[var(--shadow)] border border-[var(--line)]">
+                  <div className="w-full h-full rounded-xl bg-[var(--raised)] flex items-center justify-center text-[var(--ink-2)] overflow-hidden">
                     <SafeImage
                       src={user?.profileImage}
                       optimize={{ width: 240 }}
@@ -935,7 +934,7 @@ export default function Settings() {
                             </span>
                           </div>
                           <span
-                            className={`w-6 h-6 rounded-full bg-gradient-to-br ${option.swatch} border border-[var(--border-default)] shrink-0`}
+                            className={`w-6 h-6 rounded-full ${option.swatch} border border-[var(--line-strong)] shrink-0`}
                           />
                         </div>
                         <p className="text-xs text-[var(--text-muted)] leading-relaxed">

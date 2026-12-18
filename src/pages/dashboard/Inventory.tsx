@@ -2587,12 +2587,12 @@ export default function Inventory() {
       {/* FLOATING BATCH SELECTION BAR */}
       {/* ========================================================= */}
       {selectedIds.length > 0 && (
-        <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 w-max max-w-[calc(100vw-1rem)] bg-slate-900/95 backdrop-blur-md text-white px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-2xl shadow-2xl border border-slate-700/80 flex flex-wrap items-center justify-center gap-2 sm:gap-4 animate-in fade-in slide-in-from-bottom-4">
-          <span className="text-xs font-black tracking-wider uppercase text-slate-300 whitespace-nowrap">
+        <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 w-max max-w-[calc(100vw-1rem)] bg-[var(--surface)] text-[var(--ink)] px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-2xl shadow-[var(--shadow)] border border-[var(--line-strong)] flex flex-wrap items-center justify-center gap-2 sm:gap-4 animate-in fade-in slide-in-from-bottom-4">
+          <span className="text-xs font-bold tracking-wider uppercase text-[var(--ink-2)] whitespace-nowrap">
             {selectedIds.length} item{selectedIds.length === 1 ? '' : 's'} selected
           </span>
 
-          <div className="hidden sm:block h-4 w-px bg-slate-700" />
+          <div className="hidden sm:block h-4 w-px bg-[var(--line)]" />
 
           <div className="flex items-center gap-2">
             {stockFilter === 'ARCHIVED' && canManage ? (

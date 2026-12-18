@@ -58,7 +58,7 @@ test('Phase 2: Product JSON-LD & Schema Validator & Shop AEO pages use clean tec
   const aeoPage = readSrc('src/pages/dashboard/shop/ShopAeoStructuredDataPage.tsx');
   assert.match(
     aeoPage,
-    /<Braces className="w-4 h-4 text-cyan-500" \/>\s*Product JSON-LD & Schema Validator/,
+    /<Braces className="w-4 h-4 text-\[var\(--brand\)\]" \/>\s*Product JSON-LD & Schema Validator/,
     'Product JSON-LD & Schema Validator uses Braces icon on the left of its heading'
   );
   assert.match(aeoPage, /Validate Schema/, 'Validation trigger preserved');
@@ -71,7 +71,7 @@ test('Phase 2: Product JSON-LD & Schema Validator & Shop AEO pages use clean tec
   const seoPage = readSrc('src/pages/dashboard/shop/ShopSeoManagementPage.tsx');
   assert.match(
     seoPage,
-    /<Braces className="w-3\.5 h-3\.5 text-cyan-500" \/>\s*AEO & Schema/,
+    /<Braces className="w-3\.5 h-3\.5 text-\[var\(--brand\)\]" \/>\s*AEO & Schema/,
     'SEO Management page AEO & Schema button uses Braces icon'
   );
 });

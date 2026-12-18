@@ -25,10 +25,10 @@ export function Switch({
         }
       }}
       className={cn(
-        'inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand)] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
         checked
-          ? 'bg-[var(--accent-primary)]'
-          : 'bg-slate-300 dark:bg-slate-700',
+          ? 'bg-[var(--brand-fill)]'
+          : 'bg-[var(--line-strong)]',
         className
       )}
       {...props}
@@ -36,7 +36,7 @@ export function Switch({
       <span
         aria-hidden="true"
         className={cn(
-          'pointer-events-none block h-5 w-5 rounded-full bg-white shadow-xs ring-0 transition-transform',
+          'pointer-events-none block h-5 w-5 rounded-full bg-[var(--on-brand)] shadow-[var(--shadow)] ring-0 transition-transform',
           checked ? 'translate-x-5' : 'translate-x-0'
         )}
       />

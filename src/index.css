@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
@@ -67,104 +68,108 @@
 }
 
 /* ==========================================================================
-   MTS LAB — Phase 1 Centralized Semantic Design System (Light Baseline)
+   MTS LAB — Semantic Design System Mapping (Light Baseline via tokens.css)
    ========================================================================== */
-:root {
+:root,
+[data-theme="light"],
+.theme-light,
+.theme-neutral-default {
     color-scheme: light;
 
-    /* Shell & Surface Hierarchy (Light Mode) */
-    --app-background: #FFFFFF;
-    --sidebar-background: #FFFFFF;
-    --workspace-background: #F4F6FA;
-    --surface-primary: #FFFFFF;
-    --surface-secondary: #F8FAFC;
-    --surface-elevated: #FFFFFF;
-    --surface-hover: #F8FAFC;
+    /* Shell & Surface Hierarchy */
+    --app-background: var(--bg);
+    --sidebar-background: var(--surface);
+    --workspace-background: var(--bg);
+    --surface-primary: var(--surface);
+    --surface-secondary: var(--raised);
+    --surface-elevated: var(--raised);
+    --surface-hover: var(--raised);
 
     /* Borders & Hairline Dividers */
-    --border-default: rgba(15, 23, 42, 0.08);
-    --border-subtle: rgba(15, 23, 42, 0.06);
+    --border-default: var(--line);
+    --border-subtle: var(--line);
+    --border-strong: var(--line-strong);
 
-    /* Typography Hierarchy */
-    --text-primary: #0F172A;
-    --text-secondary: #526074;
-    --text-muted: #64748B;
-    --text-disabled: #94A3B8;
+    /* Typography Hierarchy (--ink-3 strictly reserved for placeholders & disabled text) */
+    --text-primary: var(--ink);
+    --text-secondary: var(--ink-2);
+    --text-muted: var(--ink-2);
+    --text-disabled: var(--ink-3);
 
-    /* Brand Accent System (Electric Indigo / Violet) */
-    --accent-primary: #8B5CF6;
-    --accent-secondary: #6366F1;
-    --accent-light: #A78BFA;
-    --accent-hover: #7C3AED;
-    --accent-subtle: rgba(139, 92, 246, 0.10);
-    --accent-border: rgba(139, 92, 246, 0.28);
-    --focus-ring: rgba(139, 92, 246, 0.45);
+    /* Brand Accent System */
+    --accent-primary: var(--brand);
+    --accent-secondary: var(--brand-fill);
+    --accent-light: var(--brand);
+    --accent-hover: var(--brand-fill-hover);
+    --accent-subtle: var(--brand-soft);
+    --accent-border: var(--line-strong);
+    --focus-ring: var(--brand);
 
     /* Semantic Status Colors */
-    --status-success: #059669;
-    --status-success-bg: #ECFDF5;
-    --status-success-border: rgba(5, 150, 105, 0.22);
-    --status-warning: #D97706;
-    --status-warning-bg: #FFFBEB;
-    --status-warning-border: rgba(217, 119, 6, 0.22);
-    --status-danger: #DC2626;
-    --status-danger-bg: #FEF2F2;
-    --status-danger-border: rgba(220, 38, 38, 0.22);
-    --status-info: #4F46E5;
-    --status-info-bg: #EEF2FF;
-    --status-info-border: rgba(79, 70, 229, 0.22);
+    --status-success: var(--ok);
+    --status-success-bg: var(--ok-soft);
+    --status-success-border: transparent;
+    --status-warning: var(--warn);
+    --status-warning-bg: var(--warn-soft);
+    --status-warning-border: transparent;
+    --status-danger: var(--bad);
+    --status-danger-bg: var(--bad-soft);
+    --status-danger-border: transparent;
+    --status-info: var(--info);
+    --status-info-bg: var(--info-soft);
+    --status-info-border: transparent;
 
     /* Interactive Button & Navigation States */
-    --nav-active-bg: rgba(139, 92, 246, 0.09);
-    --nav-active-border: rgba(139, 92, 246, 0.24);
-    --nav-active-text: #5B21B6;
-    --nav-active-icon: #7C3AED;
-    --nav-hover-bg: #F8FAFC;
-    --btn-secondary-bg: #F8FAFC;
-    --btn-secondary-hover: #F1F5F9;
-    --btn-secondary-border: rgba(15, 23, 42, 0.10);
-    --btn-secondary-text: #0F172A;
-    --skeleton-bg: rgba(15, 23, 42, 0.08);
+    --nav-active-bg: var(--brand-soft);
+    --nav-active-border: transparent;
+    --nav-active-text: var(--brand);
+    --nav-active-icon: var(--brand);
+    --nav-hover-bg: var(--raised);
+    --btn-secondary-bg: var(--surface);
+    --btn-secondary-hover: var(--raised);
+    --btn-secondary-border: var(--line-strong);
+    --btn-secondary-text: var(--ink);
+    --skeleton-bg: var(--raised);
 
     /* Modal & Overlay Surfaces */
-    --modal-surface: #FFFFFF;
-    --overlay-scrim: rgba(15, 23, 42, 0.55);
-    --shadow-shell: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px -12px rgba(15, 23, 42, 0.07);
-    --shadow-popover: 0 12px 32px -8px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+    --modal-surface: var(--surface);
+    --overlay-scrim: rgba(24, 24, 32, 0.45);
+    --shadow-shell: var(--shadow);
+    --shadow-popover: var(--shadow);
 
     /* Shadcn / Tailwind Bridge Tokens */
-    --background: #F4F6FA;
-    --foreground: #0F172A;
-    --card: #FFFFFF;
-    --card-foreground: #0F172A;
-    --popover: #FFFFFF;
-    --popover-foreground: #0F172A;
-    --primary: #0F172A;
-    --primary-foreground: #FFFFFF;
-    --secondary: #F8FAFC;
-    --secondary-foreground: #0F172A;
-    --muted: #F1F5F9;
-    --muted-foreground: #64748B;
-    --accent: #F8FAFC;
-    --accent-foreground: #0F172A;
-    --destructive: #DC2626;
-    --border: rgba(15, 23, 42, 0.08);
-    --input: rgba(15, 23, 42, 0.12);
-    --ring: #8B5CF6;
-    --chart-1: #8B5CF6;
-    --chart-2: #6366F1;
-    --chart-3: #10B981;
-    --chart-4: #F59E0B;
-    --chart-5: #64748B;
+    --background: var(--bg);
+    --foreground: var(--ink);
+    --card: var(--surface);
+    --card-foreground: var(--ink);
+    --popover: var(--surface);
+    --popover-foreground: var(--ink);
+    --primary: var(--brand-fill);
+    --primary-foreground: var(--on-brand);
+    --secondary: var(--raised);
+    --secondary-foreground: var(--ink);
+    --muted: var(--raised);
+    --muted-foreground: var(--ink-2);
+    --accent: var(--raised);
+    --accent-foreground: var(--ink);
+    --destructive: var(--bad);
+    --border: var(--line);
+    --input: var(--line-strong);
+    --ring: var(--brand);
+    --chart-1: var(--brand);
+    --chart-2: var(--info);
+    --chart-3: var(--ok);
+    --chart-4: var(--warn);
+    --chart-5: var(--ink-2);
     --radius: 0.625rem;
-    --sidebar: #FFFFFF;
-    --sidebar-foreground: #0F172A;
-    --sidebar-primary: #8B5CF6;
-    --sidebar-primary-foreground: #FFFFFF;
-    --sidebar-accent: #F8FAFC;
-    --sidebar-accent-foreground: #0F172A;
-    --sidebar-border: rgba(15, 23, 42, 0.08);
-    --sidebar-ring: #8B5CF6;
+    --sidebar: var(--surface);
+    --sidebar-foreground: var(--ink);
+    --sidebar-primary: var(--brand-fill);
+    --sidebar-primary-foreground: var(--on-brand);
+    --sidebar-accent: var(--raised);
+    --sidebar-accent-foreground: var(--ink);
+    --sidebar-border: var(--line);
+    --sidebar-ring: var(--brand);
 
     /* Public Shop Storefront Semantic Tokens (Light Baseline — Hardware Laboratory) */
     --shop-bg: #F8FAFC;
@@ -188,103 +193,105 @@
 }
 
 /* ==========================================================================
-   Dark Mode — Deep Technical Slate-Charcoal Palette
+   Dark Mode — Flat Carbon Slate Palette (via tokens.css)
    ========================================================================== */
-.dark {
+.dark,
+[data-theme="dark"] {
     color-scheme: dark;
 
-    /* Shell & Surface Hierarchy (Dark Mode) */
-    --app-background: #0B0D13;
-    --sidebar-background: #0B0D13;
-    --workspace-background: #10131C;
-    --surface-primary: #161A26;
-    --surface-secondary: #1C2130;
-    --surface-elevated: #1C2130;
-    --surface-hover: #1C2130;
+    /* Shell & Surface Hierarchy */
+    --app-background: var(--bg);
+    --sidebar-background: var(--surface);
+    --workspace-background: var(--bg);
+    --surface-primary: var(--surface);
+    --surface-secondary: var(--raised);
+    --surface-elevated: var(--raised);
+    --surface-hover: var(--raised);
 
     /* Borders & Hairline Dividers */
-    --border-default: rgba(255, 255, 255, 0.08);
-    --border-subtle: rgba(255, 255, 255, 0.07);
+    --border-default: var(--line);
+    --border-subtle: var(--line);
+    --border-strong: var(--line-strong);
 
     /* Typography Hierarchy */
-    --text-primary: #F3F5F8;
-    --text-secondary: #9AA3B2;
-    --text-muted: #7D8797;
-    --text-disabled: #5F6878;
+    --text-primary: var(--ink);
+    --text-secondary: var(--ink-2);
+    --text-muted: var(--ink-2);
+    --text-disabled: var(--ink-3);
 
-    /* Brand Accent System (Consistent Electric Indigo / Violet) */
-    --accent-primary: #8B5CF6;
-    --accent-secondary: #6366F1;
-    --accent-light: #A78BFA;
-    --accent-hover: #7C3AED;
-    --accent-subtle: rgba(139, 92, 246, 0.14);
-    --accent-border: rgba(139, 92, 246, 0.35);
-    --focus-ring: rgba(139, 92, 246, 0.55);
+    /* Brand Accent System */
+    --accent-primary: var(--brand);
+    --accent-secondary: var(--brand-fill);
+    --accent-light: var(--brand);
+    --accent-hover: var(--brand-fill-hover);
+    --accent-subtle: var(--brand-soft);
+    --accent-border: var(--line-strong);
+    --focus-ring: var(--brand);
 
     /* Semantic Status Colors */
-    --status-success: #34D399;
-    --status-success-bg: rgba(16, 185, 129, 0.14);
-    --status-success-border: rgba(52, 211, 153, 0.28);
-    --status-warning: #FBBF24;
-    --status-warning-bg: rgba(245, 158, 11, 0.14);
-    --status-warning-border: rgba(251, 191, 36, 0.28);
-    --status-danger: #F87171;
-    --status-danger-bg: rgba(239, 68, 68, 0.14);
-    --status-danger-border: rgba(248, 113, 113, 0.28);
-    --status-info: #A78BFA;
-    --status-info-bg: rgba(139, 92, 246, 0.16);
-    --status-info-border: rgba(167, 139, 250, 0.32);
+    --status-success: var(--ok);
+    --status-success-bg: var(--ok-soft);
+    --status-success-border: transparent;
+    --status-warning: var(--warn);
+    --status-warning-bg: var(--warn-soft);
+    --status-warning-border: transparent;
+    --status-danger: var(--bad);
+    --status-danger-bg: var(--bad-soft);
+    --status-danger-border: transparent;
+    --status-info: var(--info);
+    --status-info-bg: var(--info-soft);
+    --status-info-border: transparent;
 
     /* Interactive Button & Navigation States */
-    --nav-active-bg: #161A26;
-    --nav-active-border: rgba(139, 92, 246, 0.35);
-    --nav-active-text: #F3F5F8;
-    --nav-active-icon: #A78BFA;
-    --nav-hover-bg: #1C2130;
-    --btn-secondary-bg: #1C2130;
-    --btn-secondary-hover: #242A3D;
-    --btn-secondary-border: rgba(255, 255, 255, 0.09);
-    --btn-secondary-text: #F3F5F8;
-    --skeleton-bg: rgba(255, 255, 255, 0.08);
+    --nav-active-bg: var(--brand-soft);
+    --nav-active-border: transparent;
+    --nav-active-text: var(--brand);
+    --nav-active-icon: var(--brand);
+    --nav-hover-bg: var(--raised);
+    --btn-secondary-bg: var(--surface);
+    --btn-secondary-hover: var(--raised);
+    --btn-secondary-border: var(--line-strong);
+    --btn-secondary-text: var(--ink);
+    --skeleton-bg: var(--raised);
 
     /* Modal & Overlay Surfaces */
-    --modal-surface: #161A26;
-    --overlay-scrim: rgba(4, 6, 12, 0.72);
-    --shadow-shell: none;
-    --shadow-popover: 0 20px 44px -10px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.07);
+    --modal-surface: var(--surface);
+    --overlay-scrim: rgba(11, 11, 15, 0.72);
+    --shadow-shell: var(--shadow);
+    --shadow-popover: var(--shadow);
 
     /* Shadcn / Tailwind Bridge Tokens */
-    --background: #10131C;
-    --foreground: #F3F5F8;
-    --card: #161A26;
-    --card-foreground: #F3F5F8;
-    --popover: #161A26;
-    --popover-foreground: #F3F5F8;
-    --primary: #F3F5F8;
-    --primary-foreground: #0B0D13;
-    --secondary: #1C2130;
-    --secondary-foreground: #F3F5F8;
-    --muted: #1C2130;
-    --muted-foreground: #9AA3B2;
-    --accent: #1C2130;
-    --accent-foreground: #F3F5F8;
-    --destructive: #991B1B;
-    --border: rgba(255, 255, 255, 0.08);
-    --input: rgba(255, 255, 255, 0.14);
-    --ring: #8B5CF6;
-    --chart-1: #A78BFA;
-    --chart-2: #818CF8;
-    --chart-3: #34D399;
-    --chart-4: #FBBF24;
-    --chart-5: #9AA3B2;
-    --sidebar: #0B0D13;
-    --sidebar-foreground: #F3F5F8;
-    --sidebar-primary: #8B5CF6;
-    --sidebar-primary-foreground: #F3F5F8;
-    --sidebar-accent: #1C2130;
-    --sidebar-accent-foreground: #F3F5F8;
-    --sidebar-border: rgba(255, 255, 255, 0.08);
-    --sidebar-ring: #8B5CF6;
+    --background: var(--bg);
+    --foreground: var(--ink);
+    --card: var(--surface);
+    --card-foreground: var(--ink);
+    --popover: var(--surface);
+    --popover-foreground: var(--ink);
+    --primary: var(--brand-fill);
+    --primary-foreground: var(--on-brand);
+    --secondary: var(--raised);
+    --secondary-foreground: var(--ink);
+    --muted: var(--raised);
+    --muted-foreground: var(--ink-2);
+    --accent: var(--raised);
+    --accent-foreground: var(--ink);
+    --destructive: var(--bad);
+    --border: var(--line);
+    --input: var(--line-strong);
+    --ring: var(--brand);
+    --chart-1: var(--brand);
+    --chart-2: var(--info);
+    --chart-3: var(--ok);
+    --chart-4: var(--warn);
+    --chart-5: var(--ink-2);
+    --sidebar: var(--surface);
+    --sidebar-foreground: var(--ink);
+    --sidebar-primary: var(--brand-fill);
+    --sidebar-primary-foreground: var(--on-brand);
+    --sidebar-accent: var(--raised);
+    --sidebar-accent-foreground: var(--ink);
+    --sidebar-border: var(--line);
+    --sidebar-ring: var(--brand);
 
     /* Public Shop Storefront Semantic Tokens (Dark Mode — Hardware Laboratory) */
     --shop-bg: #090D16;
@@ -304,141 +311,6 @@
     --shop-accent-copper: #92400E;
     --shop-cta-bg: #1E293B;
     --shop-cta-hover: #334155;
-    --shop-cta-text: #FFFFFF;
-}
-
-/* ==========================================================================
-   MTS Lab — Global Theme Modes (Super Admin + User Preferences)
-   ========================================================================== */
-.theme-light {
-    color-scheme: light;
-    --app-background: #FFFFFF;
-    --sidebar-background: #FFFFFF;
-    --workspace-background: #F4F6FA;
-    --surface-primary: #FFFFFF;
-    --surface-secondary: #F8FAFC;
-    --surface-elevated: #FFFFFF;
-    --surface-hover: #F8FAFC;
-    --border-default: rgba(15, 23, 42, 0.08);
-    --border-subtle: rgba(15, 23, 42, 0.06);
-    --text-primary: #0F172A;
-    --text-secondary: #526074;
-    --text-muted: #64748B;
-    --text-disabled: #94A3B8;
-    --btn-secondary-bg: #F8FAFC;
-    --btn-secondary-hover: #F1F5F9;
-    --btn-secondary-border: rgba(15, 23, 42, 0.10);
-    --btn-secondary-text: #0F172A;
-    --skeleton-bg: rgba(15, 23, 42, 0.08);
-    --background: #F4F6FA;
-    --foreground: #0F172A;
-    --card: #FFFFFF;
-    --card-foreground: #0F172A;
-    --popover: #FFFFFF;
-    --popover-foreground: #0F172A;
-    --primary: #0F172A;
-    --primary-foreground: #FFFFFF;
-    --secondary: #F8FAFC;
-    --secondary-foreground: #0F172A;
-    --muted: #F1F5F9;
-    --muted-foreground: #64748B;
-    --accent: #F8FAFC;
-    --accent-foreground: #0F172A;
-    --destructive: #DC2626;
-    --border: rgba(15, 23, 42, 0.08);
-    --input: rgba(15, 23, 42, 0.12);
-    --ring: #8B5CF6;
-    --sidebar: #FFFFFF;
-    --sidebar-foreground: #0F172A;
-    --sidebar-primary: #8B5CF6;
-    --sidebar-primary-foreground: #FFFFFF;
-    --sidebar-accent: #F8FAFC;
-    --sidebar-accent-foreground: #0F172A;
-    --sidebar-border: rgba(15, 23, 42, 0.08);
-    --sidebar-ring: #8B5CF6;
-    --shop-bg: #F8FAFC;
-    --shop-surface: #FFFFFF;
-    --shop-surface-secondary: #F1F5F9;
-    --shop-border: #E2E8F0;
-    --shop-border-strong: #CBD5E1;
-    --shop-text-primary: #1E293B;
-    --shop-text-secondary: #475569;
-    --shop-text-muted: #64748B;
-    --shop-brand-obsidian: #111318;
-    --shop-brand-slate: #1E293B;
-    --shop-brand-indigo: #312E81;
-    --shop-accent: #111318;
-    --shop-accent-strong: #1E293B;
-    --shop-accent-amber: #B45309;
-    --shop-accent-copper: #92400E;
-    --shop-cta-bg: #111318;
-    --shop-cta-hover: #1E293B;
-    --shop-cta-text: #FFFFFF;
-}
-
-.theme-neutral-default {
-    color-scheme: light;
-    --app-background: #FFFFFF;
-    --sidebar-background: #FFFFFF;
-    --workspace-background: #F4F6FA;
-    --surface-primary: #FFFFFF;
-    --surface-secondary: #F8FAFC;
-    --surface-elevated: #FFFFFF;
-    --surface-hover: #F8FAFC;
-    --border-default: rgba(15, 23, 42, 0.08);
-    --border-subtle: rgba(15, 23, 42, 0.06);
-    --text-primary: #0F172A;
-    --text-secondary: #526074;
-    --text-muted: #64748B;
-    --text-disabled: #94A3B8;
-    --btn-secondary-bg: #F8FAFC;
-    --btn-secondary-hover: #F1F5F9;
-    --btn-secondary-border: rgba(15, 23, 42, 0.10);
-    --btn-secondary-text: #0F172A;
-    --skeleton-bg: rgba(15, 23, 42, 0.08);
-    --background: #F4F6FA;
-    --foreground: #0F172A;
-    --card: #FFFFFF;
-    --card-foreground: #0F172A;
-    --popover: #FFFFFF;
-    --popover-foreground: #0F172A;
-    --primary: #0F172A;
-    --primary-foreground: #FFFFFF;
-    --secondary: #F8FAFC;
-    --secondary-foreground: #0F172A;
-    --muted: #F1F5F9;
-    --muted-foreground: #64748B;
-    --accent: #F8FAFC;
-    --accent-foreground: #0F172A;
-    --destructive: #DC2626;
-    --border: rgba(15, 23, 42, 0.08);
-    --input: rgba(15, 23, 42, 0.12);
-    --ring: #8B5CF6;
-    --sidebar: #FFFFFF;
-    --sidebar-foreground: #0F172A;
-    --sidebar-primary: #8B5CF6;
-    --sidebar-primary-foreground: #FFFFFF;
-    --sidebar-accent: #F8FAFC;
-    --sidebar-accent-foreground: #0F172A;
-    --sidebar-border: rgba(15, 23, 42, 0.08);
-    --sidebar-ring: #8B5CF6;
-    --shop-bg: #F8FAFC;
-    --shop-surface: #FFFFFF;
-    --shop-surface-secondary: #F1F5F9;
-    --shop-border: #E2E8F0;
-    --shop-border-strong: #CBD5E1;
-    --shop-text-primary: #1E293B;
-    --shop-text-secondary: #475569;
-    --shop-text-muted: #64748B;
-    --shop-brand-obsidian: #111318;
-    --shop-brand-slate: #1E293B;
-    --shop-brand-indigo: #312E81;
-    --shop-accent: #111318;
-    --shop-accent-strong: #1E293B;
-    --shop-accent-amber: #B45309;
-    --shop-accent-copper: #92400E;
-    --shop-cta-bg: #111318;
-    --shop-cta-hover: #1E293B;
     --shop-cta-text: #FFFFFF;
 }
 
@@ -775,6 +647,19 @@
     max-width: 100%;
     overflow-x: clip;
   }
+  a:focus-visible,
+  button:focus-visible,
+  [role="button"]:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 1px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -838,21 +723,22 @@
 /* ==========================================================================
    MTS Lab — Token-Aligned Dark Mode Support for All Roles & Components
    ========================================================================== */
-.dark {
+.dark,
+[data-theme="dark"] {
   color-scheme: dark;
 
   /* Form controls without explicit dark or transparent variants */
   input:not([class*="dark:bg-"]):not([class*="bg-transparent"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="hidden"]):not(.keep-white),
   textarea:not([class*="dark:bg-"]):not([class*="bg-transparent"]):not(.keep-white),
   select:not([class*="dark:bg-"]):not(.keep-white) {
-    background-color: var(--surface-secondary);
-    border-color: rgba(255, 255, 255, 0.14);
-    color: var(--text-primary);
+    background-color: var(--surface);
+    border-color: var(--line-strong);
+    color: var(--ink);
   }
 
   input::placeholder,
   textarea::placeholder {
-    color: var(--text-muted);
+    color: var(--ink-3);
   }
 
   /* Popovers, menus, selects and dialog containers */
@@ -970,7 +856,7 @@
   /* Dark mode borders for 300 / 400 */
   .border-slate-300:not([class*="dark:border-"]):not(.service-slip-root *):not(.mts-shop-hero-isolated *),
   .border-slate-400:not([class*="dark:border-"]):not(.service-slip-root *):not(.mts-shop-hero-isolated *) {
-    border-color: rgba(255, 255, 255, 0.14);
+    border-color: var(--line-strong);
   }
 
   /* Native select dropdown and option styling in dark mode */
@@ -1278,7 +1164,7 @@
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
-  scrollbar-color: rgba(100, 116, 139, 0.4) transparent;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 .mts-table-scroll::-webkit-scrollbar {
@@ -1291,24 +1177,24 @@
 }
 
 .mts-table-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(100, 116, 139, 0.35);
+  background-color: var(--line-strong);
   border-radius: 9999px;
 }
 
 .mts-table-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(100, 116, 139, 0.55);
+  background-color: var(--ink-2);
 }
 
 .dark .mts-table-scroll {
-  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 .dark .mts-table-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(148, 163, 184, 0.28);
+  background-color: var(--line-strong);
 }
 
 .dark .mts-table-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(139, 92, 246, 0.45);
+  background-color: var(--ink-2);
 }
 
 /* ==========================================================================
@@ -1325,7 +1211,7 @@
 
 .mts-sidebar-scroll:hover,
 .mts-sidebar-scroll:focus-within {
-  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 .mts-sidebar-scroll::-webkit-scrollbar {
@@ -1343,12 +1229,12 @@
 
 .mts-sidebar-scroll:hover::-webkit-scrollbar-thumb,
 .mts-sidebar-scroll:focus-within::-webkit-scrollbar-thumb {
-  background-color: rgba(148, 163, 184, 0.28);
+  background-color: var(--line-strong);
 }
 
 .dark .mts-sidebar-scroll:hover::-webkit-scrollbar-thumb,
 .dark .mts-sidebar-scroll:focus-within::-webkit-scrollbar-thumb {
-  background-color: rgba(167, 139, 250, 0.26);
+  background-color: var(--line-strong);
 }
 
 .mts-shell-card {
@@ -1399,48 +1285,48 @@
 }
 
 .mts-input-surface {
-  background-color: var(--surface-secondary);
-  border-color: var(--border-default);
-  color: var(--text-primary);
+  background-color: var(--surface);
+  border-color: var(--line-strong);
+  color: var(--ink);
 }
 
 .mts-input-surface::placeholder {
-  color: var(--text-muted);
+  color: var(--ink-3);
 }
 
 .mts-btn-primary {
-  background-color: var(--accent-primary);
+  background-color: var(--brand-fill);
   border-color: transparent;
-  color: #ffffff;
+  color: var(--on-brand);
 }
 
 .mts-btn-primary:hover:not(:disabled) {
-  background-color: var(--accent-hover);
+  background-color: var(--brand-fill-hover);
 }
 
 .mts-btn-primary:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--focus-ring);
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
 .mts-btn-secondary {
-  background-color: var(--btn-secondary-bg);
-  border-color: var(--btn-secondary-border);
-  color: var(--btn-secondary-text);
+  background-color: var(--surface);
+  border-color: var(--line-strong);
+  color: var(--ink);
 }
 
 .mts-btn-secondary:hover:not(:disabled) {
-  background-color: var(--btn-secondary-hover);
+  background-color: var(--raised);
 }
 
 .mts-table-header-row {
-  background-color: var(--surface-secondary);
-  border-color: var(--border-default);
-  color: var(--text-secondary);
+  background-color: var(--raised);
+  border-color: var(--line);
+  color: var(--ink-2);
 }
 
 .mts-table-body-row:hover {
-  background-color: var(--surface-hover);
+  background-color: var(--raised);
 }
 
 /* ==========================================================================

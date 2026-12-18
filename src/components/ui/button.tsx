@@ -4,22 +4,23 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-[var(--accent-primary)] focus-visible:ring-3 focus-visible:ring-[var(--focus-ring)] active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:outline-2 focus-visible:outline-[var(--brand)] focus-visible:outline-offset-2 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:bg-[var(--raised)] disabled:text-[var(--ink-3)] disabled:border-[var(--line)] aria-invalid:border-[var(--bad)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
+        default:
+          "bg-[var(--brand-fill)] text-[var(--on-brand)] hover:bg-[var(--brand-fill-hover)] border-transparent",
         accent:
-          "bg-[var(--accent-primary)] text-white hover:bg-[var(--accent-hover)] shadow-xs border-transparent",
+          "bg-[var(--brand-fill)] text-[var(--on-brand)] hover:bg-[var(--brand-fill-hover)] border-transparent",
         outline:
-          "border-[var(--border-default)] bg-[var(--btn-secondary-bg)] text-[var(--btn-secondary-text)] hover:bg-[var(--btn-secondary-hover)] hover:text-[var(--text-primary)] aria-expanded:bg-[var(--surface-hover)] aria-expanded:text-[var(--text-primary)]",
+          "border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--raised)] aria-expanded:bg-[var(--raised)] aria-expanded:text-[var(--ink)]",
         secondary:
-          "border-[var(--btn-secondary-border)] bg-[var(--btn-secondary-bg)] text-[var(--btn-secondary-text)] hover:bg-[var(--btn-secondary-hover)] aria-expanded:bg-[var(--surface-hover)] aria-expanded:text-[var(--text-primary)]",
+          "border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--raised)] aria-expanded:bg-[var(--raised)] aria-expanded:text-[var(--ink)]",
         ghost:
-          "text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] aria-expanded:bg-[var(--surface-hover)] aria-expanded:text-[var(--text-primary)]",
+          "text-[var(--ink-2)] hover:bg-[var(--raised)] hover:text-[var(--ink)] aria-expanded:bg-[var(--raised)] aria-expanded:text-[var(--ink)]",
         destructive:
-          "bg-[var(--status-danger-bg)] text-[var(--status-danger)] border-[var(--status-danger-border)] hover:brightness-95 dark:hover:brightness-110 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40",
-        link: "text-[var(--accent-primary)] dark:text-[var(--accent-light)] underline-offset-4 hover:underline",
+          "bg-[var(--bad-soft)] text-[var(--bad)] border-transparent hover:border-[var(--bad)]",
+        link: "text-[var(--brand)] underline-offset-4 hover:underline",
       },
       size: {
         default:

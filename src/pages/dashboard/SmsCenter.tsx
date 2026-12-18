@@ -592,24 +592,24 @@ export default function SmsCenter() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-5">
         <div className="min-w-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--raised)] border border-[var(--line)] text-[var(--ink-2)] flex items-center justify-center shrink-0">
               <Smartphone className="w-5 h-5 shrink-0" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
-                  SMS & Customer Notification Center
+                <h1 className="text-xl sm:text-2xl font-bold text-[var(--ink)] tracking-tight">
+                  SMS &amp; Customer Notification Center
                 </h1>
-                <Badge variant="outline" className="text-[10px] font-mono text-cyan-600 border-cyan-500/30 bg-cyan-50/50 dark:bg-cyan-950/30">
+                <Badge variant="outline" className="text-[11px] font-mono text-[var(--info)] border-[var(--line)] bg-[var(--info-soft)]">
                   NPT (UTC+05:45)
                 </Badge>
                 {isReadOnly && (
-                  <Badge variant="secondary" className="text-[10px] font-semibold text-amber-700 bg-amber-50 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-300/60">
+                  <Badge variant="secondary" className="text-[11px] font-semibold text-[var(--warn)] bg-[var(--warn-soft)] border border-[var(--line)]">
                     Manager View (Read-Only)
                   </Badge>
                 )}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[var(--ink-2)] mt-0.5">
                 Retrieve repaired and received devices by date and notify customers via single-segment SMS and WhatsApp.
               </p>
             </div>

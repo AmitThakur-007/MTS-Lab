@@ -96,7 +96,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   return (
     <nav
       className={cn(
-        "w-full min-w-0 max-w-full flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 bg-white/95 dark:bg-slate-900/95 mts-surface-card rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-xs transition-colors",
+        "w-full min-w-0 max-w-full flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 bg-[var(--surface)] mts-surface-card rounded-xl sm:rounded-2xl border border-[var(--line)] transition-colors",
         className
       )}
       aria-label="Pagination Navigation"
@@ -141,7 +141,7 @@ export const Pagination: React.FC<PaginationProps> = ({
                 const val = e.target.value;
                 onPageSizeChange(val === 'ALL' ? 'ALL' : Number(val));
               }}
-              className="h-9 sm:h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 mts-input-surface text-xs font-bold text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer"
+              className="h-9 sm:h-8 px-2.5 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] mts-input-surface text-xs font-bold text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={String(opt)} value={String(opt)}>
@@ -166,7 +166,7 @@ export const Pagination: React.FC<PaginationProps> = ({
             disabled={disabled || isFirstPage}
             aria-disabled={disabled || isFirstPage ? true : undefined}
             aria-label="Go to first page"
-            className="hidden sm:inline-flex h-9 w-9 rounded-xl border-slate-300 dark:border-slate-700 mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+            className="hidden sm:inline-flex h-9 w-9 rounded-xl border-[var(--line-strong)] mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
           >
             <ChevronsLeft className="h-4 w-4 shrink-0" />
           </Button>
@@ -181,7 +181,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           disabled={disabled || isFirstPage}
           aria-disabled={disabled || isFirstPage ? true : undefined}
           aria-label="Go to previous page"
-          className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl border-slate-300 dark:border-slate-700 mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+          className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl border-[var(--line-strong)] mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
         >
           <ChevronLeft className="h-4 w-4 shrink-0 min-[420px]:mr-1" />
           <span className="hidden min-[420px]:inline">Previous</span>
@@ -194,7 +194,7 @@ export const Pagination: React.FC<PaginationProps> = ({
               return (
                 <span
                   key={`ellipsis-${idx}`}
-                  className="px-1 text-[var(--text-muted)] text-xs select-none"
+                  className="px-1 text-[var(--ink-2)] text-xs select-none"
                   aria-hidden="true"
                 >
                   …
@@ -216,8 +216,8 @@ export const Pagination: React.FC<PaginationProps> = ({
                 className={cn(
                   "min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 min-w-[40px] sm:min-w-[36px] px-2.5 text-xs font-bold rounded-xl cursor-pointer transition-colors tabular-nums focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                   isCurrent
-                    ? "bg-slate-950 text-white border-slate-950 hover:bg-slate-900 dark:bg-cyan-500 dark:text-slate-950 dark:border-cyan-400 dark:hover:bg-cyan-400 mts-btn-primary shadow-xs"
-                    : "border-slate-300 dark:border-slate-700 mts-btn-secondary"
+                    ? "bg-[var(--brand-fill)] text-[var(--on-brand)] border-transparent hover:bg-[var(--brand-fill-hover)] mts-btn-primary"
+                    : "border-[var(--line-strong)] mts-btn-secondary"
                 )}
               >
                 {p}
@@ -235,7 +235,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           disabled={disabled || isLastPage}
           aria-disabled={disabled || isLastPage ? true : undefined}
           aria-label="Go to next page"
-          className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl border-slate-300 dark:border-slate-700 mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+          className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl border-[var(--line-strong)] mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
         >
           <span className="hidden min-[420px]:inline">Next</span>
           <ChevronRight className="h-4 w-4 shrink-0 min-[420px]:ml-1" />
@@ -251,7 +251,7 @@ export const Pagination: React.FC<PaginationProps> = ({
             disabled={disabled || isLastPage}
             aria-disabled={disabled || isLastPage ? true : undefined}
             aria-label="Go to last page"
-            className="hidden sm:inline-flex h-9 w-9 rounded-xl border-slate-300 dark:border-slate-700 mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+            className="hidden sm:inline-flex h-9 w-9 rounded-xl border-[var(--line-strong)] mts-btn-secondary focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
           >
             <ChevronsRight className="h-4 w-4 shrink-0" />
           </Button>

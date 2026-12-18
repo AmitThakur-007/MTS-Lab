@@ -180,14 +180,14 @@ test('Revenue Hub & Repair-Level Profitability Ledger Responsive Layout, Theme &
     assert.match(ledgerSkeletonHtml, /xl:hidden grid grid-cols-1 md:grid-cols-2/, 'Skeleton renders stacked card placeholders below xl');
     assert.match(ledgerSkeletonHtml, /hidden xl:block mts-table-scroll/, 'Skeleton renders 10-column desktop table placeholder at xl+');
     assert.equal((ledgerSkeletonHtml.match(/<col /g) || []).length, 10, 'Desktop skeleton table renders all 10 col definitions');
-    assert.match(ledgerSkeletonHtml, /dark:bg-slate-900/, 'Ledger skeleton supports Dark Mode classes');
+    assert.match(ledgerSkeletonHtml, /bg-\[var\(--surface\)\]/, 'Ledger skeleton uses semantic surface token');
 
     const overviewSkeletonHtml = renderToStaticMarkup(
       React.createElement(RevenueOverviewSkeleton)
     );
     assert.match(overviewSkeletonHtml, /data-testid="revenue-overview-skeleton"/, 'Overview skeleton mounts with testid');
     assert.match(overviewSkeletonHtml, /2xl:grid-cols-6/, 'Overview skeleton mirrors 6-column 2xl KPI layout');
-    assert.match(overviewSkeletonHtml, /dark:bg-slate-900/, 'Overview skeleton supports Dark Mode');
+    assert.match(overviewSkeletonHtml, /bg-\[var\(--surface\)\]/, 'Overview skeleton uses semantic surface token');
 
     const summaryHtml = renderToStaticMarkup(
       React.createElement(RevenueSummaryCards, {

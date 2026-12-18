@@ -12,7 +12,7 @@ function KpiRowSkeleton({ count = 4, cols = 'lg:grid-cols-4' }: { count?: number
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="mts-surface-card bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-2xl p-4 sm:p-5 mts-shell-card shadow-xs space-y-3"
+          className="mts-surface-card bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-4 sm:p-5 mts-shell-card shadow-[var(--shadow)] space-y-3"
         >
           <div className="flex items-start justify-between gap-3">
             <Skeleton className="h-3.5 w-24" />

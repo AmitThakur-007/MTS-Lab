@@ -1,0 +1,82 @@
+/* ==========================================================================
+   MTS LAB — Centralized Flat Design System Tokens (Light & Dark)
+   Authoritative 22-token palette for all authenticated role dashboards.
+   ========================================================================== */
+
+:root,
+[data-theme="light"],
+.theme-light,
+.theme-neutral-default {
+  color-scheme: light;
+
+  /* Surfaces & Elevation */
+  --bg: #F3F3F6;
+  --surface: #FFFFFF;
+  --raised: #F9F9FB;
+  --line: #E2E2EA;
+  --line-strong: #C9C9D6;
+
+  /* Typography */
+  --ink: #181820;
+  --ink-2: #5A5A6C;
+  /* Strictly ONLY for input placeholders and disabled text */
+  --ink-3: #858596;
+
+  /* Brand */
+  --brand: #5645C0;
+  --brand-fill: #5645C0;
+  --brand-fill-hover: #4837A8;
+  --on-brand: #FFFFFF;
+  --brand-soft: #ECE9F9;
+
+  /* Semantic Status */
+  --ok: #17734F;
+  --ok-soft: #E1F1EA;
+  --warn: #9A5B00;
+  --warn-soft: #FAEFD9;
+  --bad: #B3362E;
+  --bad-soft: #F8E5E3;
+  --info: #25659E;
+  --info-soft: #E2EDF6;
+
+  /* Elevation Shadow (subtle 1px-offset only in light mode) */
+  --shadow: 0 1px 2px rgba(24, 24, 32, 0.06);
+}
+
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces & Elevation */
+  --bg: #111116;
+  --surface: #191920;
+  --raised: #20202A;
+  --line: #2C2C38;
+  --line-strong: #42424F;
+
+  /* Typography */
+  --ink: #ECECF2;
+  --ink-2: #A2A2B4;
+  /* Strictly ONLY for input placeholders and disabled text */
+  --ink-3: #7A7A8C;
+
+  /* Brand */
+  --brand: #9A8DF2;
+  --brand-fill: #6C5CD6;
+  --brand-fill-hover: #7D6EE6;
+  --on-brand: #FFFFFF;
+  --brand-soft: #26234A;
+
+  /* Semantic Status */
+  --ok: #5CC79C;
+  --ok-soft: #14302A;
+  --warn: #E6A94F;
+  --warn-soft: #33280F;
+  --bad: #F08178;
+  --bad-soft: #3A1D1B;
+  --info: #74AEE0;
+  --info-soft: #1A2A3A;
+
+  /* Elevation Shadow (zero shadow in dark mode; crisp 1px --line border separation) */
+  --shadow: none;
+}

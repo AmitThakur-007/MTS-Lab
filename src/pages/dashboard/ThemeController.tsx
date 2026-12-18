@@ -354,22 +354,22 @@ export default function ThemeController() {
     <div className="space-y-6 sm:space-y-8 select-none max-w-7xl mx-auto pb-12 w-full min-w-0 overflow-x-clip">
       
       {/* Header with Title and Global Actions */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[var(--line)]">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-600/20 shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--raised)] border border-[var(--line)] text-[var(--ink-2)] flex items-center justify-center shrink-0">
             <Palette className="w-6 h-6" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[var(--ink)]">
                 Global Theme Controller
               </h1>
-              <Badge variant="outline" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-300 text-[10px] font-black uppercase tracking-wider">
+              <Badge variant="outline" className="bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--line)] text-[11px] font-bold uppercase tracking-wider">
                 <ShieldCheck className="w-3 h-3 mr-1" />
                 Super Admin Exclusive
               </Badge>
             </div>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+            <p className="text-xs sm:text-sm text-[var(--ink-2)] font-medium mt-0.5">
               Authoritatively manage global appearance, authentic festival motifs, and multi-device styling across all user roles.
             </p>
           </div>
@@ -392,11 +392,11 @@ export default function ThemeController() {
 
           <Tooltip content="Reset system to Neutral Default" side="bottom">
             <Button
-              variant="outline"
+              variant="destructive"
               size="sm"
               onClick={handleReset}
               disabled={isSaving}
-              className="mts-btn-secondary text-xs font-bold rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 cursor-pointer"
+              className="text-xs font-bold rounded-xl cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
               Reset to Default
@@ -408,7 +408,7 @@ export default function ThemeController() {
               variant="ghost"
               size="sm"
               onClick={handleCancel}
-              className="text-xs font-bold rounded-xl text-slate-600 dark:text-slate-300 cursor-pointer"
+              className="text-xs font-bold rounded-xl text-[var(--ink-2)] cursor-pointer"
             >
               <X className="w-3.5 h-3.5 mr-1.5" />
               Discard Preview
@@ -419,12 +419,7 @@ export default function ThemeController() {
             size="sm"
             onClick={handleApply}
             disabled={isSaving || !hasUnsavedChanges}
-            className={cn(
-              "mts-btn-primary text-xs font-extrabold rounded-xl text-white shadow-md cursor-pointer transition-all",
-              hasUnsavedChanges
-                ? "bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/30 animate-pulse"
-                : "bg-slate-800 hover:bg-slate-900 opacity-60"
-            )}
+            className="mts-btn-primary text-xs font-extrabold rounded-xl cursor-pointer"
           >
             <Save className="w-3.5 h-3.5 mr-1.5" />
             {isSaving ? 'Publishing Globally...' : 'Apply Theme Globally'}
@@ -434,14 +429,14 @@ export default function ThemeController() {
 
       {/* Local Preview Notification Alert (if preview is active) */}
       {previewTheme && (
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--brand-soft)] border border-[var(--line-strong)] text-[var(--ink)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <Eye className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <Eye className="w-5 h-5 text-[var(--brand)] shrink-0" />
             <div>
               <p className="text-xs sm:text-sm font-extrabold">
                 Local Preview Active: <span className="uppercase">{THEME_CATALOG.find(t => t.id === previewTheme)?.name}</span>
               </p>
-              <p className="text-[11px] text-indigo-700 dark:text-indigo-300 font-medium mt-0.5">
+              <p className="text-[11px] text-[var(--ink-2)] font-medium mt-0.5">
                 This appearance is only visible in your current session. Click &quot;Apply Theme Globally&quot; to push this theme to all staff devices.
               </p>
             </div>
@@ -451,7 +446,7 @@ export default function ThemeController() {
               variant="outline"
               size="sm"
               onClick={handleCancel}
-              className="text-xs font-bold rounded-xl h-8 cursor-pointer border-indigo-300 dark:border-indigo-700"
+              className="text-xs font-bold rounded-xl h-8 cursor-pointer"
             >
               Cancel Preview
             </Button>
@@ -459,7 +454,7 @@ export default function ThemeController() {
               size="sm"
               onClick={handleApply}
               disabled={isSaving}
-              className="text-xs font-bold rounded-xl h-8 bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
+              className="text-xs font-bold rounded-xl h-8 bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] cursor-pointer"
             >
               Publish Now
             </Button>
@@ -468,56 +463,56 @@ export default function ThemeController() {
       )}
 
       {/* Active Global Status Card */}
-      <Card className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
+      <Card className="mts-surface-card rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] bg-[var(--surface)] overflow-hidden">
         <CardContent className="p-4 sm:p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 divide-y md:divide-y-0 md:divide-x divide-[var(--line)]">
             
             {/* Active Theme Summary */}
             <div className="pr-0 md:pr-4">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)] block mb-1">
                 Currently Active Global Theme
               </span>
               <div className="flex items-center gap-2.5 mt-1">
                 <div 
-                  className="w-5 h-5 rounded-full border border-black/10 shrink-0 shadow-xs"
+                  className="w-5 h-5 rounded-full border border-[var(--line-strong)] shrink-0"
                   style={{ backgroundColor: activeThemeMeta.colorPreview.accent }}
                 />
-                <span className="text-base font-black text-slate-900 dark:text-white">
+                <span className="text-base font-black text-[var(--ink)]">
                   {activeThemeMeta.name}
                 </span>
-                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-300 text-[10px] font-bold">
+                <Badge className="bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--line)] text-[11px] font-bold rounded-full">
                   Live
                 </Badge>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
+              <p className="text-xs text-[var(--ink-2)] font-medium mt-1">
                 {activeThemeMeta.visualSummary}
               </p>
             </div>
 
             {/* Schedule Status */}
             <div className="pt-3 md:pt-0 px-0 md:px-4">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)] block mb-1">
                 Asia/Kathmandu Festival Scheduler
               </span>
               <div className="flex items-center gap-2 mt-1">
-                <Calendar className="w-4 h-4 text-slate-500" />
-                <span className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                <Calendar className="w-4 h-4 text-[var(--ink-2)]" />
+                <span className="text-sm font-bold text-[var(--ink)]">
                   {globalTheme.isScheduledActive ? (
-                    <span className="text-emerald-600 dark:text-emerald-400 font-extrabold flex items-center gap-1">
+                    <span className="text-[var(--ok)] font-extrabold flex items-center gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       Active Schedule Enforced
                     </span>
                   ) : globalTheme.schedule?.enabled ? (
-                    <span className="text-amber-600 dark:text-amber-400 font-bold">
+                    <span className="text-[var(--warn)] font-bold">
                       Configured (Awaiting Start Date)
                     </span>
                   ) : (
-                    <span className="text-slate-400 font-medium">No Schedule Active</span>
+                    <span className="text-[var(--ink-2)] font-medium">No Schedule Active</span>
                   )}
                 </span>
               </div>
               {globalTheme.schedule?.enabled && globalTheme.schedule.startDate && (
-                <p className="text-[11px] text-slate-500 font-mono mt-1 truncate">
+                <p className="text-[11px] text-[var(--ink-2)] font-mono mt-1 truncate">
                   Window: {globalTheme.schedule.startDate} → {globalTheme.schedule.endDate}
                 </p>
               )}
@@ -525,13 +520,13 @@ export default function ThemeController() {
 
             {/* Last Authoritative Update Info */}
             <div className="pt-3 md:pt-0 pl-0 md:pl-4">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)] block mb-1">
                 Configuration Governance
               </span>
-              <p className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1">
+              <p className="text-xs font-bold text-[var(--ink)] mt-1">
                 Author: {globalTheme.updatedByName || 'Super Admin'}
               </p>
-              <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+              <p className="text-[11px] text-[var(--ink-2)] font-mono mt-0.5">
                 Updated: {globalTheme.updatedAt ? new Date(globalTheme.updatedAt).toLocaleString() : 'System Default'}
               </p>
             </div>
@@ -543,12 +538,12 @@ export default function ThemeController() {
       {/* 8 Themes Selection Catalog */}
       <div className="space-y-4">
         <div>
-          <h2 className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+          <h2 className="text-base sm:text-lg font-black tracking-tight text-[var(--ink)] flex items-center gap-2">
             <span>Select System Theme</span>
-            <span className="text-xs font-bold text-slate-400">({THEME_CATALOG.length} Available Themes)</span>
+            <span className="text-xs font-bold text-[var(--ink-2)]">({THEME_CATALOG.length} Available Themes)</span>
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-            Click any card to preview. Standard themes provide low-glare, professional styling. Festival themes incorporate culturally authentic decorations with zero AI slop.
+          <p className="text-xs text-[var(--ink-2)] font-medium mt-0.5">
+            Click any card to preview. Standard themes provide low-glare, professional styling. Festival themes incorporate culturally authentic decorations.
           </p>
         </div>
 
@@ -563,11 +558,11 @@ export default function ThemeController() {
                 key={theme.id}
                 onClick={() => handlePreview(theme.id)}
                 className={cn(
-                  "relative rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer flex flex-col justify-between group",
+                  "relative rounded-2xl p-4 sm:p-5 border transition-colors cursor-pointer flex flex-col justify-between group",
                   isSelected
-                    ? "ring-2 ring-indigo-600 border-indigo-600 bg-indigo-50/20 dark:bg-indigo-950/20 shadow-md"
-                    : "mts-surface-card border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-xs",
-                  isCurrentlyActive && "border-emerald-500/80 dark:border-emerald-500/80"
+                    ? "border-[var(--brand)] bg-[var(--brand-soft)]"
+                    : "mts-surface-card border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] hover:border-[var(--line-strong)]",
+                  isCurrentlyActive && !isSelected && "border-[var(--ok)]"
                 )}
               >
                 {/* Top: Category Badge + Status Badges */}
@@ -576,10 +571,10 @@ export default function ThemeController() {
                     <Badge
                       variant="outline"
                       className={cn(
-                        "text-[10px] font-bold uppercase tracking-wider py-0 px-2 rounded-md",
+                        "text-[11px] font-bold uppercase tracking-wider py-0 px-2 rounded-full",
                         theme.category === 'festival'
-                          ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-300"
-                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200"
+                          ? "bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--line)]"
+                          : "bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]"
                       )}
                     >
                       {theme.badge}
@@ -587,13 +582,13 @@ export default function ThemeController() {
 
                     <div className="flex items-center gap-1">
                       {isCurrentlyActive && (
-                        <span className="flex items-center gap-1 text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 px-1.5 py-0.5 rounded-md">
+                        <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-[var(--ok)] bg-[var(--ok-soft)] border border-[var(--line)] px-2 py-0.5 rounded-full">
                           <CheckCircle2 className="w-3 h-3" />
                           Live
                         </span>
                       )}
                       {isPreviewingThis && (
-                        <span className="flex items-center gap-1 text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-300 px-1.5 py-0.5 rounded-md">
+                        <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-[var(--brand)] bg-[var(--brand-soft)] border border-[var(--line)] px-2 py-0.5 rounded-full">
                           <Eye className="w-3 h-3" />
                           Preview
                         </span>
@@ -607,67 +602,67 @@ export default function ThemeController() {
                       <div className="shrink-0">{theme.artwork}</div>
                     ) : (
                       <div 
-                        className="w-12 h-12 rounded-xl border flex items-center justify-center shrink-0 shadow-inner"
+                        className="w-12 h-12 rounded-xl border flex items-center justify-center shrink-0"
                         style={{ backgroundColor: theme.colorPreview.bg, borderColor: theme.colorPreview.border }}
                       >
                         {theme.id === 'light' ? (
-                          <Sun className="w-6 h-6 text-amber-500" />
+                          <Sun className="w-6 h-6 text-[var(--warn)]" />
                         ) : theme.id === 'night' ? (
-                          <Moon className="w-6 h-6 text-sky-400" />
+                          <Moon className="w-6 h-6 text-[var(--info)]" />
                         ) : theme.id === 'dark' ? (
-                          <Moon className="w-6 h-6 text-indigo-400" />
+                          <Moon className="w-6 h-6 text-[var(--brand)]" />
                         ) : (
-                          <Palette className="w-6 h-6 text-slate-700" />
+                          <Palette className="w-6 h-6 text-[var(--ink-2)]" />
                         )}
                       </div>
                     )}
 
                     <div className="min-w-0">
-                      <h3 className="text-sm font-black text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                      <h3 className="text-sm font-black text-[var(--ink)] group-hover:text-[var(--brand)] transition-colors">
                         {theme.name}
                       </h3>
-                      <p className="text-[11px] text-slate-400 font-medium">
+                      <p className="text-[11px] text-[var(--ink-2)] font-medium">
                         {theme.visualSummary}
                       </p>
                     </div>
                   </div>
 
-                  <p className="text-xs text-slate-600 dark:text-slate-400 font-medium mt-2 line-clamp-3 leading-relaxed">
+                  <p className="text-xs text-[var(--ink-2)] font-medium mt-2 line-clamp-3 leading-relaxed">
                     {theme.description}
                   </p>
                 </div>
 
                 {/* Bottom: Color Palette Swatches & Click To Preview */}
-                <div className="pt-4 mt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+                <div className="pt-4 mt-3 border-t border-[var(--line)] flex items-center justify-between">
                   {/* Swatches */}
                   <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                     <Tooltip content="Background" side="top">
                       <span 
-                        className="w-4 h-4 rounded-full border border-black/10 shadow-2xs inline-block" 
+                        className="w-4 h-4 rounded-full border border-[var(--line-strong)] inline-block" 
                         style={{ backgroundColor: theme.colorPreview.bg }} 
                       />
                     </Tooltip>
                     <Tooltip content="Card surface" side="top">
                       <span 
-                        className="w-4 h-4 rounded-full border border-black/10 shadow-2xs inline-block" 
+                        className="w-4 h-4 rounded-full border border-[var(--line-strong)] inline-block" 
                         style={{ backgroundColor: theme.colorPreview.card }} 
                       />
                     </Tooltip>
                     <Tooltip content="Accent" side="top">
                       <span 
-                        className="w-4 h-4 rounded-full border border-black/10 shadow-2xs inline-block" 
+                        className="w-4 h-4 rounded-full border border-[var(--line-strong)] inline-block" 
                         style={{ backgroundColor: theme.colorPreview.accent }} 
                       />
                     </Tooltip>
                     <Tooltip content="Typography" side="top">
                       <span 
-                        className="w-4 h-4 rounded-full border border-black/10 shadow-2xs inline-block" 
+                        className="w-4 h-4 rounded-full border border-[var(--line-strong)] inline-block" 
                         style={{ backgroundColor: theme.colorPreview.text }} 
                       />
                     </Tooltip>
                   </div>
 
-                  <span className="text-[11px] font-extrabold text-indigo-600 dark:text-indigo-400 group-hover:underline flex items-center gap-1">
+                  <span className="text-[11px] font-extrabold text-[var(--brand)] group-hover:underline flex items-center gap-1">
                     <Eye className="w-3 h-3" />
                     Preview
                   </span>
@@ -679,15 +674,15 @@ export default function ThemeController() {
       </div>
 
       {/* Selected Theme Live Preview Sandbox */}
-      <Card className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
-        <CardHeader className="p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center justify-between">
+      <Card className="mts-surface-card rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] bg-[var(--surface)] overflow-hidden">
+        <CardHeader className="p-4 sm:p-6 border-b border-[var(--line)]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle className="text-base font-black flex items-center gap-2">
-                <Palette className="w-4 h-4 text-indigo-600" />
+              <CardTitle className="text-base font-black flex items-center gap-2 text-[var(--ink)]">
+                <Palette className="w-4 h-4 text-[var(--brand)]" />
                 Theme Preview Sandbox: {selectedThemeMeta.name}
               </CardTitle>
-              <CardDescription className="text-xs mt-0.5">
+              <CardDescription className="text-xs mt-0.5 text-[var(--ink-2)]">
                 Displays real dashboard styling, authentic Nepalese artwork, and interface components as they appear when applied.
               </CardDescription>
             </div>
@@ -695,7 +690,7 @@ export default function ThemeController() {
               size="sm"
               onClick={handleApply}
               disabled={isSaving}
-              className="mts-btn-primary text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl cursor-pointer"
+              className="mts-btn-primary text-xs font-bold rounded-xl cursor-pointer"
             >
               <Save className="w-3.5 h-3.5 mr-1" />
               Apply {selectedThemeMeta.name}
@@ -713,33 +708,33 @@ export default function ThemeController() {
           )}
 
           {/* Sample Mini UI Dashboard Components rendered in the preview */}
-          <div className="p-4 rounded-xl border border-slate-200/70 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-950/40 space-y-4">
+          <div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--raised)] space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black uppercase text-slate-400 tracking-wider">
+              <span className="text-xs font-bold uppercase text-[var(--ink-2)] tracking-wider">
                 Sample Live Components
               </span>
-              <Badge variant="outline" className="text-[10px] font-bold">
+              <Badge variant="outline" className="text-[11px] font-bold">
                 {selectedThemeMeta.name} Active
               </Badge>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">Repairs In Progress</span>
-                <p className="text-lg font-black text-slate-900 dark:text-white mt-1">42 Units</p>
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">● Active Bench Queue</span>
+              <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] shadow-[var(--shadow)]">
+                <span className="text-[11px] font-bold text-[var(--ink-2)] uppercase">Repairs In Progress</span>
+                <p className="text-lg font-black text-[var(--ink)] mt-1">42 Units</p>
+                <span className="text-[11px] text-[var(--ok)] font-bold">Active Bench Queue</span>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">Laser Line Restorations</span>
-                <p className="text-lg font-black text-slate-900 dark:text-white mt-1">18 Displays</p>
-                <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold">● Kathmandu Cleanroom</span>
+              <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] shadow-[var(--shadow)]">
+                <span className="text-[11px] font-bold text-[var(--ink-2)] uppercase">Laser Line Restorations</span>
+                <p className="text-lg font-black text-[var(--ink)] mt-1">18 Displays</p>
+                <span className="text-[11px] text-[var(--brand)] font-bold">Kathmandu Cleanroom</span>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">Today&apos;s Revenue</span>
-                <p className="text-lg font-black text-slate-900 dark:text-white mt-1">NPR 84,500</p>
-                <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold">● Verified Payments</span>
+              <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] shadow-[var(--shadow)]">
+                <span className="text-[11px] font-bold text-[var(--ink-2)] uppercase">Today&apos;s Revenue</span>
+                <p className="text-lg font-black text-[var(--ink)] mt-1">NPR 84,500</p>
+                <span className="text-[11px] text-[var(--warn)] font-bold">Verified Payments</span>
               </div>
             </div>
           </div>
@@ -750,19 +745,19 @@ export default function ThemeController() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
         {/* Festival Custom Message Editor */}
-        <Card className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900">
-          <CardHeader className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800">
-            <CardTitle className="text-sm font-black flex items-center gap-2">
-              <CalendarIcon className="w-4 h-4 text-amber-500" />
+        <Card className="mts-surface-card rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] bg-[var(--surface)]">
+          <CardHeader className="p-4 sm:p-5 border-b border-[var(--line)]">
+            <CardTitle className="text-sm font-black flex items-center gap-2 text-[var(--ink)]">
+              <CalendarIcon className="w-4 h-4 text-[var(--warn)]" />
               Festival Banner Greeting Message
             </CardTitle>
-            <CardDescription className="text-xs">
+            <CardDescription className="text-xs text-[var(--ink-2)]">
               Customize the formal Nepali &amp; English greeting displayed in the dashboard header when a festival theme is active.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4 sm:p-5 space-y-3">
             <div>
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              <Label className="text-xs font-bold text-[var(--ink)]">
                 Banner Headline Text
               </Label>
               <Input
@@ -772,7 +767,7 @@ export default function ThemeController() {
                 className="mts-input-surface mt-1 text-xs h-10 rounded-xl"
               />
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+            <div className="flex items-center gap-1.5 text-[11px] text-[var(--ink-2)]">
               <Info className="w-3.5 h-3.5 shrink-0" />
               <span>Leaves default celebratory greeting if empty. Displays respectfully without covering interactive tools.</span>
             </div>
@@ -780,16 +775,16 @@ export default function ThemeController() {
         </Card>
 
         {/* Optional Asia/Kathmandu Festival Scheduler */}
-        <Card className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900">
-          <CardHeader className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center justify-between">
+        <Card className="mts-surface-card rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] bg-[var(--surface)]">
+          <CardHeader className="p-4 sm:p-5 border-b border-[var(--line)]">
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <CardTitle className="text-sm font-black flex items-center gap-2">
-                  <CalendarCheck2 className="w-4 h-4 text-emerald-600" />
+                <CardTitle className="text-sm font-black flex items-center gap-2 text-[var(--ink)]">
+                  <CalendarCheck2 className="w-4 h-4 text-[var(--ok)]" />
                   Festival Theme Scheduling
                 </CardTitle>
-                <CardDescription className="text-xs">
-                  Automate festival theme activation for specific holiday windows in <code className="font-mono text-[10px] bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">Asia/Kathmandu</code>.
+                <CardDescription className="text-xs text-[var(--ink-2)]">
+                  Automate festival theme activation for specific holiday windows in <code className="font-mono text-[11px] bg-[var(--raised)] px-1 py-0.5 rounded">Asia/Kathmandu</code>.
                 </CardDescription>
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
@@ -797,9 +792,9 @@ export default function ThemeController() {
                   type="checkbox"
                   checked={scheduleEnabled}
                   onChange={(e) => setScheduleEnabled(e.target.checked)}
-                  className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
+                  className="w-4 h-4 rounded cursor-pointer"
                 />
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Enable</span>
+                <span className="text-xs font-bold text-[var(--ink)]">Enable</span>
               </label>
             </div>
           </CardHeader>
@@ -808,13 +803,13 @@ export default function ThemeController() {
             {scheduleEnabled ? (
               <>
                 <div>
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  <Label className="text-xs font-bold text-[var(--ink)]">
                     Scheduled Festival Theme
                   </Label>
                   <select
                     value={scheduleThemeId}
                     onChange={(e) => setScheduleThemeId(e.target.value as ThemeId)}
-                    className="mts-input-surface mt-1 w-full text-xs h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                    className="mts-input-surface mt-1 w-full text-xs h-10 px-3 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)]"
                   >
                     <option value="dashain">Dashain Festival (Jamara)</option>
                     <option value="tihar">Tihar Festival (Clay Diyo)</option>
@@ -825,7 +820,7 @@ export default function ThemeController() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink)]">
                       Start Date (Asia/Kathmandu)
                     </Label>
                     <Input
@@ -837,7 +832,7 @@ export default function ThemeController() {
                   </div>
 
                   <div>
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink)]">
                       End Date (Asia/Kathmandu)
                     </Label>
                     <Input
@@ -849,15 +844,15 @@ export default function ThemeController() {
                   </div>
                 </div>
 
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-[var(--ink-2)]">
                   During this window, the scheduled festival theme takes authoritative precedence. Once expired, the system safely reverts to the standard theme.
                 </p>
               </>
             ) : (
-              <div className="mts-surface-secondary p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-center text-slate-400">
+              <div className="mts-surface-secondary p-4 rounded-xl bg-[var(--raised)] border border-[var(--line)] text-center text-[var(--ink-2)]">
                 <Clock className="w-6 h-6 mx-auto mb-1 opacity-60" />
-                <p className="text-xs font-bold text-slate-600 dark:text-slate-300">Schedule Disabled</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">The manually applied theme will remain active indefinitely.</p>
+                <p className="text-xs font-bold text-[var(--ink)]">Schedule Disabled</p>
+                <p className="text-[11px] text-[var(--ink-2)] mt-0.5">The manually applied theme will remain active indefinitely.</p>
               </div>
             )}
           </CardContent>

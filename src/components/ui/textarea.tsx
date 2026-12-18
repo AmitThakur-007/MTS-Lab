@@ -19,13 +19,13 @@ function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
       data-slot="textarea"
       className={sanitizeInputClassName(
         cn(
-          "flex field-sizing-content min-h-16 w-full rounded-lg border border-[var(--border-default)] bg-[var(--surface-secondary)] px-2.5 py-2 text-base text-[var(--text-primary)] transition-colors outline-none placeholder:text-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:ring-3 focus-visible:ring-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+          "flex field-sizing-content min-h-16 w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-2 text-base text-[var(--ink)] transition-colors outline-none placeholder:text-[var(--ink-3)] focus-visible:outline-2 focus-visible:outline-[var(--brand)] focus-visible:outline-offset-[1px] disabled:cursor-not-allowed disabled:bg-[var(--raised)] disabled:text-[var(--ink-3)] aria-invalid:border-[var(--bad)] md:text-sm",
           className,
           hasLightBg && !hasDarkBg && "mts-input-surface",
-          hasDarkText && !hasDarkVariantText && "text-[var(--text-primary)]",
-          hasFocusWhite && !hasDarkFocus && "focus:bg-[var(--surface-primary)]",
-          hasLightBorder && !hasDarkBorder && "border-[var(--border-default)]",
-          !hasDarkPlaceholder && "placeholder:text-[var(--text-muted)]"
+          hasDarkText && !hasDarkVariantText && "text-[var(--ink)]",
+          hasFocusWhite && !hasDarkFocus && "focus:bg-[var(--surface)]",
+          hasLightBorder && !hasDarkBorder && "border-[var(--line-strong)]",
+          !hasDarkPlaceholder && "placeholder:text-[var(--ink-3)]"
         )
       )}
       {...props}

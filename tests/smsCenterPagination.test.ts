@@ -684,7 +684,7 @@ test('SMS Center 35-Records-Per-Page Pagination Suite (All 4 Tabs)', async (t) =
         React.createElement(SmsCenterTableSkeleton, { variant, rows: 3 })
       );
       assert.ok(skelHtml.includes('role="status"'), `${variant} skeleton renders accessible status container`);
-      assert.ok(skelHtml.includes('dark:border-slate-700/80'), `${variant} skeleton renders pagination bar placeholder`);
+      assert.ok(skelHtml.includes('border-[var(--line)]'), `${variant} skeleton renders pagination bar placeholder`);
     }
   });
 });

@@ -25,20 +25,20 @@ export function ErrorState({
   return (
     <div
       className={cn(
-        'w-full flex flex-col items-center justify-center text-center rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] transition-colors',
+        'w-full flex flex-col items-center justify-center text-center rounded-2xl border border-[var(--line)] bg-[var(--bad-soft)] transition-colors',
         compact ? 'p-6 sm:p-8' : 'p-10 sm:p-14',
         className
       )}
     >
-      <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[var(--surface-primary)] border border-[var(--status-danger-border)] flex items-center justify-center text-[var(--status-danger)] mb-4 shadow-2xs">
+      <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center text-[var(--bad)] mb-4">
         <AlertTriangle className="w-6 h-6 sm:w-7 sm:h-7 stroke-[1.75]" />
       </div>
 
-      <h3 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight mb-1.5">
+      <h3 className="text-base sm:text-lg font-bold text-[var(--ink)] tracking-tight mb-1.5">
         {title}
       </h3>
 
-      <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-md mb-6 leading-relaxed">
+      <p className="text-xs sm:text-sm text-[var(--ink-2)] max-w-md mb-6 leading-relaxed">
         {message}
       </p>
 
@@ -48,7 +48,7 @@ export function ErrorState({
             variant="destructive"
             onClick={onRetry}
             disabled={isRetrying}
-            className="rounded-xl px-4 py-2 text-xs sm:text-sm font-bold shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+            className="rounded-xl px-4 py-2 text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap shrink-0"
           >
             <RefreshCw className={cn('w-4 h-4 mr-1.5', isRetrying && 'animate-spin')} />
             {isRetrying ? 'Retrying...' : 'Retry Request'}

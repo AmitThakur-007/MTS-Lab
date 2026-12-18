@@ -72,7 +72,7 @@ export const InventoryAlertsWidget: React.FC<InventoryAlertsWidgetProps> = ({ su
                   showIcon={false}
                   label={`${item.currentStock} ${item.unit || 'pcs'} left`}
                 />
-                <div className="text-[10px] text-[var(--text-muted)] mt-1 font-mono tabular-nums">
+                <div className="text-[11px] text-[var(--ink-2)] mt-1 font-mono tabular-nums">
                   Min: {item.minStockLevel}
                 </div>
               </div>

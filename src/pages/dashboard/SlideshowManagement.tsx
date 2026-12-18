@@ -841,7 +841,7 @@ export default function SlideshowManagement() {
                 {paginatedBanners.map((banner) => {
                   const statusBadge = STATUS_META[banner.lifecycleStatus];
                   const globalIdx = orderedAllIds.indexOf(banner.id);
-                  const catColor = categoryColorMap.get(banner.categoryId || '') || '#6366F1';
+                  const catColor = categoryColorMap.get(banner.categoryId || '') || 'var(--brand)';
                   const publishStartAt = banner.scheduleStartAt;
 
                   return (
@@ -1038,7 +1038,7 @@ export default function SlideshowManagement() {
                 {paginatedBanners.map((banner) => {
                   const statusBadge = STATUS_META[banner.lifecycleStatus];
                   const globalIdx = orderedAllIds.indexOf(banner.id);
-                  const catColor = categoryColorMap.get(banner.categoryId || '') || '#6366F1';
+                  const catColor = categoryColorMap.get(banner.categoryId || '') || 'var(--brand)';
 
                   return (
                     <tr key={banner.id} className="hover:bg-[var(--surface-hover)] transition-colors">
@@ -1143,7 +1143,7 @@ export default function SlideshowManagement() {
             {paginatedBanners.map((banner) => {
               const statusBadge = STATUS_META[banner.lifecycleStatus];
               const globalIdx = orderedAllIds.indexOf(banner.id);
-              const catColor = categoryColorMap.get(banner.categoryId || '') || '#6366F1';
+              const catColor = categoryColorMap.get(banner.categoryId || '') || 'var(--brand)';
 
               return (
                 <article

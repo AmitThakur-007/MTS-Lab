@@ -120,8 +120,8 @@ export function KeyboardShortcutsModal({ open, onOpenChange }: KeyboardShortcuts
             className={cn(
               'px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer mb-2',
               activeTab === 'guide'
-                ? 'bg-[var(--accent-primary)] text-white'
-                : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--brand-fill)] text-[var(--on-brand)]'
+                : 'text-[var(--ink-2)] hover:bg-[var(--raised)] hover:text-[var(--ink)]'
             )}
           >
             Role Quick Guide
@@ -132,8 +132,8 @@ export function KeyboardShortcutsModal({ open, onOpenChange }: KeyboardShortcuts
             className={cn(
               'px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer mb-2',
               activeTab === 'shortcuts'
-                ? 'bg-[var(--accent-primary)] text-white'
-                : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--brand-fill)] text-[var(--on-brand)]'
+                : 'text-[var(--ink-2)] hover:bg-[var(--raised)] hover:text-[var(--ink)]'
             )}
           >
             Keyboard Shortcuts
@@ -197,7 +197,7 @@ export function KeyboardShortcutsModal({ open, onOpenChange }: KeyboardShortcuts
                 <span className="text-[var(--text-secondary)] font-medium">
                   {sc.description}
                 </span>
-                <kbd className="px-2 py-1 rounded-lg bg-[var(--surface-primary)] border border-[var(--border-default)] font-mono text-[11px] font-bold text-[var(--text-primary)] shadow-2xs whitespace-nowrap ml-2">
+                <kbd className="px-2 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)] font-mono text-[11px] font-bold text-[var(--ink)] whitespace-nowrap ml-2">
                   {sc.key}
                 </kbd>
               </div>

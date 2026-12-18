@@ -235,7 +235,7 @@ test('Battery Warranty Hub Pagination Suite (35 records/page)', async (t) => {
       'Pagination footer must remain mounted across page transitions and disable clicks while loading'
     );
     assert.ok(pageSrc.includes('itemLabel="warranty"') && pageSrc.includes('itemsLabel="warranties"'), 'Must display warranty/warranties label');
-    assert.ok(paginationSrc.includes('w-full min-w-0 max-w-full') && paginationSrc.includes('dark:bg-slate-900/95'), 'Pagination must preserve Light/Dark mode and responsive layout');
+    assert.ok(paginationSrc.includes('w-full min-w-0 max-w-full') && paginationSrc.includes('bg-[var(--surface)]') && paginationSrc.includes('border-[var(--line)]'), 'Pagination must preserve Light/Dark mode tokens and responsive layout');
     assert.ok(pageSrc.includes('grid-cols-1 min-[380px]:grid-cols-2'), 'Must preserve responsive metric grid');
   });
 });

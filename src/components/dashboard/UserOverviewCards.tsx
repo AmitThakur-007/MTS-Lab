@@ -205,7 +205,7 @@ export default function UserOverviewCards({ className }: UserOverviewCardsProps)
           {/* Card Header */}
           <CardHeader className="p-4 sm:p-6 pb-3 sm:pb-4 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0">
             <div className="flex items-start sm:items-center gap-3 min-w-0 w-full sm:flex-1">
-              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-primary)] dark:text-[var(--accent-light)] shadow-xs shrink-0">
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[var(--raised)] border border-[var(--line)] flex items-center justify-center text-[var(--ink-2)] shrink-0">
                 <UserCheck className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
@@ -275,7 +275,7 @@ export default function UserOverviewCards({ className }: UserOverviewCardsProps)
                 <div className="grid grid-cols-1 min-[400px]:grid-cols-3 gap-2.5 sm:gap-3">
                   {/* Present Days */}
                   <div className="p-3 sm:p-3.5 rounded-2xl bg-[var(--status-success-bg)] border border-[var(--status-success-border)] text-center space-y-0.5 min-w-0">
-                    <span className="text-[10px] font-extrabold text-[var(--status-success)] uppercase tracking-wider block">
+                    <span className="text-[11px] font-extrabold text-[var(--status-success)] uppercase tracking-wider block">
                       Present
                     </span>
                     <strong className="text-xl sm:text-2xl font-black text-[var(--status-success)] tabular-nums block">
@@ -353,7 +353,7 @@ export default function UserOverviewCards({ className }: UserOverviewCardsProps)
           {/* Card Header */}
           <CardHeader className="p-4 sm:p-6 pb-3 sm:pb-4 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0">
             <div className="flex items-start sm:items-center gap-3 min-w-0 w-full sm:flex-1">
-              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] flex items-center justify-center text-[var(--status-danger)] shadow-xs shrink-0">
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[var(--bad-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--bad)] shrink-0">
                 <FileWarning className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">

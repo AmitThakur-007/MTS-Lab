@@ -197,10 +197,10 @@ test('Technician Manager Dashboard UI Refactor & Responsive Optimization Suite',
     const heavy = getWorkloadMeta('HEAVY');
     const overloaded = getWorkloadMeta('OVERLOADED');
 
-    assert.ok(available.badgeClass.includes('emerald') && available.barColor.includes('emerald'));
-    assert.ok(normal.badgeClass.includes('blue') && normal.barColor.includes('blue'));
-    assert.ok(heavy.badgeClass.includes('amber') && heavy.barColor.includes('amber'));
-    assert.ok(overloaded.badgeClass.includes('red') && overloaded.barColor.includes('red'));
+    assert.ok(available.badgeClass.includes('--ok') && available.barColor.includes('--ok'));
+    assert.ok(normal.badgeClass.includes('--info') && normal.barColor.includes('--info'));
+    assert.ok(heavy.badgeClass.includes('--warn') && heavy.barColor.includes('--warn'));
+    assert.ok(overloaded.badgeClass.includes('--bad') && overloaded.barColor.includes('--bad'));
     assert.notStrictEqual(available.icon, normal.icon);
     assert.notStrictEqual(normal.icon, heavy.icon);
     assert.notStrictEqual(heavy.icon, overloaded.icon);

@@ -337,7 +337,7 @@ test('Courier Hub Architecture: preserves RBAC, fixes eligible-repairs relation,
   assert.ok(pageSrc.includes('CourierMetricsSkeleton') && pageSrc.includes('CourierRecordsSkeleton'), 'CourierManagement renders geometry-matched loading skeletons');
   assert.ok(pageSrc.includes('CourierDetailModal') && pageSrc.includes('CourierEditModal'), 'CourierManagement wires Detail and Edit modals');
   assert.ok(pageSrc.includes('mts-table-scroll'), 'Desktop table uses horizontal scroll wrapper');
-  assert.ok(pageSrc.includes('dark:bg-slate-900') && detailSrc.includes('dark:bg-slate-900') && editSrc.includes('dark:bg-slate-900'), 'Courier views & modals support Dark Mode');
+  assert.ok(pageSrc.includes('bg-[var(--surface)]') && detailSrc.includes('bg-[var(--surface)]') && editSrc.includes('bg-[var(--surface)]'), 'Courier views & modals use semantic surface tokens');
 });
 
 test('Courier Hub Responsive Refactor: enforces 9-col fit at 1280px+, 768-1279px compact rail, and mobile cards', () => {

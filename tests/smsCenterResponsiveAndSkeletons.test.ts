@@ -95,7 +95,7 @@ test('SMS Center Responsive Table Layout, Actions & Tab-Specific Skeleton Suite'
     assert.match(skeletonSrc, /w-\[132px\] xl:w-\[146px\]/, 'Skeleton History Status colgroup width matches real History colgroup');
 
     assert.match(skeletonSrc, /motion-reduce:animate-none/, 'Skeletons respect prefers-reduced-motion');
-    assert.match(skeletonSrc, /dark:bg-slate-800|dark:bg-slate-700/, 'Skeletons include Dark Mode colors');
+    assert.match(skeletonSrc, /bg-\[var\(--skeleton-bg\)\]|bg-\[var\(--raised\)\]/, 'Skeletons use semantic surface/skeleton CSS tokens');
     assert.match(skeletonSrc, /role="status"/, 'Skeletons expose status role for assistive technology');
   });
 
@@ -132,7 +132,7 @@ test('SMS Center Responsive Table Layout, Actions & Tab-Specific Skeleton Suite'
     assert.doesNotMatch(smsCenterSrc, /<Smartphone className="w-3 h-3 mr-1/, 'Send SMS icon avoids w-3 override and redundant mr-1');
     assert.doesNotMatch(smsCenterSrc, /<MessageSquare className="w-3 h-3 mr-1/, 'WhatsApp icon avoids w-3 override and redundant mr-1');
     assert.match(smsCenterSrc, /<Smartphone className="size-3\.5 shrink-0" \/>/, 'Send SMS icon uses standardized size-3.5 shrink-0');
-    assert.match(smsCenterSrc, /<MessageSquare className="size-3\.5 text-emerald-600 dark:text-emerald-400 shrink-0" \/>/, 'WhatsApp icon uses standardized size-3.5 shrink-0');
+    assert.match(smsCenterSrc, /<MessageSquare className="size-3\.5 text-\[var\(--ok\)\] shrink-0" \/>/, 'WhatsApp icon uses standardized size-3.5 shrink-0 with semantic ok token');
     assert.match(smsCenterSrc, /<Eye className="size-3\.5 shrink-0" \/>/, 'Desktop View icon uses standardized size-3.5 shrink-0');
 
     // Skeleton colgroup exact match with real Repaired/Received tables

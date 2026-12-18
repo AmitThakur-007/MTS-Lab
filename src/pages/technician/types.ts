@@ -22,13 +22,13 @@ export interface DeviceCategoryOption {
 }
 
 export const DEVICE_CATEGORIES: DeviceCategoryOption[] = [
-  { key: 'ALL', label: 'All Devices', icon: HelpCircle, badgeClass: 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200' },
-  { key: 'IPHONE', label: 'iPhones', icon: Smartphone, badgeClass: 'bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-300' },
-  { key: 'SMARTPHONE', label: 'Smartphones', icon: Smartphone, badgeClass: 'bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300' },
-  { key: 'IPAD', label: 'iPads', icon: Tablet, badgeClass: 'bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-300' },
-  { key: 'TABLET', label: 'Tablets', icon: Tablet, badgeClass: 'bg-violet-100 dark:bg-violet-950/80 text-violet-800 dark:text-violet-300' },
-  { key: 'LAPTOP', label: 'Laptops', icon: Laptop, badgeClass: 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300' },
-  { key: 'TV', label: 'Smart TVs', icon: Tv, badgeClass: 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300' },
+  { key: 'ALL', label: 'All Devices', icon: HelpCircle, badgeClass: 'bg-[var(--raised)] text-[var(--ink-2)] border border-[var(--line)]' },
+  { key: 'IPHONE', label: 'iPhones', icon: Smartphone, badgeClass: 'bg-[var(--brand-soft)] text-[var(--brand)] border border-[var(--line)]' },
+  { key: 'SMARTPHONE', label: 'Smartphones', icon: Smartphone, badgeClass: 'bg-[var(--info-soft)] text-[var(--info)] border border-[var(--line)]' },
+  { key: 'IPAD', label: 'iPads', icon: Tablet, badgeClass: 'bg-[var(--brand-soft)] text-[var(--brand)] border border-[var(--line)]' },
+  { key: 'TABLET', label: 'Tablets', icon: Tablet, badgeClass: 'bg-[var(--info-soft)] text-[var(--info)] border border-[var(--line)]' },
+  { key: 'LAPTOP', label: 'Laptops', icon: Laptop, badgeClass: 'bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--line)]' },
+  { key: 'TV', label: 'Smart TVs', icon: Tv, badgeClass: 'bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--line)]' },
 ];
 
 /**
@@ -105,13 +105,13 @@ export function getPriorityMeta(repair: any) {
     return {
       tier: 'URGENT' as const,
       label: 'Urgent',
-      badgeClass: 'bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-200 border border-rose-400 dark:border-rose-700 font-extrabold shadow-xs',
-      cardBorder: 'border-rose-300 dark:border-rose-800 ring-2 ring-rose-400/30 dark:ring-rose-400/40 shadow-sm',
-      headerBg: 'bg-rose-50/80 dark:bg-rose-950/40',
+      badgeClass: 'bg-[var(--bad-soft)] text-[var(--bad)] border border-[var(--line)] font-semibold',
+      cardBorder: 'border-[var(--line-strong)]',
+      headerBg: 'bg-[var(--bad-soft)]',
       icon: Flame,
-      iconColor: 'text-rose-600 dark:text-rose-400',
-      tagColor: 'text-rose-800 dark:text-rose-300',
-      indicatorText: '🔴 Urgent'
+      iconColor: 'text-[var(--bad)]',
+      tagColor: 'text-[var(--bad)]',
+      indicatorText: 'Urgent'
     };
   }
 
@@ -120,54 +120,54 @@ export function getPriorityMeta(repair: any) {
       return {
         tier: 'HIGH' as const,
         label: 'High',
-        badgeClass: 'bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border border-amber-400 dark:border-amber-700 font-bold shadow-xs',
-        cardBorder: 'border-amber-300 dark:border-amber-800 ring-1 ring-amber-400/20 dark:ring-amber-400/30 shadow-sm',
-        headerBg: 'bg-amber-50/60 dark:bg-amber-950/30',
+        badgeClass: 'bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--line)] font-semibold',
+        cardBorder: 'border-[var(--line-strong)]',
+        headerBg: 'bg-[var(--warn-soft)]',
         icon: Zap,
-        iconColor: 'text-amber-600 dark:text-amber-400',
-        tagColor: 'text-amber-800 dark:text-amber-300',
-        indicatorText: '🟠 High'
+        iconColor: 'text-[var(--warn)]',
+        tagColor: 'text-[var(--warn)]',
+        indicatorText: 'High'
       };
     case 'MEDIUM':
       return {
         tier: 'MEDIUM' as const,
         label: 'Medium',
-        badgeClass: 'bg-sky-100 dark:bg-sky-950/80 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-700 font-semibold shadow-xs',
-        cardBorder: 'border-sky-200 dark:border-sky-800 shadow-xs',
-        headerBg: 'bg-sky-50/40 dark:bg-sky-950/20',
+        badgeClass: 'bg-[var(--info-soft)] text-[var(--info)] border border-[var(--line)] font-semibold',
+        cardBorder: 'border-[var(--line)]',
+        headerBg: 'bg-[var(--info-soft)]',
         icon: Clock,
-        iconColor: 'text-sky-600 dark:text-sky-400',
-        tagColor: 'text-sky-700 dark:text-sky-300',
-        indicatorText: '🟡 Medium'
+        iconColor: 'text-[var(--info)]',
+        tagColor: 'text-[var(--info)]',
+        indicatorText: 'Medium'
       };
     default:
       return {
         tier: 'NORMAL' as const,
         label: 'Normal',
-        badgeClass: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 font-medium',
-        cardBorder: 'border-slate-200/90 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700',
+        badgeClass: 'bg-[var(--raised)] text-[var(--ink-2)] border border-[var(--line)] font-medium',
+        cardBorder: 'border-[var(--line)] hover:border-[var(--line-strong)]',
         headerBg: 'bg-transparent',
         icon: ShieldCheck,
-        iconColor: 'text-slate-500 dark:text-slate-400',
-        tagColor: 'text-slate-600 dark:text-slate-400',
-        indicatorText: '⚪ Normal'
+        iconColor: 'text-[var(--ink-2)]',
+        tagColor: 'text-[var(--ink-2)]',
+        indicatorText: 'Normal'
       };
   }
 }
 
 export const STATUS_STYLES: Record<string, { label: string; badge: string }> = {
-  PENDING: { label: 'Pending Intake', badge: 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700' },
-  DIAGNOSING: { label: 'Diagnosing', badge: 'bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800' },
-  IN_PROCESS: { label: 'In Progress', badge: 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800' },
-  IN_PROGRESS: { label: 'In Progress', badge: 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800' },
-  WAITING_FOR_PARTS: { label: 'Waiting for Parts', badge: 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800' },
-  TESTING: { label: 'Testing / QA', badge: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800' },
-  REPAIRED: { label: 'Repaired', badge: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' },
-  REPROBLEM_FIXED: { label: 'Re-problem Fixed', badge: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' },
-  CANNOT_REPAIR: { label: 'Cannot Repair', badge: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800' },
-  READY_FOR_PICKUP: { label: 'Ready for Pickup', badge: 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800' },
-  DELIVERED: { label: 'Delivered', badge: 'bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800' },
-  CANCELLED: { label: 'Cancelled', badge: 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-300' }
+  PENDING: { label: 'Pending Intake', badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--line)]' },
+  DIAGNOSING: { label: 'Diagnosing', badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--line)]' },
+  IN_PROCESS: { label: 'In Progress', badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--line)]' },
+  IN_PROGRESS: { label: 'In Progress', badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--line)]' },
+  WAITING_FOR_PARTS: { label: 'Waiting for Parts', badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--line)]' },
+  TESTING: { label: 'Testing / QA', badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--line)]' },
+  REPAIRED: { label: 'Repaired', badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--line)]' },
+  REPROBLEM_FIXED: { label: 'Re-problem Fixed', badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--line)]' },
+  CANNOT_REPAIR: { label: 'Cannot Repair', badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--line)]' },
+  READY_FOR_PICKUP: { label: 'Ready for Pickup', badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--line)]' },
+  DELIVERED: { label: 'Delivered', badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--line)]' },
+  CANCELLED: { label: 'Cancelled', badge: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]' }
 };
 
 export const TECHNICIAN_ALLOWED_STATUSES = [

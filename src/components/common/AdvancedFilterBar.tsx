@@ -154,8 +154,8 @@ export function AdvancedFilterBar({
                 className={cn(
                   'px-2.5 py-1 text-xs font-bold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer',
                   datePreset === preset.value
-                    ? 'bg-[var(--accent-primary)] text-white shadow-2xs'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
+                    ? 'bg-[var(--brand-fill)] text-[var(--on-brand)]'
+                    : 'text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--raised)]'
                 )}
               >
                 {preset.label}
@@ -219,18 +219,18 @@ export function AdvancedFilterBar({
                     className={cn(
                       'px-2.5 py-1 text-xs font-semibold rounded-lg border transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5',
                       statusValue === opt.value
-                        ? 'bg-[var(--accent-primary)] text-white border-[var(--accent-primary)] font-bold shadow-2xs'
-                        : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--border-default)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+                        ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--brand-fill)] font-bold'
+                        : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)] hover:bg-[var(--surface)] hover:text-[var(--ink)]'
                     )}
                   >
                     <span>{opt.label}</span>
                     {typeof opt.count === 'number' && (
                       <span
                         className={cn(
-                          'text-[10px] px-1.5 py-0.2 rounded-full tabular-nums font-mono',
+                          'text-[11px] px-1.5 py-0.5 rounded-full tabular-nums font-mono',
                           statusValue === opt.value
-                            ? 'bg-white/20 text-white'
-                            : 'bg-[var(--surface-primary)] text-[var(--text-secondary)]'
+                            ? 'bg-[var(--surface)] text-[var(--ink)]'
+                            : 'bg-[var(--surface)] text-[var(--ink-2)]'
                         )}
                       >
                         {opt.count}

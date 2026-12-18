@@ -46,17 +46,17 @@ test('Dashboard Sidebar — Pure Black Dark Mode (#000000), Active-Only Rounded 
   await t.test('3. CRITICAL: Active Rounded Rectangle Highlight (10px), Subtle Hover & Zero Heavy Containers', () => {
     assert.match(
       navContent,
-      /rounded-\[10px\][\s\S]*?active\s*\?\s*"border bg-\[var\(--nav-active-bg\)\]/,
-      'Applies rounded-[10px] border container exclusively on the active navigation item'
+      /rounded-\[10px\][\s\S]*?active\s*\?\s*"bg-\[var\(--brand-soft\)\]/,
+      'Applies rounded-[10px] soft brand highlight exclusively on the active navigation item'
     );
     assert.match(
       navContent,
-      /:\s*"bg-transparent text-\[var\(--text-secondary\)\] font-medium hover:bg-\[var\(--nav-hover-bg\)\] hover:text-\[var\(--text-primary\)\]"/,
+      /:\s*"bg-transparent text-\[var\(--ink-2\)\] font-medium hover:bg-\[var\(--raised\)\] hover:text-\[var\(--ink\)\]"/,
       'Inactive expanded/mobile items use transparent resting state with subtle semantic hover surface'
     );
     assert.match(
       navContent,
-      /:\s*"bg-transparent text-\[var\(--text-secondary\)\] hover:bg-\[var\(--nav-hover-bg\)\] hover:text-\[var\(--text-primary\)\]"/,
+      /:\s*"bg-transparent text-\[var\(--ink-2\)\] hover:bg-\[var\(--raised\)\] hover:text-\[var\(--ink\)\]"/,
       'Inactive collapsed items use transparent resting state with subtle semantic hover surface'
     );
     assert.doesNotMatch(asideContent, /#141418|#050507|#17151F/, 'Sidebar avoids legacy ad-hoc dark hexes in favor of semantic tokens');
@@ -137,29 +137,25 @@ test('Dashboard Sidebar — Pure Black Dark Mode (#000000), Active-Only Rounded 
     assert.match(layoutContent, /\.filter\(\(section\) => section\.items\.length > 0\)/, 'Omits empty section groups dynamically per role');
   });
 
-  await t.test('8. Semantic Dark (#0B0D13) & Light (#FFFFFF) Tokens, Active #8B5CF6 Accent & Scroll Compatibility', () => {
+  await t.test('8. Semantic Dark & Light Tokens, Brand Accent & Scroll Compatibility', () => {
+    const tokensCss = fs.readFileSync(path.join(process.cwd(), 'src/styles/tokens.css'), 'utf-8');
     assert.match(asideContent, /bg-\[var\(--sidebar-background\)\]/, 'Applies centralized semantic sidebar surface token');
     assert.match(asideContent, /border-\[var\(--border-default\)\]/, 'Applies centralized semantic border divider');
-    assert.match(asideContent, /text-\[var\(--text-muted\)\]/, 'Applies semantic muted text token for section headings');
+    assert.match(asideContent, /text-\[var\(--ink-2\)\]/, 'Applies semantic secondary ink token for section headings');
     assert.match(layoutContent, /isLinkActive\(item\)/, 'Evaluates active state with isLinkActive');
     assert.match(navContent, /aria-current=\{active \? 'page' : undefined\}/, 'Sets aria-current="page" on active link');
     assert.match(
       navContent,
-      /bg-\[var\(--nav-active-bg\)\] text-\[var\(--nav-active-text\)\]/,
+      /bg-\[var\(--brand-soft\)\] text-\[var\(--brand\)\]/,
       'Applies semantic active nav surface and high-contrast text tokens'
     );
     assert.match(
       navContent,
-      /w-\[3px\] rounded-r-full bg-\[var\(--accent-primary\)\]/,
-      'Renders crisp 3px vertical violet accent bar on active nav items'
+      /active\s*\?\s*"text-\[var\(--brand\)\]"/,
+      'Highlights active icon with semantic brand accent token'
     );
-    assert.match(
-      navContent,
-      /text-\[var\(--nav-active-icon\)\]/,
-      'Highlights active icon with semantic active accent token'
-    );
-    assert.match(cssContent, /--sidebar-background:\s*#0B0D13/, 'Defines #0B0D13 dark sidebar background token in index.css');
-    assert.match(cssContent, /--accent-primary:\s*#8B5CF6/, 'Defines #8B5CF6 electric violet accent token in index.css');
+    assert.match(tokensCss, /--surface:\s*#191920/, 'Defines #191920 dark surface token in tokens.css');
+    assert.match(tokensCss, /--brand:\s*#5645C0/, 'Defines #5645C0 light brand accent token in tokens.css');
     assert.match(layoutContent, /scrollIntoView\(\{ block: 'nearest', behavior: 'smooth' \}\)/, 'Scrolls active navigation item cleanly into view');
     assert.match(cssContent, /\.mts-sidebar-scroll/, 'Defines refined thin sidebar scrollbar utility in CSS');
   });

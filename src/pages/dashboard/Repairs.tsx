@@ -1451,7 +1451,7 @@ export default function Repairs() {
         <div className="space-y-4">
           {/* Sticky Bulk Action Bar */}
           {canDelete && selectedRepairIds.size > 0 && (
-            <div className="sticky top-20 z-30 bg-slate-900 text-white px-4 sm:px-6 py-3 rounded-2xl shadow-xl flex flex-wrap items-center justify-between gap-3 border border-slate-800 animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="sticky top-20 z-30 bg-[var(--surface)] text-[var(--ink)] px-4 sm:px-6 py-3 rounded-2xl shadow-[var(--shadow)] flex flex-wrap items-center justify-between gap-3 border border-[var(--line-strong)] animate-in fade-in slide-in-from-top-2 duration-200">
               <div className="flex items-center gap-3">
                 <Tooltip content={isAllVisibleSelected ? "Deselect all visible repairs" : "Select all visible repairs"} side="right">
                   <button
@@ -1459,10 +1459,10 @@ export default function Repairs() {
                     onClick={handleToggleSelectAll}
                     aria-label={isAllVisibleSelected ? "Deselect all visible repairs" : "Select all visible repairs"}
                     className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${isAllVisibleSelected
-                      ? 'bg-white border-white text-slate-900'
+                      ? 'bg-[var(--brand-fill)] border-[var(--brand-fill)] text-[var(--on-brand)]'
                       : isSomeVisibleSelected
-                        ? 'bg-slate-700 border-slate-500 text-white'
-                        : 'border-slate-600 bg-slate-800 text-white hover:bg-slate-700'
+                        ? 'bg-[var(--brand-soft)] border-[var(--brand)] text-[var(--brand)]'
+                        : 'border-[var(--line-strong)] bg-[var(--raised)] text-[var(--ink)] hover:border-[var(--brand)]'
                       }`}
                   >
                     {isAllVisibleSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -1471,10 +1471,10 @@ export default function Repairs() {
                 </Tooltip>
 
                 <div className="flex items-center gap-2">
-                  <span className="font-extrabold text-sm text-white">
+                  <span className="font-bold text-sm text-[var(--ink)]">
                     {selectedRepairIds.size} {selectedRepairIds.size === 1 ? 'Repair' : 'Repairs'} Selected
                   </span>
-                  <span className="text-xs text-slate-400 hidden sm:inline">
+                  <span className="text-xs text-[var(--ink-2)] hidden sm:inline">
                     (out of {finalFilteredRepairs.length} displayed)
                   </span>
                 </div>
@@ -1486,7 +1486,7 @@ export default function Repairs() {
                   variant="ghost"
                   size="sm"
                   onClick={handleClearSelection}
-                  className="h-8 px-3 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-semibold cursor-pointer"
+                  className="h-8 px-3 rounded-xl text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--raised)] text-xs font-semibold cursor-pointer"
                 >
                   Clear Selection
                 </Button>
@@ -1676,7 +1676,7 @@ export default function Repairs() {
                                         rel="noopener noreferrer"
                                         onClick={(e) => e.stopPropagation()}
                                         aria-label={`WhatsApp ${repair.customerName || 'Customer'}`}
-                                        className="inline-flex items-center justify-center w-6 h-6 rounded-md text-[#128C7E] hover:bg-[#25D366]/15 dark:text-[#4ade80] dark:hover:bg-[#25D366]/20 transition-colors shrink-0"
+                                        className="inline-flex items-center justify-center w-6 h-6 rounded-md text-[var(--ok)] hover:bg-[var(--ok-soft)] transition-colors shrink-0"
                                       >
                                         <MessageCircle className="w-3.5 h-3.5" />
                                       </a>
@@ -2194,7 +2194,7 @@ export default function Repairs() {
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label="Message on WhatsApp"
-                            className="inline-flex items-center justify-center h-11 min-w-[44px] px-2.5 rounded-xl bg-[#25D366]/10 text-[#128C7E] border border-[#25D366]/30 dark:bg-[#25D366]/15 dark:text-[#4ade80] dark:border-[#25D366]/30 font-semibold text-xs"
+                            className="inline-flex items-center justify-center h-11 min-w-[44px] px-2.5 rounded-xl bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--line)] font-semibold text-xs"
                           >
                             <MessageCircle className="w-4 h-4" />
                           </a>

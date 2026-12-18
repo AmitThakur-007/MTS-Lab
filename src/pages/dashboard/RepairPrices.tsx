@@ -1499,10 +1499,10 @@ export default function RepairPrices() {
       {/* 5. FLOATING MULTI-SELECTION ACTION BAR (WHEN ITEMS CHOSEN) */}
       {/* ========================================================= */}
       {totalSelectedCount > 0 && (
-        <div className="sticky top-4 z-30 bg-slate-950 dark:bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-xl flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 border border-slate-800">
+        <div className="sticky top-4 z-30 bg-[var(--surface)] text-[var(--ink)] px-5 py-3.5 rounded-2xl shadow-[var(--shadow)] flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 border border-[var(--line-strong)]">
           <div className="flex items-center gap-3">
-            <span className="w-2.5 h-2.5 bg-emerald-400 rounded-full animate-ping" />
-            <span className="font-extrabold text-sm">
+            <span className="w-2.5 h-2.5 bg-[var(--ok)] rounded-full" />
+            <span className="font-bold text-sm text-[var(--ink)]">
               {totalSelectedCount} {totalSelectedCount === 1 ? 'item' : 'items'} selected
             </span>
           </div>

@@ -81,30 +81,30 @@ export const DAMAGE_TYPES = [
 ];
 
 export function getComponentBadgeColor(comp?: string): string {
-  if (!comp) return 'bg-slate-50 text-slate-700 border-slate-200';
+  if (!comp) return 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]';
   if (comp.includes('Display') || comp.includes('Screen') || comp.includes('OLED')) {
-    return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+    return 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--line)]';
   }
   if (comp.includes('Glass') || comp.includes('Housing') || comp.includes('Panel')) {
-    return 'bg-purple-50 text-purple-700 border-purple-200';
+    return 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--line)]';
   }
   if (comp.includes('Battery')) {
-    return 'bg-amber-50 text-amber-700 border-amber-200';
+    return 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--line)]';
   }
   if (comp.includes('Camera')) {
-    return 'bg-sky-50 text-sky-700 border-sky-200';
+    return 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--line)]';
   }
   if (comp.includes('Charging') || comp.includes('Port')) {
-    return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    return 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--line)]';
   }
   if (comp.includes('Speaker') || comp.includes('Audio')) {
-    return 'bg-cyan-50 text-cyan-700 border-cyan-200';
+    return 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--line)]';
   }
   if (comp.includes('Flex') || comp.includes('Connector')) {
-    return 'bg-orange-50 text-orange-700 border-orange-200';
+    return 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--line)]';
   }
   if (comp.includes('IC') || comp.includes('Board') || comp.includes('Motherboard')) {
-    return 'bg-rose-50 text-rose-700 border-rose-200';
+    return 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--line)]';
   }
-  return 'bg-slate-50 text-slate-700 border-slate-200';
+  return 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]';
 }

@@ -243,10 +243,7 @@ function TooltipContent({
           style={resolvedStyle}
           className={cn(
             "pointer-events-none z-[80] inline-flex w-fit max-w-[260px] sm:max-w-[280px] origin-(--transform-origin) items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium tracking-wide leading-snug",
-            // Light Mode: Dark charcoal-slate tooltip for crisp contrast on light UI
-            "bg-[#0F172A] text-white border-slate-800 shadow-md",
-            // Dark Mode: Elevated slate surface with crisp border and depth shadow
-            "dark:bg-slate-800 dark:text-slate-50 dark:border-slate-700/80 dark:shadow-xl",
+            "bg-[var(--raised)] text-[var(--ink)] border-[var(--line-strong)] shadow-[var(--shadow)]",
             // Multi-line vs single-line label wrapping
             maxWidth !== undefined || isLongText
               ? "whitespace-normal break-words"
@@ -260,7 +257,7 @@ function TooltipContent({
           {...props}
         >
           {children}
-          <TooltipPrimitive.Arrow className="z-10 size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] bg-[#0F172A] fill-[#0F172A] dark:bg-slate-800 dark:fill-slate-800 data-[side=bottom]:top-1 data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:-translate-y-1/2 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
+          <TooltipPrimitive.Arrow className="z-10 size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] bg-[var(--raised)] fill-[var(--raised)] border border-[var(--line-strong)] data-[side=bottom]:top-1 data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:-translate-y-1/2 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
         </TooltipPrimitive.Popup>
       </TooltipPrimitive.Positioner>
     </TooltipPrimitive.Portal>
@@ -281,7 +278,7 @@ function TooltipShortcut({
     <kbd
       data-slot="kbd"
       className={cn(
-        "ml-1 inline-flex items-center rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-slate-100 border border-white/15 dark:bg-slate-900/80 dark:border-slate-600/70 dark:text-slate-200",
+        "ml-1 inline-flex items-center rounded bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none text-[var(--ink-2)] border border-[var(--line)]",
         className
       )}
     >

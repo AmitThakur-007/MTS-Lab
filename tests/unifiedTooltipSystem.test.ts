@@ -49,21 +49,17 @@ test('Application-Wide Unified Tooltip & Hover Label System', async (t) => {
   });
 
   await t.test('2. Light Mode & Dark Mode styling, typography, and smart wrapping', () => {
-    // Light Mode high-contrast dark surface
-    assert.match(tooltipSrc, /bg-\[#0F172A\]/, 'Light mode uses deep charcoal-slate background');
-    assert.match(tooltipSrc, /text-white/, 'Light mode uses crisp white text');
-    assert.match(tooltipSrc, /border-slate-800/, 'Light mode uses subtle dark border');
-
-    // Dark Mode elevated slate surface
-    assert.match(tooltipSrc, /dark:bg-slate-800/, 'Dark mode uses elevated slate surface');
-    assert.match(tooltipSrc, /dark:text-slate-50/, 'Dark mode uses bright slate-50 text');
-    assert.match(tooltipSrc, /dark:border-slate-700\/80/, 'Dark mode uses slate-700/80 border');
+    // Unified flat CSS token surface across Light and Dark themes
+    assert.match(tooltipSrc, /bg-\[var\(--raised\)\]/, 'Tooltip uses raised semantic surface token');
+    assert.match(tooltipSrc, /text-\[var\(--ink\)\]/, 'Tooltip uses primary ink token');
+    assert.match(tooltipSrc, /border-\[var\(--line-strong\)\]/, 'Tooltip uses strong border token');
+    assert.match(tooltipSrc, /shadow-\[var\(--shadow\)\]/, 'Tooltip respects flat theme shadow token');
 
     // Arrow matches surface in both modes
     assert.match(
       tooltipSrc,
-      /bg-\[#0F172A\] fill-\[#0F172A\] dark:bg-slate-800 dark:fill-slate-800/,
-      'Tooltip arrow matches popup background in both themes'
+      /bg-\[var\(--raised\)\] fill-\[var\(--raised\)\] border border-\[var\(--line-strong\)\]/,
+      'Tooltip arrow matches popup background and border in both themes'
     );
 
     // Typography & smart wrapping

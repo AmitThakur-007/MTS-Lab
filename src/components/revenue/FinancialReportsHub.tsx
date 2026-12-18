@@ -36,7 +36,6 @@ import { formatNPR, formatPercent } from '@/lib/format';
 import { formatNepalDateTime } from '@/lib/nepalDate';
 import { exportToCSV, generatePhase2PortfolioReportPDF } from '@/services/reportService';
 import { FinancialReportsSkeleton } from '@/components/common/SkeletonLoaders';
-import { useTheme } from '@/context/ThemeContext';
 import { toast } from 'sonner';
 
 interface FinancialReportsHubProps {
@@ -47,17 +46,15 @@ interface FinancialReportsHubProps {
 
 type ReportSection = 'revenue' | 'direct-costs' | 'overhead' | 'allocation' | 'profitability';
 
-const CHART_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#3b82f6', '#8b5cf6', '#14b8a6'];
+const CHART_COLORS = ['var(--brand)', 'var(--ok)', 'var(--warn)', 'var(--info)', 'var(--bad)', 'var(--ink-2)'];
 
 export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
   reportingMonth,
   onReportingMonthChange,
   refreshSignal = 0,
 }) => {
-  const { effectiveTheme } = useTheme();
-  const isDark = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
-  const gridColor = isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0';
-  const tickColor = isDark ? '#94a3b8' : '#64748b';
+  const gridColor = 'var(--line)';
+  const tickColor = 'var(--ink-2)';
 
   const [activeReport, setActiveReport] = useState<ReportSection>('revenue');
   const [loading, setLoading] = useState(true);
@@ -439,14 +436,14 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                             <YAxis tick={{ fontSize: 11, fill: tickColor }} tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`} />
                             <Tooltip
                               formatter={(val: any, name: any) => [formatNPR(Number(val)), String(name)]}
-                              contentStyle={{ backgroundColor: '#020617', borderColor: '#1e293b', borderRadius: '10px', color: '#fff', fontSize: '12px' }}
+                              contentStyle={{ backgroundColor: 'var(--raised)', borderColor: 'var(--line-strong)', borderRadius: '10px', color: 'var(--ink)', fontSize: '12px' }}
                             />
                             <Legend
                               wrapperStyle={{ fontSize: '12px' }}
-                              formatter={(v) => <span className="text-slate-700 dark:text-slate-200 font-semibold">{v}</span>}
+                              formatter={(v) => <span className="text-[var(--ink)] font-semibold">{v}</span>}
                             />
-                            <Bar dataKey="Actual" fill="#10b981" radius={[4, 4, 0, 0]} />
-                            <Bar dataKey="Projected" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="Actual" fill="var(--ok)" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="Projected" fill="var(--warn)" radius={[4, 4, 0, 0]} />
                           </BarChart>
                         </ResponsiveContainer>
                       </div>
@@ -658,14 +655,14 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                             <YAxis tick={{ fontSize: 11, fill: tickColor }} tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`} />
                             <Tooltip
                               formatter={(val: any, name: any) => [formatNPR(Number(val)), String(name)]}
-                              contentStyle={{ backgroundColor: '#020617', borderColor: '#1e293b', borderRadius: '10px', color: '#fff', fontSize: '12px' }}
+                              contentStyle={{ backgroundColor: 'var(--raised)', borderColor: 'var(--line-strong)', borderRadius: '10px', color: 'var(--ink)', fontSize: '12px' }}
                             />
                             <Legend
                               wrapperStyle={{ fontSize: '12px' }}
-                              formatter={(v) => <span className="text-slate-700 dark:text-slate-200 font-semibold">{v}</span>}
+                              formatter={(v) => <span className="text-[var(--ink)] font-semibold">{v}</span>}
                             />
-                            <Bar dataKey="Current" name={`${reportingMonth}`} fill="#6366f1" radius={[4, 4, 0, 0]} />
-                            <Bar dataKey="Prior" name={`${reportData.previousMonth}`} fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="Current" name={`${reportingMonth}`} fill="var(--brand)" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="Prior" name={`${reportData.previousMonth}`} fill="var(--ink-3)" radius={[4, 4, 0, 0]} />
                           </BarChart>
                         </ResponsiveContainer>
                       </div>
@@ -820,11 +817,11 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                             </Pie>
                             <Tooltip
                               formatter={(val: any, name: any) => [formatNPR(Number(val)), String(name)]}
-                              contentStyle={{ backgroundColor: '#020617', borderColor: '#1e293b', borderRadius: '10px', color: '#fff', fontSize: '12px' }}
+                              contentStyle={{ backgroundColor: 'var(--raised)', borderColor: 'var(--line-strong)', borderRadius: '10px', color: 'var(--ink)', fontSize: '12px' }}
                             />
                             <Legend
                               wrapperStyle={{ fontSize: '11px' }}
-                              formatter={(v) => <span className="text-slate-700 dark:text-slate-200 font-semibold">{v}</span>}
+                              formatter={(v) => <span className="text-[var(--ink)] font-semibold">{v}</span>}
                             />
                           </PieChart>
                         </ResponsiveContainer>
@@ -1025,9 +1022,9 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                             <YAxis tick={{ fontSize: 11, fill: tickColor }} tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`} />
                             <Tooltip
                               formatter={(val: any, name: any) => [formatNPR(Number(val)), String(name)]}
-                              contentStyle={{ backgroundColor: '#020617', borderColor: '#1e293b', borderRadius: '10px', color: '#fff', fontSize: '12px' }}
+                              contentStyle={{ backgroundColor: 'var(--raised)', borderColor: 'var(--line-strong)', borderRadius: '10px', color: 'var(--ink)', fontSize: '12px' }}
                             />
-                            <Bar dataKey="Allocated" name="Allocated Overhead (NPR)" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="Allocated" name="Allocated Overhead (NPR)" fill="var(--brand)" radius={[4, 4, 0, 0]} />
                           </BarChart>
                         </ResponsiveContainer>
                       </div>
@@ -1187,15 +1184,15 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
                             <YAxis tick={{ fontSize: 11, fill: tickColor }} tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`} />
                             <Tooltip
                               formatter={(val: any, name: any) => [formatNPR(Number(val)), String(name)]}
-                              contentStyle={{ backgroundColor: '#020617', borderColor: '#1e293b', borderRadius: '10px', color: '#fff', fontSize: '12px' }}
+                              contentStyle={{ backgroundColor: 'var(--raised)', borderColor: 'var(--line-strong)', borderRadius: '10px', color: 'var(--ink)', fontSize: '12px' }}
                             />
                             <Legend
                               wrapperStyle={{ fontSize: '12px' }}
-                              formatter={(v) => <span className="text-slate-700 dark:text-slate-200 font-semibold">{v}</span>}
+                              formatter={(v) => <span className="text-[var(--ink)] font-semibold">{v}</span>}
                             />
-                            <Bar dataKey="Revenue" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                            <Bar dataKey="Contribution" fill="#6366f1" radius={[4, 4, 0, 0]} />
-                            <Bar dataKey="NetProfit" name="Allocated Net Profit" fill="#10b981" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="Revenue" fill="var(--info)" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="Contribution" fill="var(--brand)" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="NetProfit" name="Allocated Net Profit" fill="var(--ok)" radius={[4, 4, 0, 0]} />
                           </BarChart>
                         </ResponsiveContainer>
                       </div>

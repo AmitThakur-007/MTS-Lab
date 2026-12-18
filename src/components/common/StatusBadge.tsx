@@ -23,18 +23,21 @@ export type SemanticBadgeTone =
   | 'neutral';
 
 const TONE_CLASSES: Record<SemanticBadgeTone, string> = {
-  success:
-    'bg-[var(--status-success-bg)] text-[var(--status-success)] border-[var(--status-success-border)]',
-  warning:
-    'bg-[var(--status-warning-bg)] text-[var(--status-warning)] border-[var(--status-warning-border)]',
-  danger:
-    'bg-[var(--status-danger-bg)] text-[var(--status-danger)] border-[var(--status-danger-border)]',
-  info:
-    'bg-[var(--status-info-bg)] text-[var(--status-info)] border-[var(--status-info-border)]',
-  accent:
-    'bg-[var(--accent-subtle)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] border-[var(--accent-border)]',
-  neutral:
-    'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--border-default)]',
+  success: 'bg-[var(--ok-soft)] text-[var(--ok)] border-transparent',
+  warning: 'bg-[var(--warn-soft)] text-[var(--warn)] border-transparent',
+  danger: 'bg-[var(--bad-soft)] text-[var(--bad)] border-transparent',
+  info: 'bg-[var(--info-soft)] text-[var(--info)] border-transparent',
+  accent: 'bg-[var(--brand-soft)] text-[var(--brand)] border-transparent',
+  neutral: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
+};
+
+const TONE_DOT_CLASSES: Record<SemanticBadgeTone, string> = {
+  success: 'bg-[var(--ok)]',
+  warning: 'bg-[var(--warn)]',
+  danger: 'bg-[var(--bad)]',
+  info: 'bg-[var(--info)]',
+  accent: 'bg-[var(--brand)]',
+  neutral: 'bg-[var(--ink-2)]',
 };
 
 export interface StatusMeta {
@@ -181,20 +184,24 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
 
   const resolvedTone = tone || meta.tone;
   const resolvedLabel = label || meta.label;
-  const Icon = meta.icon;
 
   return (
     <span
       data-slot="status-badge"
       data-tone={resolvedTone}
       className={cn(
-        'inline-flex items-center gap-1 rounded-lg border font-semibold whitespace-nowrap shrink-0 leading-none select-none transition-colors',
-        size === 'xs' ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1 text-xs',
+        'inline-flex items-center gap-1.5 rounded-full border font-medium whitespace-nowrap shrink-0 leading-none select-none transition-colors',
+        size === 'xs' ? 'px-2.5 py-0.5 text-[11px]' : 'px-2.5 py-0.5 text-xs',
         TONE_CLASSES[resolvedTone],
         className
       )}
     >
-      {showIcon && <Icon className={cn(size === 'xs' ? 'w-3 h-3' : 'w-3.5 h-3.5', 'shrink-0')} />}
+      {showIcon && (
+        <span
+          aria-hidden="true"
+          className={cn('w-1.5 h-1.5 rounded-full shrink-0', TONE_DOT_CLASSES[resolvedTone])}
+        />
+      )}
       <span>{resolvedLabel}</span>
     </span>
   );

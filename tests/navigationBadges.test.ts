@@ -57,27 +57,27 @@ test('NavCountBadge Zero-Count Hiding & Preserved Visual Styling', () => {
     assert.equal(html, '', `Expected empty markup for badge count ${String(emptyCount)}`);
   }
 
-  // Positive counts render circular crimson badge in expanded/mobile default variant
+  // Positive counts render circular badge in expanded/mobile default variant
   const oneHtml = renderToStaticMarkup(
     React.createElement(NavCountBadge, { count: 1, variant: 'default', tone: 'crimson' })
   );
   assert.match(oneHtml, /data-testid="nav-count-badge"/);
   assert.match(oneHtml, /rounded-full/);
-  assert.match(oneHtml, /bg-rose-500 text-white/);
+  assert.match(oneHtml, /bg-\[var\(--bad-soft\)\] text-\[var\(--bad\)\]/);
   assert.match(oneHtml, />1<\/span>/);
 
   // Transfers amber badge in collapsed sidebar mode
   const transferHtml = renderToStaticMarkup(
     React.createElement(NavCountBadge, { count: 6, variant: 'collapsed', tone: 'amber' })
   );
-  assert.match(transferHtml, /bg-amber-500 text-slate-950/);
+  assert.match(transferHtml, /bg-\[var\(--warn-soft\)\] text-\[var\(--warn\)\]/);
   assert.match(transferHtml, />6<\/span>/);
 
   // Header bell variant with >99 clamp
   const bellHtml = renderToStaticMarkup(
     React.createElement(NavCountBadge, { count: 142, variant: 'bell', maxDisplay: 99 })
   );
-  assert.match(bellHtml, /bg-rose-600 text-white/);
+  assert.match(bellHtml, /bg-\[var\(--bad\)\] text-\[var\(--on-brand\)\]/);
   assert.match(bellHtml, />99\+<\/span>/);
 });
 

@@ -47,10 +47,10 @@ function SelectTrigger({
       data-size={size}
       className={sanitizeInputClassName(
         cn(
-          "flex w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--surface-secondary)] py-2 pr-2.5 pl-3 text-base md:text-sm text-[var(--text-primary)] transition-colors outline-none select-none focus-visible:border-[var(--accent-primary)] focus-visible:ring-3 focus-visible:ring-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-[var(--text-muted)] data-[size=default]:h-9 data-[size=sm]:h-7.5 data-[size=sm]:rounded-[min(var(--radius-md),10px)] *:data-[slot=select-value]:truncate *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 hover:bg-[var(--surface-hover)] dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 cursor-pointer",
+          "flex w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] py-2 pr-2.5 pl-3 text-base md:text-sm text-[var(--ink)] transition-colors outline-none select-none focus-visible:outline-2 focus-visible:outline-[var(--brand)] focus-visible:outline-offset-[1px] disabled:cursor-not-allowed disabled:bg-[var(--raised)] disabled:text-[var(--ink-3)] aria-invalid:border-[var(--bad)] data-placeholder:text-[var(--ink-3)] data-[size=default]:h-9 data-[size=sm]:h-7.5 data-[size=sm]:rounded-[min(var(--radius-md),10px)] *:data-[slot=select-value]:truncate *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 hover:bg-[var(--raised)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 cursor-pointer",
           className,
           hasLightBg && !hasDarkBg && "mts-input-surface",
-          hasLightBorder && !hasDarkBorder && "border-[var(--border-default)]"
+          hasLightBorder && !hasDarkBorder && "border-[var(--line-strong)]"
         )
       )}
       {...props}
@@ -58,7 +58,7 @@ function SelectTrigger({
       {children}
       <SelectPrimitive.Icon
         render={
-          <ChevronDownIcon className="pointer-events-none size-4 text-[var(--text-muted)] shrink-0 ml-1" />
+          <ChevronDownIcon className="pointer-events-none size-4 text-[var(--ink-2)] shrink-0 ml-1" />
         }
       />
     </SelectPrimitive.Trigger>

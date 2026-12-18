@@ -58,7 +58,8 @@ import {
   Braces,
   FileCode2,
   Eye,
-  MessageCircleQuestion
+  MessageCircleQuestion,
+  Sparkles
 } from 'lucide-react';
 const CommandPalette = lazy(() =>
   import('@/components/common/CommandPalette').then((m) => ({ default: m.CommandPalette }))
@@ -279,7 +280,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     navigate('/login');
   };
 
-  // Authoritative role styling & labels
+  // Authoritative 3-tier role styling & labels
   const getRoleDetails = (role?: string) => {
     const r = normalizeRole(role);
     switch (r) {
@@ -287,40 +288,35 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         return {
           label: 'Super Admin',
           workspace: 'Super Admin Workspace',
-          badgeClass: 'bg-slate-900 text-white border-slate-700 dark:bg-slate-100 dark:text-slate-900',
-          dotClass: 'bg-emerald-400',
+          badgeClass: 'bg-[var(--ink)] text-[var(--surface)] border-transparent',
           icon: ShieldAlert
         };
       case 'ADMIN':
         return {
           label: 'Admin',
           workspace: 'Administrative Command',
-          badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800',
-          dotClass: 'bg-indigo-500',
+          badgeClass: 'bg-[var(--brand-soft)] text-[var(--brand)] border-transparent',
           icon: ShieldCheck
         };
       case 'MANAGER':
         return {
           label: 'Manager',
           workspace: 'Operations Control Hub',
-          badgeClass: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
-          dotClass: 'bg-amber-500',
+          badgeClass: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
           icon: Briefcase
         };
       case 'HEAD_TECHNICIAN':
         return {
           label: 'Head Technician',
           workspace: 'Master Bench & QA',
-          badgeClass: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
-          dotClass: 'bg-blue-500',
+          badgeClass: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
           icon: Wrench
         };
       case 'LEAD_TECHNICIAN':
         return {
           label: 'Lead Technician',
           workspace: 'Lead Technician Bench',
-          badgeClass: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
-          dotClass: 'bg-blue-500',
+          badgeClass: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
           icon: Wrench
         };
       case 'TECHNICIAN':
@@ -328,56 +324,49 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         return {
           label: 'Technician',
           workspace: 'Diagnostic & Repair Bench',
-          badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
-          dotClass: 'bg-emerald-500',
+          badgeClass: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
           icon: Wrench
         };
       case 'RECEPTIONIST':
         return {
           label: 'Receptionist',
           workspace: 'Front-Desk & Intake Hub',
-          badgeClass: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800',
-          dotClass: 'bg-teal-500',
+          badgeClass: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
           icon: UserCheck
         };
       case 'ACCOUNTANT':
         return {
           label: 'Accountant',
           workspace: 'Finance & Invoicing Hub',
-          badgeClass: 'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800',
-          dotClass: 'bg-cyan-500',
+          badgeClass: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
           icon: BarChart3
         };
       case 'INVENTORY_MANAGER':
         return {
           label: 'Inventory Manager',
           workspace: 'Parts Catalog & Stock Hub',
-          badgeClass: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800',
-          dotClass: 'bg-violet-500',
+          badgeClass: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
           icon: Package
         };
       case 'CUSTOMER':
         return {
           label: 'Customer',
           workspace: 'Customer Repair Portal',
-          badgeClass: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
-          dotClass: 'bg-sky-500',
+          badgeClass: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
           icon: UserCheck
         };
       case 'USER':
         return {
           label: 'User',
           workspace: 'User Workspace',
-          badgeClass: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-          dotClass: 'bg-emerald-500',
+          badgeClass: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
           icon: UserCheck
         };
       default:
         return {
           label: formatRoleLabel(role),
           workspace: 'MTS Lab Workspace',
-          badgeClass: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-          dotClass: 'bg-emerald-500',
+          badgeClass: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
           icon: Briefcase
         };
     }
@@ -602,7 +591,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       {isSidebarOpen && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-40 bg-[var(--overlay-scrim)] backdrop-blur-xs md:hidden transition-opacity duration-200"
+          className="fixed inset-0 z-40 bg-[var(--overlay-scrim)] md:hidden transition-opacity duration-200"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
@@ -612,7 +601,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         id="dashboard-sidebar-nav"
         aria-label="Primary dashboard sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 bg-[var(--sidebar-background)] text-[var(--text-primary)] border-r border-[var(--border-default)] transform transition-[width,transform] duration-200 ease-out motion-reduce:transition-none md:relative md:translate-x-0 shadow-2xl md:shadow-none flex flex-col shrink-0 select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:pr-0",
+          "fixed inset-y-0 left-0 z-50 bg-[var(--sidebar-background)] text-[var(--text-primary)] border-r border-[var(--border-default)] transform transition-[width,transform] duration-200 ease-out motion-reduce:transition-none md:relative md:translate-x-0 flex flex-col shrink-0 select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:pr-0",
           isSidebarOpen ? "translate-x-0" : "-translate-x-full",
           isCollapsed ? "w-[min(288px,85vw)] md:w-[72px]" : "w-[min(288px,85vw)] md:w-[248px] lg:w-[264px]"
         )}
@@ -640,9 +629,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               />
                 <div className="min-w-0">
                   <span className="font-extrabold tracking-tight text-[var(--text-primary)] block truncate text-[15px] leading-tight">
-                    MTS<span className="text-[var(--accent-primary)] dark:text-[var(--accent-light)] font-bold ml-1">LAB</span>
+                    MTS<span className="text-[var(--brand)] font-bold ml-1">LAB</span>
                   </span>
-                  <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-[0.12em] block mt-0.5 truncate">
+                  <span className="text-[11px] font-semibold text-[var(--ink-2)] uppercase tracking-[0.1em] block mt-0.5 truncate">
                     Repair Systems
                   </span>
                 </div>
@@ -758,7 +747,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               <div key={section.group} className="space-y-1">
                 {/* Group Heading in Expanded & Mobile Modes */}
                 <div className={cn("px-3 pb-1", isCollapsed && "md:hidden")}>
-                  <p className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-[0.08em]">
+                  <p className="text-[11px] font-semibold text-[var(--ink-2)] uppercase tracking-[0.06em]">
                     {section.group}
                   </p>
                 </div>
@@ -813,24 +802,18 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                           className={cn(
                             "relative w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-[10px] text-[13px] transition-colors duration-150 ease-out group min-h-[44px] md:min-h-[40px] cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                             active
-                              ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold border-[var(--nav-active-border)]"
-                              : "bg-transparent text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                              ? "bg-[var(--brand-soft)] text-[var(--brand)] font-semibold"
+                              : "bg-transparent text-[var(--ink-2)] font-medium hover:bg-[var(--raised)] hover:text-[var(--ink)]"
                           )}
                         >
-                          {active && (
-                            <span
-                              aria-hidden="true"
-                              className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-md bg-[var(--accent-primary)]"
-                            />
-                          )}
                           <span className="flex items-center gap-2.5 min-w-0">
                             <item.icon
                               strokeWidth={1.75}
                               className={cn(
                                 "h-[18px] w-[18px] shrink-0 transition-colors",
                                 active
-                                  ? "text-[var(--nav-active-icon)]"
-                                  : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                                  ? "text-[var(--brand)]"
+                                  : "text-[var(--ink-2)] group-hover:text-[var(--ink)]"
                               )}
                             />
                             <span className="truncate">{item.name}</span>
@@ -839,7 +822,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                             className={cn(
                               "h-4 w-4 shrink-0 transition-transform duration-150",
                               isSubmenuOpen ? "rotate-0" : "-rotate-90",
-                              active ? "text-[var(--nav-active-icon)]" : "text-[var(--text-muted)]"
+                              active ? "text-[var(--brand)]" : "text-[var(--ink-2)]"
                             )}
                           />
                         </button>
@@ -855,7 +838,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                               {childSubGroups.map((subGroup, sgIdx) => (
                                 <div key={subGroup.title || `sg-${sgIdx}`} className="space-y-0.5">
                                   {subGroup.title && (
-                                    <p className="px-2 pt-1 pb-0.5 text-[9px] font-bold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                                    <p className="px-2 pt-1 pb-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-2)]">
                                       {subGroup.title}
                                     </p>
                                   )}
@@ -875,30 +858,24 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                                         className={cn(
                                           "relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-[10px] text-[12px] leading-snug transition-colors duration-150 ease-out group min-h-[40px] md:min-h-[34px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                                           childActive
-                                            ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold border-[var(--nav-active-border)]"
-                                            : "bg-transparent text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                                            ? "bg-[var(--brand-soft)] text-[var(--brand)] font-semibold"
+                                            : "bg-transparent text-[var(--ink-2)] font-medium hover:bg-[var(--raised)] hover:text-[var(--ink)]"
                                         )}
                                       >
-                                        {childActive && (
-                                          <span
-                                            aria-hidden="true"
-                                            className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-r-md bg-[var(--accent-primary)]"
-                                          />
-                                        )}
                                         <span className="flex items-center gap-2 min-w-0 flex-1">
                                           <ChildIcon
                                             strokeWidth={1.75}
                                             className={cn(
                                               "h-3.5 w-3.5 shrink-0 transition-colors",
                                               childActive
-                                                ? "text-[var(--nav-active-icon)]"
-                                                : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                                                ? "text-[var(--brand)]"
+                                                : "text-[var(--ink-2)] group-hover:text-[var(--ink)]"
                                             )}
                                           />
                                           <span className="break-words min-w-0">{child.name}</span>
                                         </span>
                                         {child.phase && child.phase > 1 && !child.isImplemented && (
-                                          <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[var(--surface-secondary)] text-[var(--text-muted)] shrink-0">
+                                          <span className="text-[11px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[var(--raised)] text-[var(--ink-2)] shrink-0">
                                             P{child.phase}
                                           </span>
                                         )}
@@ -918,7 +895,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                               {childSubGroups.map((subGroup, sgIdx) => (
                                 <div key={subGroup.title || `sg-${sgIdx}`} className="space-y-0.5">
                                   {subGroup.title && (
-                                    <p className="px-2 pt-1 pb-0.5 text-[9px] font-bold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                                    <p className="px-2 pt-1 pb-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-2)]">
                                       {subGroup.title}
                                     </p>
                                   )}
@@ -938,24 +915,18 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                                         className={cn(
                                           "relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-[10px] text-[12px] leading-snug transition-colors duration-150 ease-out group min-h-[40px] md:min-h-[34px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                                           childActive
-                                            ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold border-[var(--nav-active-border)]"
-                                            : "bg-transparent text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                                            ? "bg-[var(--brand-soft)] text-[var(--brand)] font-semibold"
+                                            : "bg-transparent text-[var(--ink-2)] font-medium hover:bg-[var(--raised)] hover:text-[var(--ink)]"
                                         )}
                                       >
-                                        {childActive && (
-                                          <span
-                                            aria-hidden="true"
-                                            className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-r-md bg-[var(--accent-primary)]"
-                                          />
-                                        )}
                                         <span className="flex items-center gap-2 min-w-0 flex-1">
                                           <ChildIcon
                                             strokeWidth={1.75}
                                             className={cn(
                                               "h-3.5 w-3.5 shrink-0 transition-colors",
                                               childActive
-                                                ? "text-[var(--nav-active-icon)]"
-                                                : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                                                ? "text-[var(--brand)]"
+                                                : "text-[var(--ink-2)] group-hover:text-[var(--ink)]"
                                             )}
                                           />
                                           <span className="break-words min-w-0">{child.name}</span>
@@ -978,9 +949,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     const flyoutMenuInner = (
                       <>
                         <DropdownMenuGroup>
-                          <DropdownMenuLabel className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-[0.08em] text-[var(--text-muted)] flex items-center justify-between gap-2">
+                          <DropdownMenuLabel className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--ink-2)] flex items-center justify-between gap-2">
                             <span>{item.name}</span>
-                            <span className="text-[9px] font-semibold normal-case tracking-normal opacity-75">
+                            <span className="text-[11px] font-semibold normal-case tracking-normal opacity-80">
                               {item.children?.length ?? 0} sections
                             </span>
                           </DropdownMenuLabel>
@@ -990,7 +961,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                           {childSubGroups.map((subGroup, sgIdx) => (
                             <div key={subGroup.title || `fly-${sgIdx}`} className="space-y-0.5">
                               {subGroup.title && (
-                                <p className="px-2.5 pt-1 pb-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                                <p className="px-2.5 pt-1 pb-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-2)]">
                                   {subGroup.title}
                                 </p>
                               )}
@@ -1012,24 +983,24 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                                     className={cn(
                                       "relative flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-[12.5px] cursor-pointer transition-colors",
                                       childActive
-                                        ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold"
-                                        : "text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                                        ? "bg-[var(--brand-soft)] text-[var(--brand)] font-semibold"
+                                        : "text-[var(--ink-2)] font-medium hover:bg-[var(--raised)] hover:text-[var(--ink)]"
                                     )}
                                   >
                                     <ChildIcon
                                       className={cn(
                                         "h-4 w-4 shrink-0",
-                                        childActive ? "text-[var(--nav-active-icon)]" : "text-[var(--text-muted)]"
+                                        childActive ? "text-[var(--brand)]" : "text-[var(--ink-2)]"
                                       )}
                                     />
                                     <span className="flex-1 leading-snug">{child.name}</span>
                                     {child.phase && child.phase > 1 && !child.isImplemented && (
-                                      <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[var(--surface-secondary)] text-[var(--text-muted)] shrink-0">
+                                      <span className="text-[11px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[var(--raised)] text-[var(--ink-2)] shrink-0">
                                         P{child.phase}
                                       </span>
                                     )}
                                     {childActive && (
-                                      <Check className="h-3.5 w-3.5 shrink-0 text-[var(--nav-active-icon)]" />
+                                      <Check className="h-3.5 w-3.5 shrink-0 text-[var(--brand)]" />
                                     )}
                                   </DropdownMenuItem>
                                 );
@@ -1063,23 +1034,17 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                                     className={cn(
                                       "relative flex items-center justify-center w-11 h-10 mx-auto rounded-[10px] transition-colors duration-150 ease-out cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                                       active
-                                        ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] border-[var(--nav-active-border)] font-semibold"
-                                        : "bg-transparent text-[var(--text-secondary)] hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                                        ? "bg-[var(--brand-soft)] text-[var(--brand)] font-semibold"
+                                        : "bg-transparent text-[var(--ink-2)] hover:bg-[var(--raised)] hover:text-[var(--ink)]"
                                     )}
                                   >
-                                    {active && (
-                                      <span
-                                        aria-hidden="true"
-                                        className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-md bg-[var(--accent-primary)]"
-                                      />
-                                    )}
                                     <item.icon
                                       strokeWidth={1.75}
                                       className={cn(
                                         "h-[18px] w-[18px] shrink-0 transition-colors duration-150",
                                         active
-                                          ? "text-[var(--nav-active-icon)]"
-                                          : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                                          ? "text-[var(--brand)]"
+                                          : "text-[var(--ink-2)] group-hover:text-[var(--ink)]"
                                       )}
                                     />
                                   </button>
@@ -1121,24 +1086,18 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                                     className={cn(
                                       "relative flex items-center justify-center w-11 h-10 mx-auto rounded-[10px] transition-colors duration-150 ease-out cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                                       active
-                                        ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] border-[var(--nav-active-border)] font-semibold"
-                                        : "bg-transparent text-[var(--text-secondary)] hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                                        ? "bg-[var(--brand-soft)] text-[var(--brand)] font-semibold"
+                                        : "bg-transparent text-[var(--ink-2)] hover:bg-[var(--raised)] hover:text-[var(--ink)]"
                                     )}
                                     aria-label={tooltipLabel}
                                   >
-                                    {active && (
-                                      <span
-                                        aria-hidden="true"
-                                        className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
-                                      />
-                                    )}
                                     <item.icon
                                       strokeWidth={1.75}
                                       className={cn(
                                         "h-[18px] w-[18px] shrink-0 transition-colors duration-150",
                                         active
-                                          ? "text-[var(--nav-active-icon)]"
-                                          : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                                          ? "text-[var(--brand)]"
+                                          : "text-[var(--ink-2)] group-hover:text-[var(--ink)]"
                                       )}
                                     />
                                     <NavCountBadge count={alertCount} variant="collapsed" tone={badgeTone} />
@@ -1170,25 +1129,19 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                               className={cn(
                                 "relative flex items-center justify-between gap-2.5 px-3 py-2 rounded-[10px] text-[13px] transition-colors duration-150 ease-out group min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                                 active
-                                  ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold border-[var(--nav-active-border)]"
-                                  : "bg-transparent text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                                  ? "bg-[var(--brand-soft)] text-[var(--brand)] font-semibold"
+                                  : "bg-transparent text-[var(--ink-2)] font-medium hover:bg-[var(--raised)] hover:text-[var(--ink)]"
                               )}
                               onClick={() => setIsSidebarOpen(false)}
                             >
-                              {active && (
-                                <span
-                                  aria-hidden="true"
-                                  className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
-                                />
-                              )}
                               <span className="flex items-center gap-2.5 min-w-0">
                                 <item.icon
                                   strokeWidth={1.75}
                                   className={cn(
                                     "h-[18px] w-[18px] shrink-0 transition-colors",
                                     active
-                                      ? "text-[var(--nav-active-icon)]"
-                                      : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                                      ? "text-[var(--brand)]"
+                                      : "text-[var(--ink-2)] group-hover:text-[var(--ink)]"
                                   )}
                                 />
                                 <span className="truncate">{item.name}</span>
@@ -1196,7 +1149,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <NavCountBadge count={alertCount} variant="default" tone={badgeTone} />
                                 {item.path.includes('new') && (
-                                  <Plus className={cn("h-3.5 w-3.5 shrink-0 transition-opacity", active ? "text-[var(--nav-active-icon)] opacity-95" : "text-[var(--text-muted)] opacity-65 group-hover:opacity-100")} />
+                                  <Plus className={cn("h-3.5 w-3.5 shrink-0 transition-opacity", active ? "text-[var(--brand)] opacity-95" : "text-[var(--ink-2)] opacity-75 group-hover:opacity-100")} />
                                 )}
                               </div>
                             </NavLink>
@@ -1219,25 +1172,19 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       className={cn(
                         "relative flex items-center justify-between gap-2.5 px-3 py-2 rounded-[10px] text-[13px] transition-colors duration-150 ease-out group min-h-[44px] md:min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                         active
-                          ? "border bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] font-semibold border-[var(--nav-active-border)]"
-                          : "bg-transparent text-[var(--text-secondary)] font-medium hover:bg-[var(--nav-hover-bg)] hover:text-[var(--text-primary)]"
+                          ? "bg-[var(--brand-soft)] text-[var(--brand)] font-semibold"
+                          : "bg-transparent text-[var(--ink-2)] font-medium hover:bg-[var(--raised)] hover:text-[var(--ink)]"
                       )}
                       onClick={() => setIsSidebarOpen(false)}
                     >
-                      {active && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
-                        />
-                      )}
                       <span className="flex items-center gap-2.5 min-w-0">
                         <item.icon
                           strokeWidth={1.75}
                           className={cn(
                             "h-[18px] w-[18px] shrink-0 transition-colors",
                             active
-                              ? "text-[var(--nav-active-icon)]"
-                              : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                              ? "text-[var(--brand)]"
+                              : "text-[var(--ink-2)] group-hover:text-[var(--ink)]"
                           )}
                         />
                         <span className="truncate">{item.name}</span>
@@ -1245,7 +1192,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       <div className="flex items-center gap-1.5 shrink-0">
                         <NavCountBadge count={alertCount} variant="default" tone={badgeTone} />
                         {item.path.includes('new') && (
-                          <Plus className={cn("h-3.5 w-3.5 shrink-0 transition-opacity", active ? "text-[var(--nav-active-icon)] opacity-95" : "text-[var(--text-muted)] opacity-65 group-hover:opacity-100")} />
+                          <Plus className={cn("h-3.5 w-3.5 shrink-0 transition-opacity", active ? "text-[var(--brand)] opacity-95" : "text-[var(--ink-2)] opacity-75 group-hover:opacity-100")} />
                         )}
                       </div>
                     </NavLink>
@@ -1273,7 +1220,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                           {user?.profileImage ? (
                             <AvatarImage src={user.profileImage} className="object-cover" />
                           ) : null}
-                          <AvatarFallback className="bg-[var(--accent-primary)] text-white text-xs font-semibold">
+                          <AvatarFallback className="bg-[var(--brand-fill)] text-[var(--on-brand)] text-xs font-semibold">
                             {user?.name ? user.name.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase() : 'U'}
                           </AvatarFallback>
                         </Avatar>
@@ -1285,8 +1232,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     sideOffset={14}
                     className="flex-col items-start gap-0.5 py-1.5"
                   >
-                    <div className="font-semibold text-white dark:text-slate-50">{user?.name || 'Staff'}</div>
-                    <div className="text-[10px] text-slate-300 dark:text-slate-400">{roleInfo.label} • Settings</div>
+                    <div className="font-semibold">{user?.name || 'Staff'}</div>
+                    <div className="text-[11px] opacity-80">{roleInfo.label} · Settings</div>
                   </TooltipContent>
                 </Tooltip>
 
@@ -1331,7 +1278,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   {user?.profileImage ? (
                     <AvatarImage src={user.profileImage} className="object-cover" />
                   ) : null}
-                  <AvatarFallback className="bg-[var(--accent-primary)] text-white text-[11px] font-semibold">
+                  <AvatarFallback className="bg-[var(--brand-fill)] text-[var(--on-brand)] text-[11px] font-semibold">
                     {user?.name ? user.name.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase() : 'U'}
                   </AvatarFallback>
                 </Avatar>
@@ -1339,7 +1286,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   <p className="text-[13px] font-semibold text-[var(--text-primary)] truncate leading-tight">
                     {user?.name || 'Staff User'}
                   </p>
-                  <p className="text-[10px] font-medium text-[var(--text-secondary)] truncate mt-0.5 uppercase tracking-[0.06em]">
+                  <p className="text-[11px] font-medium text-[var(--ink-2)] truncate mt-0.5 uppercase tracking-[0.06em]">
                     {roleInfo.label}
                   </p>
                 </div>
@@ -1360,10 +1307,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Layout Area — flex-1 smoothly adapts when sidebar collapses/expands */}
-      <main className="flex-1 flex flex-col min-w-0 max-w-full bg-[var(--workspace-background)] md:m-2 lg:m-2.5 xl:m-3 md:rounded-2xl lg:rounded-3xl md:mts-shell-card md:border border-[var(--border-default)] overflow-x-clip overflow-y-hidden relative transition-colors">
+      <main className="flex-1 flex flex-col min-w-0 max-w-full bg-[var(--workspace-background)] md:m-2 lg:m-2.5 xl:m-3 md:rounded-2xl md:mts-shell-card md:border border-[var(--border-default)] overflow-x-clip overflow-y-hidden relative transition-colors">
         
         {/* Clean, Responsive Shared Dashboard Header */}
-        <header className="pt-[env(safe-area-inset-top)] bg-[var(--surface-primary)]/95 backdrop-blur-md border-b border-[var(--border-default)] shrink-0 z-20 w-full min-w-0 max-w-full overflow-x-clip transition-colors">
+        <header className="pt-[env(safe-area-inset-top)] bg-[var(--surface-primary)] border-b border-[var(--border-default)] shrink-0 z-20 w-full min-w-0 max-w-full overflow-x-clip transition-colors">
           <div className="h-16 sm:h-[70px] flex items-center justify-between px-2.5 sm:px-4 md:px-5 xl:px-6 gap-1.5 sm:gap-2.5 lg:gap-3 w-full min-w-0">
           
           {/* Left: Mobile Drawer Trigger + Dynamic Active Module Title & Optional Breadcrumb */}
@@ -1371,7 +1318,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <Button
               variant="ghost"
               size="icon"
-              className="md:hidden rounded-xl h-11 w-11 min-h-[44px] min-w-[44px] bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+              className="md:hidden rounded-xl h-11 w-11 min-h-[44px] min-w-[44px] bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               onClick={() => setIsSidebarOpen(true)}
               aria-label="Open navigation menu"
               aria-expanded={isSidebarOpen}
@@ -1433,7 +1380,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             >
               <button
                 onClick={() => setIsCommandPaletteOpen(true)}
-                className="hidden sm:flex items-center gap-2 h-9 lg:h-10 px-2.5 lg:px-3.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all cursor-pointer shadow-2xs shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                className="hidden sm:flex items-center gap-2 h-9 lg:h-10 px-2.5 lg:px-3.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all cursor-pointer shadow-[var(--shadow)] shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 aria-label="Open Command Palette"
               >
                 <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
@@ -1457,7 +1404,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             >
               <button
                 onClick={() => setIsCommandPaletteOpen(true)}
-                className="sm:hidden flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-default)] cursor-pointer shadow-2xs shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                className="sm:hidden flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-default)] cursor-pointer shadow-[var(--shadow)] shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 aria-label="Search"
               >
                 <Search className="w-4 h-4 shrink-0" />
@@ -1477,7 +1424,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             >
               <button
                 onClick={() => setIsShortcutsOpen(true)}
-                className="hidden sm:flex items-center justify-center w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer shadow-2xs shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                className="hidden sm:flex items-center justify-center w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer shadow-[var(--shadow)] shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 aria-label="Workspace Help and Shortcuts"
               >
                 <HelpCircle className="w-4 h-4 shrink-0" />
@@ -1494,19 +1441,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               >
                 <div 
                   className={cn(
-                    "hidden xl:flex items-center gap-1.5 h-9 lg:h-10 px-3 rounded-xl text-xs font-black shadow-2xs border transition-all select-none shrink-0",
-                    globalTheme.activeFestival === 'holi' && "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800",
-                    globalTheme.activeFestival === 'dashain' && "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800",
-                    globalTheme.activeFestival === 'tihar' && "bg-yellow-50 dark:bg-yellow-950/50 text-yellow-800 dark:text-yellow-300 border-yellow-200 dark:border-yellow-800",
-                    globalTheme.activeFestival === 'nepali-new-year' && "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                    "hidden xl:flex items-center gap-1.5 h-9 lg:h-10 px-3 rounded-xl text-xs font-bold border transition-colors select-none shrink-0",
+                    globalTheme.activeFestival === 'holi' && "bg-[var(--brand-soft)] text-[var(--brand)] border-transparent",
+                    (globalTheme.activeFestival === 'dashain' || globalTheme.activeFestival === 'tihar') && "bg-[var(--warn-soft)] text-[var(--warn)] border-transparent",
+                    globalTheme.activeFestival === 'nepali-new-year' && "bg-[var(--ok-soft)] text-[var(--ok)] border-transparent"
                   )}
                 >
-                  <span>
-                    {globalTheme.activeFestival === 'holi' ? '🎨' : 
-                     globalTheme.activeFestival === 'dashain' ? '🌾' : 
-                     globalTheme.activeFestival === 'tihar' ? '🪔' : '🌸'}
-                  </span>
-                  <span className="uppercase tracking-wider font-extrabold text-[11px]">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span className="uppercase tracking-wider font-bold text-[11px]">
                     {globalTheme.activeFestival === 'nepali-new-year' ? 'New Year' : globalTheme.activeFestival} Festival
                   </span>
                 </div>
@@ -1515,12 +1457,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
             {/* Local Preview Active Indicator (Super Admin) */}
             {previewFestival && (
-              <div className="hidden lg:flex items-center gap-1.5 h-9 lg:h-10 px-2.5 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-bold text-indigo-700 dark:text-indigo-300 shadow-xs shrink-0">
-                <span>👁️ Preview: {previewFestival.toUpperCase()}</span>
+              <div className="hidden lg:flex items-center gap-1.5 h-9 lg:h-10 px-2.5 bg-[var(--brand-soft)] border border-[var(--line)] rounded-xl text-xs font-bold text-[var(--brand)] shrink-0">
+                <Eye className="w-3.5 h-3.5 shrink-0" />
+                <span>Preview: {previewFestival.toUpperCase()}</span>
                 <Tooltip content="Close preview and return to normal view" side="bottom" sideOffset={8}>
                   <button 
                     onClick={() => setPreviewFestival(null)} 
-                    className="ml-1 text-[10px] uppercase font-black underline hover:text-indigo-900 cursor-pointer"
+                    className="ml-1 text-[11px] uppercase font-bold underline hover:opacity-80 cursor-pointer"
                   >
                     Exit
                   </button>
@@ -1543,14 +1486,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               >
                 <DropdownMenuTrigger
                   aria-label="Select Color Theme"
-                  className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                  className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 >
                   {isFestivalEnforced ? (
-                    <Palette className="h-4 w-4 text-amber-500" />
+                    <Palette className="h-4 w-4 text-[var(--warn)]" />
                   ) : (effectiveTheme === 'dark' || effectiveTheme === 'night') ? (
-                    <Moon className="h-4 w-4 text-[var(--accent-light)]" />
+                    <Moon className="h-4 w-4 text-[var(--brand)]" />
                   ) : (
-                    <Sun className="h-4 w-4 text-amber-500" />
+                    <Sun className="h-4 w-4 text-[var(--warn)]" />
                   )}
                 </DropdownMenuTrigger>
               </Tooltip>
@@ -1561,88 +1504,90 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 sideOffset={8}
               >
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel className="px-2 py-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
-                    Theme Settings
+                  <DropdownMenuLabel className="px-2 py-1.5 text-xs font-bold text-[var(--ink-2)] uppercase tracking-wider">
+                    Theme
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
 
                 {isFestivalEnforced && (
-                  <div className="p-2 mb-1.5 rounded-xl bg-[var(--status-warning-bg)] border border-amber-500/30 text-[11px] text-[var(--status-warning)] font-medium leading-relaxed">
+                  <div className="p-2 mb-1.5 rounded-xl bg-[var(--warn-soft)] text-[11px] text-[var(--warn)] font-medium leading-relaxed">
                     <strong>{globalTheme.activeFestival.toUpperCase()} Mode</strong> is currently active across all staff workstations.
                   </div>
                 )}
 
                 <DropdownMenuGroup className="space-y-0.5">
                   <DropdownMenuItem
-                    onClick={() => setUserPreference('global')}
-                    className={cn(
-                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
-                      userPreference === 'global' && "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
-                    )}
-                  >
-                    <Palette className="h-4 w-4 text-[var(--text-muted)]" />
-                    <span className="flex-1">Follow Global (Default)</span>
-                    {userPreference === 'global' && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />}
-                  </DropdownMenuItem>
-
-                  <DropdownMenuItem
-                    onClick={() => setUserPreference('neutral-default')}
-                    className={cn(
-                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
-                      userPreference === 'neutral-default' && !isFestivalEnforced && "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
-                    )}
-                  >
-                    <Sun className="h-4 w-4 text-[var(--text-secondary)]" />
-                    <span className="flex-1">Neutral Default</span>
-                    {userPreference === 'neutral-default' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />}
-                  </DropdownMenuItem>
-
-                  <DropdownMenuItem
                     onClick={() => setUserPreference('light')}
                     className={cn(
-                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
-                      userPreference === 'light' && !isFestivalEnforced && "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
+                      "rounded-xl h-9 px-2.5 font-semibold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
+                      userPreference === 'light' && !isFestivalEnforced && "bg-[var(--brand-soft)] text-[var(--brand)]"
                     )}
                   >
-                    <Sun className="h-4 w-4 text-amber-500" />
-                    <span className="flex-1">Light Mode</span>
-                    {userPreference === 'light' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />}
+                    <Sun className="h-4 w-4 text-[var(--warn)]" />
+                    <span className="flex-1">Light</span>
+                    {userPreference === 'light' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--brand)]" />}
                   </DropdownMenuItem>
 
                   <DropdownMenuItem
                     onClick={() => setUserPreference('dark')}
                     className={cn(
-                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
-                      userPreference === 'dark' && !isFestivalEnforced && "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
+                      "rounded-xl h-9 px-2.5 font-semibold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
+                      userPreference === 'dark' && !isFestivalEnforced && "bg-[var(--brand-soft)] text-[var(--brand)]"
                     )}
                   >
-                    <Moon className="h-4 w-4 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />
-                    <span className="flex-1">Dark Mode</span>
-                    {userPreference === 'dark' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />}
+                    <Moon className="h-4 w-4 text-[var(--brand)]" />
+                    <span className="flex-1">Dark</span>
+                    {userPreference === 'dark' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--brand)]" />}
                   </DropdownMenuItem>
 
                   <DropdownMenuItem
                     onClick={() => setUserPreference('system')}
                     className={cn(
-                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
-                      userPreference === 'system' && !isFestivalEnforced && "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
+                      "rounded-xl h-9 px-2.5 font-semibold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
+                      userPreference === 'system' && !isFestivalEnforced && "bg-[var(--brand-soft)] text-[var(--brand)]"
                     )}
                   >
-                    <Laptop className="h-4 w-4 text-[var(--text-muted)]" />
-                    <span className="flex-1">System (Auto)</span>
-                    {userPreference === 'system' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />}
+                    <Laptop className="h-4 w-4 text-[var(--ink-2)]" />
+                    <span className="flex-1">System</span>
+                    {userPreference === 'system' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--brand)]" />}
+                  </DropdownMenuItem>
+
+                  <DropdownMenuSeparator />
+
+                  <DropdownMenuItem
+                    onClick={() => setUserPreference('global')}
+                    className={cn(
+                      "rounded-xl h-9 px-2.5 font-medium text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
+                      userPreference === 'global' && "bg-[var(--brand-soft)] text-[var(--brand)]"
+                    )}
+                  >
+                    <Palette className="h-4 w-4 text-[var(--ink-2)]" />
+                    <span className="flex-1">Follow Global</span>
+                    {userPreference === 'global' && <Check className="h-3.5 w-3.5 text-[var(--brand)]" />}
+                  </DropdownMenuItem>
+
+                  <DropdownMenuItem
+                    onClick={() => setUserPreference('neutral-default')}
+                    className={cn(
+                      "rounded-xl h-9 px-2.5 font-medium text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
+                      userPreference === 'neutral-default' && !isFestivalEnforced && "bg-[var(--brand-soft)] text-[var(--brand)]"
+                    )}
+                  >
+                    <Sun className="h-4 w-4 text-[var(--ink-2)]" />
+                    <span className="flex-1">Neutral Default</span>
+                    {userPreference === 'neutral-default' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--brand)]" />}
                   </DropdownMenuItem>
 
                   <DropdownMenuItem
                     onClick={() => setUserPreference('night')}
                     className={cn(
-                      "rounded-xl h-9 px-2.5 font-bold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
-                      userPreference === 'night' && !isFestivalEnforced && "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
+                      "rounded-xl h-9 px-2.5 font-medium text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
+                      userPreference === 'night' && !isFestivalEnforced && "bg-[var(--brand-soft)] text-[var(--brand)]"
                     )}
                   >
-                    <Moon className="h-4 w-4 text-sky-400" />
-                    <span className="flex-1">Night Mode (OLED)</span>
-                    {userPreference === 'night' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />}
+                    <Moon className="h-4 w-4 text-[var(--info)]" />
+                    <span className="flex-1">Night Mode</span>
+                    {userPreference === 'night' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--brand)]" />}
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
 
@@ -1651,7 +1596,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       onClick={() => navigate('/dashboard/theme-controller')}
-                      className="rounded-xl h-9 px-2.5 font-bold text-xs gap-2 text-[var(--accent-primary)] dark:text-[var(--accent-light)] hover:bg-[var(--accent-subtle)] cursor-pointer"
+                      className="rounded-xl h-9 px-2.5 font-semibold text-xs gap-2 text-[var(--brand)] hover:bg-[var(--brand-soft)] cursor-pointer"
                     >
                       <Palette className="h-3.5 w-3.5" />
                       <span>Theme Controller Hub</span>
@@ -1673,7 +1618,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               >
                 <DropdownMenuTrigger
                   aria-label={`View notifications (${unreadCount} unread)`}
-                  className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                  className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] flex items-center justify-center transition-colors cursor-pointer shadow-[var(--shadow)] shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 >
                   <Bell className="h-4 w-4 text-[var(--text-secondary)] shrink-0" />
                   <NavCountBadge count={unreadCount} variant="bell" maxDisplay={99} />
@@ -1746,13 +1691,23 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                             </div>
                             {n.priority && (
                               <span className={cn(
-                                "inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded-md mb-1",
-                                n.priority === 'URGENT' && "bg-[var(--status-danger-bg)] text-[var(--status-danger)]",
-                                n.priority === 'HIGH' && "bg-[var(--status-warning-bg)] text-[var(--status-warning)]",
-                                n.priority === 'MEDIUM' && "bg-yellow-100 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300",
-                                n.priority === 'NORMAL' && "bg-[var(--surface-secondary)] text-[var(--text-muted)]"
+                                "inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide px-2 py-0.5 rounded-full mb-1",
+                                n.priority === 'URGENT' && "bg-[var(--bad-soft)] text-[var(--bad)]",
+                                n.priority === 'HIGH' && "bg-[var(--warn-soft)] text-[var(--warn)]",
+                                n.priority === 'MEDIUM' && "bg-[var(--info-soft)] text-[var(--info)]",
+                                n.priority === 'NORMAL' && "bg-[var(--raised)] text-[var(--ink-2)] border border-[var(--line)]"
                               )}>
-                                {n.priority === 'URGENT' ? '🔴' : n.priority === 'HIGH' ? '🟠' : n.priority === 'MEDIUM' ? '🟡' : '⚪'} {n.priority}
+                                <span
+                                  aria-hidden="true"
+                                  className={cn(
+                                    "w-1.5 h-1.5 rounded-full shrink-0",
+                                    n.priority === 'URGENT' && "bg-[var(--bad)]",
+                                    n.priority === 'HIGH' && "bg-[var(--warn)]",
+                                    n.priority === 'MEDIUM' && "bg-[var(--info)]",
+                                    n.priority === 'NORMAL' && "bg-[var(--ink-2)]"
+                                  )}
+                                />
+                                {n.priority}
                               </span>
                             )}
                             <p className="text-xs text-[var(--text-secondary)] font-medium line-clamp-2">{n.message}</p>
@@ -1782,18 +1737,17 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="User Account Menu"
-                className="outline-none flex items-center gap-2 h-9 lg:h-10 p-1 sm:px-2 lg:pr-2.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] transition-all cursor-pointer shadow-2xs group shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                className="outline-none flex items-center gap-2 h-9 lg:h-10 p-1 sm:px-2 lg:pr-2.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] transition-all cursor-pointer group shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               >
                 <div className="relative">
-                  <Avatar className="h-7 w-7 lg:h-7.5 lg:w-7.5 border border-[var(--border-default)] shadow-xs font-bold overflow-hidden rounded-lg shrink-0">
+                  <Avatar className="h-7 w-7 lg:h-7.5 lg:w-7.5 border border-[var(--border-default)] font-bold overflow-hidden rounded-lg shrink-0">
                     {user?.profileImage ? (
                       <AvatarImage src={user.profileImage} className="object-cover" />
                     ) : null}
-                    <AvatarFallback className="bg-[var(--accent-primary)] text-white font-extrabold text-[10px] sm:text-xs">
+                    <AvatarFallback className="bg-[var(--brand-fill)] text-[var(--on-brand)] font-extrabold text-[11px] sm:text-xs">
                       {user?.name ? user.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'U'}
                     </AvatarFallback>
                   </Avatar>
-                  <span className={cn("absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[var(--surface-primary)] shrink-0", roleInfo.dotClass)} />
                 </div>
                 
                 {/* Name and Role on Desktop */}
@@ -1808,7 +1762,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   <span className="text-xs font-extrabold text-[var(--text-primary)] truncate w-full leading-tight">
                     {user?.name || 'Staff User'}
                   </span>
-                  <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider truncate w-full leading-none mt-0.5">
+                  <span className="text-[11px] font-semibold text-[var(--ink-2)] uppercase tracking-wider truncate w-full leading-none mt-0.5">
                     {roleInfo.label}
                   </span>
                 </div>
@@ -1826,7 +1780,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     <div className="flex flex-col space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)] truncate">{user?.name || 'Staff User'}</p>
-                        <Badge variant="outline" className={cn("text-[9px] font-bold px-1.5 py-0 rounded-md shrink-0", roleInfo.badgeClass)}>
+                        <Badge variant="outline" className={cn("text-[11px] font-semibold px-2 py-0 rounded-full shrink-0", roleInfo.badgeClass)}>
                           {roleInfo.label}
                         </Badge>
                       </div>

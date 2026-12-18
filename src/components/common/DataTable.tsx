@@ -200,7 +200,7 @@ export function DataTable<T>({
                       {isAllSelected ? (
                         <CheckSquare className="w-4 h-4 text-[var(--accent-primary)] dark:text-[var(--accent-light)]" />
                       ) : isSomeSelected ? (
-                        <div className="w-4 h-4 rounded bg-[var(--accent-primary)] flex items-center justify-center text-white text-[10px]">
+                        <div className="w-4 h-4 rounded bg-[var(--brand-fill)] flex items-center justify-center text-[var(--on-brand)] text-[11px]">
                           -
                         </div>
                       ) : (

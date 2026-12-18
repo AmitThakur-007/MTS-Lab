@@ -43,7 +43,7 @@ test('Staff Management Dashboard Responsive Layout, Theme & Skeleton Suite', asy
     );
     assert.match(
       staffSrc,
-      /className="grid grid-cols-3 sm:flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl/,
+      /className="grid grid-cols-3 sm:flex items-center p-1 bg-\[var\(--raised\)\] rounded-xl/,
       'Status filter tabs switch to equal 3-column mobile layout below sm to fit 375px screens cleanly'
     );
   });
@@ -145,13 +145,13 @@ test('Staff Management Dashboard Responsive Layout, Theme & Skeleton Suite', asy
       staffSrc.indexOf('const getRoleConfig ='),
       staffSrc.indexOf('export function StaffManagementContent')
     );
-    assert.match(roleConfigSlice, /dark:bg-purple-950\/60 dark:text-purple-300 dark:border-purple-800/);
-    assert.match(roleConfigSlice, /dark:bg-emerald-950\/60 dark:text-emerald-300 dark:border-emerald-800/);
-    assert.match(roleConfigSlice, /dark:bg-amber-950\/60 dark:text-amber-300 dark:border-amber-800/);
+    assert.match(roleConfigSlice, /bg-\[var\(--brand-soft\)\] text-\[var\(--brand\)\] border-\[var\(--line\)\]/);
+    assert.match(roleConfigSlice, /bg-\[var\(--ok-soft\)\] text-\[var\(--ok\)\] border-\[var\(--line\)\]/);
+    assert.match(roleConfigSlice, /bg-\[var\(--warn-soft\)\] text-\[var\(--warn\)\] border-\[var\(--line\)\]/);
     assert.match(
       staffSrc,
-      /bg-rose-50 dark:bg-rose-950\/40 border border-rose-200 dark:border-rose-800\/70/,
-      'Error banner adapts cleanly to Dark Mode'
+      /bg-\[var\(--bad-soft\)\] border border-\[var\(--line\)\]/,
+      'Error banner adapts cleanly via semantic CSS tokens'
     );
   });
 

@@ -131,26 +131,25 @@ export function formatMilestoneLabel(status: string): string {
 export function getStatusToneClasses(status: string): string {
   switch (normalizeStatusKey(status)) {
     case 'DELIVERED':
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/80';
+      return 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--line)]';
     case 'RECEIVED_AT_LAB':
-      return 'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/50 dark:text-cyan-300 dark:border-cyan-800/80';
     case 'DISPATCHED':
     case 'PICKED_UP':
     case 'COURIER_BOOKED':
-      return 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/80';
+      return 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--line)]';
     case 'IN_TRANSIT':
     case 'OUT_FOR_DELIVERY':
-      return 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/80';
+      return 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--line)]';
     case 'READY_FOR_DISPATCH':
     case 'PICKUP_SCHEDULED':
     case 'COURIER_REQUESTED':
-      return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/80';
+      return 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--line)]';
     case 'RETURNED':
     case 'CANCELLED':
     case 'ARCHIVED':
-      return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/80';
+      return 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--line)]';
     default:
-      return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
+      return 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]';
   }
 }
 

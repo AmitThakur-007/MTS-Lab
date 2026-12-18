@@ -146,7 +146,7 @@ function BannerThumbnail({
     return (
       <div
         className={cn(
-          'flex items-center justify-center bg-gradient-to-br from-zinc-100 to-slate-200 dark:from-zinc-900 dark:to-slate-950 text-slate-400',
+          'flex items-center justify-center bg-[var(--raised)] text-[var(--ink-2)]',
           className
         )}
       >
@@ -726,7 +726,7 @@ export default function ShopBannersPage() {
                 className="rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--surface-secondary)]/60 p-2.5 flex flex-col justify-between gap-2"
               >
                 <div className="space-y-1.5">
-                  <div className="relative h-20 rounded-lg overflow-hidden bg-gradient-to-br from-zinc-100 to-slate-200 dark:from-zinc-900 dark:to-slate-950 border border-[var(--border-subtle)] flex items-center justify-center">
+                  <div className="relative h-20 rounded-lg overflow-hidden bg-[var(--raised)] border border-[var(--line)] flex items-center justify-center">
                     <Layers className="w-5 h-5 text-slate-400" />
                     <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-950/80 text-[9px] font-bold text-white">
                       {meta.slotLabel}

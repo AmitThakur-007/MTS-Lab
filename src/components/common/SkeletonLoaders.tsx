@@ -40,21 +40,16 @@ export function SmsKpiCardsSkeleton({ count = 6 }: { count?: number }) {
         : "grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6"
     )}>
       {Array.from({ length: count }).map((_, i) => (
-        <Card 
-          key={i} 
-          className={cn(
-            "shadow-xs rounded-2xl min-w-0",
-            i === 0 
-              ? "bg-[var(--accent-primary)] border-[var(--accent-border)] text-white" 
-              : "mts-surface-card bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700/80"
-          )}
+        <Card
+          key={i}
+          className="mts-surface-card rounded-2xl bg-[var(--surface)] border border-[var(--line)] min-w-0"
         >
           <CardContent className="p-3.5 sm:p-4 space-y-2 min-w-0">
-            <Skeleton className={cn("h-2.5 w-20", i === 0 ? "bg-white/25" : "")} />
-            <Skeleton className={cn("h-7 sm:h-8 w-14 my-1", i === 0 ? "bg-white/30" : "")} />
+            <Skeleton className="h-2.5 w-20" />
+            <Skeleton className="h-7 sm:h-8 w-14 my-1" />
             <div className="flex items-center gap-1.5 pt-0.5">
-              <Skeleton className={cn("h-3 w-3 rounded-full", i === 0 ? "bg-white/25" : "")} />
-              <Skeleton className={cn("h-2 w-16", i === 0 ? "bg-white/25" : "")} />
+              <Skeleton className="h-3 w-3 rounded-full" />
+              <Skeleton className="h-2 w-16" />
             </div>
           </CardContent>
         </Card>
@@ -670,21 +665,20 @@ export function CustomerProfileSkeleton() {
         {/* LEFT COLUMN — Profile Card + Notifications Card */}
         <div className="space-y-4 min-w-0">
           {/* Profile Card */}
-          <div className="mts-surface-card rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-            {/* Dark Hero Header (uses bright subtle opacity skeletons visible over slate-950 in both themes) */}
-            <div className="bg-slate-950 p-5 sm:p-6 border-b border-slate-900 dark:border-slate-800">
+          <div className="mts-surface-card rounded-3xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden">
+            <div className="bg-[var(--raised)] p-5 sm:p-6 border-b border-[var(--line)]">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-4 min-w-0 flex-1">
-                  <Skeleton className="w-14 h-14 rounded-2xl shrink-0 bg-white/15" />
+                  <Skeleton className="w-14 h-14 rounded-2xl shrink-0" />
                   <div className="min-w-0 flex-1 space-y-2">
-                    <Skeleton className="h-5 w-36 max-w-full bg-white/20" />
+                    <Skeleton className="h-5 w-36 max-w-full" />
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Skeleton className="h-3.5 w-20 bg-white/15" />
-                      <Skeleton className="h-4 w-24 rounded-full bg-white/15" />
+                      <Skeleton className="h-3.5 w-20" />
+                      <Skeleton className="h-4 w-24 rounded-full" />
                     </div>
                   </div>
                 </div>
-                <Skeleton className="h-9 w-9 rounded-xl shrink-0 bg-white/10" />
+                <Skeleton className="h-9 w-9 rounded-xl shrink-0" />
               </div>
             </div>
 
@@ -1718,14 +1712,14 @@ export function SettingsProfileSkeleton({ editing = false }: { editing?: boolean
     <div
       role="status"
       aria-label="Loading profile identity settings"
-      className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900 min-w-0"
+      className="mts-surface-card rounded-2xl border border-[var(--line)] overflow-hidden bg-[var(--surface)] min-w-0"
     >
       <span className="sr-only">Loading profile identity settings...</span>
       {/* Banner + overlapping avatar */}
-      <div className="h-32 sm:h-40 bg-gradient-to-r from-slate-100 via-slate-200/70 to-slate-100 dark:from-slate-800 dark:via-slate-900 dark:to-slate-800 relative">
+      <div className="h-32 sm:h-40 bg-[var(--raised)] border-b border-[var(--line)] relative">
         <div className="absolute -bottom-10 left-5 sm:left-8">
-          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white dark:bg-slate-800 p-1 shadow-md border border-slate-200 dark:border-slate-700">
-            <Skeleton className="w-full h-full rounded-xl bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-[var(--surface)] p-1 border border-[var(--line)]">
+            <Skeleton className="w-full h-full rounded-xl motion-reduce:animate-none" />
           </div>
         </div>
       </div>
@@ -1733,13 +1727,13 @@ export function SettingsProfileSkeleton({ editing = false }: { editing?: boolean
       {/* Name, Role Badge, Address & Action Button */}
       <div className="pt-14 pb-5 px-5 sm:px-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="space-y-2.5 min-w-0 flex-1">
-          <Skeleton className="h-6 sm:h-7 w-44 sm:w-56 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+          <Skeleton className="h-6 sm:h-7 w-44 sm:w-56 motion-reduce:animate-none" />
           <div className="flex flex-wrap items-center gap-2">
-            <Skeleton className="h-5 w-24 rounded-full bg-indigo-200/70 dark:bg-indigo-900/60 motion-reduce:animate-none" />
-            <Skeleton className="h-3.5 w-36 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
+            <Skeleton className="h-5 w-24 rounded-full motion-reduce:animate-none" />
+            <Skeleton className="h-3.5 w-36 motion-reduce:animate-none" />
           </div>
         </div>
-        <Skeleton className="h-10 w-36 rounded-xl shrink-0 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
+        <Skeleton className="h-10 w-36 rounded-xl shrink-0 motion-reduce:animate-none" />
       </div>
 
       {/* Identity Details Grid or Edit Form */}
@@ -1749,14 +1743,14 @@ export function SettingsProfileSkeleton({ editing = false }: { editing?: boolean
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {Array.from({ length: 6 }).map((_, idx) => (
                 <div key={idx} className="space-y-2">
-                  <Skeleton className="h-3 w-28 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
-                  <Skeleton className="h-11 w-full rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700 motion-reduce:animate-none" />
+                  <Skeleton className="h-3 w-28 motion-reduce:animate-none" />
+                  <Skeleton className="h-11 w-full rounded-xl border border-[var(--line)] motion-reduce:animate-none" />
                 </div>
               ))}
             </div>
             <div className="space-y-2">
-              <Skeleton className="h-3 w-24 bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
-              <Skeleton className="h-44 w-full rounded-2xl bg-slate-100 dark:bg-slate-800/60 border border-dashed border-slate-300 dark:border-slate-700 motion-reduce:animate-none" />
+              <Skeleton className="h-3 w-24 motion-reduce:animate-none" />
+              <Skeleton className="h-44 w-full rounded-2xl border border-dashed border-[var(--line-strong)] motion-reduce:animate-none" />
             </div>
           </div>
         ) : (
@@ -1764,24 +1758,24 @@ export function SettingsProfileSkeleton({ editing = false }: { editing?: boolean
             {Array.from({ length: 5 }).map((_, idx) => (
               <div
                 key={idx}
-                className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3.5 min-w-0"
+                className="p-4 sm:p-5 rounded-xl bg-[var(--raised)] border border-[var(--line)] flex items-start gap-3.5 min-w-0"
               >
-                <Skeleton className="h-10 w-10 rounded-xl shrink-0 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
+                <Skeleton className="h-10 w-10 rounded-xl shrink-0 motion-reduce:animate-none" />
                 <div className="space-y-2 flex-1 min-w-0">
-                  <Skeleton className="h-2.5 w-24 bg-slate-200 dark:bg-slate-700 motion-reduce:animate-none" />
-                  <Skeleton className="h-4 w-3/4 bg-slate-300 dark:bg-slate-600 motion-reduce:animate-none" />
+                  <Skeleton className="h-2.5 w-24 motion-reduce:animate-none" />
+                  <Skeleton className="h-4 w-3/4 motion-reduce:animate-none" />
                 </div>
               </div>
             ))}
             {/* Verified Role / Access Clearance Highlight Card */}
-            <div className="p-5 rounded-xl bg-indigo-600/80 dark:bg-indigo-800/70 flex flex-col justify-between min-h-[108px]">
+            <div className="p-5 rounded-xl bg-[var(--brand-soft)] border border-[var(--line)] flex flex-col justify-between min-h-[108px]">
               <div className="flex items-center justify-between">
-                <Skeleton className="h-6 w-6 rounded-md bg-white/25 motion-reduce:animate-none" />
-                <Skeleton className="h-4 w-20 rounded-full bg-white/25 motion-reduce:animate-none" />
+                <Skeleton className="h-6 w-6 rounded-md motion-reduce:animate-none" />
+                <Skeleton className="h-4 w-20 rounded-full motion-reduce:animate-none" />
               </div>
               <div className="space-y-1.5 mt-3">
-                <Skeleton className="h-4 w-32 bg-white/30 motion-reduce:animate-none" />
-                <Skeleton className="h-3 w-44 bg-white/20 motion-reduce:animate-none" />
+                <Skeleton className="h-4 w-32 motion-reduce:animate-none" />
+                <Skeleton className="h-3 w-44 motion-reduce:animate-none" />
               </div>
             </div>
           </div>
@@ -3286,27 +3280,22 @@ export function RevenueOverviewSkeleton() {
           {Array.from({ length: 6 }).map((_, idx) => (
             <Card
               key={idx}
-              className={cn(
-                'py-0 gap-0 min-w-0 rounded-2xl border shadow-xs flex flex-col justify-between',
-                idx === 0
-                  ? 'border-slate-800 dark:border-slate-700/90 bg-slate-900 text-white'
-                  : 'mts-surface-card border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900'
-              )}
+              className="mts-surface-card py-0 gap-0 min-w-0 rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] flex flex-col justify-between"
             >
               <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-4 min-w-0">
                 <div className="min-w-0 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <Skeleton className={cn('h-3 w-24', idx === 0 ? 'bg-slate-700' : '')} />
-                    <Skeleton className={cn('h-5 w-14 rounded-md shrink-0', idx === 0 ? 'bg-slate-700' : '')} />
+                    <Skeleton className="h-3 w-24" />
+                    <Skeleton className="h-5 w-14 rounded-md shrink-0" />
                   </div>
                   <div className="space-y-1.5">
-                    <Skeleton className={cn('h-7 w-28', idx === 0 ? 'bg-slate-700' : '')} />
-                    <Skeleton className={cn('h-3 w-36 max-w-full', idx === 0 ? 'bg-slate-800' : '')} />
+                    <Skeleton className="h-7 w-28" />
+                    <Skeleton className="h-3 w-36 max-w-full" />
                   </div>
                 </div>
-                <div className={cn('pt-3 border-t flex items-center justify-between gap-2', idx === 0 ? 'border-slate-800' : 'border-slate-100 dark:border-slate-800')}>
-                  <Skeleton className={cn('h-3 w-20', idx === 0 ? 'bg-slate-800' : '')} />
-                  <Skeleton className={cn('h-4 w-14 rounded-md shrink-0', idx === 0 ? 'bg-slate-700' : '')} />
+                <div className="pt-3 border-t border-[var(--line)] flex items-center justify-between gap-2">
+                  <Skeleton className="h-3 w-20" />
+                  <Skeleton className="h-4 w-14 rounded-md shrink-0" />
                 </div>
               </CardContent>
             </Card>
@@ -5077,17 +5066,17 @@ export function PersonalAttendanceSkeleton({ className }: { className?: string }
       <span className="sr-only">Loading your personal attendance summary and daily logs...</span>
 
       {/* Hero Banner Skeleton */}
-      <div className="rounded-2xl sm:rounded-3xl bg-slate-900/90 dark:bg-slate-900 border border-slate-800 p-4 sm:p-6 md:p-8">
+      <div className="mts-surface-card rounded-2xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--line)] shadow-[var(--shadow)] p-4 sm:p-6 md:p-8">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="space-y-2.5 flex-1 min-w-0">
             <div className="flex items-center gap-2">
-              <Skeleton className="h-6 w-28 rounded-full bg-slate-800" />
-              <Skeleton className="h-4 w-24 bg-slate-800" />
+              <Skeleton className="h-6 w-28 rounded-full" />
+              <Skeleton className="h-4 w-24" />
             </div>
-            <Skeleton className="h-8 w-52 max-w-full bg-slate-800" />
-            <Skeleton className="h-4 w-72 max-w-full bg-slate-800" />
+            <Skeleton className="h-8 w-52 max-w-full" />
+            <Skeleton className="h-4 w-72 max-w-full" />
           </div>
-          <Skeleton className="h-20 w-full sm:w-64 rounded-2xl bg-slate-800 shrink-0" />
+          <Skeleton className="h-20 w-full sm:w-64 rounded-2xl shrink-0" />
         </div>
       </div>
 
@@ -5560,12 +5549,7 @@ export function TechnicianDirectorySkeleton({
           {Array.from({ length: 10 }).map((_, idx) => (
             <Card
               key={idx}
-              className={cn(
-                'mts-surface-card h-full rounded-2xl shadow-xs min-w-0',
-                idx === 9
-                  ? 'border-rose-200/80 dark:border-rose-900/50 bg-rose-50/20 dark:bg-rose-950/20'
-                  : 'border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95'
-              )}
+              className="mts-surface-card h-full rounded-2xl border-[var(--line)] bg-[var(--surface)] min-w-0"
             >
               <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between space-y-2">
                 <div className="flex items-start justify-between gap-2 min-w-0">
