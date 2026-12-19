@@ -32,7 +32,14 @@ import {
   STATIC_PAGES_SEO,
   escapeHtml,
   safeJsonLdString,
+  type RelatedJsonLdItem,
 } from '../../../src/lib/seo';
+import {
+  getRelatedServices,
+  buildRelatedHeading,
+  buildRelatedAnchorText,
+  type RelatedServicesResult,
+} from '../../../src/lib/relatedServices';
 import {
   buildDynamicRobotsTxt,
   getPublicShopProductDetail,
@@ -180,6 +187,115 @@ interface PageMetaOptions {
   bodyHtml: string;
 }
 
+function replaceRootContainer(html: string, bodyHtml: string): string {
+  const marker = '<div id="root">';
+  const startIdx = html.indexOf(marker);
+  if (startIdx === -1) return html;
+
+  let depth = 0;
+  let cursor = startIdx;
+  while (cursor < html.length) {
+    const nextOpen = html.indexOf('<div', cursor);
+    const nextClose = html.indexOf('</div>', cursor);
+    if (nextClose === -1) break;
+
+    if (nextOpen !== -1 && nextOpen < nextClose) {
+      // Ensure it is an opening <div tag boundary (<div or <div...)
+      const charAfter = html[nextOpen + 4] || '';
+      if (charAfter === '>' || charAfter === ' ' || charAfter === '\n' || charAfter === '\t' || charAfter === '/') {
+        depth += 1;
+      }
+      cursor = nextOpen + 4;
+    } else {
+      depth -= 1;
+      cursor = nextClose + 6;
+      if (depth === 0) {
+        return `${html.slice(0, startIdx)}${marker}${bodyHtml}</div>${html.slice(cursor)}`;
+      }
+    }
+  }
+
+  return html.replace(/<div id="root">[\s\S]*?<\/div>/, `${marker}${bodyHtml}</div>`);
+}
+
+/**
+ * Renders the SSR Related Repairs section strictly from the shared recommendation
+ * result and resolved slug map, escaping every interpolated value with escapeHtml.
+ */
+export function renderRelatedServicesSsrHtml(
+  service: ServiceLike,
+  services: ServiceLike[],
+  serviceIdToSlug: Map<string, string>,
+  currentSlug: string,
+  limit = 4
+): {
+  html: string;
+  jsonLdItems: RelatedJsonLdItem[];
+  result: RelatedServicesResult<ServiceLike>;
+} {
+  const rawResult = getRelatedServices(service, services, {
+    limit,
+    currentSlug,
+    serviceIdToSlug,
+  });
+
+  const validEntries = rawResult.items
+    .map((item) => ({
+      item,
+      slug: (serviceIdToSlug.get(item.id) || '').trim().toLowerCase(),
+    }))
+    .filter((entry) => Boolean(entry.slug) && !entry.slug.includes('?') && !entry.slug.includes('#'));
+
+  if (validEntries.length === 0) {
+    return {
+      html: '',
+      jsonLdItems: [],
+      result: { ...rawResult, items: [] },
+    };
+  }
+
+  const finalResult: RelatedServicesResult<ServiceLike> =
+    validEntries.length === rawResult.items.length
+      ? rawResult
+      : { ...rawResult, items: validEntries.map((e) => e.item) };
+
+  const heading = buildRelatedHeading(finalResult);
+  const jsonLdItems: RelatedJsonLdItem[] = validEntries.map(({ item, slug }) => ({
+    name: buildRelatedAnchorText(item),
+    slug,
+  }));
+
+  const listItemsHtml = validEntries
+    .map(({ item, slug }) => {
+      const anchorText = buildRelatedAnchorText(item);
+      const hasPriceInfo =
+        item.price > 0 ||
+        item.priceType === 'ON_INSPECTION' ||
+        item.priceType === 'CONTACT_FOR_PRICE';
+      const priceText = hasPriceInfo ? formatNprPrice(item.price, item.priceType) : '';
+      const estTime = item.estimatedTime ? String(item.estimatedTime).trim() : '';
+      const metaParts = [priceText, estTime].filter(Boolean);
+
+      return `<li style="margin:0 0 10px 0;">
+            <a href="/services/${escapeHtml(slug)}" style="color:#0f172a; font-weight:700; text-decoration:underline;">${escapeHtml(anchorText)}</a>${metaParts.length > 0 ? `<span style="color:#475569; font-size:13px;"> &mdash; ${escapeHtml(metaParts.join(' · '))}</span>` : ''}
+          </li>`;
+    })
+    .join('\n          ');
+
+  const html = `
+        <section aria-labelledby="related-repairs-heading" style="background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:24px; margin-bottom:24px;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; margin-bottom:14px;">
+            <h2 id="related-repairs-heading" style="font-size:20px; font-weight:800; color:#0f172a; margin:0;">${escapeHtml(heading.title)}</h2>
+            <a href="${escapeHtml(heading.viewAllHref)}" style="font-size:13px; font-weight:700; color:#334155; text-decoration:underline;">${escapeHtml(heading.viewAllLabel)} &rarr;</a>
+          </div>
+          <ul style="list-style:disc; padding-left:20px; margin:0; color:#334155; font-size:14px; line-height:1.5;">
+          ${listItemsHtml}
+          </ul>
+        </section>`;
+
+  return { html, jsonLdItems, result: finalResult };
+}
+
 function injectSeoIntoTemplate(template: string, options: PageMetaOptions): string {
   const {
     title,
@@ -248,11 +364,7 @@ function injectSeoIntoTemplate(template: string, options: PageMetaOptions): stri
   html = html.replace('</head>', `    ${metaString}\n  </head>`);
 
   // Inject content inside <div id="root">
-  if (html.includes('<div id="root"></div>')) {
-    html = html.replace('<div id="root"></div>', `<div id="root">${bodyHtml}</div>`);
-  } else if (html.includes('<div id="root">')) {
-    html = html.replace(/<div id="root">[\s\S]*?<\/div>/, `<div id="root">${bodyHtml}</div>`);
-  }
+  html = replaceRootContainer(html, bodyHtml);
 
   return html;
 }
@@ -589,7 +701,7 @@ router.get('/services/:slug', async (req: Request, res: Response) => {
   const reqSlug = (req.params.slug || '').trim().toLowerCase();
   try {
     const services = await getAuthoritativeActiveServices();
-    const { slugToService } = buildSlugMap(services);
+    const { slugToService, serviceIdToSlug } = buildSlugMap(services);
 
     const resolution = resolveServiceSlug(reqSlug, slugToService);
 
@@ -650,7 +762,14 @@ router.get('/services/:slug', async (req: Request, res: Response) => {
     const directAnswer = getServiceDirectAnswer(service);
     const faqs = getServiceFaqs(service);
     const faqSubtitle = getServiceFaqSubtitle(service);
-    const pageJsonLd = getServicePageJsonLd(service, reqSlug);
+    const { html: relatedHtml, jsonLdItems: relatedJsonLdItems } = renderRelatedServicesSsrHtml(
+      service,
+      services,
+      serviceIdToSlug,
+      reqSlug,
+      4
+    );
+    const pageJsonLd = getServicePageJsonLd(service, reqSlug, relatedJsonLdItems);
     const priceDisplay = formatNprPrice(service.price, service.priceType);
     const fullDeviceName = `${service.brand} ${service.model}${service.variant ? ` ${service.variant}` : ''}`.trim();
 
@@ -709,7 +828,7 @@ router.get('/services/:slug', async (req: Request, res: Response) => {
             <p style="margin:0 0 6px 0;"><strong>Laboratory Location:</strong> ${escapeHtml(BUSINESS_ADDRESS.streetAddress)}, ${escapeHtml(BUSINESS_ADDRESS.addressLocality)}, Nepal.</p>
             <p style="margin:0;"><strong>Hotline Call:</strong> <a href="tel:${BUSINESS_PHONE}" style="color:#059669; font-weight:700;">${BUSINESS_PHONE}</a> | <strong>Landline:</strong> ${BUSINESS_LANDLINE}</p>
           </div>
-        </article>
+        </article>${relatedHtml}
       </main>
     `;
 

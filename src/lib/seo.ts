@@ -1012,9 +1012,18 @@ export function getLocalBusinessJsonLd(): Record<string, unknown> {
 }
 
 /**
- * Generate Schema.org Service, Offer, FAQPage, and BreadcrumbList JSON-LD for a service page
+ * Generate Schema.org Service, Offer, FAQPage, BreadcrumbList, and optional related ItemList JSON-LD for a service page
  */
-export function getServicePageJsonLd(service: ServiceLike, slug: string): Record<string, unknown>[] {
+export interface RelatedJsonLdItem {
+  name: string;
+  slug: string;
+}
+
+export function getServicePageJsonLd(
+  service: ServiceLike,
+  slug: string,
+  relatedItems?: RelatedJsonLdItem[]
+): Record<string, unknown>[] {
   const serviceUrl = `${SITE_URL}/services/${slug}`;
   const device = `${service.brand} ${service.model}${service.variant ? ` ${service.variant}` : ''}`.trim();
   const faqs = getServiceFaqs(service);
@@ -1091,7 +1100,26 @@ export function getServicePageJsonLd(service: ServiceLike, slug: string): Record
     })),
   };
 
-  return [breadcrumbsJsonLd, serviceJsonLd, faqJsonLd];
+  const schemas: Record<string, unknown>[] = [breadcrumbsJsonLd, serviceJsonLd, faqJsonLd];
+
+  if (Array.isArray(relatedItems) && relatedItems.length > 0) {
+    const validRelated = relatedItems.filter((item) => item && item.name && item.slug);
+    if (validRelated.length > 0) {
+      schemas.push({
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: 'Related Repairs',
+        itemListElement: validRelated.map((item, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          name: item.name,
+          url: `${SITE_URL}/services/${item.slug}`,
+        })),
+      });
+    }
+  }
+
+  return schemas;
 }
 
 /**

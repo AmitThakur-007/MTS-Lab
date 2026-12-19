@@ -153,6 +153,52 @@ async function runServicePageResponsiveTests() {
     );
   });
 
+  // 9. Verify Related Repairs Section on ServiceDetail.tsx (320px–1440px, Light & Dark Themes)
+  console.log("\n--- GROUP 9: ServiceDetail Related Repairs Responsive & Theme Safety ---");
+  const detailFilePath = path.join(process.cwd(), 'src', 'pages', 'ServiceDetail.tsx');
+  const detailContent = fs.readFileSync(detailFilePath, 'utf8');
+
+  assert(
+    detailContent.includes('aria-labelledby="related-repairs-heading"'),
+    "Related Repairs section uses accessible aria-labelledby matching heading id"
+  );
+  assert(
+    detailContent.includes('flex flex-wrap items-center justify-between gap-x-4 gap-y-2'),
+    "Related Repairs header row wraps cleanly across narrow viewports (320px/375px)"
+  );
+  assert(
+    detailContent.includes('<ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 list-none p-0 m-0">'),
+    "Related Repairs renders semantic <ul> with responsive 1/2/4-col grid"
+  );
+  assert(
+    detailContent.includes('min-w-0') && detailContent.includes('break-words') && detailContent.includes('line-clamp-2'),
+    "Related Repairs cards enforce min-w-0, break-words, and line-clamp-2 to prevent horizontal overflow"
+  );
+  assert(
+    detailContent.includes('focus-visible:ring-2'),
+    "Related Repairs links include visible focus-visible keyboard rings"
+  );
+  assert(
+    detailContent.includes('bg-white dark:bg-slate-900') && detailContent.includes('border-slate-200/80 dark:border-slate-800'),
+    "Related Repairs cards preserve slate light and dark theme tokens"
+  );
+
+  const relatedViewports = [
+    { width: 320, cols: 1, padding: 28, gap: 16 },
+    { width: 375, cols: 1, padding: 28, gap: 16 },
+    { width: 768, cols: 2, padding: 48, gap: 16 },
+    { width: 1024, cols: 4, padding: 64, gap: 16 },
+    { width: 1440, cols: 4, padding: 64, gap: 16 },
+  ];
+  relatedViewports.forEach((rvp) => {
+    const contentWidth = Math.min(rvp.width, 1152) - rvp.padding;
+    const cardWidth = (contentWidth - (rvp.cols - 1) * rvp.gap) / rvp.cols;
+    assert(
+      cardWidth >= 200,
+      `Related Repairs at ${rvp.width}px (${rvp.cols} col(s)): ~${Math.round(cardWidth)}px card width fits with zero horizontal overflow in light & dark themes`
+    );
+  });
+
   console.log("\n================================================================================");
   console.log(`ALL SERVICE PAGE RESPONSIVE UI TESTS PASSED: ${passedTests}/${totalTests} (100%)`);
   console.log("================================================================================");

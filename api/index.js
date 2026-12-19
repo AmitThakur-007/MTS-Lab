@@ -17676,10 +17676,10 @@ var repairDamage_default = router10;
 
 // api/_server/routes/repairPrices.ts
 import { Router as Router11 } from "express";
-import fs4 from "fs";
-import path4 from "path";
+import fs5 from "fs";
+import path5 from "path";
 import multer3 from "multer";
-import { v4 as uuidv415 } from "uuid";
+import { v4 as uuidv416 } from "uuid";
 
 // src/lib/warrantyPolicy.ts
 var NON_WARRANTY_CATEGORY_KEYWORDS = [
@@ -17946,6 +17946,20 @@ function isMissingSchemaError(err) {
   const msg = String(record.message || record.details || "").toLowerCase();
   return code === "42P01" || code === "42703" || code === "PGRST205" || code === "PGRST204" || msg.includes("could not find the table") || msg.includes("relation") && msg.includes("does not exist") || msg.includes("column") && msg.includes("does not exist");
 }
+function isDevPermissionFallbackError(err) {
+  if (!isLocalSnapshotEnabled()) return false;
+  const rawServiceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  const hasValidServiceKey = rawServiceKey.length > 50 && !rawServiceKey.toLowerCase().includes("placeholder");
+  if (hasValidServiceKey) return false;
+  if (!err || typeof err !== "object") return false;
+  const record = err;
+  const code = String(record.code || "").toUpperCase();
+  const msg = String(record.message || record.details || "").toLowerCase();
+  return code === "42501" || msg.includes("permission denied for table") || msg.includes("permission denied for relation") || msg.includes("row-level security policy");
+}
+function isSchemaOrDevPermissionUnavailableError(err) {
+  return isMissingSchemaError(err) || isDevPermissionFallbackError(err);
+}
 function readLocalSnapshotJson(filePath, fallback, logContext = "LOCAL_SNAPSHOT_READ") {
   if (!isLocalSnapshotEnabled()) {
     return fallback();
@@ -17993,6 +18007,1692 @@ function writeLocalSnapshotJson(filePath, payload, logContext = "LOCAL_SNAPSHOT_
     });
     return false;
   }
+}
+
+// api/_server/services/shopStorage.ts
+import fs4 from "fs";
+import path4 from "path";
+import { v4 as uuidv415 } from "uuid";
+
+// api/_server/services/cloudinaryService.ts
+import { v2 as cloudinary } from "cloudinary";
+var isConfigured = false;
+var CLOUDINARY_PING_TIMEOUT_MS = 5e3;
+var CLOUDINARY_UPLOAD_TIMEOUT_MS = 2e4;
+var CLOUDINARY_DELETE_TIMEOUT_MS = 8e3;
+var PING_CACHE_TTL_MS = 3e4;
+var cachedPing = null;
+function ensureCloudinaryConfigured() {
+  const creds = config.getCloudinaryCredentials();
+  if (creds.cloudName && creds.apiKey && creds.apiSecret) {
+    cloudinary.config({
+      cloud_name: creds.cloudName,
+      api_key: creds.apiKey,
+      api_secret: creds.apiSecret,
+      secure: true
+    });
+    isConfigured = true;
+    return true;
+  }
+  if (creds.cldUrl) {
+    cloudinary.config({
+      url: creds.cldUrl,
+      secure: true
+    });
+    isConfigured = true;
+    return true;
+  }
+  isConfigured = false;
+  return false;
+}
+ensureCloudinaryConfigured();
+function isCloudinaryConfigured() {
+  return ensureCloudinaryConfigured();
+}
+async function pingCloudinary() {
+  if (!ensureCloudinaryConfigured()) {
+    const creds = config.getCloudinaryCredentials();
+    return {
+      connected: false,
+      cloudName: creds.cloudName || "",
+      status: "NOT_CONFIGURED",
+      error: "Cloudinary credentials (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET or CLOUDINARY_URL) are not set."
+    };
+  }
+  if (cachedPing && Date.now() < cachedPing.expiresAt) {
+    return cachedPing.payload;
+  }
+  try {
+    const pingResult = await retryIdempotent(
+      () => cloudinary.api.ping(),
+      { retries: 1, baseDelayMs: 200, timeoutMs: CLOUDINARY_PING_TIMEOUT_MS, label: "cloudinary-ping" }
+    );
+    const creds = config.getCloudinaryCredentials();
+    const payload = {
+      connected: true,
+      cloudName: creds.cloudName || cloudinary.config().cloud_name || "",
+      status: pingResult.status || "ok",
+      rateLimit: {
+        allowed: pingResult.rate_limit_allowed,
+        remaining: pingResult.rate_limit_remaining,
+        resetAt: pingResult.rate_limit_reset_at
+      }
+    };
+    cachedPing = { expiresAt: Date.now() + PING_CACHE_TTL_MS, payload };
+    return payload;
+  } catch (err) {
+    const creds = config.getCloudinaryCredentials();
+    return {
+      connected: false,
+      cloudName: creds.cloudName || cloudinary.config().cloud_name || "",
+      status: "ERROR",
+      error: err.message || "Failed to ping Cloudinary API."
+    };
+  }
+}
+async function testCloudinaryUpload() {
+  if (!ensureCloudinaryConfigured()) {
+    return {
+      success: false,
+      error: "Cloudinary is not configured. Missing credentials."
+    };
+  }
+  const start = Date.now();
+  const testPixel = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  const testPublicId = `mts_lab/test/test_ping_${Date.now()}`;
+  try {
+    const uploadResult = await withTimeout(
+      () => cloudinary.uploader.upload(testPixel, {
+        folder: "mts_lab/test",
+        public_id: testPublicId,
+        overwrite: true,
+        tags: ["mts_lab", "test", "health_check"]
+      }),
+      CLOUDINARY_UPLOAD_TIMEOUT_MS,
+      "cloudinary-test-upload"
+    );
+    const latencyMs = Date.now() - start;
+    try {
+      await withTimeout(
+        () => cloudinary.uploader.destroy(uploadResult.public_id),
+        CLOUDINARY_DELETE_TIMEOUT_MS,
+        "cloudinary-test-cleanup"
+      );
+    } catch (_) {
+    }
+    return {
+      success: true,
+      url: uploadResult.secure_url,
+      publicId: uploadResult.public_id,
+      latencyMs
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: err.message || "Upload test failed.",
+      latencyMs: Date.now() - start
+    };
+  }
+}
+function uploadBufferOnce(fileBuffer, opts, fallbackType) {
+  const folder = opts.folder || "mts_lab";
+  const rType = opts.resourceType || fallbackType || "auto";
+  return withTimeout(
+    () => new Promise((resolve, reject) => {
+      const uploadStream = cloudinary.uploader.upload_stream(
+        {
+          folder,
+          resource_type: rType,
+          public_id: opts.publicId,
+          overwrite: opts.overwrite ?? false,
+          tags: opts.tags
+        },
+        (error, result) => {
+          if (error || !result) {
+            return reject(error || new Error("Cloudinary upload failed."));
+          }
+          resolve(result);
+        }
+      );
+      uploadStream.end(fileBuffer);
+    }),
+    CLOUDINARY_UPLOAD_TIMEOUT_MS,
+    "cloudinary-upload-stream"
+  );
+}
+async function uploadToCloudinary(fileBuffer, folderOrOptions = "mts_lab", resourceType = "auto") {
+  if (!ensureCloudinaryConfigured()) {
+    throw new Error("Cloudinary is not configured. Missing API credentials.");
+  }
+  const opts = typeof folderOrOptions === "string" ? { folder: folderOrOptions, resourceType } : folderOrOptions;
+  if (opts.publicId && opts.overwrite) {
+    return retryIdempotent(
+      () => uploadBufferOnce(fileBuffer, opts, resourceType),
+      { retries: 1, baseDelayMs: 250, timeoutMs: CLOUDINARY_UPLOAD_TIMEOUT_MS, label: "cloudinary-idempotent-upload" }
+    );
+  }
+  return uploadBufferOnce(fileBuffer, opts, resourceType);
+}
+async function uploadBase64ToCloudinary(base64Data, folderOrOptions = "mts_lab") {
+  if (!ensureCloudinaryConfigured()) {
+    throw new Error("Cloudinary is not configured. Missing API credentials.");
+  }
+  const opts = typeof folderOrOptions === "string" ? { folder: folderOrOptions } : folderOrOptions;
+  const folder = opts.folder || "mts_lab";
+  const exec = () => cloudinary.uploader.upload(base64Data, {
+    folder,
+    resource_type: opts.resourceType || "auto",
+    public_id: opts.publicId,
+    overwrite: opts.overwrite ?? false,
+    tags: opts.tags
+  });
+  if (opts.publicId && opts.overwrite) {
+    return retryIdempotent(exec, {
+      retries: 1,
+      baseDelayMs: 250,
+      timeoutMs: CLOUDINARY_UPLOAD_TIMEOUT_MS,
+      label: "cloudinary-idempotent-base64-upload"
+    });
+  }
+  return withTimeout(exec, CLOUDINARY_UPLOAD_TIMEOUT_MS, "cloudinary-base64-upload");
+}
+async function uploadPdfToCloudinary(pdfInput, docType = "GENERAL", referenceId) {
+  if (!ensureCloudinaryConfigured()) {
+    throw new Error("Cloudinary is not configured. Missing API credentials.");
+  }
+  let folder = "mts_lab/documents";
+  let prefix = "DOC";
+  if (docType === "SERVICE_SLIP") {
+    folder = "mts_lab/service-slips";
+    prefix = "SLIP";
+  } else if (docType === "BATTERY_WARRANTY") {
+    folder = "mts_lab/battery-warranties";
+    prefix = "WARRANTY";
+  }
+  const cleanRef = (referenceId || "doc").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const publicId = `${prefix}_${cleanRef}_${Date.now()}`;
+  if (Buffer.isBuffer(pdfInput)) {
+    return uploadToCloudinary(pdfInput, {
+      folder,
+      resourceType: "auto",
+      publicId,
+      overwrite: true,
+      tags: ["mts_lab", docType.toLowerCase(), cleanRef]
+    });
+  } else {
+    return uploadBase64ToCloudinary(pdfInput, {
+      folder,
+      resourceType: "auto",
+      publicId,
+      overwrite: true,
+      tags: ["mts_lab", docType.toLowerCase(), cleanRef]
+    });
+  }
+}
+function normalizeCloudinaryUrl(url) {
+  if (!url || typeof url !== "string") return "";
+  const trimmed = url.trim();
+  if (/^http:\/\/res\.cloudinary\.com\//i.test(trimmed)) {
+    return trimmed.replace(/^http:\/\//i, "https://");
+  }
+  return trimmed;
+}
+function extractPublicIdFromUrl(url) {
+  if (!url || typeof url !== "string") return null;
+  const trimmed = url.trim();
+  if (!trimmed.toLowerCase().includes("cloudinary.com")) {
+    if (trimmed.startsWith("mts_lab/") || trimmed.startsWith("mts_slides/")) return trimmed;
+    return null;
+  }
+  try {
+    const urlObj = new URL(trimmed);
+    const parts = urlObj.pathname.split("/");
+    const uploadIdx = parts.findIndex((p) => p === "upload");
+    if (uploadIdx === -1) return null;
+    const afterUpload = parts.slice(uploadIdx + 1);
+    const cleaned = afterUpload.filter((p) => {
+      if (!p) return false;
+      if (/^v\d+$/.test(p)) return false;
+      if (p.includes(",") || /^(f_|q_|w_|h_|c_|dpr_|g_|ar_|e_)/.test(p)) return false;
+      return true;
+    });
+    const fullPath = cleaned.join("/");
+    return fullPath.replace(/\.[^/.]+$/, "");
+  } catch {
+    return null;
+  }
+}
+async function deleteFromCloudinary(publicIdOrUrl, resourceType = "image") {
+  if (!ensureCloudinaryConfigured()) {
+    throw new Error("Cloudinary is not configured.");
+  }
+  let publicId = extractPublicIdFromUrl(publicIdOrUrl) || publicIdOrUrl;
+  if (!publicId) {
+    throw new Error("Invalid public ID or URL.");
+  }
+  if (!publicId.startsWith("mts_lab") && !publicId.startsWith("mts_slides")) {
+    throw new Error("Permission denied: Asset is outside MTS Lab root.");
+  }
+  try {
+    const res = await retryIdempotent(
+      () => cloudinary.uploader.destroy(publicId, {
+        resource_type: resourceType
+      }),
+      { retries: 1, baseDelayMs: 200, timeoutMs: CLOUDINARY_DELETE_TIMEOUT_MS, label: "cloudinary-destroy" }
+    );
+    if (res.result === "not found" && resourceType === "image") {
+      const rawRes = await retryIdempotent(
+        () => cloudinary.uploader.destroy(publicId, {
+          resource_type: "raw"
+        }),
+        { retries: 1, baseDelayMs: 200, timeoutMs: CLOUDINARY_DELETE_TIMEOUT_MS, label: "cloudinary-destroy-raw" }
+      );
+      return { result: rawRes.result, publicId };
+    }
+    return { result: res.result, publicId };
+  } catch (err) {
+    console.error(`[CLOUDINARY DELETE ERROR: ${publicId}]`, err?.message || err);
+    throw err;
+  }
+}
+
+// src/types/shop.ts
+var DEFAULT_HOMEPAGE_SHOWCASE_CONFIG = {
+  enabled: true,
+  heading: "Products & Accessories",
+  subtitle: "Explore smartphone accessories and essential products available at MTS Lab.",
+  maxItems: 12,
+  updatedAt: (/* @__PURE__ */ new Date(0)).toISOString(),
+  updatedByName: null
+};
+function normalizeShopRoleKey(role) {
+  return String(role || "").trim().toUpperCase().replace(/[\s-]+/g, "_").replace(/^SUPERADMIN$/, "SUPER_ADMIN");
+}
+function getShopCapabilitiesForRole(role) {
+  const normalized = normalizeShopRoleKey(role);
+  const isSuperOrAdmin = normalized === "SUPER_ADMIN" || normalized === "ADMIN";
+  const isReceptionist = normalized === "RECEPTIONIST";
+  const hasShopAccess = isSuperOrAdmin || isReceptionist;
+  return {
+    canAccessShopDashboard: hasShopAccess,
+    canViewProducts: hasShopAccess,
+    canCreateProducts: hasShopAccess,
+    canEditPermittedProducts: hasShopAccess,
+    canPublishProducts: isSuperOrAdmin,
+    canArchiveProducts: isSuperOrAdmin,
+    canDeleteProducts: isSuperOrAdmin,
+    canViewCategories: hasShopAccess,
+    canManageCategories: isSuperOrAdmin,
+    canDeleteCategories: isSuperOrAdmin,
+    canViewMedia: hasShopAccess,
+    canUploadMedia: hasShopAccess,
+    canEditMediaMetadata: hasShopAccess,
+    canDeleteMedia: isSuperOrAdmin,
+    canManageBanners: isSuperOrAdmin,
+    canViewEnquiries: hasShopAccess,
+    canUpdateEnquiries: hasShopAccess,
+    canManageSettings: isSuperOrAdmin
+  };
+}
+function slugifyShopText(input) {
+  return String(input || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").replace(/-{2,}/g, "-").slice(0, 120);
+}
+var MTS_SHOP_WHATSAPP_NUMBER = "9779869276668";
+var MTS_SHOP_WHATSAPP_DISPLAY = "+977 9869276668";
+var MTS_SHOP_PUBLIC_ORIGIN = "https://www.mobiletechnologystation.com.np";
+function sanitizeShopCtaUrl(rawUrl2) {
+  return sanitizeSafeCtaUrl(rawUrl2, 2e3);
+}
+function isShopBannerCurrentlyEligible(banner, now = /* @__PURE__ */ new Date()) {
+  if (!banner || banner.status !== "ACTIVE") return false;
+  const nowMs = now.getTime();
+  if (banner.startsAt) {
+    const startMs = new Date(banner.startsAt).getTime();
+    if (!Number.isNaN(startMs) && nowMs < startMs) {
+      return false;
+    }
+  }
+  if (banner.endsAt) {
+    const endMs = new Date(banner.endsAt).getTime();
+    if (!Number.isNaN(endMs) && nowMs > endMs) {
+      return false;
+    }
+  }
+  return true;
+}
+function isStaticSlotPlacement(placement) {
+  return placement === "SHOP_STATIC_1" || placement === "SHOP_STATIC_2" || placement === "SHOP_STATIC_3";
+}
+function sanitizeBannerCssColor(raw) {
+  if (!raw || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed === "transparent") return "transparent";
+  if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d+))?\s*\)$/.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+function clampBannerDimension(value, min, max) {
+  if (value === null || value === void 0 || value === "") return null;
+  const num = Number(value);
+  if (!Number.isFinite(num)) return null;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+var VALID_FOCAL_POINTS = /* @__PURE__ */ new Set([
+  "center",
+  "top",
+  "bottom",
+  "left",
+  "right",
+  "top-left",
+  "top-right",
+  "bottom-left",
+  "bottom-right"
+]);
+var VALID_ASPECT_RATIOS = /* @__PURE__ */ new Set([
+  "auto",
+  "21/9",
+  "16/9",
+  "16/10",
+  "3/2",
+  "4/3",
+  "1/1",
+  "4/5"
+]);
+var VALID_OVERLAY_INTENSITIES = /* @__PURE__ */ new Set([
+  "none",
+  "light",
+  "medium",
+  "dark"
+]);
+var VALID_BORDER_STYLES = /* @__PURE__ */ new Set(["subtle", "solid", "none"]);
+function normalizeBannerLayoutConfig(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const slotPosNum = Number(src.slotPosition);
+  const slotPosition = slotPosNum === 1 || slotPosNum === 2 || slotPosNum === 3 ? slotPosNum : null;
+  const colSpanNum = Number(src.gridColSpan);
+  const gridColSpan = colSpanNum === 1 || colSpanNum === 2 || colSpanNum === 3 ? colSpanNum : null;
+  const rowSpanNum = Number(src.gridRowSpan);
+  const gridRowSpan = rowSpanNum === 1 || rowSpanNum === 2 ? rowSpanNum : null;
+  const focalPoint = VALID_FOCAL_POINTS.has(src.focalPoint) ? src.focalPoint : void 0;
+  const aspectRatio = VALID_ASPECT_RATIOS.has(src.aspectRatio) ? src.aspectRatio : void 0;
+  const overlayIntensity = VALID_OVERLAY_INTENSITIES.has(src.overlayIntensity) ? src.overlayIntensity : void 0;
+  const borderStyle = VALID_BORDER_STYLES.has(src.borderStyle) ? src.borderStyle : void 0;
+  const horizontalAlign = src.horizontalAlign === "left" || src.horizontalAlign === "center" || src.horizontalAlign === "right" ? src.horizontalAlign : void 0;
+  const verticalPosition = src.verticalPosition === "top" || src.verticalPosition === "center" || src.verticalPosition === "bottom" ? src.verticalPosition : void 0;
+  const textPlacement = src.textPlacement === "top" || src.textPlacement === "center" || src.textPlacement === "bottom" || src.textPlacement === "left" || src.textPlacement === "right" ? src.textPlacement : void 0;
+  const textAlign = src.textAlign === "left" || src.textAlign === "center" || src.textAlign === "right" ? src.textAlign : void 0;
+  const objectFit = src.objectFit === "contain" || src.objectFit === "cover" ? src.objectFit : void 0;
+  const out = {};
+  if (typeof src.visible === "boolean") out.visible = src.visible;
+  if (slotPosition !== null) out.slotPosition = slotPosition;
+  if (src.order !== void 0 && src.order !== null && Number.isFinite(Number(src.order))) {
+    out.order = Math.max(1, Math.min(99, Math.round(Number(src.order))));
+  }
+  if (gridColSpan !== null) out.gridColSpan = gridColSpan;
+  if (gridRowSpan !== null) out.gridRowSpan = gridRowSpan;
+  if (horizontalAlign) out.horizontalAlign = horizontalAlign;
+  if (verticalPosition) out.verticalPosition = verticalPosition;
+  if (textPlacement) out.textPlacement = textPlacement;
+  if (textAlign) out.textAlign = textAlign;
+  if (objectFit) out.objectFit = objectFit;
+  if (focalPoint) out.focalPoint = focalPoint;
+  if (aspectRatio) out.aspectRatio = aspectRatio;
+  const minH = clampBannerDimension(src.minHeightPx, 72, 600);
+  const maxH = clampBannerDimension(src.maxHeightPx, 84, 800);
+  const maxW = clampBannerDimension(src.maxWidthPx, 140, 1600);
+  const radius = clampBannerDimension(src.borderRadiusPx, 0, 40);
+  const padding = clampBannerDimension(src.paddingPx, 0, 40);
+  if (minH !== null) out.minHeightPx = minH;
+  if (maxH !== null) out.maxHeightPx = maxH !== null && minH !== null ? Math.max(minH, maxH) : maxH;
+  if (maxW !== null) out.maxWidthPx = maxW;
+  if (radius !== null) out.borderRadiusPx = radius;
+  if (padding !== null) out.paddingPx = padding;
+  if (overlayIntensity) out.overlayIntensity = overlayIntensity;
+  const cleanBg = sanitizeBannerCssColor(src.backgroundColor);
+  if (cleanBg) out.backgroundColor = cleanBg;
+  if (borderStyle) out.borderStyle = borderStyle;
+  return out;
+}
+function extractBannerPublishedSnapshot(banner) {
+  return {
+    title: banner.title,
+    subtitle: banner.subtitle ?? null,
+    badgeText: banner.badgeText ?? null,
+    promotionalDescription: banner.promotionalDescription ?? null,
+    desktopImageUrl: banner.desktopImageUrl,
+    tabletImageUrl: banner.tabletImageUrl ?? null,
+    mobileImageUrl: banner.mobileImageUrl ?? null,
+    ctaText: banner.ctaText ?? null,
+    ctaUrl: banner.ctaUrl ?? null,
+    secondaryCtaText: banner.secondaryCtaText ?? null,
+    secondaryCtaUrl: banner.secondaryCtaUrl ?? null,
+    placement: banner.placement,
+    categoryId: banner.categoryId ?? null,
+    categoryName: banner.categoryName ?? null,
+    displayOrder: banner.displayOrder,
+    status: banner.status,
+    startsAt: banner.startsAt ?? null,
+    endsAt: banner.endsAt ?? null,
+    targetDevice: banner.targetDevice ?? "all",
+    staticSlotConfig: banner.staticSlotConfig ?? null,
+    deviceConfigs: banner.deviceConfigs ?? null
+  };
+}
+function resolvePublishedBannerForPublic(banner) {
+  if (!banner) return null;
+  if (banner.publishedSnapshot) {
+    return {
+      ...banner,
+      ...banner.publishedSnapshot,
+      id: banner.id,
+      publishState: "PUBLISHED",
+      hasUnpublishedChanges: false,
+      publishedSnapshot: null
+    };
+  }
+  if (banner.publishState === "DRAFT") {
+    return null;
+  }
+  return {
+    ...banner,
+    publishState: "PUBLISHED",
+    hasUnpublishedChanges: false
+  };
+}
+var DEFAULT_WHATSAPP_ENQUIRY_TEMPLATE = "Namaste MTS Lab, I am interested in {productName}{skuPart}. Please provide more details, availability, and pricing.{customNotePart} Product link: {productUrl}";
+function getPublicShopProductEffectivePrice(product) {
+  if (!product || !product.showPublicPrice) return null;
+  const basePrice = Number(product.price ?? 0);
+  const discount = product.discountPrice !== null && product.discountPrice !== void 0 ? Number(product.discountPrice) : null;
+  const resolved = discount !== null && Number.isFinite(discount) && discount > 0 && discount < basePrice ? discount : basePrice;
+  return Number.isFinite(resolved) && resolved > 0 ? resolved : null;
+}
+function resolveShopProductAvailability(product, options) {
+  const raw = String(product?.availabilityStatus || "").trim().toUpperCase();
+  const trackStock = Boolean(product?.trackStock);
+  const qty = Math.max(0, Math.floor(Number(product?.stockQuantity ?? 0) || 0));
+  if (raw === "OUT_OF_STOCK" || trackStock && qty <= 0 && raw !== "ON_ORDER" && raw !== "ENQUIRE" && raw !== "") {
+    return { status: "OUT_OF_STOCK", label: "Out of Stock", tone: "rose" };
+  }
+  if (raw === "LIMITED_STOCK") {
+    return {
+      status: "LIMITED_STOCK",
+      label: options?.includeExactQuantity && trackStock && qty > 0 ? `Limited Stock (${qty} left)` : "Limited Stock",
+      tone: "amber"
+    };
+  }
+  if (raw === "ON_ORDER") {
+    return { status: "ON_ORDER", label: "Available on Order", tone: "sky" };
+  }
+  if (raw === "IN_STOCK") {
+    return {
+      status: "IN_STOCK",
+      label: options?.includeExactQuantity && trackStock && qty > 0 ? `In Stock (${qty} available)` : trackStock && qty > 0 ? `${qty} In Stock` : "In Stock",
+      tone: "emerald"
+    };
+  }
+  return {
+    status: "ENQUIRE",
+    label: "Enquire for Availability",
+    tone: "cyan"
+  };
+}
+
+// src/lib/seo.ts
+var SITE_URL = "https://www.mobiletechnologystation.com.np";
+var BUSINESS_NAME = "MTS Lab";
+var BUSINESS_LEGAL_NAME = "Mobile Technology Station (MTS Lab)";
+var BUSINESS_PHONE = "9869276668";
+var BUSINESS_PHONE_INTL = "+977-9869276668";
+var BUSINESS_LANDLINE = "015364307";
+var BUSINESS_EMAIL = "support@mobiletechnologystation.com.np";
+var BUSINESS_ADDRESS = {
+  streetAddress: "Pakosadak, New Road (Opposite People's Plaza back gate)",
+  addressLocality: "Kathmandu",
+  addressRegion: "Bagmati Province",
+  postalCode: "44600",
+  addressCountry: "NP"
+};
+var BUSINESS_GEO = {
+  latitude: 27.7029,
+  longitude: 85.3123
+};
+function escapeHtml2(str) {
+  if (!str) return "";
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function safeJsonLdString(obj) {
+  return JSON.stringify(obj).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
+}
+function formatNprPrice(price, priceType) {
+  if (priceType === "ON_INSPECTION" || priceType === "CONTACT_FOR_PRICE" || !price || price <= 0) {
+    return "Price on Inspection";
+  }
+  const formatted = `NPR ${price.toLocaleString("en-US")}`;
+  if (priceType === "STARTING_FROM") {
+    return `Starting from ${formatted}`;
+  }
+  return formatted;
+}
+function deduplicateTokens(tokens) {
+  const result = [];
+  for (const token of tokens) {
+    if (!token) continue;
+    if (result.length > 0 && result[result.length - 1] === token) {
+      continue;
+    }
+    const isNum = /^\d+$/.test(token);
+    if (!isNum && result.includes(token)) {
+      continue;
+    }
+    result.push(token);
+  }
+  return result;
+}
+function generateBaseSlug(service) {
+  const brand = (service.brand || "").trim().toLowerCase();
+  const model = (service.model || "").trim().toLowerCase();
+  const variant = (service.variant || "").trim().toLowerCase();
+  const serviceName = (service.serviceName || "").trim().toLowerCase();
+  const rawCombined = `${brand} ${model} ${variant} ${serviceName}`.replace(/[+/&]/g, " and ").replace(/[^a-z0-9\s-]/g, " ").replace(/\s+/g, " ").trim();
+  const words = rawCombined.split(" ").filter(Boolean);
+  const deduped = deduplicateTokens(words);
+  const slug = deduped.join("-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+  return slug || "service";
+}
+function buildSlugMap(services) {
+  const slugToService = /* @__PURE__ */ new Map();
+  const serviceIdToSlug = /* @__PURE__ */ new Map();
+  const slugCounts = /* @__PURE__ */ new Map();
+  const sorted = [...services].sort((a, b) => {
+    const brandCmp = (a.brand || "").localeCompare(b.brand || "");
+    if (brandCmp !== 0) return brandCmp;
+    const modelCmp = (a.model || "").localeCompare(b.model || "");
+    if (modelCmp !== 0) return modelCmp;
+    const nameCmp = (a.serviceName || "").localeCompare(b.serviceName || "");
+    if (nameCmp !== 0) return nameCmp;
+    return (a.id || "").localeCompare(b.id || "");
+  });
+  for (const service of sorted) {
+    const base = generateBaseSlug(service);
+    const count = (slugCounts.get(base) || 0) + 1;
+    slugCounts.set(base, count);
+    let finalSlug = base;
+    if (count > 1) {
+      if (service.variant && service.variant.trim()) {
+        const vSlug = service.variant.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        finalSlug = `${base}-${vSlug}`;
+      } else {
+        const shortId = (service.id || "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6).toLowerCase();
+        finalSlug = `${base}-${shortId || count}`;
+      }
+    }
+    let collisionCounter = 2;
+    while (slugToService.has(finalSlug)) {
+      finalSlug = `${base}-${collisionCounter}`;
+      collisionCounter++;
+    }
+    slugToService.set(finalSlug, service);
+    serviceIdToSlug.set(service.id, finalSlug);
+  }
+  return {
+    slugToService,
+    serviceIdToSlug,
+    allSlugs: Array.from(slugToService.keys())
+  };
+}
+var LEGACY_SLUGS = {
+  // iPhone 14 Pro Max legacy/outdated variants
+  "iphone-14-pro-max-standard-original-2": "iphone-14-pro-max-14-original-display-replacement",
+  "iphone-14-pro-max-standard-original": "iphone-14-pro-max-14-original-display-replacement",
+  "iphone-14-pro-max-standard-original-standard": "iphone-14-pro-max-14-original-display-replacement",
+  "iphone-14-pro-max-original-display-replacement": "iphone-14-pro-max-14-original-display-replacement",
+  // iPhone 11 & 12 legacy slug variants without repetitive model tokens
+  "iphone-11-pro-max-original-display-replacement": "iphone-11-pro-max-11-original-display-replacement",
+  "iphone-12-pro-max-original-display-replacement": "iphone-12-pro-max-12-original-display-replacement",
+  // iPhone 13 & 15 Pro Max legacy slug variants
+  "iphone-13-pro-max-original-display-replacement": "iphone-13-pro-max-13-original-display-replacement",
+  "iphone-15-pro-max-original-display-replacement": "iphone-15-pro-max-15-original-display-replacement"
+};
+var KNOWN_LEGACY_NOISE_PHRASES = [
+  "all-storage-sizes-and-colors",
+  "all-compatible-variants-confirm-before-repair",
+  "confirm-before-repair",
+  "all-storage-sizes-and-all-colors",
+  "all-storage-sizes-and-color",
+  "all-storage-sizes",
+  "all-compatible-variants",
+  "all-storage-variants",
+  "all-standard-variants",
+  "all-colors-and-variants",
+  "all-colors",
+  "confirm-before-visiting",
+  "confirm-before-order",
+  "subject-to-availability",
+  "check-color-availability",
+  "contact-to-confirm-availability",
+  "standard-variants",
+  "all-variants",
+  "standard"
+];
+function stripLegacyNoisePhrases(slug) {
+  if (!slug) return "";
+  let cleaned = slug;
+  let changed = true;
+  let passes = 0;
+  while (changed && passes < 10) {
+    changed = false;
+    passes++;
+    for (const phrase of KNOWN_LEGACY_NOISE_PHRASES) {
+      const pattern = new RegExp(`(^|-)${phrase}(-|$)`, "g");
+      if (pattern.test(cleaned)) {
+        cleaned = cleaned.replace(pattern, "$1-$2").replace(/-+/g, "-").replace(/^-|-$/g, "");
+        changed = true;
+      }
+    }
+  }
+  return cleaned.replace(/-+/g, "-").replace(/^-|-$/g, "");
+}
+function stripTrailingDuplicateCounter(slug) {
+  if (!slug) return "";
+  const match = slug.match(/[-_](\d+)$/);
+  if (!match) return slug;
+  const num = match[1];
+  if (/^iphone-\d+$/.test(slug)) {
+    return slug;
+  }
+  if (/(?:^|-)iphone-\d+$/.test(slug)) {
+    return slug;
+  }
+  return slug.replace(/[-_]\d+$/, "");
+}
+function normalizeLegacySlug(rawSlug) {
+  if (!rawSlug) return "";
+  let slug = String(rawSlug).trim().toLowerCase();
+  slug = stripTrailingDuplicateCounter(slug);
+  slug = slug.replace(/[+/_&]/g, "-").replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+  slug = stripLegacyNoisePhrases(slug);
+  slug = stripTrailingDuplicateCounter(slug);
+  return slug;
+}
+var KNOWN_MODEL_PATTERNS = [
+  { id: "iphone-15-pro-max", regex: /(?:^|-)iphone-15-pro-max(?:-|$)/, name: "15 pro max" },
+  { id: "iphone-15-pro", regex: /(?:^|-)iphone-15-pro(?:-|$)(?!max)/, name: "15 pro" },
+  { id: "iphone-15-plus", regex: /(?:^|-)iphone-15-plus(?:-|$)/, name: "15 plus" },
+  { id: "iphone-15", regex: /(?:^|-)iphone-15(?:-|$)(?!pro|max|plus)/, name: "15" },
+  { id: "iphone-14-pro-max", regex: /(?:^|-)iphone-14-pro-max(?:-|$)/, name: "14 pro max" },
+  { id: "iphone-14-pro", regex: /(?:^|-)iphone-14-pro(?:-|$)(?!max)/, name: "14 pro" },
+  { id: "iphone-14-plus", regex: /(?:^|-)iphone-14-plus(?:-|$)/, name: "14 plus" },
+  { id: "iphone-14", regex: /(?:^|-)iphone-14(?:-|$)(?!pro|max|plus)/, name: "14" },
+  { id: "iphone-13-pro-max", regex: /(?:^|-)iphone-13-pro-max(?:-|$)/, name: "13 pro max" },
+  { id: "iphone-13-pro", regex: /(?:^|-)iphone-13-pro(?:-|$)(?!max)/, name: "13 pro" },
+  { id: "iphone-13-mini", regex: /(?:^|-)iphone-13-mini(?:-|$)/, name: "13 mini" },
+  { id: "iphone-13", regex: /(?:^|-)iphone-13(?:-|$)(?!pro|max|mini)/, name: "13" },
+  { id: "iphone-12-pro-max", regex: /(?:^|-)iphone-12-pro-max(?:-|$)/, name: "12 pro max" },
+  { id: "iphone-12-pro", regex: /(?:^|-)iphone-12-pro(?:-|$)(?!max)/, name: "12 pro" },
+  { id: "iphone-12-mini", regex: /(?:^|-)iphone-12-mini(?:-|$)/, name: "12 mini" },
+  { id: "iphone-12", regex: /(?:^|-)iphone-12(?:-|$)(?!pro|max|mini)/, name: "12" },
+  { id: "iphone-11-pro-max", regex: /(?:^|-)iphone-11-pro-max(?:-|$)/, name: "11 pro max" },
+  { id: "iphone-11-pro", regex: /(?:^|-)iphone-11-pro(?:-|$)(?!max)/, name: "11 pro" },
+  { id: "iphone-11", regex: /(?:^|-)iphone-11(?:-|$)(?!pro|max)/, name: "11" },
+  { id: "iphone-xs-max", regex: /(?:^|-)iphone-(?:xs-max|xsmax|xsmax-xs-max)(?:-|$)/, name: "xsmax" },
+  { id: "iphone-xr", regex: /(?:^|-)iphone-xr(?:-|$)/, name: "xr" },
+  { id: "iphone-xs", regex: /(?:^|-)iphone-xs(?:-|$)(?!max)/, name: "xs" },
+  { id: "iphone-x", regex: /(?:^|-)iphone-x(?:-|$)(?!r|s)/, name: "x" },
+  { id: "iphone-se", regex: /(?:^|-)iphone-se(?:-|$)/, name: "se" },
+  { id: "iphone-8-plus", regex: /(?:^|-)iphone-8-plus(?:-|$)/, name: "8 plus" },
+  { id: "iphone-8", regex: /(?:^|-)iphone-8(?:-|$)(?!plus)/, name: "8" },
+  { id: "iphone-7-plus", regex: /(?:^|-)iphone-7-plus(?:-|$)/, name: "7 plus" },
+  { id: "iphone-7", regex: /(?:^|-)iphone-7(?:-|$)(?!plus)/, name: "7" }
+];
+function extractModelIdentifier(slug) {
+  for (const item of KNOWN_MODEL_PATTERNS) {
+    if (item.regex.test(slug)) {
+      return { id: item.id, name: item.name };
+    }
+  }
+  return null;
+}
+function normalizeAndMatchLegacySlug(requestedSlug, activeServices, slugToServiceMap) {
+  const norm = normalizeLegacySlug(requestedSlug);
+  if (!norm) return null;
+  const slugToService = slugToServiceMap || buildSlugMap(activeServices).slugToService;
+  if (slugToService.has(norm)) {
+    const s = slugToService.get(norm);
+    return {
+      targetSlug: norm,
+      targetUrl: `/services/${norm}`,
+      service: s,
+      reason: "NORMALIZED_SLUG",
+      recognizedModel: s.model
+    };
+  }
+  const collapsed = norm.replace(/iphone-(\d+)-\1-/, "iphone-$1-");
+  if (slugToService.has(collapsed)) {
+    const s = slugToService.get(collapsed);
+    return {
+      targetSlug: collapsed,
+      targetUrl: `/services/${collapsed}`,
+      service: s,
+      reason: "NORMALIZED_SLUG",
+      recognizedModel: s.model
+    };
+  }
+  const inserted = norm.replace(/iphone-(\d+)-(pro-max)-/, "iphone-$1-$2-$1-");
+  if (slugToService.has(inserted)) {
+    const s = slugToService.get(inserted);
+    return {
+      targetSlug: inserted,
+      targetUrl: `/services/${inserted}`,
+      service: s,
+      reason: "NORMALIZED_SLUG",
+      recognizedModel: s.model
+    };
+  }
+  const modelMatch = extractModelIdentifier(norm);
+  if (!modelMatch) {
+    return null;
+  }
+  const modelServices = activeServices.filter((s) => {
+    const sModel = (s.model || "").trim().toLowerCase();
+    if (modelMatch.id === "iphone-xs-max") {
+      return sModel === "xsmax" || sModel === "xs max";
+    }
+    return sModel === modelMatch.name;
+  });
+  if (modelServices.length === 0) {
+    return null;
+  }
+  const getPrimaryDisplayService = () => {
+    const displays = modelServices.filter(
+      (s) => (s.category || "").toLowerCase() === "display" || s.serviceName.toLowerCase().includes("display")
+    );
+    if (displays.length === 0) return null;
+    const origDisplay = displays.find(
+      (s) => s.serviceName.toLowerCase().includes("original") && !s.serviceName.toLowerCase().includes("gx") && !s.serviceName.toLowerCase().includes("dd") && !s.serviceName.toLowerCase().includes("copy")
+    ) || displays[0];
+    const slug = Array.from(slugToService.entries()).find(([_, s]) => s.id === origDisplay.id)?.[0];
+    return slug ? { slug, service: origDisplay } : null;
+  };
+  const isDisplay = norm.includes("display") || norm.includes("screen") || norm.includes("lcd") || norm.includes("oled") || norm.includes("amoled");
+  const isBattery = norm.includes("battery");
+  const isCamera = norm.includes("camera");
+  const isBackPanel = norm.includes("back-panel") || norm.includes("back-cover") || norm.includes("back-glass") || norm.includes("rear-glass");
+  const isSpeaker = norm.includes("speaker") || norm.includes("buzzer") || norm.includes("ringer");
+  const isCharging = norm.includes("charging") || norm.includes("dock-flex") || norm.includes("charging-flex");
+  const hasOriginal = norm.includes("original") || norm.includes("genuine");
+  const hasGx = norm.includes("gx");
+  const hasCopy = norm.includes("copy") || norm.includes("aftermarket");
+  const hasDd = norm.includes("dd");
+  const hasIncell = norm.includes("incell") || norm.includes("in-cell");
+  const isConflictingGrade = hasGx && hasOriginal || hasCopy && hasOriginal || hasCopy && hasGx;
+  if (isDisplay || isConflictingGrade || hasOriginal && !isBattery && !isCamera && !isSpeaker && !isCharging && !isBackPanel) {
+    const compServices = modelServices.filter(
+      (s) => (s.category || "").toLowerCase() === "display" || s.serviceName.toLowerCase().includes("display")
+    );
+    if (isConflictingGrade) {
+      const primary = getPrimaryDisplayService();
+      if (primary) {
+        return {
+          targetSlug: primary.slug,
+          targetUrl: `/services/${primary.slug}`,
+          service: primary.service,
+          reason: "MODEL_DEFAULT_FALLBACK",
+          recognizedModel: modelMatch.id
+        };
+      }
+      return {
+        targetUrl: `/services?model=${encodeURIComponent(modelMatch.id)}`,
+        reason: "MODEL_LISTING_FALLBACK",
+        recognizedModel: modelMatch.id
+      };
+    }
+    if (compServices.length > 0) {
+      let filtered = [];
+      if (hasOriginal && !hasCopy && !hasGx && !hasDd && !hasIncell) {
+        filtered = compServices.filter(
+          (s) => s.serviceName.toLowerCase().includes("original") && !s.serviceName.toLowerCase().includes("gx") && !s.serviceName.toLowerCase().includes("dd") && !s.serviceName.toLowerCase().includes("copy")
+        );
+      } else if (hasCopy) {
+        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("copy"));
+      } else if (hasGx) {
+        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("gx"));
+      } else if (hasDd) {
+        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("dd"));
+      } else if (hasIncell) {
+        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("incell") || s.serviceName.toLowerCase().includes("in-cell"));
+      } else {
+        if (compServices.length === 1) {
+          filtered = compServices;
+        } else {
+          const primary = getPrimaryDisplayService();
+          if (primary) {
+            return {
+              targetSlug: primary.slug,
+              targetUrl: `/services/${primary.slug}`,
+              service: primary.service,
+              reason: "MODEL_DEFAULT_FALLBACK",
+              recognizedModel: modelMatch.id
+            };
+          }
+        }
+      }
+      if (filtered.length === 1) {
+        const match = filtered[0];
+        const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
+        if (targetSlug) {
+          return {
+            targetSlug,
+            targetUrl: `/services/${targetSlug}`,
+            service: match,
+            reason: "MODEL_COMPONENT_MATCH",
+            recognizedModel: modelMatch.id
+          };
+        }
+      }
+    }
+  }
+  if (isBattery) {
+    const compServices = modelServices.filter(
+      (s) => (s.category || "").toLowerCase() === "battery" || s.serviceName.toLowerCase().includes("battery")
+    );
+    if (compServices.length > 0) {
+      const isMarket = norm.includes("market");
+      const isCopy = norm.includes("copy");
+      const isOrig = (hasOriginal || norm.includes("1-year-warranty")) && !isMarket && !isCopy;
+      let filtered = [];
+      if (isMarket) {
+        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("market"));
+      } else if (isCopy) {
+        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("copy"));
+      } else if (isOrig) {
+        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("original") && !s.serviceName.toLowerCase().includes("market"));
+      } else if (compServices.length === 1) {
+        filtered = compServices;
+      }
+      if (filtered.length === 1) {
+        const match = filtered[0];
+        const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
+        if (targetSlug) {
+          return {
+            targetSlug,
+            targetUrl: `/services/${targetSlug}`,
+            service: match,
+            reason: "MODEL_COMPONENT_MATCH",
+            recognizedModel: modelMatch.id
+          };
+        }
+      }
+    }
+  }
+  if (isCamera) {
+    const compServices = modelServices.filter(
+      (s) => (s.category || "").toLowerCase() === "camera" || s.serviceName.toLowerCase().includes("camera")
+    );
+    if (compServices.length > 0) {
+      const isFront = norm.includes("front") || norm.includes("selfie");
+      const isBack = norm.includes("back") || norm.includes("rear");
+      if (isFront && !isBack) {
+        const filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("front"));
+        if (filtered.length === 1) {
+          const match = filtered[0];
+          const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
+          if (targetSlug) {
+            return {
+              targetSlug,
+              targetUrl: `/services/${targetSlug}`,
+              service: match,
+              reason: "MODEL_COMPONENT_MATCH",
+              recognizedModel: modelMatch.id
+            };
+          }
+        }
+      } else if (isBack && !isFront) {
+        const filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("back"));
+        if (filtered.length === 1) {
+          const match = filtered[0];
+          const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
+          if (targetSlug) {
+            return {
+              targetSlug,
+              targetUrl: `/services/${targetSlug}`,
+              service: match,
+              reason: "MODEL_COMPONENT_MATCH",
+              recognizedModel: modelMatch.id
+            };
+          }
+        }
+      }
+    }
+  }
+  if (isSpeaker) {
+    const compServices = modelServices.filter(
+      (s) => (s.category || "").toLowerCase() === "speaker" || s.serviceName.toLowerCase().includes("speaker") || s.serviceName.toLowerCase().includes("buzzer")
+    );
+    if (compServices.length > 0) {
+      if (norm.includes("buzzer")) {
+        const buz = compServices.filter((s) => s.serviceName.toLowerCase().includes("buzzer"));
+        if (buz.length === 1) {
+          const match = buz[0];
+          const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
+          if (targetSlug) {
+            return {
+              targetSlug,
+              targetUrl: `/services/${targetSlug}`,
+              service: match,
+              reason: "MODEL_COMPONENT_MATCH",
+              recognizedModel: modelMatch.id
+            };
+          }
+        }
+      }
+      if (compServices.length === 1) {
+        const match = compServices[0];
+        const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
+        if (targetSlug) {
+          return {
+            targetSlug,
+            targetUrl: `/services/${targetSlug}`,
+            service: match,
+            reason: "MODEL_COMPONENT_MATCH",
+            recognizedModel: modelMatch.id
+          };
+        }
+      }
+    }
+  }
+  if (isCharging) {
+    const compServices = modelServices.filter(
+      (s) => (s.category || "").toLowerCase().includes("charging") || s.serviceName.toLowerCase().includes("charging")
+    );
+    if (compServices.length > 0) {
+      if (compServices.length === 1) {
+        const match = compServices[0];
+        const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
+        if (targetSlug) {
+          return {
+            targetSlug,
+            targetUrl: `/services/${targetSlug}`,
+            service: match,
+            reason: "MODEL_COMPONENT_MATCH",
+            recognizedModel: modelMatch.id
+          };
+        }
+      }
+      const isMarket = norm.includes("market");
+      const isGenuine = norm.includes("genuine");
+      let filtered = [];
+      if (isMarket) {
+        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("market"));
+      } else if (isGenuine) {
+        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("genuine") || s.serviceName.toLowerCase().includes("original"));
+      }
+      if (filtered.length === 1) {
+        const match = filtered[0];
+        const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
+        if (targetSlug) {
+          return {
+            targetSlug,
+            targetUrl: `/services/${targetSlug}`,
+            service: match,
+            reason: "MODEL_COMPONENT_MATCH",
+            recognizedModel: modelMatch.id
+          };
+        }
+      }
+    }
+  }
+  if (isBackPanel) {
+    const compServices = modelServices.filter(
+      (s) => (s.category || "").toLowerCase().includes("back panel") || s.serviceName.toLowerCase().includes("back panel")
+    );
+    if (compServices.length > 0) {
+      const isHq = norm.includes("high-quality") || norm.includes("high quality");
+      const isCopy = norm.includes("copy");
+      const isOrig = hasOriginal && !isCopy;
+      let filtered = [];
+      if (isHq) {
+        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("high quality") || s.serviceName.toLowerCase().includes("high-quality"));
+      } else if (isCopy) {
+        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("copy") && !s.serviceName.toLowerCase().includes("high quality"));
+      } else if (isOrig) {
+        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("original"));
+      } else if (compServices.length === 1) {
+        filtered = compServices;
+      }
+      if (filtered.length === 1) {
+        const match = filtered[0];
+        const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
+        if (targetSlug) {
+          return {
+            targetSlug,
+            targetUrl: `/services/${targetSlug}`,
+            service: match,
+            reason: "MODEL_COMPONENT_MATCH",
+            recognizedModel: modelMatch.id
+          };
+        }
+      }
+    }
+  }
+  const primaryDisplay = getPrimaryDisplayService();
+  if (primaryDisplay) {
+    return {
+      targetSlug: primaryDisplay.slug,
+      targetUrl: `/services/${primaryDisplay.slug}`,
+      service: primaryDisplay.service,
+      reason: "MODEL_DEFAULT_FALLBACK",
+      recognizedModel: modelMatch.id
+    };
+  }
+  return {
+    targetUrl: `/services?model=${encodeURIComponent(modelMatch.id)}`,
+    reason: "MODEL_LISTING_FALLBACK",
+    recognizedModel: modelMatch.id
+  };
+}
+function resolveServiceSlug(rawRequestedSlug, slugMapOrServices) {
+  const requestedSlug = rawRequestedSlug ? String(rawRequestedSlug) : "";
+  const cleanSlug = requestedSlug.trim().replace(/^\/+|\/+$/g, "").toLowerCase();
+  if (!cleanSlug) {
+    return {
+      type: "NOT_FOUND",
+      requestedSlug,
+      cleanSlug: "",
+      reason: "UNKNOWN_MODEL"
+    };
+  }
+  const slugToService = Array.isArray(slugMapOrServices) ? buildSlugMap(slugMapOrServices).slugToService : slugMapOrServices;
+  const activeServices = Array.isArray(slugMapOrServices) ? slugMapOrServices : Array.from(slugToService.values());
+  if (slugToService.has(cleanSlug)) {
+    const activeService = slugToService.get(cleanSlug);
+    return {
+      type: "ACTIVE",
+      requestedSlug,
+      cleanSlug,
+      service: activeService,
+      matchStrategy: "EXACT_ACTIVE",
+      reason: "EXACT_ACTIVE",
+      recognizedModel: activeService?.model
+    };
+  }
+  if (Object.prototype.hasOwnProperty.call(LEGACY_SLUGS, cleanSlug)) {
+    let currentSlug = cleanSlug;
+    const visited = /* @__PURE__ */ new Set([currentSlug]);
+    let target = LEGACY_SLUGS[currentSlug]?.trim().toLowerCase();
+    let steps = 0;
+    while (target && Object.prototype.hasOwnProperty.call(LEGACY_SLUGS, target) && steps < 5) {
+      const nextTarget = LEGACY_SLUGS[target]?.trim().toLowerCase();
+      if (!nextTarget || visited.has(nextTarget)) {
+        break;
+      }
+      visited.add(nextTarget);
+      target = nextTarget;
+      steps++;
+    }
+    if (target && slugToService.has(target)) {
+      const matched = slugToService.get(target);
+      return {
+        type: "REDIRECT",
+        requestedSlug,
+        cleanSlug,
+        targetSlug: target,
+        targetUrl: `/services/${target}`,
+        service: matched,
+        matchStrategy: "EXPLICIT_LEGACY",
+        reason: "LEGACY_ALIAS",
+        recognizedModel: matched?.model
+      };
+    }
+  }
+  const autoMatch = normalizeAndMatchLegacySlug(cleanSlug, activeServices, slugToService);
+  if (autoMatch && (autoMatch.targetSlug || autoMatch.targetUrl)) {
+    const targetSlug = autoMatch.targetSlug;
+    const targetUrl = autoMatch.targetUrl || (targetSlug ? `/services/${targetSlug}` : void 0);
+    return {
+      type: "REDIRECT",
+      requestedSlug,
+      cleanSlug,
+      targetSlug,
+      targetUrl,
+      service: autoMatch.service,
+      matchStrategy: "AUTOMATED_LEGACY",
+      reason: autoMatch.reason,
+      recognizedModel: autoMatch.recognizedModel
+    };
+  }
+  return {
+    type: "NOT_FOUND",
+    requestedSlug,
+    cleanSlug,
+    reason: "UNKNOWN_MODEL"
+  };
+}
+function getServiceSeoTitle(service) {
+  const device = `${service.brand} ${service.model}${service.variant ? ` ${service.variant}` : ""}`.trim();
+  const title = `${service.serviceName} for ${device} | MTS Lab Kathmandu`;
+  if (title.length <= 65) return title;
+  return `${service.serviceName} - ${device} | MTS Lab`;
+}
+function getServiceSeoDescription(service) {
+  const device = `${service.brand} ${service.model}`.trim();
+  const priceStr = formatNprPrice(service.price, service.priceType);
+  const timeStr = service.estimatedTime ? ` Time: ${service.estimatedTime}.` : "";
+  let desc = `Professional ${service.serviceName} for ${device} at MTS Lab Kathmandu.${timeStr} Cost: ${priceStr}. Certified repair in New Road. Call 9869276668.`;
+  if (desc.length > 158) {
+    desc = `${service.serviceName} for ${device} at MTS Lab Kathmandu. Cost: ${priceStr}. New Road lab. Call 9869276668.`;
+  }
+  if (desc.length > 158) {
+    desc = `${service.serviceName} for ${device} at MTS Lab Kathmandu. ${priceStr}. Call 9869276668.`;
+  }
+  return desc.slice(0, 158);
+}
+function getServiceDirectAnswer(service) {
+  const device = `${service.brand} ${service.model}${service.variant ? ` ${service.variant}` : ""}`.trim();
+  const priceStr = formatNprPrice(service.price, service.priceType);
+  const timeStr = service.estimatedTime ? ` Estimated turnaround time is ${service.estimatedTime}.` : "";
+  const problem = service.problem ? ` Solves: ${service.problem}.` : "";
+  return generateContextAwareDirectAnswer(service, {
+    device,
+    priceStr,
+    timeStr,
+    problemStr: problem
+  });
+}
+function getServiceFaqs(service) {
+  const device = `${service.brand} ${service.model}${service.variant ? ` ${service.variant}` : ""}`.trim();
+  const priceStr = formatNprPrice(service.price, service.priceType);
+  const estTime = service.estimatedTime || "1 to 2 hours";
+  return generateContextAwareFaqs(service, {
+    device,
+    priceStr,
+    estTime
+  });
+}
+function getLocalBusinessJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    "@id": `${SITE_URL}/#localbusiness`,
+    name: BUSINESS_NAME,
+    legalName: BUSINESS_LEGAL_NAME,
+    url: SITE_URL,
+    logo: `${SITE_URL}/mts-logo.jpg`,
+    image: `${SITE_URL}/mts-logo.jpg`,
+    telephone: BUSINESS_PHONE_INTL,
+    email: BUSINESS_EMAIL,
+    priceRange: "NPR",
+    currenciesAccepted: "NPR",
+    paymentAccepted: "Cash, Fonepay, Bank Transfer",
+    address: {
+      "@type": "PostalAddress",
+      ...BUSINESS_ADDRESS
+    },
+    geo: {
+      "@type": "GeoCoordinates",
+      ...BUSINESS_GEO
+    },
+    openingHoursSpecification: [
+      {
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+        opens: "10:20",
+        closes: "18:30"
+      }
+    ],
+    sameAs: ["https://www.facebook.com/mtslabnepal"]
+  };
+}
+function getServicePageJsonLd(service, slug, relatedItems) {
+  const serviceUrl = `${SITE_URL}/services/${slug}`;
+  const device = `${service.brand} ${service.model}${service.variant ? ` ${service.variant}` : ""}`.trim();
+  const faqs = getServiceFaqs(service);
+  const breadcrumbsJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: SITE_URL
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Repair Services",
+        item: `${SITE_URL}/services`
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: `${service.serviceName} (${device})`,
+        item: serviceUrl
+      }
+    ]
+  };
+  const serviceJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    "@id": `${serviceUrl}#service`,
+    name: `${service.serviceName} for ${device}`,
+    serviceType: service.category || "Smartphone Hardware Repair",
+    description: getServiceSeoDescription(service),
+    provider: {
+      "@type": "LocalBusiness",
+      name: BUSINESS_NAME,
+      telephone: BUSINESS_PHONE_INTL,
+      address: {
+        "@type": "PostalAddress",
+        ...BUSINESS_ADDRESS
+      }
+    },
+    areaServed: {
+      "@type": "City",
+      name: "Kathmandu"
+    }
+  };
+  if (service.price && service.price > 0 && service.priceType !== "ON_INSPECTION" && service.priceType !== "CONTACT_FOR_PRICE") {
+    serviceJsonLd.offers = {
+      "@type": "Offer",
+      price: String(service.price),
+      priceCurrency: "NPR",
+      priceValidUntil: "2026-12-31",
+      availability: "https://schema.org/InStock",
+      url: serviceUrl
+    };
+  }
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: f.answer
+      }
+    }))
+  };
+  const schemas = [breadcrumbsJsonLd, serviceJsonLd, faqJsonLd];
+  if (Array.isArray(relatedItems) && relatedItems.length > 0) {
+    const validRelated = relatedItems.filter((item) => item && item.name && item.slug);
+    if (validRelated.length > 0) {
+      schemas.push({
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        name: "Related Repairs",
+        itemListElement: validRelated.map((item, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          name: item.name,
+          url: `${SITE_URL}/services/${item.slug}`
+        }))
+      });
+    }
+  }
+  return schemas;
+}
+var STATIC_PAGES_SEO = {
+  "/": {
+    title: "MTS Lab \u2013 Smartphone Hardware & Chip-Level Repair Lab Kathmandu",
+    description: "Premier mobile repair laboratory in New Road, Kathmandu. Laser screen repair, OCA glass replacement, motherboard IC microsoldering, battery replacement & tracking.",
+    canonical: `${SITE_URL}/`
+  },
+  "/services": {
+    title: "Repair Price Finder & Services Catalog | MTS Lab Kathmandu",
+    description: "Explore verified repair prices for Apple, Samsung, OnePlus, Xiaomi & more. Laser line fix, display replacement, glass change & IC repairs in New Road.",
+    canonical: `${SITE_URL}/services`
+  },
+  "/price-finder": {
+    title: "Repair Price Finder & Services Catalog | MTS Lab Kathmandu",
+    description: "Explore verified repair prices for Apple, Samsung, OnePlus, Xiaomi & more. Laser line fix, display replacement, glass change & IC repairs in New Road.",
+    canonical: `${SITE_URL}/services`
+    // Canonicalizes to /services
+  },
+  "/about": {
+    title: "About MTS Lab \u2013 Advanced Mobile Hardware Technology Station",
+    description: "Learn about MTS Lab Kathmandu, our cleanroom hardware facility, master technician team, advanced laser machines, and chip-level repair expertise.",
+    canonical: `${SITE_URL}/about`
+  },
+  "/contact": {
+    title: "Contact MTS Lab Kathmandu \u2013 Hotline, Location & Support",
+    description: "Visit MTS Lab at Pakosadak, New Road (Opposite People's Plaza back gate), Kathmandu. Hotline: 9869276668, Landline: 015364307. Directions & inquiry.",
+    canonical: `${SITE_URL}/contact`
+  },
+  "/track": {
+    title: "Track Repair Status Online | MTS Lab Kathmandu",
+    description: "Enter your Repair Tracking ID to monitor live repair progress, diagnostic results, technician notes, and delivery status in real-time.",
+    canonical: `${SITE_URL}/track`
+  },
+  "/shop": {
+    title: "Hardware & Accessories Shop | MTS Lab Kathmandu",
+    description: "Shop genuine smartphone accessories, displays, batteries, cables, and certified replacement parts at MTS Lab New Road, Kathmandu.",
+    canonical: `${SITE_URL}/shop`
+  },
+  "/terms": {
+    title: "Terms of Service | MTS Lab Kathmandu",
+    description: "Terms of service, repair warranty policies, diagnostic assessment terms, and customer rights at MTS Lab Kathmandu.",
+    canonical: `${SITE_URL}/terms`
+  },
+  "/privacy": {
+    title: "Privacy Policy | MTS Lab Kathmandu",
+    description: "Privacy policy and data protection commitments for repair tracking and customer communications at MTS Lab Kathmandu.",
+    canonical: `${SITE_URL}/privacy`
+  }
+};
+function resolveAbsoluteSeoImageUrl(rawImage) {
+  const clean = (rawImage || "/mts-logo.jpg").trim();
+  if (clean.startsWith("http://") || clean.startsWith("https://")) {
+    return clean;
+  }
+  return `${SITE_URL}${clean.startsWith("/") ? "" : "/"}${clean}`;
+}
+function getOrganizationJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": `${SITE_URL}/#organization`,
+    name: BUSINESS_NAME,
+    legalName: BUSINESS_LEGAL_NAME,
+    url: `${SITE_URL}/`,
+    logo: {
+      "@type": "ImageObject",
+      url: `${SITE_URL}/mts-logo.jpg`
+    },
+    sameAs: ["https://www.facebook.com/mtslabnepal"],
+    contactPoint: [
+      {
+        "@type": "ContactPoint",
+        telephone: BUSINESS_PHONE_INTL,
+        contactType: "customer service",
+        areaServed: "NP",
+        availableLanguage: ["English", "Nepali"]
+      }
+    ]
+  };
+}
+function getWebSiteJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": `${SITE_URL}/#website`,
+    name: BUSINESS_NAME,
+    url: `${SITE_URL}/`,
+    publisher: {
+      "@id": `${SITE_URL}/#organization`
+    },
+    potentialAction: {
+      "@type": "SearchAction",
+      target: `${SITE_URL}/shop?search={search_term_string}`,
+      "query-input": "required name=search_term_string"
+    }
+  };
+}
+function getShopStorefrontJsonLd(params) {
+  const shopUrl = params?.canonicalUrl || `${SITE_URL}/shop`;
+  const collectionPage = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    "@id": `${shopUrl}#collectionpage`,
+    name: params?.title || STATIC_PAGES_SEO["/shop"].title,
+    description: params?.description || STATIC_PAGES_SEO["/shop"].description,
+    url: shopUrl,
+    isPartOf: {
+      "@id": `${SITE_URL}/#website`
+    },
+    about: {
+      "@id": `${SITE_URL}/#organization`
+    }
+  };
+  const breadcrumbs = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: `${SITE_URL}/`
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Shop",
+        item: `${SITE_URL}/shop`
+      }
+    ]
+  };
+  return [getOrganizationJsonLd(), getWebSiteJsonLd(), breadcrumbs, collectionPage];
+}
+function applyProductSeoTemplate(template, product) {
+  const raw = (template || "{productName} | MTS Lab Kathmandu").trim();
+  return raw.replace(/\{productName\}/g, product.name || "Hardware Product").replace(/\{category\}/g, product.category || "Accessories").replace(/\{brand\}/g, product.brand || "").replace(/\{model\}/g, product.model || "").replace(/\{sku\}/g, product.sku || "").replace(/\{shortDescription\}/g, product.shortDescription || "").replace(/\s{2,}/g, " ").replace(/\s+\|/g, " |").trim();
+}
+function buildDefaultShopProductSeo(product, templates) {
+  const templatedTitle = applyProductSeoTemplate(templates?.defaultProductSeoTemplate, product);
+  const seoTitle = templatedTitle.length <= 68 ? templatedTitle : `${product.name.slice(0, 48).trim()} | MTS Lab`.slice(0, 68);
+  const fallbackSummary = product.shortDescription || `${product.name}${product.brand ? ` (${product.brand}${product.model ? ` ${product.model}` : ""})` : ""} available for inspection & WhatsApp enquiry at MTS Lab New Road, Kathmandu.`;
+  const rawDesc = templates?.defaultProductDescTemplate ? applyProductSeoTemplate(templates.defaultProductDescTemplate, {
+    ...product,
+    shortDescription: product.shortDescription || fallbackSummary
+  }) : fallbackSummary;
+  const seoMetaDescription = rawDesc.slice(0, 158).trim();
+  const seoCanonicalUrl = `${SITE_URL}/shop/${String(product.slug || "").replace(/^\/+/, "")}`;
+  const ogImageUrl = resolveAbsoluteSeoImageUrl(product.ogImageUrl || product.imageUrl);
+  const compatPart = product.specifications?.deviceCompatibility ? ` Compatible with ${product.specifications.deviceCompatibility}.` : "";
+  const pricePart = product.showPublicPrice && (product.discountPrice || product.price) ? ` Display price starts at NPR ${Number(product.discountPrice || product.price).toLocaleString("en-NP")}.` : "";
+  const aeoDirectAnswer = `${product.name} is stocked for showcase & lab enquiry at MTS Lab (New Road, Kathmandu).${compatPart}${pricePart} Contact MTS Lab via WhatsApp for live availability, fitting options, and verification.`.replace(/\s{2,}/g, " ").trim();
+  return {
+    seoTitle,
+    seoMetaDescription,
+    seoCanonicalUrl,
+    ogTitle: seoTitle,
+    ogDescription: seoMetaDescription,
+    ogImageUrl,
+    aeoDirectAnswer
+  };
+}
+function validateShopProductSeoAeo(product) {
+  const issues = [];
+  let score = 100;
+  const title = (product.seoTitle || "").trim();
+  if (!title) {
+    issues.push("Missing custom SEO title (using template fallback)");
+    score -= 12;
+  } else if (title.length < 25 || title.length > 68) {
+    issues.push(`Advisory: SEO title length is ${title.length} chars (ideal 30-65 chars)`);
+    score -= 6;
+  }
+  const desc = (product.seoMetaDescription || product.shortDescription || "").trim();
+  if (!desc) {
+    issues.push("Missing meta description & short description");
+    score -= 18;
+  } else if (!product.seoMetaDescription?.trim()) {
+    issues.push("Missing custom meta description (using short description fallback)");
+    score -= 8;
+  } else if (desc.length < 70 || desc.length > 160) {
+    issues.push(`Advisory: Meta description is ${desc.length} chars (ideal 80-158 chars)`);
+    score -= 5;
+  }
+  if (!product.focusKeyword?.trim()) {
+    issues.push("Missing primary focus keyword");
+    score -= 8;
+  }
+  if (!product.imageUrl && !product.ogImageUrl) {
+    issues.push("Missing product main image / Open Graph preview image");
+    score -= 18;
+  }
+  const missingAlt = Array.isArray(product.galleryImages) ? product.galleryImages.some((img) => !img.altText || img.altText.trim().length < 3) : false;
+  if (missingAlt) {
+    issues.push("One or more gallery images lack descriptive alt text");
+    score -= 8;
+  }
+  if (!product.aeoDirectAnswer?.trim()) {
+    issues.push("Missing AEO concise direct-answer summary");
+    score -= 10;
+  }
+  const validFaqs = (product.aeoFaqs || []).filter((f) => f.question?.trim() && f.answer?.trim());
+  if (validFaqs.length === 0) {
+    issues.push("No product FAQs configured for AEO FAQPage schema");
+    score -= 8;
+  }
+  const hasSpecs = Boolean(product.specifications?.deviceCompatibility?.trim()) || Boolean(product.specifications?.qualityGrade?.trim()) || Boolean(product.specifications?.items?.length);
+  if (!hasSpecs) {
+    issues.push("No structured specifications or device compatibility filled");
+    score -= 7;
+  }
+  const advisoryScore = Math.max(0, Math.min(100, score));
+  const severity = advisoryScore < 65 ? "HIGH" : advisoryScore < 85 ? "MEDIUM" : "INFO";
+  return {
+    advisoryScore,
+    issues,
+    severity
+  };
+}
+function getShopProductJsonLd(product) {
+  const productUrl = product.seoCanonicalUrl?.trim().startsWith("http") ? product.seoCanonicalUrl.trim() : `${SITE_URL}/shop/${product.slug}`;
+  const rawImage = product.ogImageUrl || product.imageUrl || "/mts-logo.jpg";
+  const absoluteImage = resolveAbsoluteSeoImageUrl(rawImage);
+  const imageList = Array.from(
+    new Set(
+      [
+        absoluteImage,
+        ...(product.galleryImages || []).map((img) => resolveAbsoluteSeoImageUrl(img.url))
+      ].filter(Boolean)
+    )
+  );
+  const breadcrumbsJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: `${SITE_URL}/`
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Shop",
+        item: `${SITE_URL}/shop`
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: product.name,
+        item: productUrl
+      }
+    ]
+  };
+  const availabilityUrl = product.availabilityStatus === "OUT_OF_STOCK" ? "https://schema.org/OutOfStock" : product.availabilityStatus === "LIMITED_STOCK" ? "https://schema.org/LimitedAvailability" : product.availabilityStatus === "ON_ORDER" ? "https://schema.org/PreOrder" : "https://schema.org/InStock";
+  const effectivePrice = product.discountPrice && product.discountPrice > 0 ? product.discountPrice : product.price && product.price > 0 ? product.price : null;
+  const additionalProperties = [];
+  if (product.specifications?.deviceCompatibility) {
+    additionalProperties.push({
+      "@type": "PropertyValue",
+      name: "Device Compatibility",
+      value: product.specifications.deviceCompatibility
+    });
+  }
+  if (product.specifications?.condition) {
+    additionalProperties.push({
+      "@type": "PropertyValue",
+      name: "Condition",
+      value: product.specifications.condition
+    });
+  }
+  if (product.specifications?.qualityGrade) {
+    additionalProperties.push({
+      "@type": "PropertyValue",
+      name: "Quality Grade",
+      value: product.specifications.qualityGrade
+    });
+  }
+  if (product.specifications?.packageContents) {
+    additionalProperties.push({
+      "@type": "PropertyValue",
+      name: "Package Contents",
+      value: product.specifications.packageContents
+    });
+  }
+  if (product.specifications?.warrantyInfo) {
+    additionalProperties.push({
+      "@type": "PropertyValue",
+      name: "Warranty Information",
+      value: product.specifications.warrantyInfo
+    });
+  }
+  if (Array.isArray(product.specifications?.items)) {
+    for (const row of product.specifications.items) {
+      if (row.name?.trim() && row.value?.trim()) {
+        additionalProperties.push({
+          "@type": "PropertyValue",
+          name: row.name.trim(),
+          value: row.value.trim()
+        });
+      }
+    }
+  }
+  const productSchema = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    "@id": `${productUrl}#product`,
+    name: product.name,
+    url: productUrl,
+    image: imageList,
+    description: product.seoMetaDescription || product.aeoDirectAnswer || product.shortDescription || product.fullDescription || `${product.name} available for WhatsApp enquiry at ${BUSINESS_NAME} Kathmandu.`,
+    category: product.category || "Smartphone Hardware & Accessories",
+    ...product.sku ? { sku: product.sku } : {},
+    ...product.brand ? {
+      brand: {
+        "@type": "Brand",
+        name: product.brand
+      }
+    } : {},
+    ...product.model ? { model: product.model } : {},
+    ...additionalProperties.length > 0 ? { additionalProperty: additionalProperties } : {}
+  };
+  if (product.showPublicPrice && effectivePrice) {
+    productSchema.offers = {
+      "@type": "Offer",
+      url: productUrl,
+      priceCurrency: "NPR",
+      price: String(effectivePrice),
+      availability: availabilityUrl,
+      seller: {
+        "@type": "Organization",
+        "@id": `${SITE_URL}/#organization`,
+        name: BUSINESS_NAME
+      }
+    };
+  }
+  const schemas = [breadcrumbsJsonLd, productSchema];
+  const validFaqs = (product.aeoFaqs || []).filter(
+    (item) => item && item.question?.trim() && item.answer?.trim()
+  );
+  if (validFaqs.length > 0) {
+    schemas.push({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "@id": `${productUrl}#faqpage`,
+      mainEntity: validFaqs.map((faq) => ({
+        "@type": "Question",
+        name: faq.question.trim(),
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: faq.answer.trim()
+        }
+      }))
+    });
+  }
+  return schemas;
 }
 
 // api/_server/services/repairPriceImportExportService.ts
@@ -19622,6 +21322,5235 @@ async function buildImportResultReportFile(report, format) {
   };
 }
 
+// api/_server/services/shopStorage.ts
+var DATA_DIR3 = path4.join(process.cwd(), "data");
+var SHOP_CACHE_FILE = path4.join(DATA_DIR3, "shop_foundation.json");
+var VALID_PRODUCT_STATUSES = /* @__PURE__ */ new Set(["DRAFT", "PUBLISHED", "UNPUBLISHED", "ARCHIVED"]);
+var VALID_AVAILABILITY_STATUSES = /* @__PURE__ */ new Set([
+  "IN_STOCK",
+  "LIMITED_STOCK",
+  "OUT_OF_STOCK",
+  "ON_ORDER",
+  "ENQUIRE"
+]);
+var VALID_CATEGORY_STATUSES = /* @__PURE__ */ new Set(["ACTIVE", "INACTIVE", "ARCHIVED"]);
+var VALID_BANNER_PLACEMENTS = /* @__PURE__ */ new Set([
+  "MAIN_HOME_HERO",
+  "SHOP_HERO",
+  "SHOP_STATIC_1",
+  "SHOP_STATIC_2",
+  "SHOP_STATIC_3",
+  "SHOP_PROMO",
+  "CATEGORY_PROMO"
+]);
+var VALID_BANNER_STATUSES = /* @__PURE__ */ new Set(["ACTIVE", "INACTIVE"]);
+var VALID_ENQUIRY_STATUSES = /* @__PURE__ */ new Set(["NEW", "CONTACTED", "FOLLOW_UP", "RESOLVED"]);
+var VALID_ENQUIRY_SOURCES = /* @__PURE__ */ new Set([
+  "PRODUCT_CARD",
+  "PRODUCT_DETAIL",
+  "BANNER_CTA",
+  "STOREFRONT"
+]);
+var SCHEMA_RETRY_COOLDOWN_MS = 15e3;
+var extendedProductColumnsSupported = null;
+var productSeoColumnsSupported = null;
+var shopCategoryTableSupported = null;
+var shopMediaTableSupported = null;
+var shopBannerTableSupported = null;
+var shopBannerExtendedColumnsSupported = null;
+var shopEnquiryTableSupported = null;
+var shopSettingsTableSupported = null;
+var shopRedirectTableSupported = null;
+var lastSchemaProbeAt = 0;
+var lastSupabaseHydrateAt = 0;
+var schemaCapabilityDetectPromise = null;
+var snapshotHydrationPromise = null;
+var shopSeoChangeListeners = /* @__PURE__ */ new Set();
+function onShopSeoChanged(listener) {
+  shopSeoChangeListeners.add(listener);
+  return () => {
+    shopSeoChangeListeners.delete(listener);
+  };
+}
+function notifyShopSeoChanged() {
+  serverCache.invalidateNamespace("shop-public");
+  for (const fn of shopSeoChangeListeners) {
+    try {
+      fn();
+    } catch (_) {
+    }
+  }
+}
+var emptySnapshot = () => ({
+  categories: {},
+  productsMeta: {},
+  media: {},
+  banners: {},
+  enquiries: {},
+  redirects: {},
+  settings: null,
+  homepageShowcase: null,
+  deletedProductIds: [],
+  deletedCategoryIds: [],
+  deletedMediaIds: [],
+  deletedBannerIds: [],
+  deletedRedirectIds: []
+});
+var memorySnapshot = emptySnapshot();
+function loadLocalSnapshot() {
+  if (!isLocalSnapshotEnabled()) {
+    return emptySnapshot();
+  }
+  const parsed = readLocalSnapshotJson(
+    SHOP_CACHE_FILE,
+    emptySnapshot,
+    "SHOP_STORAGE_LOCAL_READ"
+  );
+  return {
+    categories: parsed?.categories && typeof parsed.categories === "object" ? parsed.categories : {},
+    productsMeta: parsed?.productsMeta && typeof parsed.productsMeta === "object" ? parsed.productsMeta : {},
+    media: parsed?.media && typeof parsed.media === "object" ? parsed.media : {},
+    banners: parsed?.banners && typeof parsed.banners === "object" ? parsed.banners : {},
+    enquiries: parsed?.enquiries && typeof parsed.enquiries === "object" ? parsed.enquiries : {},
+    redirects: parsed?.redirects && typeof parsed.redirects === "object" ? parsed.redirects : {},
+    settings: parsed?.settings && typeof parsed.settings === "object" ? parsed.settings : null,
+    homepageShowcase: parsed?.homepageShowcase && typeof parsed.homepageShowcase === "object" ? parsed.homepageShowcase : null,
+    deletedProductIds: Array.isArray(parsed?.deletedProductIds) ? parsed.deletedProductIds : [],
+    deletedCategoryIds: Array.isArray(parsed?.deletedCategoryIds) ? parsed.deletedCategoryIds : [],
+    deletedMediaIds: Array.isArray(parsed?.deletedMediaIds) ? parsed.deletedMediaIds : [],
+    deletedBannerIds: Array.isArray(parsed?.deletedBannerIds) ? parsed.deletedBannerIds : [],
+    deletedRedirectIds: Array.isArray(parsed?.deletedRedirectIds) ? parsed.deletedRedirectIds : [],
+    hydratedAt: parsed?.hydratedAt
+  };
+}
+function saveLocalSnapshot(snapshot) {
+  if (!isLocalSnapshotEnabled()) {
+    return;
+  }
+  writeLocalSnapshotJson(
+    SHOP_CACHE_FILE,
+    { ...snapshot, hydratedAt: (/* @__PURE__ */ new Date()).toISOString() },
+    "SHOP_STORAGE_LOCAL_SAVE"
+  );
+}
+async function detectSchemaCapabilities() {
+  const now = Date.now();
+  if (now - lastSchemaProbeAt >= SCHEMA_RETRY_COOLDOWN_MS) {
+    if (extendedProductColumnsSupported === false) extendedProductColumnsSupported = null;
+    if (productSeoColumnsSupported === false) productSeoColumnsSupported = null;
+    if (shopCategoryTableSupported === false) shopCategoryTableSupported = null;
+    if (shopMediaTableSupported === false) shopMediaTableSupported = null;
+    if (shopBannerTableSupported === false) shopBannerTableSupported = null;
+    if (shopBannerExtendedColumnsSupported === false) shopBannerExtendedColumnsSupported = null;
+    if (shopEnquiryTableSupported === false) shopEnquiryTableSupported = null;
+    if (shopSettingsTableSupported === false) shopSettingsTableSupported = null;
+    if (shopRedirectTableSupported === false) shopRedirectTableSupported = null;
+  }
+  if (extendedProductColumnsSupported !== null && productSeoColumnsSupported !== null && shopCategoryTableSupported !== null && shopMediaTableSupported !== null && shopBannerTableSupported !== null && shopBannerExtendedColumnsSupported !== null && shopEnquiryTableSupported !== null && shopSettingsTableSupported !== null && shopRedirectTableSupported !== null) {
+    return;
+  }
+  if (schemaCapabilityDetectPromise) {
+    return schemaCapabilityDetectPromise;
+  }
+  lastSchemaProbeAt = now;
+  const probeCapability = async (label, queryFn) => {
+    try {
+      const { error } = await queryFn();
+      if (!error) return true;
+      if (isSchemaOrDevPermissionUnavailableError(error)) return false;
+      console.error(`[SHOP SCHEMA CHECK ERROR] ${label}`, {
+        code: error.code,
+        message: error.message
+      });
+      throw Object.assign(new Error("Shop database is temporarily unavailable."), { status: 503 });
+    } catch (err) {
+      if (err?.status === 503) throw err;
+      if (isSchemaOrDevPermissionUnavailableError(err)) return false;
+      console.error(`[SHOP SCHEMA CHECK EXCEPTION] ${label}`, {
+        message: err?.message || "Unknown database error"
+      });
+      throw Object.assign(new Error("Shop database is temporarily unavailable."), { status: 503 });
+    }
+  };
+  schemaCapabilityDetectPromise = (async () => {
+    const tasks = [];
+    if (extendedProductColumnsSupported === null) {
+      tasks.push(
+        (async () => {
+          extendedProductColumnsSupported = await probeCapability(
+            "Product.extended",
+            () => supabaseAdmin.from("Product").select("id,slug,sku,status").limit(1)
+          );
+        })()
+      );
+    }
+    if (productSeoColumnsSupported === null) {
+      tasks.push(
+        (async () => {
+          productSeoColumnsSupported = await probeCapability(
+            "Product.seo",
+            () => supabaseAdmin.from("Product").select("id,seoTitle,noIndex,aeoDirectAnswer,aeoFaqsJson").limit(1)
+          );
+        })()
+      );
+    }
+    if (shopCategoryTableSupported === null) {
+      tasks.push(
+        (async () => {
+          shopCategoryTableSupported = await probeCapability(
+            "ShopCategory",
+            () => supabaseAdmin.from("ShopCategory").select("id").limit(1)
+          );
+        })()
+      );
+    }
+    if (shopMediaTableSupported === null) {
+      tasks.push(
+        (async () => {
+          shopMediaTableSupported = await probeCapability(
+            "ShopMedia",
+            () => supabaseAdmin.from("ShopMedia").select("id").limit(1)
+          );
+        })()
+      );
+    }
+    if (shopBannerTableSupported === null) {
+      tasks.push(
+        (async () => {
+          shopBannerTableSupported = await probeCapability(
+            "ShopBanner",
+            () => supabaseAdmin.from("ShopBanner").select("id").limit(1)
+          );
+        })()
+      );
+    }
+    if (shopBannerExtendedColumnsSupported === null) {
+      tasks.push(
+        (async () => {
+          shopBannerExtendedColumnsSupported = await probeCapability(
+            "ShopBanner.extended",
+            () => supabaseAdmin.from("ShopBanner").select("id,badgeText,publishState,publishedSnapshotJson,staticSlotConfigJson,deviceConfigsJson").limit(1)
+          );
+        })()
+      );
+    }
+    if (shopEnquiryTableSupported === null) {
+      tasks.push(
+        (async () => {
+          shopEnquiryTableSupported = await probeCapability(
+            "ShopEnquiry",
+            () => supabaseAdmin.from("ShopEnquiry").select("id").limit(1)
+          );
+        })()
+      );
+    }
+    if (shopSettingsTableSupported === null) {
+      tasks.push(
+        (async () => {
+          shopSettingsTableSupported = await probeCapability(
+            "ShopSettings",
+            () => supabaseAdmin.from("ShopSettings").select("id").limit(1)
+          );
+        })()
+      );
+    }
+    if (shopRedirectTableSupported === null) {
+      tasks.push(
+        (async () => {
+          shopRedirectTableSupported = await probeCapability(
+            "ShopRedirect",
+            () => supabaseAdmin.from("ShopRedirect").select("id").limit(1)
+          );
+        })()
+      );
+    }
+    await Promise.all(tasks);
+  })().finally(() => {
+    schemaCapabilityDetectPromise = null;
+  });
+  return schemaCapabilityDetectPromise;
+}
+async function hydrateSnapshotFromSupabase(force = false) {
+  if (!isLocalSnapshotEnabled()) {
+    memorySnapshot = emptySnapshot();
+    return memorySnapshot;
+  }
+  const now = Date.now();
+  if (!force && lastSupabaseHydrateAt > 0 && now - lastSupabaseHydrateAt < 4e3) {
+    return memorySnapshot;
+  }
+  if (!force && snapshotHydrationPromise) {
+    return snapshotHydrationPromise;
+  }
+  const run = (async () => {
+    const next = loadLocalSnapshot();
+    lastSupabaseHydrateAt = Date.now();
+    memorySnapshot = next;
+    return memorySnapshot;
+  })().finally(() => {
+    snapshotHydrationPromise = null;
+  });
+  if (!force) {
+    snapshotHydrationPromise = run;
+  }
+  return run;
+}
+function sanitizeSafeText(value, maxLength = 2e3) {
+  if (value === null || value === void 0) return "";
+  return String(value).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, maxLength);
+}
+function sanitizeOptionalText(value, maxLength = 2e3) {
+  const cleaned = sanitizeSafeText(value, maxLength);
+  return cleaned ? cleaned : null;
+}
+function isValidShopImageUrl(url) {
+  return isSafeHttpOrUploadUrl2(url);
+}
+function normalizeGalleryImages(input, fallbackMainUrl, fallbackAlt) {
+  const rawList = Array.isArray(input) ? input : [];
+  const normalized = [];
+  const seenUrls = /* @__PURE__ */ new Set();
+  for (let i = 0; i < rawList.length; i++) {
+    const item = rawList[i];
+    if (!item || !isValidShopImageUrl(item.url)) continue;
+    const url = String(item.url).trim();
+    if (seenUrls.has(url)) continue;
+    seenUrls.add(url);
+    normalized.push({
+      id: sanitizeSafeText(item.id, 80) || uuidv415(),
+      mediaId: sanitizeOptionalText(item.mediaId, 80),
+      url,
+      altText: sanitizeSafeText(item.altText, 240) || sanitizeSafeText(fallbackAlt, 240) || "Product image",
+      caption: sanitizeSafeText(item.caption, 300) || void 0,
+      sortOrder: typeof item.sortOrder === "number" && Number.isFinite(item.sortOrder) ? item.sortOrder : i,
+      isMain: Boolean(item.isMain)
+    });
+  }
+  if (fallbackMainUrl && isValidShopImageUrl(fallbackMainUrl)) {
+    const cleanMain = fallbackMainUrl.trim();
+    const existingMainIdx = normalized.findIndex((img) => img.url === cleanMain);
+    if (existingMainIdx === -1) {
+      normalized.unshift({
+        id: uuidv415(),
+        url: cleanMain,
+        altText: sanitizeSafeText(fallbackAlt, 240) || "Product image",
+        sortOrder: 0,
+        isMain: true
+      });
+    } else if (!normalized.some((img) => img.isMain)) {
+      normalized[existingMainIdx].isMain = true;
+    }
+  }
+  if (normalized.length > 0 && !normalized.some((img) => img.isMain)) {
+    normalized[0].isMain = true;
+  }
+  let foundMain = false;
+  return normalized.sort((a, b) => a.sortOrder - b.sortOrder).map((img, idx) => {
+    const isMain = img.isMain && !foundMain;
+    if (isMain) foundMain = true;
+    return { ...img, sortOrder: idx, isMain };
+  });
+}
+function normalizeSpecifications(input) {
+  const raw = input && typeof input === "object" ? input : {};
+  const rawItems = Array.isArray(raw.items) ? raw.items : [];
+  const items = rawItems.map((item) => ({
+    id: sanitizeSafeText(item?.id, 80) || uuidv415(),
+    name: sanitizeSafeText(item?.name, 120),
+    value: sanitizeSafeText(item?.value, 500)
+  })).filter((item) => item.name.length > 0 && item.value.length > 0);
+  return {
+    items,
+    deviceCompatibility: sanitizeOptionalText(raw.deviceCompatibility, 500) || void 0,
+    technicalDetails: sanitizeOptionalText(raw.technicalDetails, 4e3) || void 0,
+    packageContents: sanitizeOptionalText(raw.packageContents, 1e3) || void 0,
+    condition: sanitizeOptionalText(raw.condition, 160) || void 0,
+    qualityGrade: sanitizeOptionalText(raw.qualityGrade, 160) || void 0,
+    warrantyInfo: sanitizeOptionalText(raw.warrantyInfo, 500) || void 0,
+    notes: sanitizeOptionalText(raw.notes, 2e3) || void 0
+  };
+}
+function normalizeProductStatus(status, fallback = "DRAFT") {
+  const s = String(status || "").trim().toUpperCase();
+  return VALID_PRODUCT_STATUSES.has(s) ? s : fallback;
+}
+function normalizeAvailabilityStatus(status, stockQuantity, trackStock) {
+  const s = String(status || "").trim().toUpperCase();
+  if (VALID_AVAILABILITY_STATUSES.has(s)) {
+    if (trackStock && stockQuantity <= 0 && s === "IN_STOCK") {
+      return "OUT_OF_STOCK";
+    }
+    return s;
+  }
+  if (trackStock && stockQuantity <= 0) return "OUT_OF_STOCK";
+  return "ENQUIRE";
+}
+function normalizeCategoryRecord(raw, productCount = 0) {
+  const statusUpper = String(raw?.status || "ACTIVE").trim().toUpperCase();
+  const status = VALID_CATEGORY_STATUSES.has(statusUpper) ? statusUpper : "ACTIVE";
+  const isArchived = Boolean(raw?.isArchived) || status === "ARCHIVED";
+  const name = sanitizeSafeText(raw?.name, 120) || "Unnamed Category";
+  return {
+    id: String(raw?.id || uuidv415()),
+    name,
+    slug: slugifyShopText(raw?.slug || name) || `category-${String(raw?.id || "").slice(0, 8)}`,
+    imageUrl: isValidShopImageUrl(raw?.imageUrl) ? String(raw.imageUrl).trim() : null,
+    shortDescription: sanitizeOptionalText(raw?.shortDescription, 500),
+    displayOrder: Number.isFinite(Number(raw?.displayOrder)) ? Number(raw.displayOrder) : 1,
+    status: isArchived ? "ARCHIVED" : status,
+    isArchived,
+    seoMetaTitle: sanitizeOptionalText(raw?.seoMetaTitle, 160),
+    seoMetaDescription: sanitizeOptionalText(raw?.seoMetaDescription, 320),
+    seoCanonicalSlug: raw?.seoCanonicalSlug ? slugifyShopText(raw.seoCanonicalSlug) : null,
+    productCount,
+    createdById: raw?.createdById || null,
+    updatedById: raw?.updatedById || null,
+    createdAt: raw?.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+    updatedAt: raw?.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+function normalizeProductFaqs(input) {
+  if (!Array.isArray(input)) return [];
+  return input.map((item) => ({
+    id: sanitizeSafeText(item?.id, 80) || uuidv415(),
+    question: sanitizeSafeText(item?.question, 300),
+    answer: sanitizeSafeText(item?.answer, 2e3)
+  })).filter((faq) => faq.question.length > 0 && faq.answer.length > 0).slice(0, 15);
+}
+function normalizeSeoCanonicalInput(raw) {
+  const cleaned = sanitizeOptionalText(raw, 500);
+  if (!cleaned) return null;
+  if (cleaned.startsWith("/")) {
+    return `${SITE_URL}${cleaned}`;
+  }
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+  } catch {
+  }
+  return null;
+}
+function mergeProductRow(dbRow, meta, categoriesMap) {
+  const merged = {
+    ...dbRow || {},
+    ...meta || {}
+  };
+  const name = sanitizeSafeText(merged.name, 200) || "Untitled Product";
+  const stockQuantity = Math.max(0, Math.floor(Number(merged.stockQuantity ?? 0) || 0));
+  const trackStock = merged.trackStock !== void 0 ? Boolean(merged.trackStock) : true;
+  const showPublicPrice = merged.showPublicPrice !== void 0 ? Boolean(merged.showPublicPrice) : true;
+  const price = Math.max(0, Number(merged.price ?? 0) || 0);
+  const discountPrice = merged.discountPrice !== null && merged.discountPrice !== void 0 && Number(merged.discountPrice) > 0 ? Number(merged.discountPrice) : null;
+  const matchedCategoryById = merged.categoryId ? categoriesMap.get(String(merged.categoryId)) : void 0;
+  const categoryName = matchedCategoryById?.name || sanitizeSafeText(merged.category, 120) || "Uncategorized";
+  const gallerySource = Array.isArray(merged.galleryImages) ? merged.galleryImages : Array.isArray(merged.galleryImagesJson) ? merged.galleryImagesJson : [];
+  const galleryImages = normalizeGalleryImages(gallerySource, merged.imageUrl, name);
+  const mainImage = galleryImages.find((g) => g.isMain) || galleryImages[0];
+  const imageUrl = mainImage?.url || (isValidShopImageUrl(merged.imageUrl) ? String(merged.imageUrl).trim() : null);
+  const specsSource = merged.specifications || merged.specificationsJson || {};
+  const specifications = normalizeSpecifications(specsSource);
+  const status = normalizeProductStatus(merged.status, "DRAFT");
+  const availabilityStatus = normalizeAvailabilityStatus(merged.availabilityStatus, stockQuantity, trackStock);
+  const faqsSource = Array.isArray(merged.aeoFaqs) ? merged.aeoFaqs : Array.isArray(merged.aeoFaqsJson) ? merged.aeoFaqsJson : [];
+  const aeoFaqs = normalizeProductFaqs(faqsSource);
+  const ogImageUrl = isValidShopImageUrl(merged.ogImageUrl) ? String(merged.ogImageUrl).trim() : null;
+  return {
+    id: String(merged.id),
+    name,
+    slug: slugifyShopText(merged.slug || `${name}-${String(merged.id).slice(0, 6)}`),
+    sku: sanitizeOptionalText(merged.sku, 80),
+    categoryId: matchedCategoryById?.id || sanitizeOptionalText(merged.categoryId, 80),
+    category: categoryName,
+    brand: sanitizeOptionalText(merged.brand, 100),
+    model: sanitizeOptionalText(merged.model, 140),
+    shortDescription: sanitizeOptionalText(merged.shortDescription, 500),
+    fullDescription: sanitizeOptionalText(merged.fullDescription || merged.description, 1e4),
+    description: sanitizeOptionalText(merged.fullDescription || merged.description || merged.shortDescription, 1e4),
+    price,
+    discountPrice,
+    priceLabel: sanitizeOptionalText(merged.priceLabel, 120),
+    showPublicPrice,
+    availabilityStatus,
+    stockQuantity,
+    trackStock,
+    customEnquiryMessage: sanitizeOptionalText(merged.customEnquiryMessage, 500),
+    imageUrl,
+    galleryImages,
+    specifications,
+    status,
+    isFeatured: Boolean(merged.isFeatured),
+    isBestSeller: Boolean(merged.isBestSeller),
+    rating: Number(merged.rating ?? 4.8) || 4.8,
+    seoTitle: sanitizeOptionalText(merged.seoTitle, 160),
+    seoMetaDescription: sanitizeOptionalText(merged.seoMetaDescription, 320),
+    seoCanonicalUrl: normalizeSeoCanonicalInput(merged.seoCanonicalUrl),
+    focusKeyword: sanitizeOptionalText(merged.focusKeyword, 120),
+    secondaryKeywords: sanitizeOptionalText(merged.secondaryKeywords, 300),
+    ogTitle: sanitizeOptionalText(merged.ogTitle, 160),
+    ogDescription: sanitizeOptionalText(merged.ogDescription, 320),
+    ogImageUrl,
+    noIndex: Boolean(merged.noIndex),
+    aeoDirectAnswer: sanitizeOptionalText(merged.aeoDirectAnswer, 1200),
+    aeoFaqs,
+    publishedAt: merged.publishedAt || (status === "PUBLISHED" ? merged.updatedAt || merged.createdAt : null),
+    createdById: merged.createdById || null,
+    updatedById: merged.updatedById || null,
+    createdAt: merged.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+    updatedAt: merged.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+function buildShopProductSearchHaystack(p) {
+  const specItems = Array.isArray(p.specifications?.items) ? p.specifications.items.map((item) => `${item?.name || ""} ${item?.value || ""}`).join(" ") : "";
+  return [
+    p.name,
+    p.slug,
+    p.sku,
+    p.brand,
+    p.model,
+    p.category,
+    p.shortDescription,
+    p.fullDescription,
+    p.description,
+    p.priceLabel,
+    p.seoTitle,
+    p.focusKeyword,
+    p.secondaryKeywords,
+    p.specifications?.deviceCompatibility,
+    p.specifications?.technicalDetails,
+    p.specifications?.qualityGrade,
+    p.specifications?.condition,
+    p.specifications?.packageContents,
+    p.specifications?.warrantyInfo,
+    p.specifications?.notes,
+    specItems
+  ].filter(Boolean).join(" ").replace(/\s+/g, " ").trim().toLowerCase();
+}
+function matchesShopProductSearch(p, rawSearch) {
+  const q = String(rawSearch || "").replace(/\s+/g, " ").trim().toLowerCase();
+  if (!q) return true;
+  const haystack = buildShopProductSearchHaystack(p);
+  if (haystack.includes(q)) return true;
+  const tokens = q.split(/\s+/).filter(Boolean);
+  return tokens.length > 0 && tokens.every((token) => haystack.includes(token));
+}
+function scoreShopProductSearchRelevance(p, rawSearch) {
+  const q = String(rawSearch || "").replace(/\s+/g, " ").trim().toLowerCase();
+  if (!q) return 0;
+  const sku = String(p.sku || "").trim().toLowerCase();
+  const name = String(p.name || "").trim().toLowerCase();
+  const brand = String(p.brand || "").trim().toLowerCase();
+  const model = String(p.model || "").trim().toLowerCase();
+  const category = String(p.category || "").trim().toLowerCase();
+  const compat = String(p.specifications?.deviceCompatibility || "").trim().toLowerCase();
+  const specValues = Array.isArray(p.specifications?.items) ? p.specifications.items.map((i) => `${i?.name || ""} ${i?.value || ""}`).join(" ").toLowerCase() : "";
+  const keywords = `${p.focusKeyword || ""} ${p.secondaryKeywords || ""}`.toLowerCase();
+  let score = 0;
+  if (sku && sku === q) score += 120;
+  else if (sku && sku.includes(q)) score += 60;
+  if (name === q || model === q) score += 100;
+  else if (name.startsWith(q)) score += 75;
+  else if (name.includes(q)) score += 55;
+  if (compat.includes(q) || model.includes(q)) score += 45;
+  if (brand.includes(q) || category.includes(q)) score += 35;
+  if (specValues.includes(q) || keywords.includes(q)) score += 30;
+  const tokens = q.split(/\s+/).filter(Boolean);
+  if (tokens.length > 1) {
+    const primaryText = `${name} ${brand} ${model} ${compat} ${category} ${sku}`;
+    if (tokens.every((t) => primaryText.includes(t))) {
+      score += 32;
+    }
+    const matchedPrimaryCount = tokens.filter((t) => primaryText.includes(t)).length;
+    score += matchedPrimaryCount * 6;
+  }
+  if (p.isFeatured) score += 4;
+  if (p.isBestSeller) score += 2;
+  return score;
+}
+async function listShopCategories(options) {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
+  const rawCategoriesMap = /* @__PURE__ */ new Map();
+  const fetchCategories = async () => {
+    if (!shopCategoryTableSupported) return [];
+    const { data, error } = await supabaseAdmin.from("ShopCategory").select("*").order("displayOrder", { ascending: true });
+    if (error) {
+      if (isSchemaOrDevPermissionUnavailableError(error)) {
+        shopCategoryTableSupported = false;
+        return [];
+      }
+      console.error("[SHOP CATEGORIES DB READ ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to load shop categories from database."), { status: 503 });
+    }
+    return Array.isArray(data) ? data : [];
+  };
+  const [dbCategories, productsForCounts] = await Promise.all([
+    fetchCategories(),
+    options?.skipProductCounts ? Promise.resolve([]) : listShopProducts()
+  ]);
+  for (const row of dbCategories) {
+    if (!useLocalSnapshot || !snapshot.deletedCategoryIds.includes(row.id)) {
+      rawCategoriesMap.set(row.id, row);
+    }
+  }
+  if (useLocalSnapshot) {
+    for (const [id, cat] of Object.entries(snapshot.categories)) {
+      if (!snapshot.deletedCategoryIds.includes(id)) {
+        rawCategoriesMap.set(id, { ...rawCategoriesMap.get(id) || {}, ...cat });
+      }
+    }
+  }
+  const countById = /* @__PURE__ */ new Map();
+  const countByName = /* @__PURE__ */ new Map();
+  if (!options?.skipProductCounts) {
+    for (const p of productsForCounts) {
+      if (p.categoryId) {
+        countById.set(p.categoryId, (countById.get(p.categoryId) || 0) + 1);
+      } else if (p.category) {
+        const key = p.category.trim().toLowerCase();
+        countByName.set(key, (countByName.get(key) || 0) + 1);
+      }
+    }
+  }
+  let list = Array.from(rawCategoriesMap.values()).map((raw) => {
+    const base = normalizeCategoryRecord(raw, 0);
+    const byId = countById.get(base.id) || 0;
+    const byName = countByName.get(base.name.trim().toLowerCase()) || 0;
+    return {
+      ...base,
+      productCount: byId + byName
+    };
+  });
+  if (!options?.includeArchived) {
+    list = list.filter((c) => !c.isArchived && c.status !== "ARCHIVED");
+  }
+  if (options?.activeOnly) {
+    list = list.filter((c) => c.status === "ACTIVE" && !c.isArchived);
+  }
+  return list.sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name));
+}
+async function listShopProducts(filters) {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
+  const rawCatMap = /* @__PURE__ */ new Map();
+  if (shopCategoryTableSupported) {
+    const { data: data2, error: catErr } = await supabaseAdmin.from("ShopCategory").select("*");
+    if (catErr) {
+      if (isSchemaOrDevPermissionUnavailableError(catErr)) {
+        shopCategoryTableSupported = false;
+      } else {
+        console.error("[SHOP PRODUCT CATEGORIES READ ERROR]", { code: catErr.code, message: catErr.message });
+        throw Object.assign(new Error("Failed to load shop categories from database."), { status: 503 });
+      }
+    } else if (Array.isArray(data2)) {
+      for (const r of data2) {
+        if (!useLocalSnapshot || !snapshot.deletedCategoryIds.includes(r.id)) {
+          rawCatMap.set(r.id, normalizeCategoryRecord(r));
+        }
+      }
+    }
+  }
+  if (useLocalSnapshot) {
+    for (const [id, c] of Object.entries(snapshot.categories)) {
+      if (!snapshot.deletedCategoryIds.includes(id)) {
+        rawCatMap.set(id, normalizeCategoryRecord({ ...rawCatMap.get(id) || {}, ...c }));
+      }
+    }
+  }
+  const dbRowsMap = /* @__PURE__ */ new Map();
+  const { data, error } = await supabaseAdmin.from("Product").select("*").order("createdAt", { ascending: false });
+  if (error) {
+    if (!isDevPermissionFallbackError(error)) {
+      console.error("[SHOP PRODUCTS DB READ ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to load shop products from database."), { status: 503 });
+    }
+  } else if (Array.isArray(data)) {
+    for (const row of data) {
+      if (!useLocalSnapshot || !snapshot.deletedProductIds.includes(row.id)) {
+        dbRowsMap.set(row.id, row);
+      }
+    }
+  }
+  if (useLocalSnapshot) {
+    for (const [id, meta] of Object.entries(snapshot.productsMeta)) {
+      if (!snapshot.deletedProductIds.includes(id) && !dbRowsMap.has(id)) {
+        dbRowsMap.set(id, meta);
+      }
+    }
+  }
+  let items = Array.from(dbRowsMap.entries()).map(
+    ([id, dbRow]) => mergeProductRow(dbRow, useLocalSnapshot ? snapshot.productsMeta[id] : void 0, rawCatMap)
+  );
+  if (filters?.publicOnly) {
+    items = items.filter((p) => p.status === "PUBLISHED");
+  } else if (filters?.status && filters.status !== "ALL") {
+    const targetStatus = String(filters.status).toUpperCase();
+    items = items.filter((p) => p.status === targetStatus);
+  }
+  if (filters?.categoryId && filters.categoryId !== "ALL") {
+    items = items.filter((p) => p.categoryId === filters.categoryId);
+  } else if (filters?.category && filters.category !== "ALL") {
+    const catLower = String(filters.category).trim().toLowerCase();
+    items = items.filter((p) => p.category.toLowerCase() === catLower);
+  }
+  if (filters?.availabilityStatus && filters.availabilityStatus !== "ALL") {
+    const avail = String(filters.availabilityStatus).toUpperCase();
+    items = items.filter((p) => p.availabilityStatus === avail);
+  }
+  if (filters?.brand && filters.brand !== "ALL") {
+    const brandLower = String(filters.brand).trim().toLowerCase();
+    items = items.filter((p) => (p.brand || "").toLowerCase() === brandLower);
+  }
+  if (filters?.featuredOnly) {
+    items = items.filter((p) => p.isFeatured);
+  }
+  if (filters?.search && filters.search.trim()) {
+    items = items.filter((p) => matchesShopProductSearch(p, filters.search));
+  }
+  return items.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+}
+async function getShopProductById(idOrSlug, publicOnly = false) {
+  const all = await listShopProducts({ publicOnly });
+  return all.find((p) => p.id === idOrSlug || p.slug === idOrSlug) || null;
+}
+async function getShopOverviewMetrics() {
+  const [products, categories, media, banners, enquiries] = await Promise.all([
+    listShopProducts(),
+    listShopCategories({ includeArchived: true, skipProductCounts: true }),
+    listShopMedia(),
+    listShopBanners(),
+    listShopEnquiries()
+  ]);
+  const totalProducts = products.length;
+  const publishedProducts = products.filter((p) => p.status === "PUBLISHED").length;
+  const draftProducts = products.filter((p) => p.status === "DRAFT").length;
+  const unpublishedProducts = products.filter((p) => p.status === "UNPUBLISHED").length;
+  const archivedProducts = products.filter((p) => p.status === "ARCHIVED").length;
+  const activeCategories = categories.filter((c) => c.status === "ACTIVE" && !c.isArchived).length;
+  const outOfStockProducts = products.filter(
+    (p) => p.status !== "ARCHIVED" && (p.availabilityStatus === "OUT_OF_STOCK" || p.trackStock && p.stockQuantity <= 0)
+  ).length;
+  const activeBanners = banners.filter((b) => isShopBannerCurrentlyEligible(b)).length;
+  const newEnquiries = enquiries.filter((e) => e.status === "NEW").length;
+  const recentlyAdded = [...products].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 6);
+  const recentlyUpdated = [...products].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()).slice(0, 6);
+  return {
+    totalProducts,
+    publishedProducts,
+    draftProducts,
+    unpublishedProducts,
+    archivedProducts,
+    activeCategories,
+    totalCategories: categories.filter((c) => !c.isArchived).length,
+    outOfStockProducts,
+    totalMediaAssets: media.length,
+    activeBanners,
+    totalBanners: banners.length,
+    totalEnquiries: enquiries.length,
+    newEnquiries,
+    recentlyAdded,
+    recentlyUpdated
+  };
+}
+async function generateUniqueProductSlug(baseInput, excludeId) {
+  const existing = await listShopProducts();
+  const used = new Set(
+    existing.filter((p) => p.id !== excludeId).map((p) => p.slug.toLowerCase())
+  );
+  const base = slugifyShopText(baseInput) || `product-${Date.now()}`;
+  if (!used.has(base)) return base;
+  let counter = 2;
+  while (used.has(`${base}-${counter}`)) {
+    counter += 1;
+  }
+  return `${base}-${counter}`;
+}
+async function createShopProduct(input, actor) {
+  await detectSchemaCapabilities();
+  if (!extendedProductColumnsSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(
+      new Error("Product extended database columns are not available. Please run the latest database migration."),
+      { status: 503 }
+    );
+  }
+  await hydrateSnapshotFromSupabase();
+  const name = sanitizeSafeText(input?.name, 200);
+  if (!name) {
+    throw Object.assign(new Error("Product title is required."), { status: 400 });
+  }
+  const existingProducts = await listShopProducts();
+  const categories = await listShopCategories({ includeArchived: true });
+  const requestedSlug = input?.slug ? slugifyShopText(input.slug) : "";
+  if (requestedSlug) {
+    const slugConflict = existingProducts.find((p) => p.slug.toLowerCase() === requestedSlug);
+    if (slugConflict) {
+      throw Object.assign(new Error(`Product slug "${requestedSlug}" is already in use.`), { status: 409 });
+    }
+  }
+  const slug = requestedSlug || await generateUniqueProductSlug(name);
+  const sku = sanitizeOptionalText(input?.sku, 80);
+  if (sku) {
+    const skuConflict = existingProducts.find((p) => (p.sku || "").toLowerCase() === sku.toLowerCase());
+    if (skuConflict) {
+      throw Object.assign(new Error(`SKU "${sku}" is already assigned to another product.`), { status: 409 });
+    }
+  }
+  let categoryId = sanitizeOptionalText(input?.categoryId, 80);
+  let categoryName = sanitizeSafeText(input?.category, 120);
+  if (categoryId) {
+    const matchedCat = categories.find((c) => c.id === categoryId);
+    if (!matchedCat) {
+      throw Object.assign(new Error("Selected product category does not exist."), { status: 400 });
+    }
+    categoryName = matchedCat.name;
+  } else if (categoryName) {
+    const matchedByName = categories.find((c) => c.name.toLowerCase() === categoryName.toLowerCase());
+    if (matchedByName) {
+      categoryId = matchedByName.id;
+      categoryName = matchedByName.name;
+    }
+  } else {
+    categoryName = "Uncategorized";
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const id = uuidv415();
+  const stockQuantity = Math.max(0, Math.floor(Number(input?.stockQuantity ?? 0) || 0));
+  const trackStock = input?.trackStock !== void 0 ? Boolean(input.trackStock) : true;
+  const price = input?.price !== void 0 && input?.price !== null && input?.price !== "" ? Math.max(0, Number(input.price) || 0) : 0;
+  const discountPrice = input?.discountPrice !== void 0 && input?.discountPrice !== null && input?.discountPrice !== "" && Number(input.discountPrice) > 0 ? Number(input.discountPrice) : null;
+  const status = normalizeProductStatus(input?.status, "DRAFT");
+  const availabilityStatus = normalizeAvailabilityStatus(input?.availabilityStatus, stockQuantity, trackStock);
+  const galleryImages = normalizeGalleryImages(input?.galleryImages, input?.imageUrl, name);
+  const mainImage = galleryImages.find((g) => g.isMain) || galleryImages[0];
+  const imageUrl = mainImage?.url || (isValidShopImageUrl(input?.imageUrl) ? String(input.imageUrl).trim() : null);
+  const specifications = normalizeSpecifications(input?.specifications);
+  const shortDescription = sanitizeOptionalText(input?.shortDescription, 500);
+  const fullDescription = sanitizeOptionalText(input?.fullDescription ?? input?.description, 1e4);
+  const record = {
+    id,
+    name,
+    slug,
+    sku,
+    categoryId,
+    category: categoryName,
+    brand: sanitizeOptionalText(input?.brand, 100),
+    model: sanitizeOptionalText(input?.model, 140),
+    shortDescription,
+    fullDescription,
+    description: fullDescription || shortDescription,
+    price,
+    discountPrice,
+    priceLabel: sanitizeOptionalText(input?.priceLabel, 120),
+    showPublicPrice: input?.showPublicPrice !== void 0 ? Boolean(input.showPublicPrice) : true,
+    availabilityStatus,
+    stockQuantity,
+    trackStock,
+    customEnquiryMessage: sanitizeOptionalText(input?.customEnquiryMessage, 500),
+    imageUrl,
+    galleryImages,
+    specifications,
+    status,
+    isFeatured: Boolean(input?.isFeatured),
+    isBestSeller: Boolean(input?.isBestSeller),
+    rating: 4.8,
+    seoTitle: sanitizeOptionalText(input?.seoTitle, 160),
+    seoMetaDescription: sanitizeOptionalText(input?.seoMetaDescription, 320),
+    seoCanonicalUrl: normalizeSeoCanonicalInput(input?.seoCanonicalUrl),
+    focusKeyword: sanitizeOptionalText(input?.focusKeyword, 120),
+    secondaryKeywords: sanitizeOptionalText(input?.secondaryKeywords, 300),
+    ogTitle: sanitizeOptionalText(input?.ogTitle, 160),
+    ogDescription: sanitizeOptionalText(input?.ogDescription, 320),
+    ogImageUrl: isValidShopImageUrl(input?.ogImageUrl) ? String(input.ogImageUrl).trim() : null,
+    noIndex: Boolean(input?.noIndex),
+    aeoDirectAnswer: sanitizeOptionalText(input?.aeoDirectAnswer, 1200),
+    aeoFaqs: normalizeProductFaqs(input?.aeoFaqs),
+    publishedAt: status === "PUBLISHED" ? now : null,
+    createdById: actor?.id || null,
+    updatedById: actor?.id || null,
+    createdAt: now,
+    updatedAt: now
+  };
+  const dbPayload = {
+    id: record.id,
+    name: record.name,
+    description: record.description,
+    price: record.price,
+    discountPrice: record.discountPrice,
+    stockQuantity: record.stockQuantity,
+    category: record.category,
+    imageUrl: record.imageUrl,
+    rating: record.rating,
+    isFeatured: record.isFeatured,
+    isBestSeller: record.isBestSeller,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt
+  };
+  if (extendedProductColumnsSupported) {
+    Object.assign(dbPayload, {
+      slug: record.slug,
+      sku: record.sku,
+      shortDescription: record.shortDescription,
+      fullDescription: record.fullDescription,
+      priceLabel: record.priceLabel,
+      showPublicPrice: record.showPublicPrice,
+      trackStock: record.trackStock,
+      availabilityStatus: record.availabilityStatus,
+      categoryId: record.categoryId,
+      brand: record.brand,
+      model: record.model,
+      galleryImagesJson: record.galleryImages,
+      specificationsJson: record.specifications,
+      customEnquiryMessage: record.customEnquiryMessage,
+      status: record.status,
+      publishedAt: record.publishedAt,
+      createdById: record.createdById,
+      updatedById: record.updatedById
+    });
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(
+      new Error("Product extended database columns are not available. Please run the latest database migration."),
+      { status: 503 }
+    );
+  }
+  if (productSeoColumnsSupported) {
+    Object.assign(dbPayload, {
+      seoTitle: record.seoTitle,
+      seoMetaDescription: record.seoMetaDescription,
+      seoCanonicalUrl: record.seoCanonicalUrl,
+      focusKeyword: record.focusKeyword,
+      secondaryKeywords: record.secondaryKeywords,
+      ogTitle: record.ogTitle,
+      ogDescription: record.ogDescription,
+      ogImageUrl: record.ogImageUrl,
+      noIndex: Boolean(record.noIndex),
+      aeoDirectAnswer: record.aeoDirectAnswer,
+      aeoFaqsJson: record.aeoFaqs || []
+    });
+  }
+  const { error: insertErr } = await supabaseAdmin.from("Product").insert([dbPayload]);
+  if (insertErr) {
+    console.error("[SHOP PRODUCT INSERT ERROR]", { code: insertErr.code, message: insertErr.message });
+    throw Object.assign(new Error("Failed to persist product to database."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.productsMeta[record.id] = record;
+    memorySnapshot.deletedProductIds = memorySnapshot.deletedProductIds.filter((d) => d !== record.id);
+    saveLocalSnapshot(memorySnapshot);
+  }
+  await attachProductMediaReferences(record.id, record.galleryImages, record.imageUrl, actor);
+  notifyShopSeoChanged();
+  await broadcastServerChange("ShopProduct", "CREATE", record.id, record);
+  await broadcastServerChange("Product", "CREATE", record.id, record);
+  return record;
+}
+async function updateShopProduct(id, input, actor) {
+  await detectSchemaCapabilities();
+  if (!extendedProductColumnsSupported && !isLocalSnapshotEnabled()) {
+    throw Object.assign(
+      new Error("Product extended database columns are not available. Please run the latest database migration."),
+      { status: 503 }
+    );
+  }
+  await hydrateSnapshotFromSupabase();
+  const existingProducts = await listShopProducts();
+  const existing = existingProducts.find((p) => p.id === id);
+  if (!existing) {
+    throw Object.assign(new Error("Product not found."), { status: 404 });
+  }
+  const categories = await listShopCategories({ includeArchived: true });
+  const name = input?.name !== void 0 ? sanitizeSafeText(input.name, 200) : existing.name;
+  if (!name) {
+    throw Object.assign(new Error("Product title cannot be empty."), { status: 400 });
+  }
+  let slug = existing.slug;
+  if (input?.slug !== void 0) {
+    const requestedSlug = slugifyShopText(input.slug);
+    if (!requestedSlug) {
+      throw Object.assign(new Error("Product slug cannot be empty."), { status: 400 });
+    }
+    const slugConflict = existingProducts.find((p) => p.id !== id && p.slug.toLowerCase() === requestedSlug);
+    if (slugConflict) {
+      throw Object.assign(new Error(`Product slug "${requestedSlug}" is already in use.`), { status: 409 });
+    }
+    slug = requestedSlug;
+  }
+  let sku = existing.sku;
+  if (input?.sku !== void 0) {
+    sku = sanitizeOptionalText(input.sku, 80);
+    if (sku) {
+      const skuConflict = existingProducts.find(
+        (p) => p.id !== id && (p.sku || "").toLowerCase() === sku.toLowerCase()
+      );
+      if (skuConflict) {
+        throw Object.assign(new Error(`SKU "${sku}" is already assigned to another product.`), { status: 409 });
+      }
+    }
+  }
+  let categoryId = input?.categoryId !== void 0 ? sanitizeOptionalText(input.categoryId, 80) : existing.categoryId;
+  let categoryName = input?.category !== void 0 ? sanitizeSafeText(input.category, 120) : existing.category;
+  if (input?.categoryId !== void 0) {
+    if (categoryId) {
+      const matchedCat = categories.find((c) => c.id === categoryId);
+      if (!matchedCat) {
+        throw Object.assign(new Error("Selected product category does not exist."), { status: 400 });
+      }
+      categoryName = matchedCat.name;
+    } else if (!categoryName) {
+      categoryName = "Uncategorized";
+    }
+  } else if (input?.category !== void 0 && categoryName) {
+    const matchedByName = categories.find((c) => c.name.toLowerCase() === categoryName.toLowerCase());
+    if (matchedByName) {
+      categoryId = matchedByName.id;
+      categoryName = matchedByName.name;
+    }
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const stockQuantity = input?.stockQuantity !== void 0 ? Math.max(0, Math.floor(Number(input.stockQuantity) || 0)) : existing.stockQuantity;
+  const trackStock = input?.trackStock !== void 0 ? Boolean(input.trackStock) : existing.trackStock;
+  const price = input?.price !== void 0 ? Math.max(0, Number(input.price) || 0) : existing.price;
+  const discountPrice = input?.discountPrice !== void 0 ? input.discountPrice !== null && input.discountPrice !== "" && Number(input.discountPrice) > 0 ? Number(input.discountPrice) : null : existing.discountPrice;
+  const status = input?.status !== void 0 ? normalizeProductStatus(input.status, existing.status) : existing.status;
+  const availabilityStatus = input?.availabilityStatus !== void 0 ? normalizeAvailabilityStatus(input.availabilityStatus, stockQuantity, trackStock) : normalizeAvailabilityStatus(existing.availabilityStatus, stockQuantity, trackStock);
+  let galleryImages;
+  let imageUrl;
+  if (input?.galleryImages !== void 0) {
+    galleryImages = normalizeGalleryImages(
+      input.galleryImages,
+      input?.imageUrl !== void 0 ? input.imageUrl : existing.imageUrl,
+      name
+    );
+    const mainImage = galleryImages.find((g) => g.isMain) || galleryImages[0];
+    imageUrl = mainImage?.url || (input?.imageUrl !== void 0 ? isValidShopImageUrl(input.imageUrl) ? String(input.imageUrl).trim() : null : existing.imageUrl);
+  } else if (input?.imageUrl !== void 0) {
+    const rawImg = input.imageUrl ? String(input.imageUrl).trim() : "";
+    if (!rawImg) {
+      galleryImages = [];
+      imageUrl = null;
+    } else if (isValidShopImageUrl(rawImg)) {
+      const otherExisting = (existing.galleryImages || []).filter((g) => g.url !== rawImg).map((g, idx) => ({ ...g, isMain: false, sortOrder: idx + 1 }));
+      const existingMatch = (existing.galleryImages || []).find((g) => g.url === rawImg);
+      const primaryItem = {
+        id: existingMatch?.id || uuidv415(),
+        mediaId: existingMatch?.mediaId || null,
+        url: rawImg,
+        altText: existingMatch?.altText || name,
+        sortOrder: 0,
+        isMain: true
+      };
+      galleryImages = [primaryItem, ...otherExisting];
+      imageUrl = rawImg;
+    } else {
+      galleryImages = existing.galleryImages;
+      imageUrl = existing.imageUrl;
+    }
+  } else {
+    galleryImages = existing.galleryImages;
+    imageUrl = existing.imageUrl;
+  }
+  const specifications = input?.specifications !== void 0 ? normalizeSpecifications(input.specifications) : existing.specifications;
+  const shortDescription = input?.shortDescription !== void 0 ? sanitizeOptionalText(input.shortDescription, 500) : existing.shortDescription;
+  const fullDescription = input?.fullDescription !== void 0 || input?.description !== void 0 ? sanitizeOptionalText(input?.fullDescription ?? input?.description, 1e4) : existing.fullDescription;
+  const updated = {
+    ...existing,
+    name,
+    slug,
+    sku,
+    categoryId,
+    category: categoryName || "Uncategorized",
+    brand: input?.brand !== void 0 ? sanitizeOptionalText(input.brand, 100) : existing.brand,
+    model: input?.model !== void 0 ? sanitizeOptionalText(input.model, 140) : existing.model,
+    shortDescription,
+    fullDescription,
+    description: fullDescription || shortDescription,
+    price,
+    discountPrice,
+    priceLabel: input?.priceLabel !== void 0 ? sanitizeOptionalText(input.priceLabel, 120) : existing.priceLabel,
+    showPublicPrice: input?.showPublicPrice !== void 0 ? Boolean(input.showPublicPrice) : existing.showPublicPrice,
+    availabilityStatus,
+    stockQuantity,
+    trackStock,
+    customEnquiryMessage: input?.customEnquiryMessage !== void 0 ? sanitizeOptionalText(input.customEnquiryMessage, 500) : existing.customEnquiryMessage,
+    imageUrl,
+    galleryImages,
+    specifications,
+    status,
+    isFeatured: input?.isFeatured !== void 0 ? Boolean(input.isFeatured) : existing.isFeatured,
+    isBestSeller: input?.isBestSeller !== void 0 ? Boolean(input.isBestSeller) : existing.isBestSeller,
+    seoTitle: input?.seoTitle !== void 0 ? sanitizeOptionalText(input.seoTitle, 160) : existing.seoTitle,
+    seoMetaDescription: input?.seoMetaDescription !== void 0 ? sanitizeOptionalText(input.seoMetaDescription, 320) : existing.seoMetaDescription,
+    seoCanonicalUrl: input?.seoCanonicalUrl !== void 0 ? normalizeSeoCanonicalInput(input.seoCanonicalUrl) : existing.seoCanonicalUrl,
+    focusKeyword: input?.focusKeyword !== void 0 ? sanitizeOptionalText(input.focusKeyword, 120) : existing.focusKeyword,
+    secondaryKeywords: input?.secondaryKeywords !== void 0 ? sanitizeOptionalText(input.secondaryKeywords, 300) : existing.secondaryKeywords,
+    ogTitle: input?.ogTitle !== void 0 ? sanitizeOptionalText(input.ogTitle, 160) : existing.ogTitle,
+    ogDescription: input?.ogDescription !== void 0 ? sanitizeOptionalText(input.ogDescription, 320) : existing.ogDescription,
+    ogImageUrl: input?.ogImageUrl !== void 0 ? isValidShopImageUrl(input.ogImageUrl) ? String(input.ogImageUrl).trim() : null : existing.ogImageUrl,
+    noIndex: input?.noIndex !== void 0 ? Boolean(input.noIndex) : Boolean(existing.noIndex),
+    aeoDirectAnswer: input?.aeoDirectAnswer !== void 0 ? sanitizeOptionalText(input.aeoDirectAnswer, 1200) : existing.aeoDirectAnswer,
+    aeoFaqs: input?.aeoFaqs !== void 0 ? normalizeProductFaqs(input.aeoFaqs) : existing.aeoFaqs || [],
+    publishedAt: status === "PUBLISHED" ? existing.publishedAt || now : existing.publishedAt,
+    updatedById: actor?.id || existing.updatedById,
+    updatedAt: now
+  };
+  const dbPayload = {
+    name: updated.name,
+    description: updated.description,
+    price: updated.price,
+    discountPrice: updated.discountPrice,
+    stockQuantity: updated.stockQuantity,
+    category: updated.category,
+    imageUrl: updated.imageUrl,
+    isFeatured: updated.isFeatured,
+    isBestSeller: updated.isBestSeller,
+    updatedAt: updated.updatedAt
+  };
+  if (extendedProductColumnsSupported) {
+    Object.assign(dbPayload, {
+      slug: updated.slug,
+      sku: updated.sku,
+      shortDescription: updated.shortDescription,
+      fullDescription: updated.fullDescription,
+      priceLabel: updated.priceLabel,
+      showPublicPrice: updated.showPublicPrice,
+      trackStock: updated.trackStock,
+      availabilityStatus: updated.availabilityStatus,
+      categoryId: updated.categoryId,
+      brand: updated.brand,
+      model: updated.model,
+      galleryImagesJson: updated.galleryImages,
+      specificationsJson: updated.specifications,
+      customEnquiryMessage: updated.customEnquiryMessage,
+      status: updated.status,
+      publishedAt: updated.publishedAt,
+      updatedById: updated.updatedById
+    });
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(
+      new Error("Product extended database columns are not available. Please run the latest database migration."),
+      { status: 503 }
+    );
+  }
+  if (productSeoColumnsSupported) {
+    Object.assign(dbPayload, {
+      seoTitle: updated.seoTitle,
+      seoMetaDescription: updated.seoMetaDescription,
+      seoCanonicalUrl: updated.seoCanonicalUrl,
+      focusKeyword: updated.focusKeyword,
+      secondaryKeywords: updated.secondaryKeywords,
+      ogTitle: updated.ogTitle,
+      ogDescription: updated.ogDescription,
+      ogImageUrl: updated.ogImageUrl,
+      noIndex: Boolean(updated.noIndex),
+      aeoDirectAnswer: updated.aeoDirectAnswer,
+      aeoFaqsJson: updated.aeoFaqs || []
+    });
+  }
+  const { error: updateErr } = await supabaseAdmin.from("Product").update(dbPayload).eq("id", id);
+  if (updateErr) {
+    console.error("[SHOP PRODUCT UPDATE ERROR]", { code: updateErr.code, message: updateErr.message });
+    throw Object.assign(new Error("Failed to update product in database."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.productsMeta[id] = updated;
+    saveLocalSnapshot(memorySnapshot);
+  }
+  await attachProductMediaReferences(updated.id, updated.galleryImages, updated.imageUrl, actor);
+  if (existing.slug && updated.slug && existing.slug !== updated.slug) {
+    await upsertAutoSlugRedirect({
+      sourcePath: `/shop/${existing.slug}`,
+      targetPath: `/shop/${updated.slug}`,
+      entityType: "PRODUCT",
+      entityId: updated.id,
+      actor,
+      notes: `Auto 301 redirect after product slug change for "${updated.name}"`
+    });
+  }
+  if (updated.status === "ARCHIVED") {
+    await deactivateRedirectsForTarget(`/shop/${updated.slug}`, actor);
+  }
+  notifyShopSeoChanged();
+  await broadcastServerChange("ShopProduct", "UPDATE", id, updated);
+  await broadcastServerChange("Product", "UPDATE", id, updated);
+  await broadcastServerChange("HomepageShowcase", "UPDATE", "sync", { productId: id });
+  return updated;
+}
+async function deleteShopProduct(id, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const existing = await getShopProductById(id);
+  if (!existing) {
+    throw Object.assign(new Error("Product not found."), { status: 404 });
+  }
+  const { error } = await supabaseAdmin.from("Product").delete().eq("id", id);
+  if (error) {
+    console.error("[SHOP PRODUCT DELETE ERROR]", { code: error.code, message: error.message });
+    throw Object.assign(new Error("Failed to delete product from database."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.productsMeta[id];
+    if (!memorySnapshot.deletedProductIds.includes(id)) {
+      memorySnapshot.deletedProductIds.push(id);
+    }
+    saveLocalSnapshot(memorySnapshot);
+  }
+  await pruneDeletedProductFromHomepageShowcase(id, actor);
+  await deactivateRedirectsForTarget(`/shop/${existing.slug}`, actor);
+  notifyShopSeoChanged();
+  await broadcastServerChange("ShopProduct", "DELETE", id);
+  await broadcastServerChange("Product", "DELETE", id);
+  await broadcastServerChange("HomepageShowcase", "UPDATE", "sync", { deletedProductId: id });
+}
+async function generateUniqueCategorySlug(baseInput, excludeId) {
+  const existing = await listShopCategories({ includeArchived: true });
+  const used = new Set(existing.filter((c) => c.id !== excludeId).map((c) => c.slug.toLowerCase()));
+  const base = slugifyShopText(baseInput) || `category-${Date.now()}`;
+  if (!used.has(base)) return base;
+  let counter = 2;
+  while (used.has(`${base}-${counter}`)) counter += 1;
+  return `${base}-${counter}`;
+}
+async function createShopCategory(input, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const name = sanitizeSafeText(input?.name, 120);
+  if (!name) {
+    throw Object.assign(new Error("Category name is required."), { status: 400 });
+  }
+  const existing = await listShopCategories({ includeArchived: true });
+  if (existing.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+    throw Object.assign(new Error(`Category "${name}" already exists.`), { status: 409 });
+  }
+  const requestedSlug = input?.slug ? slugifyShopText(input.slug) : "";
+  if (requestedSlug && existing.some((c) => c.slug.toLowerCase() === requestedSlug)) {
+    throw Object.assign(new Error(`Category slug "${requestedSlug}" is already in use.`), { status: 409 });
+  }
+  const slug = requestedSlug || await generateUniqueCategorySlug(name);
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const statusUpper = String(input?.status || "ACTIVE").trim().toUpperCase();
+  const status = VALID_CATEGORY_STATUSES.has(statusUpper) ? statusUpper : "ACTIVE";
+  const record = {
+    id: uuidv415(),
+    name,
+    slug,
+    imageUrl: isValidShopImageUrl(input?.imageUrl) ? String(input.imageUrl).trim() : null,
+    shortDescription: sanitizeOptionalText(input?.shortDescription, 500),
+    displayOrder: Number.isFinite(Number(input?.displayOrder)) ? Number(input.displayOrder) : existing.length + 1,
+    status,
+    isArchived: status === "ARCHIVED" || Boolean(input?.isArchived),
+    seoMetaTitle: sanitizeOptionalText(input?.seoMetaTitle, 160),
+    seoMetaDescription: sanitizeOptionalText(input?.seoMetaDescription, 320),
+    seoCanonicalSlug: input?.seoCanonicalSlug ? slugifyShopText(input.seoCanonicalSlug) : null,
+    productCount: 0,
+    createdById: actor?.id || null,
+    updatedById: actor?.id || null,
+    createdAt: now,
+    updatedAt: now
+  };
+  if (shopCategoryTableSupported) {
+    const { productCount: _pc, ...dbCat } = record;
+    const { error } = await supabaseAdmin.from("ShopCategory").insert([dbCat]);
+    if (error) {
+      console.error("[SHOP CATEGORY INSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to create shop category in database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop category database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.categories[record.id] = record;
+    memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
+    saveLocalSnapshot(memorySnapshot);
+  }
+  await attachEntityMediaReferences("CATEGORY", record.id, [record.imageUrl]);
+  notifyShopSeoChanged();
+  await broadcastServerChange("ShopCategory", "CREATE", record.id, record);
+  return record;
+}
+async function updateShopCategory(id, input, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const existingList = await listShopCategories({ includeArchived: true });
+  const existing = existingList.find((c) => c.id === id);
+  if (!existing) {
+    throw Object.assign(new Error("Category not found."), { status: 404 });
+  }
+  const name = input?.name !== void 0 ? sanitizeSafeText(input.name, 120) : existing.name;
+  if (!name) {
+    throw Object.assign(new Error("Category name cannot be empty."), { status: 400 });
+  }
+  if (existingList.some((c) => c.id !== id && c.name.toLowerCase() === name.toLowerCase())) {
+    throw Object.assign(new Error(`Category "${name}" already exists.`), { status: 409 });
+  }
+  let slug = existing.slug;
+  if (input?.slug !== void 0) {
+    const requestedSlug = slugifyShopText(input.slug);
+    if (!requestedSlug) {
+      throw Object.assign(new Error("Category slug cannot be empty."), { status: 400 });
+    }
+    if (existingList.some((c) => c.id !== id && c.slug.toLowerCase() === requestedSlug)) {
+      throw Object.assign(new Error(`Category slug "${requestedSlug}" is already in use.`), { status: 409 });
+    }
+    slug = requestedSlug;
+  }
+  const nextStatusRaw = input?.status !== void 0 ? String(input.status).trim().toUpperCase() : existing.status;
+  const status = VALID_CATEGORY_STATUSES.has(nextStatusRaw) ? nextStatusRaw : existing.status;
+  const isArchived = input?.isArchived !== void 0 ? Boolean(input.isArchived) : status === "ARCHIVED";
+  const updated = {
+    ...existing,
+    name,
+    slug,
+    imageUrl: input?.imageUrl !== void 0 ? isValidShopImageUrl(input.imageUrl) ? String(input.imageUrl).trim() : null : existing.imageUrl,
+    shortDescription: input?.shortDescription !== void 0 ? sanitizeOptionalText(input.shortDescription, 500) : existing.shortDescription,
+    displayOrder: input?.displayOrder !== void 0 && Number.isFinite(Number(input.displayOrder)) ? Number(input.displayOrder) : existing.displayOrder,
+    status: isArchived ? "ARCHIVED" : status,
+    isArchived,
+    seoMetaTitle: input?.seoMetaTitle !== void 0 ? sanitizeOptionalText(input.seoMetaTitle, 160) : existing.seoMetaTitle,
+    seoMetaDescription: input?.seoMetaDescription !== void 0 ? sanitizeOptionalText(input.seoMetaDescription, 320) : existing.seoMetaDescription,
+    seoCanonicalSlug: input?.seoCanonicalSlug !== void 0 ? input.seoCanonicalSlug ? slugifyShopText(input.seoCanonicalSlug) : null : existing.seoCanonicalSlug,
+    updatedById: actor?.id || existing.updatedById,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  if (shopCategoryTableSupported) {
+    const { productCount: _pc, id: _id, ...dbCat } = updated;
+    const { error } = await supabaseAdmin.from("ShopCategory").update(dbCat).eq("id", id);
+    if (error) {
+      console.error("[SHOP CATEGORY UPDATE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to update shop category in database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop category database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.categories[id] = updated;
+    saveLocalSnapshot(memorySnapshot);
+  }
+  await attachEntityMediaReferences("CATEGORY", updated.id, [updated.imageUrl]);
+  if (existing.name !== updated.name) {
+    const products = await listShopProducts();
+    for (const prod of products) {
+      if (prod.categoryId === id || prod.category.toLowerCase() === existing.name.toLowerCase()) {
+        await updateShopProduct(
+          prod.id,
+          { categoryId: id, category: updated.name },
+          actor
+        );
+      }
+    }
+  }
+  if (existing.slug && updated.slug && existing.slug !== updated.slug) {
+    await upsertAutoSlugRedirect({
+      sourcePath: `/shop?category=${existing.slug}`,
+      targetPath: `/shop?category=${updated.slug}`,
+      entityType: "CATEGORY",
+      entityId: updated.id,
+      actor,
+      notes: `Auto 301 redirect after category slug change for "${updated.name}"`
+    });
+  }
+  if (updated.isArchived || updated.status === "ARCHIVED") {
+    await deactivateRedirectsForTarget(`/shop?category=${updated.slug}`, actor);
+  }
+  notifyShopSeoChanged();
+  await broadcastServerChange("ShopCategory", "UPDATE", id, updated);
+  return updated;
+}
+async function deleteOrArchiveShopCategory(id, options, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const existingList = await listShopCategories({ includeArchived: true });
+  const existing = existingList.find((c) => c.id === id);
+  if (!existing) {
+    throw Object.assign(new Error("Category not found."), { status: 404 });
+  }
+  const allProducts = await listShopProducts();
+  const linkedProducts = allProducts.filter(
+    (p) => p.categoryId === id || !p.categoryId && p.category.toLowerCase() === existing.name.toLowerCase()
+  );
+  if (options.archiveOnly) {
+    await updateShopCategory(id, { status: "ARCHIVED", isArchived: true }, actor);
+    return { action: "ARCHIVED", reassignedCount: 0 };
+  }
+  if (linkedProducts.length > 0) {
+    if (!options.reassignToCategoryId) {
+      throw Object.assign(
+        new Error(
+          `Cannot delete "${existing.name}" because ${linkedProducts.length} product(s) are assigned to it. Reassign those products to another category or archive the category instead.`
+        ),
+        {
+          status: 409,
+          code: "CATEGORY_HAS_PRODUCTS",
+          productCount: linkedProducts.length
+        }
+      );
+    }
+    if (options.reassignToCategoryId === id) {
+      throw Object.assign(new Error("Cannot reassign products to the same category being deleted."), { status: 400 });
+    }
+    const targetCategory = existingList.find((c) => c.id === options.reassignToCategoryId && !c.isArchived);
+    if (!targetCategory) {
+      throw Object.assign(new Error("Reassignment target category was not found or is archived."), { status: 400 });
+    }
+    for (const prod of linkedProducts) {
+      await updateShopProduct(prod.id, { categoryId: targetCategory.id, category: targetCategory.name }, actor);
+    }
+  }
+  if (shopCategoryTableSupported) {
+    const { error } = await supabaseAdmin.from("ShopCategory").delete().eq("id", id);
+    if (error) {
+      console.error("[SHOP CATEGORY DELETE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to delete shop category from database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop category database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.categories[id];
+    if (!memorySnapshot.deletedCategoryIds.includes(id)) {
+      memorySnapshot.deletedCategoryIds.push(id);
+    }
+    saveLocalSnapshot(memorySnapshot);
+  }
+  await deactivateRedirectsForTarget(`/shop?category=${existing.slug}`, actor);
+  notifyShopSeoChanged();
+  await broadcastServerChange("ShopCategory", "DELETE", id);
+  return { action: "DELETED", reassignedCount: linkedProducts.length };
+}
+async function listShopMedia(filters) {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
+  const mediaMap = /* @__PURE__ */ new Map();
+  if (shopMediaTableSupported) {
+    const { data, error } = await supabaseAdmin.from("ShopMedia").select("*").order("createdAt", { ascending: false });
+    if (error) {
+      if (isSchemaOrDevPermissionUnavailableError(error)) {
+        shopMediaTableSupported = false;
+      } else {
+        console.error("[SHOP MEDIA DB READ ERROR]", { code: error.code, message: error.message });
+        throw Object.assign(new Error("Failed to load shop media from database."), { status: 503 });
+      }
+    } else if (Array.isArray(data)) {
+      for (const r of data) {
+        if (!useLocalSnapshot || !snapshot.deletedMediaIds.includes(r.id)) {
+          mediaMap.set(r.id, r);
+        }
+      }
+    }
+  }
+  if (useLocalSnapshot) {
+    for (const [id, item] of Object.entries(snapshot.media)) {
+      if (!snapshot.deletedMediaIds.includes(id)) {
+        mediaMap.set(id, { ...mediaMap.get(id) || {}, ...item });
+      }
+    }
+  }
+  const [products, categories, banners, showcaseRaw] = await Promise.all([
+    listShopProducts(),
+    listShopCategories({ includeArchived: true }),
+    listShopBanners(),
+    readRawHomepageShowcaseState()
+  ]);
+  let items = Array.from(mediaMap.values()).map((asset) => {
+    const usedByTitles = [];
+    for (const p of products) {
+      const usedInProduct = p.imageUrl === asset.url || p.galleryImages.some((g) => g.url === asset.url || g.mediaId === asset.id);
+      if (usedInProduct) usedByTitles.push(p.name);
+    }
+    for (const c of categories) {
+      if (c.imageUrl === asset.url) usedByTitles.push(`Category: ${c.name}`);
+    }
+    for (const b of banners) {
+      if (b.desktopImageUrl === asset.url || b.tabletImageUrl === asset.url || b.mobileImageUrl === asset.url) {
+        usedByTitles.push(`Banner: ${b.title}`);
+      }
+    }
+    for (const section of showcaseRaw.sections) {
+      for (const s of section.items) {
+        if (s.imageUrl && s.imageUrl === asset.url) {
+          usedByTitles.push(`Homepage Showcase (${section.title}): ${s.title || s.itemType}`);
+        }
+      }
+    }
+    for (const slot of showcaseRaw.staticSlots) {
+      if (slot.imageUrl === asset.url || slot.mobileImageUrl === asset.url) {
+        usedByTitles.push(`Homepage Static Slot: ${slot.name}`);
+      }
+    }
+    return {
+      ...asset,
+      usageCount: usedByTitles.length,
+      usedByTitles
+    };
+  });
+  if (filters?.entityType && filters.entityType !== "ALL") {
+    const et = String(filters.entityType).toUpperCase();
+    items = items.filter((m) => m.entityType === et);
+  }
+  if (filters?.search && filters.search.trim()) {
+    const q = filters.search.trim().toLowerCase();
+    items = items.filter(
+      (m) => (m.fileName || "").toLowerCase().includes(q) || (m.altText || "").toLowerCase().includes(q) || (m.caption || "").toLowerCase().includes(q) || m.usedByTitles?.some((t) => t.toLowerCase().includes(q))
+    );
+  }
+  return items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+async function createShopMediaRecord(input, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const record = {
+    id: uuidv415(),
+    url: input.url,
+    secureUrl: input.secureUrl || input.url,
+    publicId: input.publicId || null,
+    storageProvider: input.storageProvider || "LOCAL_STORAGE",
+    folder: input.folder || "mts_lab/products",
+    fileName: sanitizeOptionalText(input.fileName, 200),
+    mimeType: input.mimeType,
+    format: sanitizeOptionalText(input.format, 20),
+    bytes: Number(input.bytes) || 0,
+    width: input.width ?? null,
+    height: input.height ?? null,
+    altText: sanitizeOptionalText(input.altText, 240),
+    caption: sanitizeOptionalText(input.caption, 300),
+    entityType: input.entityType || "PRODUCT",
+    entityId: sanitizeOptionalText(input.entityId, 80),
+    uploadedById: actor?.id || null,
+    uploadedByName: actor?.name || "Staff",
+    createdAt: now,
+    updatedAt: now
+  };
+  if (shopMediaTableSupported) {
+    const { usageCount: _uc, usedByTitles: _ut, ...dbMedia } = record;
+    const { error } = await supabaseAdmin.from("ShopMedia").insert([dbMedia]);
+    if (error) {
+      console.error("[SHOP MEDIA INSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to persist media record to database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop media database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.media[record.id] = record;
+    memorySnapshot.deletedMediaIds = memorySnapshot.deletedMediaIds.filter((d) => d !== record.id);
+    saveLocalSnapshot(memorySnapshot);
+  }
+  await broadcastServerChange("ShopMedia", "CREATE", record.id, record);
+  return { ...record, usageCount: 0, usedByTitles: [] };
+}
+async function updateShopMediaMetadata(id, input, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const mediaList = await listShopMedia();
+  const existing = mediaList.find((m) => m.id === id);
+  if (!existing) {
+    throw Object.assign(new Error("Media asset not found."), { status: 404 });
+  }
+  const updated = {
+    ...existing,
+    altText: input.altText !== void 0 ? sanitizeOptionalText(input.altText, 240) : existing.altText,
+    caption: input.caption !== void 0 ? sanitizeOptionalText(input.caption, 300) : existing.caption,
+    entityType: input.entityType || existing.entityType,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  if (shopMediaTableSupported) {
+    const { error } = await supabaseAdmin.from("ShopMedia").update({
+      altText: updated.altText,
+      caption: updated.caption,
+      entityType: updated.entityType,
+      updatedAt: updated.updatedAt
+    }).eq("id", id);
+    if (error) {
+      console.error("[SHOP MEDIA UPDATE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to update media record in database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop media database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updated;
+    memorySnapshot.media[id] = cleanRecord;
+    saveLocalSnapshot(memorySnapshot);
+  }
+  await broadcastServerChange("ShopMedia", "UPDATE", id, updated);
+  return updated;
+}
+async function deleteShopMediaAsset(id, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const mediaList = await listShopMedia();
+  const existing = mediaList.find((m) => m.id === id);
+  if (!existing) {
+    throw Object.assign(new Error("Media asset not found."), { status: 404 });
+  }
+  if (existing.storageProvider === "CLOUDINARY" && existing.publicId && isCloudinaryConfigured()) {
+    try {
+      await deleteFromCloudinary(existing.publicId, "image");
+    } catch (err) {
+      console.warn("[SHOP MEDIA CLOUDINARY DELETE WARN]", err);
+    }
+  } else if (isLocalSnapshotEnabled() && existing.url && existing.url.startsWith("/uploads/")) {
+    const fileName = path4.basename(existing.url);
+    const localPath = path4.join(process.cwd(), "uploads", fileName);
+    if (fs4.existsSync(localPath)) {
+      try {
+        fs4.unlinkSync(localPath);
+      } catch (_) {
+      }
+    }
+  }
+  if (shopMediaTableSupported) {
+    const { error } = await supabaseAdmin.from("ShopMedia").delete().eq("id", id);
+    if (error) {
+      console.error("[SHOP MEDIA DELETE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to delete media record from database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop media database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.media[id];
+    if (!memorySnapshot.deletedMediaIds.includes(id)) {
+      memorySnapshot.deletedMediaIds.push(id);
+    }
+    saveLocalSnapshot(memorySnapshot);
+  }
+  await broadcastServerChange("ShopMedia", "DELETE", id);
+}
+async function attachEntityMediaReferences(entityType, entityId, urls) {
+  const referencedUrls = new Set(
+    urls.map((u) => u ? String(u).trim() : "").filter(Boolean)
+  );
+  if (referencedUrls.size === 0) return;
+  const mediaList = await listShopMedia();
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  for (const asset of mediaList) {
+    if (!referencedUrls.has(asset.url)) continue;
+    if (asset.entityType === entityType && !asset.entityId) {
+      const updatedAsset = {
+        ...asset,
+        entityId,
+        updatedAt: now
+      };
+      const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updatedAsset;
+      if (shopMediaTableSupported) {
+        try {
+          await supabaseAdmin.from("ShopMedia").update({ entityId, updatedAt: now }).eq("id", asset.id);
+        } catch (_) {
+        }
+      }
+      if (isLocalSnapshotEnabled()) {
+        memorySnapshot.media[asset.id] = cleanRecord;
+      }
+    }
+  }
+  if (isLocalSnapshotEnabled()) {
+    saveLocalSnapshot(memorySnapshot);
+  }
+}
+async function attachProductMediaReferences(productId, galleryImages, mainImageUrl, _actor) {
+  const referencedIds = /* @__PURE__ */ new Set();
+  const referencedUrls = /* @__PURE__ */ new Set();
+  for (const img of galleryImages || []) {
+    if (img?.mediaId) referencedIds.add(String(img.mediaId));
+    if (img?.url) referencedUrls.add(String(img.url).trim());
+  }
+  if (mainImageUrl) {
+    referencedUrls.add(String(mainImageUrl).trim());
+  }
+  if (referencedIds.size === 0 && referencedUrls.size === 0) return;
+  const mediaList = await listShopMedia();
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  for (const asset of mediaList) {
+    const matches = referencedIds.has(asset.id) || referencedUrls.has(asset.url);
+    if (!matches) continue;
+    if (asset.entityType === "PRODUCT" && !asset.entityId) {
+      const updatedAsset = {
+        ...asset,
+        entityId: productId,
+        updatedAt: now
+      };
+      const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updatedAsset;
+      if (shopMediaTableSupported) {
+        try {
+          await supabaseAdmin.from("ShopMedia").update({ entityId: productId, updatedAt: now }).eq("id", asset.id);
+        } catch (_) {
+        }
+      }
+      if (isLocalSnapshotEnabled()) {
+        memorySnapshot.media[asset.id] = cleanRecord;
+      }
+    }
+  }
+  if (isLocalSnapshotEnabled()) {
+    saveLocalSnapshot(memorySnapshot);
+  }
+}
+async function cleanupUnattachedShopMedia(mediaIds, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const cleanTargetIds = Array.from(
+    new Set(
+      (Array.isArray(mediaIds) ? mediaIds : []).map((id) => sanitizeSafeText(id, 80)).filter(Boolean)
+    )
+  ).slice(0, 50);
+  if (cleanTargetIds.length === 0) {
+    return { cleanedIds: [], skippedIds: [] };
+  }
+  const mediaList = await listShopMedia();
+  const mediaById = new Map(mediaList.map((m) => [m.id, m]));
+  const actorRole = String(actor?.role || "").trim().toUpperCase();
+  const isAdmin = actorRole === "SUPER_ADMIN" || actorRole === "ADMIN" || actorRole === "SUPERADMIN";
+  const cleanedIds = [];
+  const skippedIds = [];
+  for (const id of cleanTargetIds) {
+    const existing = mediaById.get(id);
+    if (!existing) {
+      skippedIds.push(id);
+      continue;
+    }
+    const isUnattachedProductAsset = existing.entityType === "PRODUCT" && !existing.entityId;
+    const isUnusedAnywhere = (existing.usageCount ?? 0) === 0;
+    const hasOwnership = isAdmin || actor?.id && existing.uploadedById === actor.id;
+    if (!isUnattachedProductAsset || !isUnusedAnywhere || !hasOwnership) {
+      skippedIds.push(id);
+      continue;
+    }
+    await deleteShopMediaAsset(id, actor);
+    cleanedIds.push(id);
+  }
+  return { cleanedIds, skippedIds };
+}
+function parseOptionalIsoDate2(value, fieldName) {
+  if (value === null || value === void 0 || value === "") return null;
+  const parsed = new Date(String(value));
+  if (Number.isNaN(parsed.getTime())) {
+    throw Object.assign(new Error(`Invalid ${fieldName} date/time format.`), { status: 400 });
+  }
+  return parsed.toISOString();
+}
+var VALID_TARGET_DEVICES = /* @__PURE__ */ new Set(["all", "desktop", "tablet", "mobile"]);
+function normalizeBannerDeviceConfigs(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const result = {};
+  for (const key of ["desktop", "tablet", "mobile"]) {
+    if (raw[key] && typeof raw[key] === "object") {
+      const cleaned = normalizeBannerLayoutConfig(raw[key]);
+      if (Object.keys(cleaned).length > 0) {
+        result[key] = cleaned;
+      }
+    }
+  }
+  return Object.keys(result).length > 0 ? result : null;
+}
+function normalizeBannerSnapshot(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const placementRaw = String(raw?.placement || "SHOP_HERO").trim().toUpperCase();
+  const placement = VALID_BANNER_PLACEMENTS.has(placementRaw) ? placementRaw : "SHOP_HERO";
+  const statusRaw = String(raw?.status || "ACTIVE").trim().toUpperCase();
+  const status = VALID_BANNER_STATUSES.has(statusRaw) ? statusRaw : "ACTIVE";
+  const targetRaw = String(raw?.targetDevice || "all").trim().toLowerCase();
+  const targetDevice = VALID_TARGET_DEVICES.has(targetRaw) ? targetRaw : "all";
+  const cleanStaticCfg = raw?.staticSlotConfig ? normalizeBannerLayoutConfig(raw.staticSlotConfig) : null;
+  return {
+    title: sanitizeSafeText(raw?.title, 180) || "Untitled Banner",
+    subtitle: sanitizeOptionalText(raw?.subtitle, 240),
+    badgeText: sanitizeOptionalText(raw?.badgeText, 60),
+    promotionalDescription: sanitizeOptionalText(raw?.promotionalDescription, 1200),
+    desktopImageUrl: isValidShopImageUrl(raw?.desktopImageUrl) ? String(raw.desktopImageUrl).trim() : "",
+    tabletImageUrl: isValidShopImageUrl(raw?.tabletImageUrl) ? String(raw.tabletImageUrl).trim() : null,
+    mobileImageUrl: isValidShopImageUrl(raw?.mobileImageUrl) ? String(raw.mobileImageUrl).trim() : null,
+    ctaText: sanitizeOptionalText(raw?.ctaText, 80),
+    ctaUrl: sanitizeShopCtaUrl(raw?.ctaUrl),
+    secondaryCtaText: sanitizeOptionalText(raw?.secondaryCtaText, 80),
+    secondaryCtaUrl: sanitizeShopCtaUrl(raw?.secondaryCtaUrl),
+    placement,
+    categoryId: sanitizeOptionalText(raw?.categoryId, 80),
+    categoryName: sanitizeOptionalText(raw?.categoryName, 120),
+    displayOrder: Number.isFinite(Number(raw?.displayOrder)) ? Number(raw.displayOrder) : 1,
+    status,
+    startsAt: raw?.startsAt ? new Date(raw.startsAt).toISOString() : null,
+    endsAt: raw?.endsAt ? new Date(raw.endsAt).toISOString() : null,
+    targetDevice,
+    staticSlotConfig: cleanStaticCfg && Object.keys(cleanStaticCfg).length > 0 ? cleanStaticCfg : null,
+    deviceConfigs: normalizeBannerDeviceConfigs(raw?.deviceConfigs)
+  };
+}
+function normalizeBannerRecord(raw) {
+  const placementRaw = String(raw?.placement || "SHOP_HERO").trim().toUpperCase();
+  const placement = VALID_BANNER_PLACEMENTS.has(placementRaw) ? placementRaw : "SHOP_HERO";
+  const statusRaw = String(raw?.status || "ACTIVE").trim().toUpperCase();
+  const status = VALID_BANNER_STATUSES.has(statusRaw) ? statusRaw : "ACTIVE";
+  const targetRaw = String(raw?.targetDevice || "all").trim().toLowerCase();
+  const targetDevice = VALID_TARGET_DEVICES.has(targetRaw) ? targetRaw : "all";
+  const publishStateRaw = String(raw?.publishState || "PUBLISHED").trim().toUpperCase();
+  const publishState = publishStateRaw === "DRAFT" ? "DRAFT" : "PUBLISHED";
+  const sanitizedCtaUrl = sanitizeShopCtaUrl(raw?.ctaUrl);
+  const sanitizedSecondaryCtaUrl = sanitizeShopCtaUrl(raw?.secondaryCtaUrl);
+  const desktopImageUrl = isValidShopImageUrl(raw?.desktopImageUrl) ? String(raw.desktopImageUrl).trim() : "";
+  const tabletImageUrl = isValidShopImageUrl(raw?.tabletImageUrl) ? String(raw.tabletImageUrl).trim() : null;
+  const mobileImageUrl = isValidShopImageUrl(raw?.mobileImageUrl) ? String(raw.mobileImageUrl).trim() : null;
+  const rawStaticCfg = raw?.staticSlotConfig ?? raw?.staticSlotConfigJson;
+  const cleanStaticCfg = rawStaticCfg ? normalizeBannerLayoutConfig(rawStaticCfg) : null;
+  const rawPublishedSnapshot = raw?.publishedSnapshot ?? raw?.publishedSnapshotJson;
+  const rawDeviceConfigs = raw?.deviceConfigs ?? raw?.deviceConfigsJson;
+  return {
+    id: String(raw?.id || uuidv415()),
+    title: sanitizeSafeText(raw?.title, 180) || "Untitled Banner",
+    subtitle: sanitizeOptionalText(raw?.subtitle, 240),
+    badgeText: sanitizeOptionalText(raw?.badgeText, 60),
+    promotionalDescription: sanitizeOptionalText(raw?.promotionalDescription, 1200),
+    desktopImageUrl,
+    tabletImageUrl,
+    mobileImageUrl,
+    ctaText: sanitizeOptionalText(raw?.ctaText, 80),
+    ctaUrl: sanitizedCtaUrl,
+    secondaryCtaText: sanitizeOptionalText(raw?.secondaryCtaText, 80),
+    secondaryCtaUrl: sanitizedSecondaryCtaUrl,
+    placement,
+    categoryId: sanitizeOptionalText(raw?.categoryId, 80),
+    categoryName: sanitizeOptionalText(raw?.categoryName, 120),
+    displayOrder: Number.isFinite(Number(raw?.displayOrder)) ? Number(raw.displayOrder) : 1,
+    status,
+    publishState,
+    hasUnpublishedChanges: Boolean(raw?.hasUnpublishedChanges),
+    publishedAt: raw?.publishedAt ? new Date(raw.publishedAt).toISOString() : null,
+    publishedSnapshot: normalizeBannerSnapshot(rawPublishedSnapshot),
+    targetDevice,
+    staticSlotConfig: cleanStaticCfg && Object.keys(cleanStaticCfg).length > 0 ? cleanStaticCfg : null,
+    deviceConfigs: normalizeBannerDeviceConfigs(rawDeviceConfigs),
+    startsAt: raw?.startsAt ? new Date(raw.startsAt).toISOString() : null,
+    endsAt: raw?.endsAt ? new Date(raw.endsAt).toISOString() : null,
+    createdById: raw?.createdById || null,
+    updatedById: raw?.updatedById || null,
+    createdAt: raw?.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+    updatedAt: raw?.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+function toBaseSupabaseBannerRow(record) {
+  return {
+    id: record.id,
+    title: record.title,
+    subtitle: record.subtitle ?? null,
+    promotionalDescription: record.promotionalDescription ?? null,
+    desktopImageUrl: record.desktopImageUrl,
+    mobileImageUrl: record.mobileImageUrl ?? null,
+    ctaText: record.ctaText ?? null,
+    ctaUrl: record.ctaUrl ?? null,
+    placement: record.placement,
+    categoryId: record.categoryId ?? null,
+    categoryName: record.categoryName ?? null,
+    displayOrder: record.displayOrder,
+    status: record.status,
+    startsAt: record.startsAt ?? null,
+    endsAt: record.endsAt ?? null,
+    createdById: record.createdById ?? null,
+    updatedById: record.updatedById ?? null,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt
+  };
+}
+function toSupabaseBannerRow(record) {
+  const base = toBaseSupabaseBannerRow(record);
+  if (!shopBannerExtendedColumnsSupported) {
+    return base;
+  }
+  return {
+    ...base,
+    badgeText: record.badgeText ?? null,
+    tabletImageUrl: record.tabletImageUrl ?? null,
+    secondaryCtaText: record.secondaryCtaText ?? null,
+    secondaryCtaUrl: record.secondaryCtaUrl ?? null,
+    publishState: record.publishState,
+    hasUnpublishedChanges: Boolean(record.hasUnpublishedChanges),
+    publishedAt: record.publishedAt ?? null,
+    publishedSnapshotJson: record.publishedSnapshot ?? null,
+    targetDevice: record.targetDevice ?? "all",
+    staticSlotConfigJson: record.staticSlotConfig ?? null,
+    deviceConfigsJson: record.deviceConfigs ?? null
+  };
+}
+async function listShopBanners(filters) {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
+  const bannerMap = /* @__PURE__ */ new Map();
+  if (shopBannerTableSupported) {
+    const { data, error } = await supabaseAdmin.from("ShopBanner").select("*").order("displayOrder", { ascending: true });
+    if (error) {
+      if (isSchemaOrDevPermissionUnavailableError(error)) {
+        shopBannerTableSupported = false;
+      } else {
+        console.error("[SHOP BANNERS DB READ ERROR]", { code: error.code, message: error.message });
+        throw Object.assign(new Error("Failed to load shop banners from database."), { status: 503 });
+      }
+    } else if (Array.isArray(data)) {
+      for (const row of data) {
+        if (!useLocalSnapshot || !snapshot.deletedBannerIds.includes(row.id)) {
+          bannerMap.set(row.id, row);
+        }
+      }
+    }
+  }
+  if (useLocalSnapshot) {
+    for (const [id, b] of Object.entries(snapshot.banners)) {
+      if (!snapshot.deletedBannerIds.includes(id)) {
+        bannerMap.set(id, { ...bannerMap.get(id) || {}, ...b });
+      }
+    }
+  }
+  let banners = Array.from(bannerMap.values()).map(normalizeBannerRecord);
+  if (filters?.activeEligibleOnly) {
+    const now = /* @__PURE__ */ new Date();
+    banners = banners.map((b) => resolvePublishedBannerForPublic(b)).filter((b) => Boolean(b && isShopBannerCurrentlyEligible(b, now)));
+  }
+  if (filters?.placement && filters.placement !== "ALL") {
+    const targetPlacement = String(filters.placement).trim().toUpperCase();
+    banners = banners.filter((b) => b.placement === targetPlacement);
+  }
+  if (filters?.categoryId && filters.categoryId !== "ALL") {
+    banners = banners.filter((b) => !b.categoryId || b.categoryId === filters.categoryId);
+  }
+  if (!filters?.activeEligibleOnly && filters?.status && filters.status !== "ALL") {
+    const targetStatus = String(filters.status).trim().toUpperCase();
+    banners = banners.filter((b) => b.status === targetStatus);
+  }
+  return banners.sort(
+    (a, b) => a.displayOrder - b.displayOrder || new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+  );
+}
+async function getShopBannerById(id) {
+  const banners = await listShopBanners();
+  return banners.find((b) => b.id === id) || null;
+}
+function validateAndSanitizeBannerImages(input, placement, isDraft, hasBackgroundColor) {
+  const rawDesktop = input?.desktopImageUrl !== void 0 && input?.desktopImageUrl !== null ? String(input.desktopImageUrl).trim() : "";
+  if (rawDesktop && !isValidShopImageUrl(rawDesktop)) {
+    throw Object.assign(new Error("Desktop banner image URL is invalid."), { status: 400 });
+  }
+  if (!rawDesktop && !isStaticSlotPlacement(placement) && !isDraft && !hasBackgroundColor) {
+    throw Object.assign(new Error("A valid desktop banner image URL or background color is required."), { status: 400 });
+  }
+  const rawTablet = input?.tabletImageUrl !== void 0 && input?.tabletImageUrl !== null ? String(input.tabletImageUrl).trim() : "";
+  if (rawTablet && !isValidShopImageUrl(rawTablet)) {
+    throw Object.assign(new Error("Tablet banner image URL is invalid."), { status: 400 });
+  }
+  const rawMobile = input?.mobileImageUrl !== void 0 && input?.mobileImageUrl !== null ? String(input.mobileImageUrl).trim() : "";
+  if (rawMobile && !isValidShopImageUrl(rawMobile)) {
+    throw Object.assign(new Error("Mobile banner image URL is invalid."), { status: 400 });
+  }
+  return {
+    desktopImageUrl: rawDesktop,
+    tabletImageUrl: rawTablet || null,
+    mobileImageUrl: rawMobile || null
+  };
+}
+async function createShopBanner(input, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const title = sanitizeSafeText(input?.title, 180);
+  if (!title) {
+    throw Object.assign(new Error("Banner title is required."), { status: 400 });
+  }
+  const placementRaw = String(input?.placement || "SHOP_HERO").trim().toUpperCase();
+  if (!VALID_BANNER_PLACEMENTS.has(placementRaw)) {
+    throw Object.assign(new Error("Invalid banner placement."), { status: 400 });
+  }
+  const saveAsDraft = input?.saveMode === "draft" || String(input?.publishState || "").trim().toUpperCase() === "DRAFT";
+  const cleanStaticCfg = input?.staticSlotConfig ? normalizeBannerLayoutConfig(input.staticSlotConfig) : null;
+  const staticSlotConfig = cleanStaticCfg && Object.keys(cleanStaticCfg).length > 0 ? cleanStaticCfg : null;
+  const deviceConfigs = normalizeBannerDeviceConfigs(input?.deviceConfigs);
+  const targetRaw = String(input?.targetDevice || "all").trim().toLowerCase();
+  const targetDevice = VALID_TARGET_DEVICES.has(targetRaw) ? targetRaw : "all";
+  const images = validateAndSanitizeBannerImages(
+    input,
+    placementRaw,
+    saveAsDraft,
+    Boolean(staticSlotConfig?.backgroundColor)
+  );
+  const rawCtaUrl = input?.ctaUrl !== void 0 && input?.ctaUrl !== null ? String(input.ctaUrl).trim() : "";
+  const ctaUrl = rawCtaUrl ? sanitizeShopCtaUrl(rawCtaUrl) : null;
+  if (rawCtaUrl && !ctaUrl) {
+    throw Object.assign(new Error("CTA destination URL must be a safe relative path or http/https URL."), { status: 400 });
+  }
+  const rawSecondaryCtaUrl = input?.secondaryCtaUrl !== void 0 && input?.secondaryCtaUrl !== null ? String(input.secondaryCtaUrl).trim() : "";
+  const secondaryCtaUrl = rawSecondaryCtaUrl ? sanitizeShopCtaUrl(rawSecondaryCtaUrl) : null;
+  if (rawSecondaryCtaUrl && !secondaryCtaUrl) {
+    throw Object.assign(new Error("Secondary CTA destination URL must be a safe relative path or http/https URL."), { status: 400 });
+  }
+  const startsAt = parseOptionalIsoDate2(input?.startsAt, "start");
+  const endsAt = parseOptionalIsoDate2(input?.endsAt, "end");
+  if (startsAt && endsAt && new Date(endsAt).getTime() < new Date(startsAt).getTime()) {
+    throw Object.assign(new Error("Banner schedule end time must be after the start time."), { status: 400 });
+  }
+  let categoryId = sanitizeOptionalText(input?.categoryId, 80);
+  let categoryName = sanitizeOptionalText(input?.categoryName, 120);
+  if (categoryId) {
+    const categories = await listShopCategories({ includeArchived: true });
+    const matched = categories.find((c) => c.id === categoryId);
+    if (!matched) {
+      throw Object.assign(new Error("Linked category does not exist."), { status: 400 });
+    }
+    categoryName = matched.name;
+  }
+  const existing = await listShopBanners();
+  const statusRaw = String(input?.status || "ACTIVE").trim().toUpperCase();
+  const status = VALID_BANNER_STATUSES.has(statusRaw) ? statusRaw : "ACTIVE";
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const record = {
+    id: uuidv415(),
+    title,
+    subtitle: sanitizeOptionalText(input?.subtitle, 240),
+    badgeText: sanitizeOptionalText(input?.badgeText, 60),
+    promotionalDescription: sanitizeOptionalText(input?.promotionalDescription, 1200),
+    desktopImageUrl: images.desktopImageUrl,
+    tabletImageUrl: images.tabletImageUrl,
+    mobileImageUrl: images.mobileImageUrl,
+    ctaText: sanitizeOptionalText(input?.ctaText, 80),
+    ctaUrl,
+    secondaryCtaText: sanitizeOptionalText(input?.secondaryCtaText, 80),
+    secondaryCtaUrl,
+    placement: placementRaw,
+    categoryId,
+    categoryName,
+    displayOrder: Number.isFinite(Number(input?.displayOrder)) ? Number(input.displayOrder) : existing.length + 1,
+    status,
+    publishState: saveAsDraft ? "DRAFT" : "PUBLISHED",
+    hasUnpublishedChanges: saveAsDraft,
+    publishedAt: saveAsDraft ? null : now,
+    publishedSnapshot: null,
+    targetDevice,
+    staticSlotConfig,
+    deviceConfigs,
+    startsAt,
+    endsAt,
+    createdById: actor?.id || null,
+    updatedById: actor?.id || null,
+    createdAt: now,
+    updatedAt: now
+  };
+  if (!saveAsDraft) {
+    record.publishedSnapshot = extractBannerPublishedSnapshot(record);
+  }
+  if (shopBannerTableSupported) {
+    const { error } = await supabaseAdmin.from("ShopBanner").insert([toSupabaseBannerRow(record)]);
+    if (error) {
+      console.error("[SHOP BANNER INSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to create shop banner in database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop banner database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.banners[record.id] = record;
+    memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
+    saveLocalSnapshot(memorySnapshot);
+  }
+  await attachEntityMediaReferences("BANNER", record.id, [
+    record.desktopImageUrl,
+    record.tabletImageUrl,
+    record.mobileImageUrl
+  ]);
+  if (!saveAsDraft) {
+    notifyShopSeoChanged();
+  }
+  await broadcastServerChange("ShopBanner", "CREATE", record.id, record);
+  return record;
+}
+async function updateShopBanner(id, input, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const existing = await getShopBannerById(id);
+  if (!existing) {
+    throw Object.assign(new Error("Banner not found."), { status: 404 });
+  }
+  const title = input?.title !== void 0 ? sanitizeSafeText(input.title, 180) : existing.title;
+  if (!title) {
+    throw Object.assign(new Error("Banner title cannot be empty."), { status: 400 });
+  }
+  let placement = existing.placement;
+  if (input?.placement !== void 0) {
+    const placementRaw = String(input.placement).trim().toUpperCase();
+    if (!VALID_BANNER_PLACEMENTS.has(placementRaw)) {
+      throw Object.assign(new Error("Invalid banner placement."), { status: 400 });
+    }
+    placement = placementRaw;
+  }
+  const saveMode = input?.saveMode === "draft" ? "draft" : "publish";
+  const isDraftSave = saveMode === "draft";
+  const cleanStaticCfg = input?.staticSlotConfig !== void 0 ? input.staticSlotConfig ? normalizeBannerLayoutConfig(input.staticSlotConfig) : null : existing.staticSlotConfig ?? null;
+  const staticSlotConfig = cleanStaticCfg && Object.keys(cleanStaticCfg).length > 0 ? cleanStaticCfg : null;
+  const deviceConfigs = input?.deviceConfigs !== void 0 ? normalizeBannerDeviceConfigs(input.deviceConfigs) : existing.deviceConfigs ?? null;
+  let targetDevice = existing.targetDevice ?? "all";
+  if (input?.targetDevice !== void 0) {
+    const targetRaw = String(input.targetDevice || "all").trim().toLowerCase();
+    targetDevice = VALID_TARGET_DEVICES.has(targetRaw) ? targetRaw : "all";
+  }
+  const mergedImageInput = {
+    desktopImageUrl: input?.desktopImageUrl !== void 0 ? input.desktopImageUrl : existing.desktopImageUrl,
+    tabletImageUrl: input?.tabletImageUrl !== void 0 ? input.tabletImageUrl : existing.tabletImageUrl,
+    mobileImageUrl: input?.mobileImageUrl !== void 0 ? input.mobileImageUrl : existing.mobileImageUrl
+  };
+  const images = validateAndSanitizeBannerImages(
+    mergedImageInput,
+    placement,
+    isDraftSave || existing.publishState === "DRAFT",
+    Boolean(staticSlotConfig?.backgroundColor)
+  );
+  let ctaUrl = existing.ctaUrl;
+  if (input?.ctaUrl !== void 0) {
+    const rawCtaUrl = input.ctaUrl !== null ? String(input.ctaUrl).trim() : "";
+    if (!rawCtaUrl) {
+      ctaUrl = null;
+    } else {
+      const cleaned = sanitizeShopCtaUrl(rawCtaUrl);
+      if (!cleaned) {
+        throw Object.assign(new Error("CTA destination URL must be a safe relative path or http/https URL."), {
+          status: 400
+        });
+      }
+      ctaUrl = cleaned;
+    }
+  }
+  let secondaryCtaUrl = existing.secondaryCtaUrl ?? null;
+  if (input?.secondaryCtaUrl !== void 0) {
+    const rawSecondaryUrl = input.secondaryCtaUrl !== null ? String(input.secondaryCtaUrl).trim() : "";
+    if (!rawSecondaryUrl) {
+      secondaryCtaUrl = null;
+    } else {
+      const cleaned = sanitizeShopCtaUrl(rawSecondaryUrl);
+      if (!cleaned) {
+        throw Object.assign(new Error("Secondary CTA destination URL must be a safe relative path or http/https URL."), {
+          status: 400
+        });
+      }
+      secondaryCtaUrl = cleaned;
+    }
+  }
+  let status = existing.status;
+  if (input?.status !== void 0) {
+    const statusRaw = String(input.status).trim().toUpperCase();
+    if (!VALID_BANNER_STATUSES.has(statusRaw)) {
+      throw Object.assign(new Error("Invalid banner status."), { status: 400 });
+    }
+    status = statusRaw;
+  }
+  const startsAt = input?.startsAt !== void 0 ? parseOptionalIsoDate2(input.startsAt, "start") : existing.startsAt;
+  const endsAt = input?.endsAt !== void 0 ? parseOptionalIsoDate2(input.endsAt, "end") : existing.endsAt;
+  if (startsAt && endsAt && new Date(endsAt).getTime() < new Date(startsAt).getTime()) {
+    throw Object.assign(new Error("Banner schedule end time must be after the start time."), { status: 400 });
+  }
+  let categoryId = input?.categoryId !== void 0 ? sanitizeOptionalText(input.categoryId, 80) : existing.categoryId;
+  let categoryName = input?.categoryName !== void 0 ? sanitizeOptionalText(input.categoryName, 120) : existing.categoryName;
+  if (input?.categoryId !== void 0) {
+    if (categoryId) {
+      const categories = await listShopCategories({ includeArchived: true });
+      const matched = categories.find((c) => c.id === categoryId);
+      if (!matched) {
+        throw Object.assign(new Error("Linked category does not exist."), { status: 400 });
+      }
+      categoryName = matched.name;
+    } else {
+      categoryName = null;
+    }
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const preservedPublishedSnapshot = isDraftSave ? existing.publishedSnapshot || (existing.publishState !== "DRAFT" ? extractBannerPublishedSnapshot(existing) : null) : null;
+  const updated = {
+    ...existing,
+    title,
+    subtitle: input?.subtitle !== void 0 ? sanitizeOptionalText(input.subtitle, 240) : existing.subtitle,
+    badgeText: input?.badgeText !== void 0 ? sanitizeOptionalText(input.badgeText, 60) : existing.badgeText ?? null,
+    promotionalDescription: input?.promotionalDescription !== void 0 ? sanitizeOptionalText(input.promotionalDescription, 1200) : existing.promotionalDescription,
+    desktopImageUrl: images.desktopImageUrl,
+    tabletImageUrl: images.tabletImageUrl,
+    mobileImageUrl: images.mobileImageUrl,
+    ctaText: input?.ctaText !== void 0 ? sanitizeOptionalText(input.ctaText, 80) : existing.ctaText,
+    ctaUrl,
+    secondaryCtaText: input?.secondaryCtaText !== void 0 ? sanitizeOptionalText(input.secondaryCtaText, 80) : existing.secondaryCtaText ?? null,
+    secondaryCtaUrl,
+    placement,
+    categoryId,
+    categoryName,
+    displayOrder: input?.displayOrder !== void 0 && Number.isFinite(Number(input.displayOrder)) ? Number(input.displayOrder) : existing.displayOrder,
+    status,
+    publishState: isDraftSave ? existing.publishedSnapshot || existing.publishState !== "DRAFT" ? "PUBLISHED" : "DRAFT" : "PUBLISHED",
+    hasUnpublishedChanges: isDraftSave ? true : false,
+    publishedAt: isDraftSave ? existing.publishedAt ?? null : now,
+    publishedSnapshot: null,
+    targetDevice,
+    staticSlotConfig,
+    deviceConfigs,
+    startsAt: startsAt || null,
+    endsAt: endsAt || null,
+    updatedById: actor?.id || existing.updatedById,
+    updatedAt: now
+  };
+  updated.publishedSnapshot = isDraftSave ? preservedPublishedSnapshot : extractBannerPublishedSnapshot(updated);
+  if (shopBannerTableSupported) {
+    const { id: _id, ...dbBanner } = toSupabaseBannerRow(updated);
+    const { error } = await supabaseAdmin.from("ShopBanner").update(dbBanner).eq("id", id);
+    if (error) {
+      console.error("[SHOP BANNER UPDATE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to update shop banner in database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop banner database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.banners[id] = updated;
+    saveLocalSnapshot(memorySnapshot);
+  }
+  await attachEntityMediaReferences("BANNER", updated.id, [
+    updated.desktopImageUrl,
+    updated.tabletImageUrl,
+    updated.mobileImageUrl
+  ]);
+  if (!isDraftSave) {
+    notifyShopSeoChanged();
+  }
+  await broadcastServerChange("ShopBanner", "UPDATE", id, updated);
+  return updated;
+}
+async function publishShopBanner(id, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const existing = await getShopBannerById(id);
+  if (!existing) {
+    throw Object.assign(new Error("Banner not found."), { status: 404 });
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const published = {
+    ...existing,
+    publishState: "PUBLISHED",
+    hasUnpublishedChanges: false,
+    publishedAt: now,
+    publishedSnapshot: null,
+    updatedById: actor?.id || existing.updatedById,
+    updatedAt: now
+  };
+  published.publishedSnapshot = extractBannerPublishedSnapshot(published);
+  if (shopBannerTableSupported) {
+    const { id: _id, ...dbBanner } = toSupabaseBannerRow(published);
+    const { error } = await supabaseAdmin.from("ShopBanner").update(dbBanner).eq("id", id);
+    if (error) {
+      console.error("[SHOP BANNER PUBLISH ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to publish shop banner in database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop banner database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.banners[id] = published;
+    saveLocalSnapshot(memorySnapshot);
+  }
+  notifyShopSeoChanged();
+  await broadcastServerChange("ShopBanner", "UPDATE", id, published);
+  return published;
+}
+async function publishAllPendingShopBanners(actor) {
+  const all = await listShopBanners();
+  const pending = all.filter((b) => b.hasUnpublishedChanges || b.publishState === "DRAFT");
+  for (const item of pending) {
+    await publishShopBanner(item.id, actor);
+  }
+  const latest = await listShopBanners();
+  return { publishedCount: pending.length, banners: latest };
+}
+async function reorderShopBanners(orderedIds, actor) {
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+    throw Object.assign(new Error("orderedIds array is required."), { status: 400 });
+  }
+  const banners = await listShopBanners();
+  const byId = new Map(banners.map((b) => [b.id, b]));
+  const seen = /* @__PURE__ */ new Set();
+  const finalOrder = [];
+  for (const id of orderedIds) {
+    if (byId.has(id) && !seen.has(id)) {
+      seen.add(id);
+      finalOrder.push(id);
+    }
+  }
+  for (const b of banners) {
+    if (!seen.has(b.id)) finalOrder.push(b.id);
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  for (let idx = 0; idx < finalOrder.length; idx++) {
+    const id = finalOrder[idx];
+    const current = byId.get(id);
+    const nextOrder = idx + 1;
+    if (current && current.displayOrder !== nextOrder) {
+      const updated = {
+        ...current,
+        displayOrder: nextOrder,
+        publishedSnapshot: current.publishedSnapshot ? { ...current.publishedSnapshot, displayOrder: nextOrder } : current.publishedSnapshot ?? null,
+        updatedById: actor?.id || current.updatedById,
+        updatedAt: now
+      };
+      if (shopBannerTableSupported) {
+        const reorderPatch = {
+          displayOrder: nextOrder,
+          updatedAt: now
+        };
+        if (shopBannerExtendedColumnsSupported && updated.publishedSnapshot !== void 0) {
+          reorderPatch.publishedSnapshotJson = updated.publishedSnapshot;
+        }
+        const { error } = await supabaseAdmin.from("ShopBanner").update(reorderPatch).eq("id", id);
+        if (error) {
+          console.error("[SHOP BANNER REORDER ERROR]", { code: error.code, message: error.message });
+          throw Object.assign(new Error("Failed to reorder shop banners in database."), { status: 503 });
+        }
+      } else if (!isLocalSnapshotEnabled()) {
+        throw Object.assign(new Error("Shop banner database table is not available."), { status: 503 });
+      }
+      if (isLocalSnapshotEnabled()) {
+        memorySnapshot.banners[id] = updated;
+      }
+    }
+  }
+  if (isLocalSnapshotEnabled()) {
+    saveLocalSnapshot(memorySnapshot);
+  }
+  notifyShopSeoChanged();
+  await broadcastServerChange("ShopBanner", "UPDATE", "reorder", { orderedIds: finalOrder });
+  return listShopBanners();
+}
+async function deleteShopBanner(id, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const existing = await getShopBannerById(id);
+  if (!existing) {
+    throw Object.assign(new Error("Banner not found."), { status: 404 });
+  }
+  if (shopBannerTableSupported) {
+    const { error } = await supabaseAdmin.from("ShopBanner").delete().eq("id", id);
+    if (error) {
+      console.error("[SHOP BANNER DELETE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to delete shop banner from database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop banner database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.banners[id];
+    if (!memorySnapshot.deletedBannerIds.includes(id)) {
+      memorySnapshot.deletedBannerIds.push(id);
+    }
+    saveLocalSnapshot(memorySnapshot);
+  }
+  notifyShopSeoChanged();
+  await broadcastServerChange("ShopBanner", "DELETE", id);
+}
+async function queryPublicShopCatalog(params) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const [allPublished, rawCategories, allBanners, shopConfig] = await Promise.all([
+    listShopProducts({ publicOnly: true }),
+    listShopCategories({ activeOnly: true, skipProductCounts: true }),
+    listShopBanners(),
+    getShopSettings()
+  ]);
+  const now = /* @__PURE__ */ new Date();
+  const publishedBanners = allBanners.map((b) => resolvePublishedBannerForPublic(b)).filter((b) => Boolean(b));
+  const activeBanners = publishedBanners.filter((b) => isShopBannerCurrentlyEligible(b, now));
+  const visiblePublished = shopConfig.store.showOutOfStockInCatalog ? allPublished : allPublished.filter((p) => p.availabilityStatus !== "OUT_OF_STOCK");
+  const getComparablePublicPrice = (p) => {
+    if (!p.showPublicPrice) return null;
+    const base = Number(p.price ?? 0);
+    const disc = p.discountPrice !== null && p.discountPrice !== void 0 ? Number(p.discountPrice) : null;
+    const effective = disc !== null && Number.isFinite(disc) && disc > 0 && disc < base ? disc : base;
+    return Number.isFinite(effective) && effective > 0 ? effective : null;
+  };
+  const countByCatId = /* @__PURE__ */ new Map();
+  const countByCatName = /* @__PURE__ */ new Map();
+  const brandSet = /* @__PURE__ */ new Set();
+  const modelSet = /* @__PURE__ */ new Set();
+  let minObservedPrice = null;
+  let maxObservedPrice = null;
+  for (const p of visiblePublished) {
+    if (p.categoryId) {
+      countByCatId.set(p.categoryId, (countByCatId.get(p.categoryId) || 0) + 1);
+    } else if (p.category) {
+      const k = p.category.trim().toLowerCase();
+      countByCatName.set(k, (countByCatName.get(k) || 0) + 1);
+    }
+    if (p.brand && p.brand.trim()) {
+      brandSet.add(p.brand.trim());
+    }
+    if (p.model && p.model.trim()) {
+      modelSet.add(p.model.trim());
+    }
+    const pubPrice = getComparablePublicPrice(p);
+    if (pubPrice !== null) {
+      minObservedPrice = minObservedPrice === null ? pubPrice : Math.min(minObservedPrice, pubPrice);
+      maxObservedPrice = maxObservedPrice === null ? pubPrice : Math.max(maxObservedPrice, pubPrice);
+    }
+  }
+  const hasPublicPricedProducts = minObservedPrice !== null && maxObservedPrice !== null;
+  const priceRange = hasPublicPricedProducts ? { min: minObservedPrice, max: maxObservedPrice } : null;
+  const categories = rawCategories.map((cat) => ({
+    ...cat,
+    productCount: (countByCatId.get(cat.id) || 0) + (countByCatName.get(cat.name.trim().toLowerCase()) || 0)
+  }));
+  const featuredProducts = visiblePublished.filter((p) => p.isFeatured).slice(0, 8);
+  const latestProducts = [...visiblePublished].sort(
+    (a, b) => new Date(b.publishedAt || b.createdAt).getTime() - new Date(a.publishedAt || a.createdAt).getTime()
+  ).slice(0, 8);
+  let filtered = [...visiblePublished];
+  if (params?.categoryId && params.categoryId !== "ALL") {
+    filtered = filtered.filter((p) => p.categoryId === params.categoryId);
+  } else if (params?.category && params.category !== "ALL") {
+    const targetCat = params.category.trim().toLowerCase();
+    const matchedCat = categories.find(
+      (c) => c.slug.toLowerCase() === targetCat || c.name.toLowerCase() === targetCat
+    );
+    if (matchedCat) {
+      filtered = filtered.filter(
+        (p) => p.categoryId === matchedCat.id || p.category.toLowerCase() === matchedCat.name.toLowerCase()
+      );
+    } else {
+      filtered = filtered.filter((p) => p.category.toLowerCase() === targetCat);
+    }
+  }
+  if (params?.brand && params.brand !== "ALL") {
+    const brandLower = params.brand.trim().toLowerCase();
+    filtered = filtered.filter((p) => (p.brand || "").toLowerCase() === brandLower);
+  }
+  if (params?.model && params.model !== "ALL") {
+    const modelLower = params.model.trim().toLowerCase();
+    filtered = filtered.filter((p) => (p.model || "").trim().toLowerCase() === modelLower);
+  }
+  if (params?.availability && params.availability !== "ALL") {
+    const availUpper = params.availability.trim().toUpperCase();
+    filtered = filtered.filter((p) => p.availabilityStatus === availUpper);
+  }
+  if (params?.featuredOnly) {
+    filtered = filtered.filter((p) => p.isFeatured);
+  }
+  const minPriceFilter = params?.minPrice !== void 0 && Number.isFinite(Number(params.minPrice)) && Number(params.minPrice) > 0 ? Number(params.minPrice) : null;
+  const maxPriceFilter = params?.maxPrice !== void 0 && Number.isFinite(Number(params.maxPrice)) && Number(params.maxPrice) > 0 ? Number(params.maxPrice) : null;
+  if (minPriceFilter !== null || maxPriceFilter !== null) {
+    filtered = filtered.filter((p) => {
+      const priceVal = getComparablePublicPrice(p);
+      if (priceVal === null) return false;
+      if (minPriceFilter !== null && priceVal < minPriceFilter) return false;
+      if (maxPriceFilter !== null && priceVal > maxPriceFilter) return false;
+      return true;
+    });
+  }
+  const trimmedSearch = String(params?.search || "").trim();
+  if (trimmedSearch) {
+    filtered = filtered.filter((p) => matchesShopProductSearch(p, trimmedSearch));
+  }
+  const sortMode = String(params?.sort || "featured").toLowerCase();
+  if (sortMode === "latest") {
+    filtered.sort(
+      (a, b) => new Date(b.publishedAt || b.createdAt).getTime() - new Date(a.publishedAt || a.createdAt).getTime()
+    );
+  } else if (sortMode === "name_asc") {
+    filtered.sort((a, b) => a.name.localeCompare(b.name));
+  } else if (sortMode === "name_desc") {
+    filtered.sort((a, b) => b.name.localeCompare(a.name));
+  } else if (sortMode === "price_asc" || sortMode === "price_desc") {
+    filtered.sort((a, b) => {
+      const pa = getComparablePublicPrice(a);
+      const pb = getComparablePublicPrice(b);
+      if (pa === null && pb === null) return a.name.localeCompare(b.name);
+      if (pa === null) return 1;
+      if (pb === null) return -1;
+      if (pa !== pb) return sortMode === "price_asc" ? pa - pb : pb - pa;
+      return a.name.localeCompare(b.name);
+    });
+  } else {
+    filtered.sort((a, b) => {
+      if (trimmedSearch) {
+        const diff = scoreShopProductSearchRelevance(b, trimmedSearch) - scoreShopProductSearchRelevance(a, trimmedSearch);
+        if (diff !== 0) return diff;
+      }
+      if (a.isFeatured !== b.isFeatured) return a.isFeatured ? -1 : 1;
+      if (a.isBestSeller !== b.isBestSeller) return a.isBestSeller ? -1 : 1;
+      return new Date(b.publishedAt || b.updatedAt).getTime() - new Date(a.publishedAt || a.updatedAt).getTime();
+    });
+  }
+  const defaultLimit = Math.min(48, Math.max(4, Math.floor(Number(shopConfig.store.defaultProductsPerPage) || 12)));
+  const page = Math.max(1, Math.floor(Number(params?.page) || 1));
+  const limit = Math.min(48, Math.max(1, Math.floor(Number(params?.limit) || defaultLimit)));
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, totalPages);
+  const offset = (safePage - 1) * limit;
+  const orderedStaticBanners = activeBanners.filter((b) => isStaticSlotPlacement(b.placement)).sort((a, b) => {
+    const orderDiff = (Number(a.displayOrder) || 99) - (Number(b.displayOrder) || 99);
+    if (orderDiff !== 0) return orderDiff;
+    const slotA = a.staticSlotConfig?.slotPosition ?? (a.placement === "SHOP_STATIC_1" ? 1 : a.placement === "SHOP_STATIC_2" ? 2 : 3);
+    const slotB = b.staticSlotConfig?.slotPosition ?? (b.placement === "SHOP_STATIC_1" ? 1 : b.placement === "SHOP_STATIC_2" ? 2 : 3);
+    if (slotA !== slotB) return slotA - slotB;
+    return a.placement.localeCompare(b.placement);
+  });
+  return {
+    products: filtered.slice(offset, offset + limit),
+    featuredProducts,
+    latestProducts,
+    categories,
+    banners: {
+      hero: activeBanners.filter((b) => b.placement === "SHOP_HERO"),
+      promo: activeBanners.filter((b) => b.placement === "SHOP_PROMO"),
+      categoryPromo: activeBanners.filter((b) => b.placement === "CATEGORY_PROMO"),
+      staticBanners: {
+        slot1: orderedStaticBanners.find((b) => b.placement === "SHOP_STATIC_1") || null,
+        slot2: orderedStaticBanners.find((b) => b.placement === "SHOP_STATIC_2") || null,
+        slot3: orderedStaticBanners.find((b) => b.placement === "SHOP_STATIC_3") || null,
+        items: orderedStaticBanners,
+        configuredSlots: {
+          slot1: allBanners.some((b) => b.placement === "SHOP_STATIC_1"),
+          slot2: allBanners.some((b) => b.placement === "SHOP_STATIC_2"),
+          slot3: allBanners.some((b) => b.placement === "SHOP_STATIC_3")
+        },
+        version: now.toISOString()
+      }
+    },
+    availableBrands: Array.from(brandSet).sort((a, b) => a.localeCompare(b)),
+    availableModels: Array.from(modelSet).sort((a, b) => a.localeCompare(b)),
+    totalPublishedCount: visiblePublished.length,
+    hasPublicPricedProducts,
+    priceRange,
+    pagination: {
+      page: safePage,
+      limit,
+      total,
+      totalPages
+    }
+  };
+}
+async function getPublicShopProductDetail(idOrSlug) {
+  const allPublished = await listShopProducts({ publicOnly: true });
+  const targetLower = String(idOrSlug || "").trim().toLowerCase();
+  const product = allPublished.find(
+    (p) => p.id.toLowerCase() === targetLower || p.slug.toLowerCase() === targetLower
+  );
+  if (!product) {
+    const matchedRedirect = await resolveShopRedirect(`/shop/${targetLower}`, { recordHit: false });
+    if (matchedRedirect && matchedRedirect.targetPath) {
+      return {
+        product: null,
+        relatedProducts: [],
+        redirectTo: matchedRedirect.targetPath,
+        redirectStatusCode: matchedRedirect.statusCode
+      };
+    }
+    return null;
+  }
+  const others = allPublished.filter((p) => p.id !== product.id);
+  const scored = others.map((candidate) => {
+    let score = 0;
+    if (product.categoryId && candidate.categoryId === product.categoryId) score += 4;
+    else if (product.category && candidate.category.toLowerCase() === product.category.toLowerCase()) score += 3;
+    if (product.brand && candidate.brand && product.brand.toLowerCase() === candidate.brand.toLowerCase()) score += 2;
+    if (candidate.isFeatured) score += 1;
+    return { candidate, score };
+  }).sort((a, b) => b.score - a.score || new Date(b.candidate.updatedAt).getTime() - new Date(a.candidate.updatedAt).getTime()).slice(0, 4).map((item) => item.candidate);
+  return {
+    product,
+    relatedProducts: scored
+  };
+}
+async function getShopStorefrontPreviewData(includeDrafts) {
+  const [allProducts, rawCategories, allBanners] = await Promise.all([
+    listShopProducts(),
+    listShopCategories({ includeArchived: false }),
+    listShopBanners()
+  ]);
+  const products = includeDrafts ? allProducts.filter((p) => p.status !== "ARCHIVED") : allProducts.filter((p) => p.status === "PUBLISHED");
+  const countByCatId = /* @__PURE__ */ new Map();
+  const countByCatName = /* @__PURE__ */ new Map();
+  for (const p of products) {
+    if (p.categoryId) {
+      countByCatId.set(p.categoryId, (countByCatId.get(p.categoryId) || 0) + 1);
+    } else if (p.category) {
+      const k = p.category.trim().toLowerCase();
+      countByCatName.set(k, (countByCatName.get(k) || 0) + 1);
+    }
+  }
+  const categories = (includeDrafts ? rawCategories : rawCategories.filter((c) => c.status === "ACTIVE")).map((cat) => ({
+    ...cat,
+    productCount: (countByCatId.get(cat.id) || 0) + (countByCatName.get(cat.name.trim().toLowerCase()) || 0)
+  }));
+  const now = /* @__PURE__ */ new Date();
+  const activeEligibleBanners = allBanners.map((b) => resolvePublishedBannerForPublic(b)).filter((b) => Boolean(b && isShopBannerCurrentlyEligible(b, now)));
+  const banners = includeDrafts ? allBanners : activeEligibleBanners;
+  return {
+    includeDrafts,
+    products,
+    categories,
+    banners,
+    counts: {
+      totalProducts: allProducts.length,
+      publishedProducts: allProducts.filter((p) => p.status === "PUBLISHED").length,
+      draftProducts: allProducts.filter((p) => p.status === "DRAFT" || p.status === "UNPUBLISHED").length,
+      activeEligibleBanners: activeEligibleBanners.length,
+      totalBanners: allBanners.length
+    }
+  };
+}
+function normalizeEnquiryRecord(raw) {
+  const statusRaw = String(raw?.status || "NEW").trim().toUpperCase();
+  const status = VALID_ENQUIRY_STATUSES.has(statusRaw) ? statusRaw : "NEW";
+  const sourceRaw = String(raw?.source || "PRODUCT_DETAIL").trim().toUpperCase();
+  const source = VALID_ENQUIRY_SOURCES.has(sourceRaw) ? sourceRaw : "PRODUCT_DETAIL";
+  return {
+    id: String(raw?.id || uuidv415()),
+    productId: sanitizeOptionalText(raw?.productId, 80),
+    productTitle: sanitizeSafeText(raw?.productTitle, 200) || "Storefront Product Enquiry",
+    productSlug: sanitizeOptionalText(raw?.productSlug, 140),
+    productSku: sanitizeOptionalText(raw?.productSku, 80),
+    productUrl: sanitizeSafeText(raw?.productUrl, 600) || "/shop",
+    categoryName: sanitizeOptionalText(raw?.categoryName, 120),
+    whatsappNumber: sanitizeSafeText(raw?.whatsappNumber, 40) || MTS_SHOP_WHATSAPP_NUMBER,
+    whatsappMessage: sanitizeSafeText(raw?.whatsappMessage, 1200) || "",
+    source,
+    status,
+    internalNotes: sanitizeOptionalText(raw?.internalNotes, 2e3),
+    handledById: raw?.handledById || null,
+    handledByName: raw?.handledByName || null,
+    createdAt: raw?.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+    updatedAt: raw?.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+async function createShopEnquiryInitiation(input) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  let matchedProduct = null;
+  if (input.productId) {
+    matchedProduct = await getShopProductById(String(input.productId), true);
+  } else if (input.productSlug) {
+    matchedProduct = await getShopProductById(String(input.productSlug), true);
+  }
+  const productTitle = matchedProduct?.name || sanitizeSafeText(input.productTitle, 200);
+  if (!productTitle) {
+    throw Object.assign(new Error("Product title or product identifier is required."), { status: 400 });
+  }
+  const settings = await getShopSettings();
+  const rawSource = String(input.source || "PRODUCT_DETAIL").trim().toUpperCase();
+  const source = VALID_ENQUIRY_SOURCES.has(rawSource) ? rawSource : "PRODUCT_DETAIL";
+  const safeUrl = sanitizeShopCtaUrl(input.productUrl) || (matchedProduct ? `/shop/${matchedProduct.slug}` : "/shop");
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const configuredPhone = String(settings.whatsapp.whatsappNumber || MTS_SHOP_WHATSAPP_NUMBER).replace(/[^\d]/g, "") || MTS_SHOP_WHATSAPP_NUMBER;
+  const record = {
+    id: uuidv415(),
+    productId: matchedProduct?.id || sanitizeOptionalText(input.productId, 80),
+    productTitle,
+    productSlug: matchedProduct?.slug || sanitizeOptionalText(input.productSlug, 140),
+    productSku: matchedProduct?.sku || sanitizeOptionalText(input.productSku, 80),
+    productUrl: safeUrl,
+    categoryName: matchedProduct?.category || sanitizeOptionalText(input.categoryName, 120),
+    whatsappNumber: configuredPhone,
+    whatsappMessage: sanitizeSafeText(input.whatsappMessage, 1200) || `Namaste MTS Lab, I am interested in ${productTitle}. Product link: ${safeUrl}`,
+    source,
+    status: "NEW",
+    internalNotes: null,
+    handledById: null,
+    handledByName: null,
+    createdAt: now,
+    updatedAt: now
+  };
+  if (shopEnquiryTableSupported) {
+    const { error } = await supabaseAdmin.from("ShopEnquiry").insert([record]);
+    if (error) {
+      console.error("[SHOP ENQUIRY INSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to persist shop enquiry to database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop enquiry database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.enquiries[record.id] = record;
+    saveLocalSnapshot(memorySnapshot);
+  }
+  await broadcastServerChange("ShopEnquiry", "CREATE", record.id, record);
+  return record;
+}
+async function listShopEnquiries(filters) {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
+  const enquiryMap = /* @__PURE__ */ new Map();
+  if (shopEnquiryTableSupported) {
+    const { data, error } = await supabaseAdmin.from("ShopEnquiry").select("*").order("createdAt", { ascending: false }).limit(1e3);
+    if (error) {
+      if (isSchemaOrDevPermissionUnavailableError(error)) {
+        shopEnquiryTableSupported = false;
+      } else {
+        console.error("[SHOP ENQUIRIES DB READ ERROR]", { code: error.code, message: error.message });
+        throw Object.assign(new Error("Failed to load shop enquiries from database."), { status: 503 });
+      }
+    } else if (Array.isArray(data)) {
+      for (const row of data) {
+        enquiryMap.set(row.id, row);
+      }
+    }
+  }
+  if (useLocalSnapshot) {
+    for (const [id, item] of Object.entries(snapshot.enquiries)) {
+      enquiryMap.set(id, { ...enquiryMap.get(id) || {}, ...item });
+    }
+  }
+  let list = Array.from(enquiryMap.values()).map(normalizeEnquiryRecord);
+  if (filters?.status && filters.status !== "ALL") {
+    const targetStatus = String(filters.status).trim().toUpperCase();
+    list = list.filter((e) => e.status === targetStatus);
+  }
+  if (filters?.productId && filters.productId !== "ALL") {
+    list = list.filter((e) => e.productId === filters.productId);
+  }
+  if (filters?.fromDate) {
+    const fromMs = (/* @__PURE__ */ new Date(`${filters.fromDate}T00:00:00.000Z`)).getTime();
+    if (!Number.isNaN(fromMs)) {
+      list = list.filter((e) => new Date(e.createdAt).getTime() >= fromMs);
+    }
+  }
+  if (filters?.toDate) {
+    const toMs = (/* @__PURE__ */ new Date(`${filters.toDate}T23:59:59.999Z`)).getTime();
+    if (!Number.isNaN(toMs)) {
+      list = list.filter((e) => new Date(e.createdAt).getTime() <= toMs);
+    }
+  }
+  if (filters?.search && filters.search.trim()) {
+    const q = filters.search.trim().toLowerCase();
+    list = list.filter(
+      (e) => e.productTitle.toLowerCase().includes(q) || (e.productSlug || "").toLowerCase().includes(q) || (e.productSku || "").toLowerCase().includes(q) || (e.categoryName || "").toLowerCase().includes(q) || (e.internalNotes || "").toLowerCase().includes(q)
+    );
+  }
+  return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+async function updateShopEnquiry(id, input, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const existingList = await listShopEnquiries();
+  const existing = existingList.find((e) => e.id === id);
+  if (!existing) {
+    throw Object.assign(new Error("Product enquiry record not found."), { status: 404 });
+  }
+  let nextStatus = existing.status;
+  if (input.status !== void 0) {
+    const candidate = String(input.status).trim().toUpperCase();
+    if (!VALID_ENQUIRY_STATUSES.has(candidate)) {
+      throw Object.assign(new Error("Invalid enquiry status."), { status: 400 });
+    }
+    nextStatus = candidate;
+  }
+  const updated = {
+    ...existing,
+    status: nextStatus,
+    internalNotes: input.internalNotes !== void 0 ? sanitizeOptionalText(input.internalNotes, 2e3) : existing.internalNotes,
+    handledById: actor?.id || existing.handledById,
+    handledByName: actor?.name || existing.handledByName,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  if (shopEnquiryTableSupported) {
+    const { error } = await supabaseAdmin.from("ShopEnquiry").update({
+      status: updated.status,
+      internalNotes: updated.internalNotes,
+      handledById: updated.handledById,
+      handledByName: updated.handledByName,
+      updatedAt: updated.updatedAt
+    }).eq("id", id);
+    if (error) {
+      console.error("[SHOP ENQUIRY UPDATE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to update shop enquiry in database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop enquiry database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.enquiries[id] = updated;
+    saveLocalSnapshot(memorySnapshot);
+  }
+  await broadcastServerChange("ShopEnquiry", "UPDATE", id, updated);
+  return updated;
+}
+async function deleteShopEnquiry(id, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  if (shopEnquiryTableSupported) {
+    const { error } = await supabaseAdmin.from("ShopEnquiry").delete().eq("id", id);
+    if (error) {
+      console.error("[SHOP ENQUIRY DELETE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to delete shop enquiry from database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop enquiry database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.enquiries[id];
+    saveLocalSnapshot(memorySnapshot);
+  }
+  await broadcastServerChange("ShopEnquiry", "DELETE", id);
+}
+function getDefaultShopSettings() {
+  const shopSeo = STATIC_PAGES_SEO["/shop"];
+  return {
+    seo: {
+      shopSeoTitle: shopSeo.title,
+      metaDescription: shopSeo.description,
+      canonicalUrl: `${MTS_SHOP_PUBLIC_ORIGIN}/shop`,
+      ogTitle: shopSeo.title,
+      ogDescription: shopSeo.description,
+      ogImageUrl: `${MTS_SHOP_PUBLIC_ORIGIN}/mts-logo.jpg`,
+      twitterCardType: "summary_large_image",
+      defaultProductSeoTemplate: "{productName} | {category} | MTS Lab Kathmandu",
+      defaultProductDescTemplate: "{shortDescription} Genuine smartphone hardware & accessories available for enquiry at MTS Lab, New Road, Kathmandu.",
+      defaultCategorySeoTemplate: "{categoryName} Hardware & Parts | MTS Lab Shop Kathmandu",
+      allowIndexing: true,
+      allowFollowing: true
+    },
+    homepageSections: [
+      {
+        key: "HERO_BANNER",
+        title: "Storefront Hero Banner",
+        subtitle: "Primary showcase banners configured in Banner Management",
+        enabled: true,
+        displayOrder: 1
+      },
+      {
+        key: "CATEGORIES_STRIP",
+        title: "Shop by Category",
+        subtitle: "Quick category filter navigation cards",
+        enabled: true,
+        displayOrder: 2
+      },
+      {
+        key: "PROMO_BANNER",
+        title: "Promotional Showcase Strip",
+        subtitle: "Mid-page promotional campaign banners",
+        enabled: true,
+        displayOrder: 3
+      },
+      {
+        key: "FEATURED_PRODUCTS",
+        title: "Featured Lab Picks",
+        subtitle: "Curated displays, batteries, and workshop hardware",
+        enabled: true,
+        displayOrder: 4
+      },
+      {
+        key: "CATALOG_GRID",
+        title: "Full Product Showcase Catalog",
+        subtitle: "Filterable showcase catalog with direct WhatsApp enquiry",
+        enabled: true,
+        displayOrder: 5
+      },
+      {
+        key: "LAB_GUARANTEE",
+        title: "Why Enquire With MTS Lab",
+        subtitle: "New Road technician support, quality checks, and direct desk pickup",
+        enabled: true,
+        displayOrder: 6
+      }
+    ],
+    whatsapp: {
+      whatsappNumber: MTS_SHOP_WHATSAPP_NUMBER,
+      displayPhone: MTS_SHOP_WHATSAPP_DISPLAY,
+      defaultMessageTemplate: DEFAULT_WHATSAPP_ENQUIRY_TEMPLATE,
+      ctaButtonLabel: "Enquire on WhatsApp",
+      enquiryIntroText: "Questions about compatibility, fitting, or stock? Message our Pakosadak Lab desk directly on WhatsApp.",
+      enableInitiationTracking: true
+    },
+    store: {
+      storefrontTitle: "MTS Lab Hardware & Accessories Shop",
+      storefrontTagline: "Explore genuine smartphone displays, batteries, cables, and precision repair tools available at our New Road, Kathmandu lab.",
+      enquiryOnlyNotice: "Showcase & WhatsApp Enquiry Only \u2014 No Online Checkout",
+      defaultProductsPerPage: 12,
+      defaultShowPublicPrice: true,
+      showOutOfStockInCatalog: true,
+      labAddressLine: "Pakosadak, New Road (Opposite People's Plaza back gate), Kathmandu",
+      labHoursSummary: "Sun\u2013Fri: 10:20 AM \u2013 6:30 PM | Sat: 10:20 AM \u2013 6:00 PM",
+      heroAutoplayEnabled: true,
+      heroSlideDurationMs: 5500
+    },
+    robots: {
+      customDirectives: "",
+      allowPublicShop: true,
+      allowPublicServices: true,
+      crawlDelaySeconds: null,
+      updatedAt: null
+    },
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    updatedByName: "System"
+  };
+}
+function mergeShopSettings(raw) {
+  const defaults = getDefaultShopSettings();
+  const seoSrc = raw?.seo || raw?.seoJson || {};
+  const sectionsSrc = Array.isArray(raw?.homepageSections) ? raw.homepageSections : Array.isArray(raw?.homepageSectionsJson) ? raw.homepageSectionsJson : null;
+  const waSrc = raw?.whatsapp || raw?.whatsappJson || {};
+  const storeSrc = raw?.store || raw?.storeJson || {};
+  const robotsSrc = raw?.robots || raw?.robotsJson || {};
+  const mergedSections = sectionsSrc ? defaults.homepageSections.map((def) => {
+    const match = sectionsSrc.find((s) => s?.key === def.key);
+    return match ? {
+      key: def.key,
+      title: sanitizeSafeText(match.title, 120) || def.title,
+      subtitle: sanitizeOptionalText(match.subtitle, 240) ?? def.subtitle,
+      enabled: match.enabled !== void 0 ? Boolean(match.enabled) : def.enabled,
+      displayOrder: typeof match.displayOrder === "number" && Number.isFinite(match.displayOrder) ? match.displayOrder : def.displayOrder
+    } : def;
+  }) : defaults.homepageSections;
+  mergedSections.sort((a, b) => a.displayOrder - b.displayOrder);
+  return {
+    seo: {
+      shopSeoTitle: sanitizeSafeText(seoSrc.shopSeoTitle, 160) || defaults.seo.shopSeoTitle,
+      metaDescription: sanitizeSafeText(seoSrc.metaDescription, 320) || defaults.seo.metaDescription,
+      canonicalUrl: normalizeSeoCanonicalInput(seoSrc.canonicalUrl) || defaults.seo.canonicalUrl,
+      ogTitle: sanitizeSafeText(seoSrc.ogTitle, 160) || sanitizeSafeText(seoSrc.shopSeoTitle, 160) || defaults.seo.ogTitle,
+      ogDescription: sanitizeSafeText(seoSrc.ogDescription, 320) || sanitizeSafeText(seoSrc.metaDescription, 320) || defaults.seo.ogDescription,
+      ogImageUrl: isValidShopImageUrl(seoSrc.ogImageUrl) ? String(seoSrc.ogImageUrl).trim() : defaults.seo.ogImageUrl,
+      twitterCardType: seoSrc.twitterCardType === "summary" ? "summary" : "summary_large_image",
+      defaultProductSeoTemplate: sanitizeSafeText(seoSrc.defaultProductSeoTemplate, 200) || defaults.seo.defaultProductSeoTemplate,
+      defaultProductDescTemplate: sanitizeSafeText(seoSrc.defaultProductDescTemplate, 400) || defaults.seo.defaultProductDescTemplate,
+      defaultCategorySeoTemplate: sanitizeSafeText(seoSrc.defaultCategorySeoTemplate, 200) || defaults.seo.defaultCategorySeoTemplate,
+      allowIndexing: seoSrc.allowIndexing !== void 0 ? Boolean(seoSrc.allowIndexing) : defaults.seo.allowIndexing,
+      allowFollowing: seoSrc.allowFollowing !== void 0 ? Boolean(seoSrc.allowFollowing) : defaults.seo.allowFollowing
+    },
+    homepageSections: mergedSections.map((sec, idx) => ({ ...sec, displayOrder: idx + 1 })),
+    whatsapp: {
+      whatsappNumber: String(waSrc.whatsappNumber || "").replace(/[^\d]/g, "") || defaults.whatsapp.whatsappNumber,
+      displayPhone: sanitizeSafeText(waSrc.displayPhone, 40) || defaults.whatsapp.displayPhone,
+      defaultMessageTemplate: sanitizeSafeText(waSrc.defaultMessageTemplate, 800) || defaults.whatsapp.defaultMessageTemplate,
+      ctaButtonLabel: sanitizeSafeText(waSrc.ctaButtonLabel, 60) || defaults.whatsapp.ctaButtonLabel,
+      enquiryIntroText: sanitizeSafeText(waSrc.enquiryIntroText, 400) || defaults.whatsapp.enquiryIntroText,
+      enableInitiationTracking: waSrc.enableInitiationTracking !== void 0 ? Boolean(waSrc.enableInitiationTracking) : defaults.whatsapp.enableInitiationTracking
+    },
+    store: {
+      storefrontTitle: sanitizeSafeText(storeSrc.storefrontTitle, 160) || defaults.store.storefrontTitle,
+      storefrontTagline: sanitizeSafeText(storeSrc.storefrontTagline, 400) || defaults.store.storefrontTagline,
+      enquiryOnlyNotice: sanitizeSafeText(storeSrc.enquiryOnlyNotice, 160) || defaults.store.enquiryOnlyNotice,
+      defaultProductsPerPage: Math.min(
+        48,
+        Math.max(4, Math.floor(Number(storeSrc.defaultProductsPerPage) || defaults.store.defaultProductsPerPage))
+      ),
+      defaultShowPublicPrice: storeSrc.defaultShowPublicPrice !== void 0 ? Boolean(storeSrc.defaultShowPublicPrice) : defaults.store.defaultShowPublicPrice,
+      showOutOfStockInCatalog: storeSrc.showOutOfStockInCatalog !== void 0 ? Boolean(storeSrc.showOutOfStockInCatalog) : defaults.store.showOutOfStockInCatalog,
+      labAddressLine: sanitizeSafeText(storeSrc.labAddressLine, 240) || defaults.store.labAddressLine,
+      labHoursSummary: sanitizeSafeText(storeSrc.labHoursSummary, 200) || defaults.store.labHoursSummary,
+      heroAutoplayEnabled: storeSrc.heroAutoplayEnabled !== void 0 ? Boolean(storeSrc.heroAutoplayEnabled) : defaults.store.heroAutoplayEnabled,
+      heroSlideDurationMs: Math.min(
+        15e3,
+        Math.max(
+          2500,
+          Math.floor(Number(storeSrc.heroSlideDurationMs) || defaults.store.heroSlideDurationMs || 5500)
+        )
+      )
+    },
+    robots: {
+      customDirectives: sanitizeSafeText(robotsSrc.customDirectives, 4e3),
+      allowPublicShop: robotsSrc.allowPublicShop !== void 0 ? Boolean(robotsSrc.allowPublicShop) : defaults.robots.allowPublicShop,
+      allowPublicServices: robotsSrc.allowPublicServices !== void 0 ? Boolean(robotsSrc.allowPublicServices) : defaults.robots.allowPublicServices,
+      crawlDelaySeconds: robotsSrc.crawlDelaySeconds !== null && robotsSrc.crawlDelaySeconds !== void 0 && Number(robotsSrc.crawlDelaySeconds) > 0 ? Math.min(60, Math.floor(Number(robotsSrc.crawlDelaySeconds))) : null,
+      updatedAt: robotsSrc.updatedAt || null
+    },
+    updatedAt: raw?.updatedAt || defaults.updatedAt,
+    updatedByName: raw?.updatedByName || defaults.updatedByName
+  };
+}
+async function getShopSettings() {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  let dbRow = null;
+  if (shopSettingsTableSupported) {
+    const { data, error } = await supabaseAdmin.from("ShopSettings").select("*").eq("id", "default").maybeSingle();
+    if (error) {
+      if (isSchemaOrDevPermissionUnavailableError(error)) {
+        shopSettingsTableSupported = false;
+      } else {
+        console.error("[SHOP SETTINGS DB READ ERROR]", { code: error.code, message: error.message });
+        throw Object.assign(new Error("Failed to load shop settings from database."), { status: 503 });
+      }
+    } else if (data) {
+      dbRow = data;
+    }
+  }
+  return mergeShopSettings(dbRow || (isLocalSnapshotEnabled() ? snapshot.settings : null) || {});
+}
+async function getPublicShopConfig() {
+  const full = await getShopSettings();
+  return {
+    seo: full.seo,
+    homepageSections: full.homepageSections,
+    whatsapp: full.whatsapp,
+    store: full.store
+  };
+}
+async function updateShopSettingsSection(section, data, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const current = await getShopSettings();
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const candidate = {
+    seo: section === "seo" ? { ...current.seo, ...data || {} } : section === "all" && data?.seo ? { ...current.seo, ...data.seo } : current.seo,
+    homepageSections: section === "homepageSections" ? Array.isArray(data) ? data : Array.isArray(data?.homepageSections) ? data.homepageSections : current.homepageSections : section === "all" && Array.isArray(data?.homepageSections) ? data.homepageSections : current.homepageSections,
+    whatsapp: section === "whatsapp" ? { ...current.whatsapp, ...data || {} } : section === "all" && data?.whatsapp ? { ...current.whatsapp, ...data.whatsapp } : current.whatsapp,
+    store: section === "store" ? { ...current.store, ...data || {} } : section === "all" && data?.store ? { ...current.store, ...data.store } : current.store,
+    robots: section === "robots" ? { ...current.robots, ...data || {}, updatedAt: now } : section === "all" && data?.robots ? { ...current.robots, ...data.robots, updatedAt: now } : current.robots,
+    updatedAt: now,
+    updatedByName: actor?.name || "Admin"
+  };
+  const merged = mergeShopSettings(candidate);
+  if (shopSettingsTableSupported) {
+    const dbRow = {
+      id: "default",
+      seoJson: merged.seo,
+      homepageSectionsJson: merged.homepageSections,
+      whatsappJson: merged.whatsapp,
+      storeJson: merged.store,
+      robotsJson: merged.robots,
+      updatedById: actor?.id || null,
+      updatedByName: merged.updatedByName,
+      updatedAt: merged.updatedAt
+    };
+    const { error } = await supabaseAdmin.from("ShopSettings").upsert([dbRow], { onConflict: "id" });
+    if (error) {
+      console.error("[SHOP SETTINGS UPSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to save shop settings to database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop settings database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.settings = merged;
+    saveLocalSnapshot(memorySnapshot);
+  }
+  notifyShopSeoChanged();
+  await broadcastServerChange("ShopSettings", "UPDATE", "default", merged);
+  return merged;
+}
+function normalizeShopRedirectPath(rawPath) {
+  if (!rawPath || typeof rawPath !== "string") return null;
+  let trimmed = rawPath.trim();
+  if (!trimmed) return null;
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) return null;
+  if (/^\/\//.test(trimmed)) return null;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      trimmed = `${parsed.pathname}${parsed.search}`;
+    } catch {
+      return null;
+    }
+  }
+  if (!trimmed.startsWith("/")) {
+    trimmed = `/${trimmed}`;
+  }
+  const [pathOnly, queryPart] = trimmed.split("?");
+  const cleanPath = (pathOnly.replace(/\/+$/, "") || "/").toLowerCase();
+  if (queryPart && queryPart.trim()) {
+    const params = new URLSearchParams(queryPart.trim());
+    const normalizedQuery = params.toString();
+    return normalizedQuery ? `${cleanPath}?${normalizedQuery}` : cleanPath;
+  }
+  return cleanPath;
+}
+function normalizeRedirectRecord(raw) {
+  const statusCode = Number(raw?.statusCode) === 302 ? 302 : 301;
+  const etRaw = String(raw?.entityType || "MANUAL").trim().toUpperCase();
+  const entityType = etRaw === "PRODUCT" || etRaw === "CATEGORY" ? etRaw : "MANUAL";
+  return {
+    id: String(raw?.id || uuidv415()),
+    sourcePath: normalizeShopRedirectPath(raw?.sourcePath) || "/shop/unknown",
+    targetPath: normalizeShopRedirectPath(raw?.targetPath) || "/shop",
+    statusCode,
+    entityType,
+    entityId: sanitizeOptionalText(raw?.entityId, 80),
+    isAuto: Boolean(raw?.isAuto),
+    isActive: raw?.isActive !== void 0 ? Boolean(raw.isActive) : true,
+    hitCount: Math.max(0, Math.floor(Number(raw?.hitCount ?? 0) || 0)),
+    lastHitAt: raw?.lastHitAt || null,
+    notes: sanitizeOptionalText(raw?.notes, 300),
+    createdById: raw?.createdById || null,
+    updatedById: raw?.updatedById || null,
+    createdAt: raw?.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+    updatedAt: raw?.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+async function listShopRedirects() {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  const useLocalSnapshot = isLocalSnapshotEnabled();
+  const map = /* @__PURE__ */ new Map();
+  if (shopRedirectTableSupported) {
+    const { data, error } = await supabaseAdmin.from("ShopRedirect").select("*").order("updatedAt", { ascending: false });
+    if (error) {
+      if (isSchemaOrDevPermissionUnavailableError(error)) {
+        shopRedirectTableSupported = false;
+      } else {
+        console.error("[SHOP REDIRECTS DB READ ERROR]", { code: error.code, message: error.message });
+        throw Object.assign(new Error("Failed to load shop redirects from database."), { status: 503 });
+      }
+    } else if (Array.isArray(data)) {
+      for (const row of data) {
+        if (!useLocalSnapshot || !snapshot.deletedRedirectIds.includes(row.id)) {
+          map.set(row.id, row);
+        }
+      }
+    }
+  }
+  if (useLocalSnapshot) {
+    for (const [id, rec] of Object.entries(snapshot.redirects)) {
+      if (!snapshot.deletedRedirectIds.includes(id)) {
+        map.set(id, { ...map.get(id) || {}, ...rec });
+      }
+    }
+  }
+  return Array.from(map.values()).map(normalizeRedirectRecord).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+}
+function assertNoRedirectLoop(sourcePath, targetPath, existing, excludeId) {
+  if (sourcePath === targetPath) {
+    throw Object.assign(new Error("Source path and target path cannot be identical."), { status: 400 });
+  }
+  const activeBySource = /* @__PURE__ */ new Map();
+  for (const r of existing) {
+    if (r.id === excludeId || !r.isActive) continue;
+    activeBySource.set(r.sourcePath, r.targetPath);
+  }
+  activeBySource.set(sourcePath, targetPath);
+  const visited = /* @__PURE__ */ new Set([sourcePath]);
+  let cursor = targetPath;
+  for (let hop = 0; hop < 12; hop++) {
+    if (visited.has(cursor)) {
+      throw Object.assign(
+        new Error(`Redirect rule would create a loop (${sourcePath} -> ${targetPath}).`),
+        { status: 400 }
+      );
+    }
+    visited.add(cursor);
+    const nextTarget = activeBySource.get(cursor);
+    if (!nextTarget) break;
+    cursor = nextTarget;
+  }
+}
+async function persistRedirectRecord(record, actor) {
+  if (shopRedirectTableSupported) {
+    const { error } = await supabaseAdmin.from("ShopRedirect").upsert([record], { onConflict: "id" });
+    if (error) {
+      console.error("[SHOP REDIRECT UPSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to persist shop redirect to database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop redirect database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.redirects[record.id] = record;
+    memorySnapshot.deletedRedirectIds = memorySnapshot.deletedRedirectIds.filter((d) => d !== record.id);
+    saveLocalSnapshot(memorySnapshot);
+  }
+}
+async function upsertAutoSlugRedirect(params) {
+  const sourcePath = normalizeShopRedirectPath(params.sourcePath);
+  const targetPath = normalizeShopRedirectPath(params.targetPath);
+  if (!sourcePath || !targetPath || sourcePath === targetPath) return;
+  const all = await listShopRedirects();
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  for (const item of all) {
+    if (item.targetPath === sourcePath && item.sourcePath !== targetPath && item.isActive) {
+      const flattened = {
+        ...item,
+        targetPath,
+        updatedAt: now
+      };
+      await persistRedirectRecord(flattened, params.actor);
+    }
+  }
+  const reverse = all.find((r) => r.sourcePath === targetPath);
+  if (reverse && reverse.isActive) {
+    await persistRedirectRecord({ ...reverse, isActive: false, updatedAt: now }, params.actor);
+  }
+  const existingSameSource = all.find((r) => r.sourcePath === sourcePath);
+  const record = existingSameSource ? {
+    ...existingSameSource,
+    targetPath,
+    statusCode: 301,
+    entityType: params.entityType,
+    entityId: params.entityId,
+    isAuto: true,
+    isActive: true,
+    notes: params.notes || existingSameSource.notes,
+    updatedById: params.actor?.id || existingSameSource.updatedById,
+    updatedAt: now
+  } : {
+    id: uuidv415(),
+    sourcePath,
+    targetPath,
+    statusCode: 301,
+    entityType: params.entityType,
+    entityId: params.entityId,
+    isAuto: true,
+    isActive: true,
+    hitCount: 0,
+    lastHitAt: null,
+    notes: params.notes || null,
+    createdById: params.actor?.id || null,
+    updatedById: params.actor?.id || null,
+    createdAt: now,
+    updatedAt: now
+  };
+  await persistRedirectRecord(record, params.actor);
+}
+async function deactivateRedirectsForTarget(targetPathRaw, actor) {
+  const targetPath = normalizeShopRedirectPath(targetPathRaw);
+  if (!targetPath) return;
+  const all = await listShopRedirects();
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  for (const item of all) {
+    if (item.isActive && item.targetPath === targetPath) {
+      await persistRedirectRecord({ ...item, isActive: false, updatedAt: now }, actor);
+    }
+  }
+}
+async function createShopRedirect(input, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const sourcePath = normalizeShopRedirectPath(input?.sourcePath);
+  const targetPath = normalizeShopRedirectPath(input?.targetPath);
+  if (!sourcePath || !sourcePath.startsWith("/shop")) {
+    throw Object.assign(
+      new Error("Source path must be a valid relative path inside /shop (e.g. /shop/old-slug)."),
+      { status: 400 }
+    );
+  }
+  if (!targetPath) {
+    throw Object.assign(new Error("Target path must be a valid relative URL path."), { status: 400 });
+  }
+  const all = await listShopRedirects();
+  if (all.some((r) => r.sourcePath === sourcePath)) {
+    throw Object.assign(new Error(`A redirect rule for "${sourcePath}" already exists.`), { status: 409 });
+  }
+  assertNoRedirectLoop(sourcePath, targetPath, all);
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const record = {
+    id: uuidv415(),
+    sourcePath,
+    targetPath,
+    statusCode: Number(input?.statusCode) === 302 ? 302 : 301,
+    entityType: input?.entityType === "PRODUCT" || input?.entityType === "CATEGORY" ? input.entityType : "MANUAL",
+    entityId: null,
+    isAuto: false,
+    isActive: input?.isActive !== void 0 ? Boolean(input.isActive) : true,
+    hitCount: 0,
+    lastHitAt: null,
+    notes: sanitizeOptionalText(input?.notes, 300),
+    createdById: actor?.id || null,
+    updatedById: actor?.id || null,
+    createdAt: now,
+    updatedAt: now
+  };
+  await persistRedirectRecord(record, actor);
+  notifyShopSeoChanged();
+  await broadcastServerChange("ShopRedirect", "CREATE", record.id, record);
+  return record;
+}
+async function updateShopRedirect(id, input, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const all = await listShopRedirects();
+  const existing = all.find((r) => r.id === id);
+  if (!existing) {
+    throw Object.assign(new Error("Redirect rule not found."), { status: 404 });
+  }
+  const sourcePath = input?.sourcePath !== void 0 ? normalizeShopRedirectPath(input.sourcePath) : existing.sourcePath;
+  const targetPath = input?.targetPath !== void 0 ? normalizeShopRedirectPath(input.targetPath) : existing.targetPath;
+  if (!sourcePath || !sourcePath.startsWith("/shop")) {
+    throw Object.assign(new Error("Source path must start with /shop."), { status: 400 });
+  }
+  if (!targetPath) {
+    throw Object.assign(new Error("Invalid target path."), { status: 400 });
+  }
+  if (all.some((r) => r.id !== id && r.sourcePath === sourcePath)) {
+    throw Object.assign(new Error(`Another redirect already exists for "${sourcePath}".`), { status: 409 });
+  }
+  const nextActive = input?.isActive !== void 0 ? Boolean(input.isActive) : existing.isActive;
+  if (nextActive) {
+    assertNoRedirectLoop(sourcePath, targetPath, all, id);
+  }
+  const updated = {
+    ...existing,
+    sourcePath,
+    targetPath,
+    statusCode: input?.statusCode !== void 0 ? Number(input.statusCode) === 302 ? 302 : 301 : existing.statusCode,
+    isActive: nextActive,
+    notes: input?.notes !== void 0 ? sanitizeOptionalText(input.notes, 300) : existing.notes,
+    updatedById: actor?.id || existing.updatedById,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  await persistRedirectRecord(updated, actor);
+  notifyShopSeoChanged();
+  await broadcastServerChange("ShopRedirect", "UPDATE", id, updated);
+  return updated;
+}
+async function deleteShopRedirect(id, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const all = await listShopRedirects();
+  const existing = all.find((r) => r.id === id);
+  if (!existing) {
+    throw Object.assign(new Error("Redirect rule not found."), { status: 404 });
+  }
+  if (shopRedirectTableSupported) {
+    const { error } = await supabaseAdmin.from("ShopRedirect").delete().eq("id", id);
+    if (error) {
+      console.error("[SHOP REDIRECT DELETE ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to delete shop redirect from database."), { status: 503 });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Shop redirect database table is not available."), { status: 503 });
+  }
+  if (isLocalSnapshotEnabled()) {
+    delete memorySnapshot.redirects[id];
+    if (!memorySnapshot.deletedRedirectIds.includes(id)) {
+      memorySnapshot.deletedRedirectIds.push(id);
+    }
+    saveLocalSnapshot(memorySnapshot);
+  }
+  notifyShopSeoChanged();
+  await broadcastServerChange("ShopRedirect", "DELETE", id);
+}
+async function resolveShopRedirect(rawRequestUrlOrPath, options) {
+  const normalizedFull = normalizeShopRedirectPath(rawRequestUrlOrPath);
+  if (!normalizedFull) return null;
+  const pathOnly = normalizedFull.split("?")[0];
+  const all = await listShopRedirects();
+  const activeMap = /* @__PURE__ */ new Map();
+  for (const r of all) {
+    if (r.isActive) activeMap.set(r.sourcePath, r);
+  }
+  const direct = activeMap.get(normalizedFull) || (normalizedFull !== pathOnly ? activeMap.get(pathOnly) : void 0);
+  if (!direct) return null;
+  let finalTarget = direct.targetPath;
+  const visited = /* @__PURE__ */ new Set([direct.sourcePath]);
+  for (let i = 0; i < 5; i++) {
+    if (visited.has(finalTarget)) break;
+    visited.add(finalTarget);
+    const hop = activeMap.get(finalTarget);
+    if (!hop) break;
+    finalTarget = hop.targetPath;
+  }
+  const resolved = { ...direct, targetPath: finalTarget };
+  if (options?.recordHit) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const bumped = {
+      ...direct,
+      hitCount: (direct.hitCount || 0) + 1,
+      lastHitAt: now
+    };
+    if (isLocalSnapshotEnabled()) {
+      memorySnapshot.redirects[direct.id] = bumped;
+      saveLocalSnapshot(memorySnapshot);
+    }
+    if (shopRedirectTableSupported) {
+      supabaseAdmin.from("ShopRedirect").update({ hitCount: bumped.hitCount, lastHitAt: now }).eq("id", direct.id).then(
+        () => {
+        },
+        () => {
+        }
+      );
+    }
+  }
+  return resolved;
+}
+async function buildDynamicRobotsTxt() {
+  const settings = await getShopSettings();
+  const rc = settings.robots;
+  const lockedRules = [
+    "Allow: /api/public/",
+    "Disallow: /dashboard",
+    "Disallow: /dashboard/",
+    "Disallow: /login",
+    "Disallow: /forgot-password",
+    "Disallow: /reset-password",
+    "Disallow: /pending-approval",
+    "Disallow: /rejected-access",
+    "Disallow: /api/"
+  ];
+  const blockedPatterns = [
+    /^allow:\s*\/dashboard/i,
+    /^allow:\s*\/login/i,
+    /^allow:\s*\/api\/(?!public\/)/i,
+    /^sitemap:/i
+  ];
+  const customLines = (rc.customDirectives || "").split("\n").map((line) => line.replace(/[\u0000-\u001F\u007F]/g, "").trim()).filter((line) => line.length > 0 && !blockedPatterns.some((re) => re.test(line)));
+  const lines = [
+    "# MTS Lab Kathmandu Authoritative Robots.txt",
+    "User-agent: *",
+    "Allow: /",
+    rc.allowPublicServices ? "Allow: /services" : "Disallow: /services",
+    rc.allowPublicShop ? "Allow: /shop" : "Disallow: /shop",
+    "Allow: /about",
+    "Allow: /contact",
+    "Allow: /track",
+    ...lockedRules
+  ];
+  if (rc.crawlDelaySeconds && rc.crawlDelaySeconds > 0) {
+    lines.push(`Crawl-delay: ${rc.crawlDelaySeconds}`);
+  }
+  if (customLines.length > 0) {
+    lines.push("", "# Custom Storefront & Search Directives", ...customLines);
+  }
+  lines.push(
+    "",
+    "# AI Search & Answer Engine Crawlers (AEO)",
+    "User-agent: OAI-SearchBot",
+    "Allow: /",
+    rc.allowPublicShop ? "Allow: /shop" : "Disallow: /shop",
+    "Allow: /api/public/",
+    "Disallow: /dashboard",
+    "Disallow: /dashboard/",
+    "Disallow: /login",
+    "Disallow: /api/",
+    "",
+    "User-agent: PerplexityBot",
+    "Allow: /",
+    rc.allowPublicShop ? "Allow: /shop" : "Disallow: /shop",
+    "Allow: /api/public/",
+    "Disallow: /dashboard",
+    "Disallow: /dashboard/",
+    "Disallow: /login",
+    "Disallow: /api/",
+    "",
+    `Sitemap: ${SITE_URL}/sitemap.xml`,
+    ""
+  );
+  return {
+    content: lines.join("\n"),
+    robotsConfig: rc,
+    lockedRules
+  };
+}
+async function buildShopSeoAuditReport() {
+  const [products, categories, redirects, settings] = await Promise.all([
+    listShopProducts(),
+    listShopCategories({ includeArchived: false }),
+    listShopRedirects(),
+    getShopSettings()
+  ]);
+  const activeProducts = products.filter((p) => p.status !== "ARCHIVED");
+  const publishedProducts = activeProducts.filter((p) => p.status === "PUBLISHED");
+  const indexableProducts = publishedProducts.filter((p) => !p.noIndex && settings.seo.allowIndexing);
+  const noIndexProducts = publishedProducts.filter((p) => Boolean(p.noIndex));
+  const items = [];
+  let productsMissingSeoTitle = 0;
+  let productsMissingMetaDesc = 0;
+  let productsMissingAltText = 0;
+  let productsMissingOgImage = 0;
+  let productsWithAeoAnswer = 0;
+  let productsWithFaqs = 0;
+  for (const prod of activeProducts) {
+    if (!prod.seoTitle?.trim()) productsMissingSeoTitle += 1;
+    if (!prod.seoMetaDescription?.trim()) productsMissingMetaDesc += 1;
+    if (!prod.imageUrl && !prod.ogImageUrl) productsMissingOgImage += 1;
+    if (prod.galleryImages.some((g) => !g.altText || g.altText.trim().length < 3)) {
+      productsMissingAltText += 1;
+    }
+    if (prod.aeoDirectAnswer?.trim()) productsWithAeoAnswer += 1;
+    const validFaqCount = (prod.aeoFaqs || []).filter((f) => f.question?.trim() && f.answer?.trim()).length;
+    if (validFaqCount > 0) productsWithFaqs += 1;
+    const report = validateShopProductSeoAeo(prod);
+    const specCount = (prod.specifications?.items?.length || 0) + (prod.specifications?.deviceCompatibility ? 1 : 0) + (prod.specifications?.qualityGrade ? 1 : 0) + (prod.specifications?.condition ? 1 : 0) + (prod.specifications?.warrantyInfo ? 1 : 0);
+    items.push({
+      id: prod.id,
+      entityType: "PRODUCT",
+      entityName: prod.name,
+      slug: prod.slug,
+      status: prod.status,
+      severity: report.severity,
+      issues: report.issues,
+      advisoryScore: report.advisoryScore,
+      hasCustomSeoTitle: Boolean(prod.seoTitle?.trim()),
+      hasCustomMetaDescription: Boolean(prod.seoMetaDescription?.trim()),
+      hasFocusKeyword: Boolean(prod.focusKeyword?.trim()),
+      hasOgImage: Boolean(prod.ogImageUrl || prod.imageUrl),
+      noIndex: Boolean(prod.noIndex),
+      hasAeoAnswer: Boolean(prod.aeoDirectAnswer?.trim()),
+      faqCount: validFaqCount,
+      specCount
+    });
+  }
+  let categoriesMissingSeo = 0;
+  for (const cat of categories) {
+    const catIssues = [];
+    let catScore = 100;
+    if (!cat.seoMetaTitle?.trim()) {
+      catIssues.push("Missing category SEO title override (uses template fallback)");
+      catScore -= 15;
+    }
+    if (!cat.seoMetaDescription?.trim()) {
+      catIssues.push("Missing category meta description");
+      catScore -= 15;
+    }
+    if (!cat.shortDescription?.trim()) {
+      catIssues.push("Missing category short description");
+      catScore -= 10;
+    }
+    if (catIssues.length > 0) categoriesMissingSeo += 1;
+    applyProductSeoTemplate(settings.seo.defaultCategorySeoTemplate, { name: cat.name, category: cat.name });
+    items.push({
+      id: cat.id,
+      entityType: "CATEGORY",
+      entityName: cat.name,
+      slug: cat.slug,
+      status: cat.status,
+      severity: catScore < 75 ? "MEDIUM" : "INFO",
+      issues: catIssues,
+      advisoryScore: catScore,
+      hasCustomSeoTitle: Boolean(cat.seoMetaTitle?.trim()),
+      hasCustomMetaDescription: Boolean(cat.seoMetaDescription?.trim()),
+      hasFocusKeyword: Boolean(cat.seoCanonicalSlug?.trim()),
+      hasOgImage: Boolean(cat.imageUrl),
+      noIndex: cat.status !== "ACTIVE",
+      hasAeoAnswer: Boolean(cat.shortDescription?.trim()),
+      faqCount: 0,
+      specCount: cat.productCount || 0
+    });
+  }
+  const activeCategories = categories.filter((c) => c.status === "ACTIVE" && !c.isArchived);
+  const activeRedirectsCount = redirects.filter((r) => r.isActive).length;
+  return {
+    totalPublishedProducts: publishedProducts.length,
+    indexableProducts: indexableProducts.length,
+    noIndexProducts: noIndexProducts.length,
+    productsMissingSeoTitle,
+    productsMissingMetaDesc,
+    productsMissingAltText,
+    productsMissingOgImage,
+    productsWithAeoAnswer,
+    productsWithFaqs,
+    totalCategories: categories.length,
+    activeCategories: activeCategories.length,
+    categoriesMissingSeo,
+    activeRedirectsCount,
+    sitemapUrlCount: indexableProducts.length + activeCategories.length + 1,
+    items: items.sort((a, b) => a.advisoryScore - b.advisoryScore)
+  };
+}
+var HOMEPAGE_SHOWCASE_SETTINGS_ID = "homepage-product-showcase";
+var customRepairServicesLoader = null;
+function registerRepairServicesLoaderForShowcase(loader) {
+  customRepairServicesLoader = loader;
+}
+var VALID_SERVICE_PRICE_TYPES = /* @__PURE__ */ new Set([
+  "FIXED",
+  "STARTING_FROM",
+  "ON_INSPECTION",
+  "CONTACT_FOR_PRICE"
+]);
+function normalizeHomepageShowcaseConfig(raw) {
+  const defaults = DEFAULT_HOMEPAGE_SHOWCASE_CONFIG;
+  const src = raw && typeof raw === "object" ? raw : {};
+  const maxItemsNum = Number(src.maxItems);
+  const maxItems = Number.isFinite(maxItemsNum) && maxItemsNum >= 1 ? Math.max(1, Math.min(48, Math.floor(maxItemsNum))) : defaults.maxItems;
+  return {
+    enabled: src.enabled !== void 0 ? Boolean(src.enabled) : defaults.enabled,
+    heading: sanitizeSafeText(src.heading, 120) || defaults.heading,
+    subtitle: src.subtitle === null || src.subtitle === "" ? null : sanitizeOptionalText(src.subtitle, 280) ?? defaults.subtitle,
+    maxItems,
+    updatedAt: typeof src.updatedAt === "string" && src.updatedAt ? src.updatedAt : defaults.updatedAt,
+    updatedByName: sanitizeOptionalText(src.updatedByName, 120) ?? null
+  };
+}
+function normalizeHomepageShowcaseItemRecord(raw, index = 0) {
+  if (!raw || typeof raw !== "object") return null;
+  const rawType = String(raw.itemType || "").trim().toUpperCase();
+  const itemType = rawType === "EXISTING_PRODUCT" ? "EXISTING_PRODUCT" : rawType === "EXISTING_SERVICE" ? "EXISTING_SERVICE" : "MANUAL";
+  const id = sanitizeSafeText(raw.id, 80) || uuidv415();
+  const displayOrder = typeof raw.displayOrder === "number" && Number.isFinite(raw.displayOrder) ? Math.max(1, Math.floor(raw.displayOrder)) : index + 1;
+  const isActive = raw.isActive !== void 0 ? Boolean(raw.isActive) : true;
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const createdAt = typeof raw.createdAt === "string" && raw.createdAt ? raw.createdAt : now;
+  const updatedAt = typeof raw.updatedAt === "string" && raw.updatedAt ? raw.updatedAt : now;
+  if (itemType === "EXISTING_PRODUCT") {
+    const productId = sanitizeOptionalText(raw.productId, 80);
+    if (!productId) return null;
+    return {
+      id,
+      itemType: "EXISTING_PRODUCT",
+      productId,
+      serviceId: null,
+      itemKind: "PRODUCT",
+      displayOrder,
+      isActive,
+      title: null,
+      imageUrl: null,
+      shortDescription: null,
+      price: null,
+      originalPrice: null,
+      priceType: null,
+      category: null,
+      brand: null,
+      model: null,
+      deviceType: null,
+      estimatedTime: null,
+      destinationUrl: null,
+      linkedProductId: null,
+      createdAt,
+      updatedAt
+    };
+  }
+  if (itemType === "EXISTING_SERVICE") {
+    const serviceId = sanitizeOptionalText(raw.serviceId, 80);
+    if (!serviceId) return null;
+    const imageUrl2 = isValidShopImageUrl(raw.imageUrl) ? String(raw.imageUrl).trim() : null;
+    return {
+      id,
+      itemType: "EXISTING_SERVICE",
+      productId: null,
+      serviceId,
+      itemKind: "SERVICE",
+      displayOrder,
+      isActive,
+      title: null,
+      imageUrl: imageUrl2,
+      shortDescription: null,
+      price: null,
+      originalPrice: null,
+      priceType: null,
+      category: null,
+      brand: null,
+      model: null,
+      deviceType: null,
+      estimatedTime: null,
+      destinationUrl: null,
+      linkedProductId: null,
+      createdAt,
+      updatedAt
+    };
+  }
+  const title = sanitizeSafeText(raw.title, 160);
+  if (!title) return null;
+  const rawPrice = raw.price;
+  let price = null;
+  if (rawPrice !== null && rawPrice !== void 0 && rawPrice !== "") {
+    const parsedPrice = Number(rawPrice);
+    if (Number.isFinite(parsedPrice) && parsedPrice > 0) {
+      price = Math.round(parsedPrice * 100) / 100;
+    }
+  }
+  const rawOrig = raw.originalPrice;
+  let originalPrice = null;
+  if (rawOrig !== null && rawOrig !== void 0 && rawOrig !== "") {
+    const parsedOrig = Number(rawOrig);
+    if (Number.isFinite(parsedOrig) && parsedOrig > 0) {
+      originalPrice = Math.round(parsedOrig * 100) / 100;
+    }
+  }
+  const rawPriceType = String(raw.priceType || "").trim().toUpperCase();
+  const priceType = VALID_SERVICE_PRICE_TYPES.has(rawPriceType) ? rawPriceType : null;
+  const imageUrl = isValidShopImageUrl(raw.imageUrl) ? String(raw.imageUrl).trim() : null;
+  const destinationUrl = sanitizeShopCtaUrl(raw.destinationUrl);
+  const linkedProductId = sanitizeOptionalText(raw.linkedProductId, 80);
+  const itemKind = String(raw.itemKind || "").trim().toUpperCase() === "SERVICE" ? "SERVICE" : "PRODUCT";
+  return {
+    id,
+    itemType: "MANUAL",
+    productId: null,
+    serviceId: null,
+    itemKind,
+    displayOrder,
+    isActive,
+    title,
+    imageUrl,
+    shortDescription: sanitizeOptionalText(raw.shortDescription, 320),
+    price,
+    originalPrice,
+    priceType,
+    category: sanitizeOptionalText(raw.category, 80),
+    brand: sanitizeOptionalText(raw.brand, 80),
+    model: sanitizeOptionalText(raw.model, 120),
+    deviceType: sanitizeOptionalText(raw.deviceType, 60),
+    estimatedTime: sanitizeOptionalText(raw.estimatedTime, 80),
+    destinationUrl,
+    linkedProductId,
+    createdAt,
+    updatedAt
+  };
+}
+function normalizeHomepageShowcaseItemList(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const seenProductIds = /* @__PURE__ */ new Set();
+  const seenServiceIds = /* @__PURE__ */ new Set();
+  const normalized = [];
+  for (let i = 0; i < rawList.length; i++) {
+    const record = normalizeHomepageShowcaseItemRecord(rawList[i], i);
+    if (!record) continue;
+    if (record.itemType === "EXISTING_PRODUCT" && record.productId) {
+      if (seenProductIds.has(record.productId)) continue;
+      seenProductIds.add(record.productId);
+    }
+    if (record.itemType === "EXISTING_SERVICE" && record.serviceId) {
+      if (seenServiceIds.has(record.serviceId)) continue;
+      seenServiceIds.add(record.serviceId);
+    }
+    normalized.push(record);
+  }
+  return normalized.sort((a, b) => a.displayOrder - b.displayOrder).map((item, idx) => ({ ...item, displayOrder: idx + 1 }));
+}
+function inferSectionContentSource(items, rawSource) {
+  const hasExisting = items.some((i) => i.itemType === "EXISTING_PRODUCT" || i.itemType === "EXISTING_SERVICE");
+  const hasManual = items.some((i) => i.itemType === "MANUAL");
+  if (hasExisting && hasManual) return "MIXED";
+  if (hasExisting) return "EXISTING";
+  if (hasManual) return "MANUAL";
+  const upper = String(rawSource || "").trim().toUpperCase();
+  if (upper === "EXISTING" || upper === "MANUAL" || upper === "MIXED") {
+    return upper;
+  }
+  return "MIXED";
+}
+function normalizeHomepageSectionRecord(raw, index = 0) {
+  if (!raw || typeof raw !== "object") return null;
+  const id = sanitizeSafeText(raw.id, 80) || uuidv415();
+  const title = sanitizeSafeText(raw.title || raw.heading, 120);
+  if (!title) return null;
+  const rawSectionType = String(raw.sectionType || "").trim().toUpperCase();
+  const sectionType = rawSectionType === "SERVICES" ? "SERVICES" : "PRODUCTS";
+  const rawLayout = String(raw.layout || "").trim().toUpperCase();
+  const layout = rawLayout === "GRID" || rawLayout === "NORMAL" ? "GRID" : "HORIZONTAL";
+  const items = normalizeHomepageShowcaseItemList(raw.items).map(
+    (item) => item.itemType === "MANUAL" ? { ...item, itemKind: sectionType === "SERVICES" ? "SERVICE" : "PRODUCT" } : item
+  );
+  let maxItems = null;
+  if (raw.maxItems !== null && raw.maxItems !== void 0 && raw.maxItems !== "") {
+    const parsedMax = Number(raw.maxItems);
+    if (Number.isFinite(parsedMax) && parsedMax >= 1) {
+      maxItems = Math.max(1, Math.min(48, Math.floor(parsedMax)));
+    }
+  }
+  const displayOrder = typeof raw.displayOrder === "number" && Number.isFinite(raw.displayOrder) ? Math.max(1, Math.floor(raw.displayOrder)) : index + 1;
+  const isActive = raw.isActive !== void 0 ? Boolean(raw.isActive) : true;
+  const isPublished = raw.isPublished !== void 0 ? Boolean(raw.isPublished) : true;
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return {
+    id,
+    title,
+    subtitle: raw.subtitle === null || raw.subtitle === "" ? null : sanitizeOptionalText(raw.subtitle, 280) ?? null,
+    sectionType,
+    layout,
+    contentSource: inferSectionContentSource(items, raw.contentSource),
+    displayOrder,
+    maxItems,
+    isActive,
+    isPublished,
+    ctaLabel: sanitizeOptionalText(raw.ctaLabel, 60),
+    ctaUrl: sanitizeShopCtaUrl(raw.ctaUrl),
+    items,
+    createdAt: typeof raw.createdAt === "string" && raw.createdAt ? raw.createdAt : now,
+    updatedAt: typeof raw.updatedAt === "string" && raw.updatedAt ? raw.updatedAt : now
+  };
+}
+function normalizeHomepageStaticSlotRecord(raw, index = 0) {
+  if (!raw || typeof raw !== "object") return null;
+  const id = sanitizeSafeText(raw.id, 80) || uuidv415();
+  const name = sanitizeSafeText(raw.name || raw.title || raw.heading, 120);
+  const imageUrl = isValidShopImageUrl(raw.imageUrl) ? String(raw.imageUrl).trim() : "";
+  if (!name || !imageUrl) return null;
+  const mobileImageUrl = isValidShopImageUrl(raw.mobileImageUrl) ? String(raw.mobileImageUrl).trim() : null;
+  const destinationUrl = sanitizeShopCtaUrl(raw.destinationUrl);
+  const isExternalUrl = Boolean(destinationUrl && /^https?:\/\//i.test(destinationUrl));
+  const displayOrder = typeof raw.displayOrder === "number" && Number.isFinite(raw.displayOrder) ? Math.max(1, Math.floor(raw.displayOrder)) : index + 1;
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return {
+    id,
+    name,
+    heading: sanitizeOptionalText(raw.heading, 140),
+    description: sanitizeOptionalText(raw.description, 320),
+    imageUrl,
+    mobileImageUrl,
+    altText: sanitizeSafeText(raw.altText, 240) || name,
+    destinationUrl,
+    isExternalUrl,
+    displayOrder,
+    isActive: raw.isActive !== void 0 ? Boolean(raw.isActive) : true,
+    isPublished: raw.isPublished !== void 0 ? Boolean(raw.isPublished) : true,
+    createdAt: typeof raw.createdAt === "string" && raw.createdAt ? raw.createdAt : now,
+    updatedAt: typeof raw.updatedAt === "string" && raw.updatedAt ? raw.updatedAt : now
+  };
+}
+function migrateLegacyPayloadToState(rawConfig, rawItems, fallbackUpdatedAt, fallbackUpdatedByName) {
+  const cfg = normalizeHomepageShowcaseConfig({
+    ...rawConfig || {},
+    updatedAt: fallbackUpdatedAt || rawConfig?.updatedAt,
+    updatedByName: fallbackUpdatedByName ?? rawConfig?.updatedByName ?? null
+  });
+  const items = normalizeHomepageShowcaseItemList(rawItems);
+  const hasExplicitLegacyData = Boolean(rawConfig && typeof rawConfig === "object" && Object.keys(rawConfig).length > 0) || items.length > 0;
+  if (!hasExplicitLegacyData) {
+    return {
+      version: 2,
+      sections: [],
+      staticSlots: [],
+      updatedAt: cfg.updatedAt,
+      updatedByName: cfg.updatedByName ?? null
+    };
+  }
+  const now = cfg.updatedAt || (/* @__PURE__ */ new Date()).toISOString();
+  const legacySection = {
+    id: "default-products-showcase",
+    title: cfg.heading || DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.heading,
+    subtitle: cfg.subtitle ?? DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.subtitle,
+    sectionType: "PRODUCTS",
+    layout: "HORIZONTAL",
+    contentSource: inferSectionContentSource(items),
+    displayOrder: 1,
+    maxItems: cfg.maxItems || 12,
+    isActive: cfg.enabled,
+    isPublished: cfg.enabled,
+    ctaLabel: null,
+    ctaUrl: null,
+    items,
+    createdAt: now,
+    updatedAt: now
+  };
+  return {
+    version: 2,
+    sections: [legacySection],
+    staticSlots: [],
+    updatedAt: cfg.updatedAt,
+    updatedByName: cfg.updatedByName ?? null
+  };
+}
+function normalizeRawHomepageShowcaseFromRow(storeJson, sectionsJson, rowUpdatedAt, rowUpdatedByName) {
+  if (sectionsJson && typeof sectionsJson === "object" && !Array.isArray(sectionsJson)) {
+    const rawSections = Array.isArray(sectionsJson.sections) ? sectionsJson.sections : [];
+    const rawSlots = Array.isArray(sectionsJson.staticSlots) ? sectionsJson.staticSlots : [];
+    const sections = rawSections.map((s, idx) => normalizeHomepageSectionRecord(s, idx)).filter((s) => Boolean(s)).sort((a, b) => a.displayOrder - b.displayOrder).map((s, idx) => ({ ...s, displayOrder: idx + 1 }));
+    const staticSlots = rawSlots.map((slot, idx) => normalizeHomepageStaticSlotRecord(slot, idx)).filter((slot) => Boolean(slot)).sort((a, b) => a.displayOrder - b.displayOrder).map((slot, idx) => ({ ...slot, displayOrder: idx + 1 }));
+    const updatedAt = typeof rowUpdatedAt === "string" && rowUpdatedAt || typeof storeJson?.updatedAt === "string" && storeJson.updatedAt || DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.updatedAt;
+    const updatedByName = sanitizeOptionalText(rowUpdatedByName ?? storeJson?.updatedByName, 120) ?? null;
+    return {
+      version: 2,
+      sections,
+      staticSlots,
+      updatedAt,
+      updatedByName
+    };
+  }
+  return migrateLegacyPayloadToState(storeJson, sectionsJson, rowUpdatedAt, rowUpdatedByName);
+}
+async function readRawHomepageShowcaseState() {
+  await detectSchemaCapabilities();
+  const snapshot = await hydrateSnapshotFromSupabase();
+  let dbRow = null;
+  if (shopSettingsTableSupported) {
+    const { data, error } = await supabaseAdmin.from("ShopSettings").select("*").eq("id", HOMEPAGE_SHOWCASE_SETTINGS_ID).maybeSingle();
+    if (error) {
+      if (isSchemaOrDevPermissionUnavailableError(error)) {
+        shopSettingsTableSupported = false;
+      } else {
+        console.error("[HOMEPAGE SHOWCASE DB READ ERROR]", { code: error.code, message: error.message });
+        throw Object.assign(new Error("Failed to load homepage showcase from database."), {
+          status: 503
+        });
+      }
+    } else if (data) {
+      dbRow = data;
+    }
+  }
+  if (dbRow) {
+    return normalizeRawHomepageShowcaseFromRow(
+      dbRow.storeJson,
+      dbRow.homepageSectionsJson,
+      dbRow.updatedAt,
+      dbRow.updatedByName
+    );
+  }
+  if (isLocalSnapshotEnabled() && snapshot.homepageShowcase) {
+    const snap = snapshot.homepageShowcase;
+    if (Array.isArray(snap.sections) || Array.isArray(snap.staticSlots)) {
+      return normalizeRawHomepageShowcaseFromRow(
+        { updatedAt: snap.updatedAt, updatedByName: snap.updatedByName },
+        { version: 2, sections: snap.sections || [], staticSlots: snap.staticSlots || [] },
+        snap.updatedAt,
+        snap.updatedByName
+      );
+    }
+    return migrateLegacyPayloadToState(snap.config, snap.items, snap.config?.updatedAt, snap.config?.updatedByName);
+  }
+  return {
+    version: 2,
+    sections: [],
+    staticSlots: [],
+    updatedAt: DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.updatedAt,
+    updatedByName: null
+  };
+}
+async function persistHomepageShowcaseState(state, actor) {
+  await detectSchemaCapabilities();
+  await hydrateSnapshotFromSupabase();
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const updatedByName = actor?.name || "Admin";
+  const nextSections = state.sections.slice().sort((a, b) => a.displayOrder - b.displayOrder).map((section, idx) => ({
+    ...section,
+    displayOrder: idx + 1,
+    contentSource: inferSectionContentSource(section.items, section.contentSource),
+    items: section.items.slice().sort((a, b) => a.displayOrder - b.displayOrder).map((item, itemIdx) => ({ ...item, displayOrder: itemIdx + 1 }))
+  }));
+  const nextStaticSlots = state.staticSlots.slice().sort((a, b) => a.displayOrder - b.displayOrder).map((slot, idx) => ({
+    ...slot,
+    displayOrder: idx + 1
+  }));
+  const legacyFirst = nextSections[0];
+  const legacyConfig = legacyFirst ? {
+    enabled: legacyFirst.isActive && legacyFirst.isPublished,
+    heading: legacyFirst.title,
+    subtitle: legacyFirst.subtitle,
+    maxItems: legacyFirst.maxItems || 12,
+    updatedAt: now,
+    updatedByName
+  } : {
+    ...DEFAULT_HOMEPAGE_SHOWCASE_CONFIG,
+    updatedAt: now,
+    updatedByName
+  };
+  const storeJson = {
+    ...legacyConfig,
+    version: 2
+  };
+  const homepageSectionsJson = {
+    version: 2,
+    sections: nextSections,
+    staticSlots: nextStaticSlots
+  };
+  if (shopSettingsTableSupported) {
+    const dbRow = {
+      id: HOMEPAGE_SHOWCASE_SETTINGS_ID,
+      storeJson,
+      homepageSectionsJson,
+      updatedById: actor?.id || null,
+      updatedByName,
+      updatedAt: now
+    };
+    const { error } = await supabaseAdmin.from("ShopSettings").upsert([dbRow], { onConflict: "id" });
+    if (error) {
+      console.error("[HOMEPAGE SHOWCASE UPSERT ERROR]", { code: error.code, message: error.message });
+      throw Object.assign(new Error("Failed to save homepage showcase to database."), {
+        status: 503
+      });
+    }
+  } else if (!isLocalSnapshotEnabled()) {
+    throw Object.assign(new Error("Homepage showcase database table is not available."), {
+      status: 503
+    });
+  }
+  if (isLocalSnapshotEnabled()) {
+    memorySnapshot.homepageShowcase = {
+      version: 2,
+      config: legacyConfig,
+      sections: nextSections,
+      staticSlots: nextStaticSlots,
+      updatedAt: now,
+      updatedByName
+    };
+    saveLocalSnapshot(memorySnapshot);
+  }
+  notifyShopSeoChanged();
+  await broadcastServerChange("HomepageShowcase", "UPDATE", HOMEPAGE_SHOWCASE_SETTINGS_ID, {
+    sectionCount: nextSections.length,
+    staticSlotCount: nextStaticSlots.length,
+    updatedAt: now
+  });
+  return {
+    version: 2,
+    sections: nextSections,
+    staticSlots: nextStaticSlots,
+    updatedAt: now,
+    updatedByName
+  };
+}
+async function listRepairServicesForShowcase() {
+  let rawParsedRows = [];
+  if (customRepairServicesLoader) {
+    try {
+      rawParsedRows = await customRepairServicesLoader();
+    } catch (err) {
+      if (!isSchemaOrDevPermissionUnavailableError(err)) {
+        console.error("[SHOWCASE CUSTOM SERVICE LOADER ERROR]", err?.message || err);
+      }
+      rawParsedRows = [];
+    }
+  } else {
+    try {
+      const { data, error } = await supabaseAdmin.from("RepairPrice").select("*").order("brand", { ascending: true }).order("model", { ascending: true });
+      if (error) {
+        if (!isSchemaOrDevPermissionUnavailableError(error)) {
+          console.error("[SHOWCASE REPAIR SERVICE DB READ ERROR]", {
+            code: error.code,
+            message: error.message
+          });
+        }
+        return [];
+      }
+      rawParsedRows = (data || []).map(
+        (row) => parseServiceItem(row, false, sanitizeServiceDescription)
+      );
+    } catch (err) {
+      if (!isSchemaOrDevPermissionUnavailableError(err)) {
+        console.error("[SHOWCASE REPAIR SERVICE EXCEPTION]", err?.message || err);
+      }
+      return [];
+    }
+  }
+  if (!Array.isArray(rawParsedRows) || rawParsedRows.length === 0) {
+    return [];
+  }
+  const normalizedServices = rawParsedRows.filter((item) => item && item.id).map((item) => {
+    const rawPriceType = String(item.priceType || "FIXED").toUpperCase();
+    const priceType = VALID_SERVICE_PRICE_TYPES.has(rawPriceType) ? rawPriceType : "FIXED";
+    const status = String(item.status || "ACTIVE").toUpperCase() === "INACTIVE" ? "INACTIVE" : "ACTIVE";
+    return {
+      id: String(item.id),
+      brand: String(item.brand || "").trim(),
+      model: String(item.model || "").trim(),
+      variant: item.variant ? String(item.variant).trim() : null,
+      deviceType: item.deviceType ? String(item.deviceType).trim() : "Smartphone",
+      category: String(item.category || "General").trim(),
+      problem: item.problem ? String(item.problem).trim() : null,
+      serviceName: String(item.serviceName || item.problem || item.category || "Repair Service").trim(),
+      description: item.description ? String(item.description).trim() : null,
+      price: Number.isFinite(Number(item.price)) ? Number(item.price) : 0,
+      originalPrice: item.originalPrice !== null && item.originalPrice !== void 0 && Number(item.originalPrice) > 0 ? Number(item.originalPrice) : null,
+      priceType,
+      status,
+      estimatedTime: item.estimatedTime ? String(item.estimatedTime).trim() : null,
+      warrantyDays: item.warrantyDays !== null && item.warrantyDays !== void 0 && Number.isFinite(Number(item.warrantyDays)) ? Number(item.warrantyDays) : null
+    };
+  });
+  const { serviceIdToSlug } = buildSlugMap(normalizedServices);
+  return normalizedServices.map((service) => {
+    const slug = serviceIdToSlug.get(service.id) || "";
+    return {
+      ...service,
+      slug,
+      destinationUrl: slug ? `/services/${slug}` : "/services"
+    };
+  });
+}
+function getShowcaseProductImage(product) {
+  const mainGalleryUrl = product.galleryImages?.find((g) => g.isMain)?.url;
+  const firstGalleryUrl = product.galleryImages?.[0]?.url;
+  const candidate = (product.imageUrl || mainGalleryUrl || firstGalleryUrl || "").trim();
+  return candidate && isValidShopImageUrl(candidate) ? candidate : null;
+}
+function resolveShowcaseItemForConsumer(item, productMap, serviceMap, isPublic) {
+  if (item.itemType === "EXISTING_PRODUCT") {
+    const product = item.productId ? productMap.get(item.productId) || null : null;
+    if (!product) {
+      return {
+        id: item.id,
+        itemType: "EXISTING_PRODUCT",
+        itemKind: "PRODUCT",
+        displayOrder: item.displayOrder,
+        isActive: item.isActive,
+        productId: item.productId || null,
+        serviceId: null,
+        sourceStatus: "MISSING",
+        isSourceAvailable: false,
+        product: null,
+        linkedProduct: null,
+        service: null,
+        title: "Unavailable Catalog Product",
+        shortDescription: null,
+        imageUrl: null,
+        category: null,
+        brand: null,
+        model: null,
+        deviceType: null,
+        price: null,
+        originalPrice: null,
+        priceType: null,
+        priceLabel: null,
+        estimatedTime: null,
+        showPrice: false,
+        availabilityStatus: null,
+        availabilityLabel: null,
+        destinationUrl: null,
+        isExternalUrl: false,
+        linkedProductId: null,
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt
+      };
+    }
+    const isPublished = product.status === "PUBLISHED";
+    const effectivePrice = getPublicShopProductEffectivePrice(product);
+    const showPrice = Boolean(product.showPublicPrice && effectivePrice !== null && effectivePrice > 0);
+    const basePrice = Number(product.price ?? 0);
+    const discountPrice = product.discountPrice !== null && product.discountPrice !== void 0 ? Number(product.discountPrice) : null;
+    const hasOriginalStrikethrough = showPrice && discountPrice !== null && Number.isFinite(discountPrice) && discountPrice > 0 && discountPrice < basePrice;
+    const availability = resolveShopProductAvailability(product);
+    const destinationUrl = `/shop/${product.slug || product.id}`;
+    const publicSafeProduct = isPublic ? {
+      id: product.id,
+      name: product.name,
+      slug: product.slug,
+      sku: product.sku || null,
+      categoryId: product.categoryId || null,
+      category: product.category,
+      brand: product.brand || null,
+      model: product.model || null,
+      shortDescription: product.shortDescription || null,
+      fullDescription: null,
+      description: product.shortDescription || product.description || null,
+      price: showPrice ? basePrice : 0,
+      discountPrice: hasOriginalStrikethrough ? discountPrice : null,
+      priceLabel: showPrice ? null : product.priceLabel || null,
+      showPublicPrice: Boolean(product.showPublicPrice),
+      availabilityStatus: product.availabilityStatus,
+      stockQuantity: product.stockQuantity,
+      trackStock: product.trackStock,
+      imageUrl: getShowcaseProductImage(product),
+      galleryImages: [],
+      specifications: product.specifications || { items: [] },
+      status: product.status,
+      isFeatured: product.isFeatured,
+      isBestSeller: product.isBestSeller,
+      rating: product.rating,
+      createdAt: product.createdAt,
+      updatedAt: product.updatedAt
+    } : product;
+    return {
+      id: item.id,
+      itemType: "EXISTING_PRODUCT",
+      itemKind: "PRODUCT",
+      displayOrder: item.displayOrder,
+      isActive: item.isActive,
+      productId: product.id,
+      serviceId: null,
+      sourceStatus: product.status,
+      isSourceAvailable: isPublished,
+      product: publicSafeProduct,
+      linkedProduct: null,
+      service: null,
+      title: product.name,
+      shortDescription: product.shortDescription || product.description || null,
+      imageUrl: getShowcaseProductImage(product),
+      category: product.category || null,
+      brand: product.brand || null,
+      model: product.model || null,
+      deviceType: null,
+      price: showPrice ? effectivePrice : null,
+      originalPrice: hasOriginalStrikethrough ? basePrice : null,
+      priceType: null,
+      priceLabel: !showPrice ? product.priceLabel || null : null,
+      estimatedTime: null,
+      showPrice,
+      availabilityStatus: availability.status,
+      availabilityLabel: availability.label,
+      destinationUrl,
+      isExternalUrl: false,
+      linkedProductId: null,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt
+    };
+  }
+  if (item.itemType === "EXISTING_SERVICE") {
+    const service = item.serviceId ? serviceMap.get(item.serviceId) || null : null;
+    if (!service) {
+      return {
+        id: item.id,
+        itemType: "EXISTING_SERVICE",
+        itemKind: "SERVICE",
+        displayOrder: item.displayOrder,
+        isActive: item.isActive,
+        productId: null,
+        serviceId: item.serviceId || null,
+        sourceStatus: "MISSING",
+        isSourceAvailable: false,
+        product: null,
+        linkedProduct: null,
+        service: null,
+        title: "Unavailable Repair Service",
+        shortDescription: null,
+        imageUrl: item.imageUrl && isValidShopImageUrl(item.imageUrl) ? item.imageUrl : null,
+        category: null,
+        brand: null,
+        model: null,
+        deviceType: null,
+        price: null,
+        originalPrice: null,
+        priceType: null,
+        priceLabel: null,
+        estimatedTime: null,
+        showPrice: false,
+        availabilityStatus: null,
+        availabilityLabel: null,
+        destinationUrl: null,
+        isExternalUrl: false,
+        linkedProductId: null,
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt
+      };
+    }
+    const isServiceActive2 = service.status === "ACTIVE";
+    const hasNumericPrice = (service.priceType === "FIXED" || service.priceType === "STARTING_FROM") && service.price > 0;
+    const priceLabel2 = service.priceType === "ON_INSPECTION" ? "On Inspection" : service.priceType === "CONTACT_FOR_PRICE" ? "Contact for Price" : null;
+    return {
+      id: item.id,
+      itemType: "EXISTING_SERVICE",
+      itemKind: "SERVICE",
+      displayOrder: item.displayOrder,
+      isActive: item.isActive,
+      productId: null,
+      serviceId: service.id,
+      sourceStatus: service.status,
+      isSourceAvailable: isServiceActive2,
+      product: null,
+      linkedProduct: null,
+      service,
+      title: service.serviceName,
+      shortDescription: service.description || null,
+      imageUrl: item.imageUrl && isValidShopImageUrl(item.imageUrl) ? item.imageUrl : null,
+      category: service.category || null,
+      brand: service.brand || null,
+      model: service.model || null,
+      deviceType: service.deviceType || "Smartphone",
+      price: hasNumericPrice ? service.price : null,
+      originalPrice: hasNumericPrice && service.originalPrice && service.originalPrice > service.price ? service.originalPrice : null,
+      priceType: service.priceType,
+      priceLabel: priceLabel2,
+      estimatedTime: service.estimatedTime || null,
+      showPrice: Boolean(hasNumericPrice || priceLabel2),
+      availabilityStatus: null,
+      availabilityLabel: null,
+      destinationUrl: service.destinationUrl,
+      isExternalUrl: false,
+      linkedProductId: null,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt
+    };
+  }
+  const linked = item.linkedProductId ? productMap.get(item.linkedProductId) || null : null;
+  const linkedIsPublished = Boolean(linked && linked.status === "PUBLISHED");
+  const linkedSummary = linked && (!isPublic || linkedIsPublished) ? {
+    id: linked.id,
+    name: linked.name,
+    slug: linked.slug,
+    status: linked.status,
+    category: linked.category,
+    price: linked.price,
+    discountPrice: linked.discountPrice ?? null,
+    showPublicPrice: linked.showPublicPrice,
+    imageUrl: getShowcaseProductImage(linked)
+  } : null;
+  const explicitUrl = sanitizeShopCtaUrl(item.destinationUrl);
+  const resolvedUrl = explicitUrl || (linkedSummary ? `/shop/${linkedSummary.slug || linkedSummary.id}` : null);
+  const isExternalUrl = Boolean(resolvedUrl && /^https?:\/\//i.test(resolvedUrl));
+  const showNumericPrice = typeof item.price === "number" && Number.isFinite(item.price) && item.price > 0;
+  const priceType = item.priceType || (showNumericPrice ? "FIXED" : null);
+  const priceLabel = priceType === "ON_INSPECTION" ? "On Inspection" : priceType === "CONTACT_FOR_PRICE" ? "Contact for Price" : null;
+  return {
+    id: item.id,
+    itemType: "MANUAL",
+    itemKind: item.itemKind || "PRODUCT",
+    displayOrder: item.displayOrder,
+    isActive: item.isActive,
+    productId: null,
+    serviceId: null,
+    sourceStatus: null,
+    isSourceAvailable: true,
+    product: null,
+    linkedProduct: linkedSummary,
+    service: null,
+    title: item.title || "Showcase Item",
+    shortDescription: item.shortDescription || null,
+    imageUrl: item.imageUrl && isValidShopImageUrl(item.imageUrl) ? item.imageUrl : null,
+    category: item.category || null,
+    brand: item.brand || null,
+    model: item.model || null,
+    deviceType: item.deviceType || null,
+    price: showNumericPrice ? item.price : null,
+    originalPrice: showNumericPrice && item.originalPrice && item.originalPrice > (item.price || 0) ? item.originalPrice : null,
+    priceType,
+    priceLabel,
+    estimatedTime: item.estimatedTime || null,
+    showPrice: Boolean(showNumericPrice || priceLabel),
+    availabilityStatus: null,
+    availabilityLabel: null,
+    destinationUrl: resolvedUrl,
+    isExternalUrl,
+    linkedProductId: item.linkedProductId || null,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt
+  };
+}
+function buildSectionCounts(items) {
+  return {
+    total: items.length,
+    active: items.filter((item) => item.isActive).length,
+    existingProducts: items.filter((item) => item.itemType === "EXISTING_PRODUCT").length,
+    existingServices: items.filter((item) => item.itemType === "EXISTING_SERVICE").length,
+    manualItems: items.filter((item) => item.itemType === "MANUAL").length,
+    unavailableSource: items.filter(
+      (item) => (item.itemType === "EXISTING_PRODUCT" || item.itemType === "EXISTING_SERVICE") && !item.isSourceAvailable
+    ).length
+  };
+}
+function resolveSectionForAdmin(section, productMap, serviceMap) {
+  const items = section.items.map(
+    (item) => resolveShowcaseItemForConsumer(item, productMap, serviceMap, false)
+  );
+  return {
+    ...section,
+    items,
+    counts: buildSectionCounts(items)
+  };
+}
+function buildAdminPayloadFromState(rawState, products, services) {
+  const productMap = new Map(products.map((p) => [p.id, p]));
+  const serviceMap = new Map(services.map((s) => [s.id, s]));
+  const sections = rawState.sections.map(
+    (section) => resolveSectionForAdmin(section, productMap, serviceMap)
+  );
+  const firstSection = sections[0];
+  const config2 = firstSection ? {
+    enabled: firstSection.isActive && firstSection.isPublished,
+    heading: firstSection.title,
+    subtitle: firstSection.subtitle,
+    maxItems: firstSection.maxItems || 12,
+    updatedAt: rawState.updatedAt,
+    updatedByName: rawState.updatedByName
+  } : {
+    ...DEFAULT_HOMEPAGE_SHOWCASE_CONFIG,
+    updatedAt: rawState.updatedAt,
+    updatedByName: rawState.updatedByName
+  };
+  const flattenedItems = sections.flatMap((s) => s.items);
+  const firstItems = firstSection?.items || [];
+  return {
+    config: config2,
+    items: firstItems,
+    sections,
+    staticSlots: rawState.staticSlots,
+    updatedAt: rawState.updatedAt,
+    updatedByName: rawState.updatedByName,
+    counts: {
+      total: flattenedItems.length,
+      active: flattenedItems.filter((i) => i.isActive).length,
+      existingProducts: flattenedItems.filter((i) => i.itemType === "EXISTING_PRODUCT").length,
+      existingServices: flattenedItems.filter((i) => i.itemType === "EXISTING_SERVICE").length,
+      manualItems: flattenedItems.filter((i) => i.itemType === "MANUAL").length,
+      unavailableSource: flattenedItems.filter(
+        (i) => (i.itemType === "EXISTING_PRODUCT" || i.itemType === "EXISTING_SERVICE") && !i.isSourceAvailable
+      ).length,
+      totalSections: sections.length,
+      activeSections: sections.filter((s) => s.isActive).length,
+      publishedSections: sections.filter((s) => s.isActive && s.isPublished).length,
+      productSections: sections.filter((s) => s.sectionType === "PRODUCTS").length,
+      serviceSections: sections.filter((s) => s.sectionType === "SERVICES").length,
+      staticSlots: rawState.staticSlots.length,
+      activeStaticSlots: rawState.staticSlots.filter((s) => s.isActive).length,
+      publishedStaticSlots: rawState.staticSlots.filter((s) => s.isActive && s.isPublished).length
+    }
+  };
+}
+async function getHomepageShowcaseAdmin() {
+  const [rawState, products, services] = await Promise.all([
+    readRawHomepageShowcaseState(),
+    listShopProducts(),
+    listRepairServicesForShowcase()
+  ]);
+  return buildAdminPayloadFromState(rawState, products, services);
+}
+async function getHomepageShowcaseServiceCatalog() {
+  return listRepairServicesForShowcase();
+}
+async function getPublicHomepageProductShowcase() {
+  const [rawState, products, services] = await Promise.all([
+    readRawHomepageShowcaseState(),
+    listShopProducts({ publicOnly: true }),
+    listRepairServicesForShowcase()
+  ]);
+  const publishedProductMap = new Map(products.map((p) => [p.id, p]));
+  const activeServiceMap = new Map(
+    services.filter((s) => s.status === "ACTIVE").map((s) => [s.id, s])
+  );
+  const publicSections = rawState.sections.filter((section) => section.isActive && section.isPublished).map((section) => {
+    const resolvedItems = section.items.filter((item) => item.isActive).map(
+      (item) => resolveShowcaseItemForConsumer(item, publishedProductMap, activeServiceMap, true)
+    ).filter((item) => {
+      if (item.itemType === "EXISTING_PRODUCT") {
+        return item.isSourceAvailable && Boolean(item.product);
+      }
+      if (item.itemType === "EXISTING_SERVICE") {
+        return item.isSourceAvailable && Boolean(item.service);
+      }
+      return Boolean(item.title);
+    });
+    const cappedItems = section.maxItems && section.maxItems > 0 ? resolvedItems.slice(0, section.maxItems) : resolvedItems;
+    return {
+      ...section,
+      items: cappedItems,
+      counts: buildSectionCounts(cappedItems)
+    };
+  }).filter((section) => section.items.length > 0);
+  const publicStaticSlots = rawState.staticSlots.filter((slot) => slot.isActive && slot.isPublished && isValidShopImageUrl(slot.imageUrl)).sort((a, b) => a.displayOrder - b.displayOrder);
+  const primaryProductSection = publicSections.find((s) => s.sectionType === "PRODUCTS") || publicSections[0] || null;
+  return {
+    enabled: publicSections.length > 0 || publicStaticSlots.length > 0,
+    heading: primaryProductSection?.title || DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.heading,
+    subtitle: primaryProductSection?.subtitle ?? DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.subtitle,
+    maxItems: primaryProductSection?.maxItems || DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.maxItems,
+    items: primaryProductSection?.items || [],
+    sections: publicSections,
+    staticSlots: publicStaticSlots,
+    updatedAt: rawState.updatedAt
+  };
+}
+function parseValidatedSectionInput(input, existing) {
+  const title = sanitizeSafeText(
+    input?.title !== void 0 ? input.title : input?.heading !== void 0 ? input.heading : existing?.title,
+    120
+  );
+  if (!title || title.length < 2) {
+    throw Object.assign(new Error("Section title must be at least 2 characters."), { status: 400 });
+  }
+  const subtitle = input?.subtitle !== void 0 ? sanitizeOptionalText(input.subtitle, 280) : existing?.subtitle ?? null;
+  const rawType = input?.sectionType !== void 0 ? String(input.sectionType).trim().toUpperCase() : existing?.sectionType || "PRODUCTS";
+  if (rawType !== "PRODUCTS" && rawType !== "SERVICES") {
+    throw Object.assign(new Error("Section type must be PRODUCTS or SERVICES."), { status: 400 });
+  }
+  const rawLayout = input?.layout !== void 0 ? String(input.layout).trim().toUpperCase() : existing?.layout || "HORIZONTAL";
+  const layout = rawLayout === "GRID" || rawLayout === "NORMAL" ? "GRID" : rawLayout === "HORIZONTAL" ? "HORIZONTAL" : (() => {
+    throw Object.assign(new Error("Section layout must be HORIZONTAL or GRID."), { status: 400 });
+  })();
+  let maxItems = existing?.maxItems ?? 12;
+  if (input?.maxItems !== void 0) {
+    if (input.maxItems === null || input.maxItems === "") {
+      maxItems = null;
+    } else {
+      const parsed = Number(input.maxItems);
+      if (!Number.isFinite(parsed) || parsed < 1 || parsed > 48) {
+        throw Object.assign(new Error("Maximum items must be between 1 and 48 (or left empty for unlimited)."), {
+          status: 400
+        });
+      }
+      maxItems = Math.floor(parsed);
+    }
+  }
+  let ctaUrl = existing?.ctaUrl ?? null;
+  if (input?.ctaUrl !== void 0) {
+    const rawCta = String(input.ctaUrl || "").trim();
+    if (!rawCta) {
+      ctaUrl = null;
+    } else {
+      const cleanCta = sanitizeShopCtaUrl(rawCta);
+      if (!cleanCta) {
+        throw Object.assign(new Error("CTA link must be a valid internal /path or http(s) URL."), {
+          status: 400
+        });
+      }
+      ctaUrl = cleanCta;
+    }
+  }
+  const rawSource = String(input?.contentSource || existing?.contentSource || "MIXED").trim().toUpperCase();
+  const contentSource = rawSource === "EXISTING" || rawSource === "MANUAL" ? rawSource : "MIXED";
+  return {
+    title,
+    subtitle,
+    sectionType: rawType,
+    layout,
+    contentSource,
+    maxItems,
+    isActive: input?.isActive !== void 0 ? Boolean(input.isActive) : existing?.isActive ?? true,
+    isPublished: input?.isPublished !== void 0 ? Boolean(input.isPublished) : existing?.isPublished ?? true,
+    ctaLabel: input?.ctaLabel !== void 0 ? sanitizeOptionalText(input.ctaLabel, 60) : existing?.ctaLabel ?? null,
+    ctaUrl
+  };
+}
+async function createHomepageShowcaseSection(input, actor) {
+  const current = await readRawHomepageShowcaseState();
+  const fields = parseValidatedSectionInput(input);
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const sectionId = uuidv415();
+  const newSection = {
+    id: sectionId,
+    ...fields,
+    displayOrder: current.sections.length + 1,
+    items: [],
+    createdAt: now,
+    updatedAt: now
+  };
+  await persistHomepageShowcaseState(
+    {
+      sections: [...current.sections, newSection],
+      staticSlots: current.staticSlots
+    },
+    actor
+  );
+  return {
+    payload: await getHomepageShowcaseAdmin(),
+    sectionId
+  };
+}
+async function updateHomepageShowcaseSection(sectionId, input, actor) {
+  const current = await readRawHomepageShowcaseState();
+  const idx = current.sections.findIndex((s) => s.id === sectionId);
+  if (idx === -1) {
+    throw Object.assign(new Error("Homepage showcase section not found."), { status: 404 });
+  }
+  const existing = current.sections[idx];
+  const fields = parseValidatedSectionInput(input, existing);
+  const nextSections = [...current.sections];
+  nextSections[idx] = {
+    ...existing,
+    ...fields,
+    contentSource: inferSectionContentSource(existing.items, fields.contentSource),
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  await persistHomepageShowcaseState(
+    { sections: nextSections, staticSlots: current.staticSlots },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+async function duplicateHomepageShowcaseSection(sectionId, actor) {
+  const current = await readRawHomepageShowcaseState();
+  const source = current.sections.find((s) => s.id === sectionId);
+  if (!source) {
+    throw Object.assign(new Error("Homepage showcase section not found."), { status: 404 });
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const duplicatedId = uuidv415();
+  const copyTitle = sanitizeSafeText(`${source.title} (Copy)`, 120) || "Section Copy";
+  const clonedItems = source.items.map((item, idx) => ({
+    ...item,
+    id: uuidv415(),
+    displayOrder: idx + 1,
+    createdAt: now,
+    updatedAt: now
+  }));
+  const clonedSection = {
+    ...source,
+    id: duplicatedId,
+    title: copyTitle,
+    displayOrder: current.sections.length + 1,
+    isPublished: false,
+    items: clonedItems,
+    createdAt: now,
+    updatedAt: now
+  };
+  await persistHomepageShowcaseState(
+    { sections: [...current.sections, clonedSection], staticSlots: current.staticSlots },
+    actor
+  );
+  return {
+    payload: await getHomepageShowcaseAdmin(),
+    sectionId: duplicatedId
+  };
+}
+async function reorderHomepageShowcaseSections(orderedIds, actor) {
+  const current = await readRawHomepageShowcaseState();
+  const cleanOrdered = Array.isArray(orderedIds) ? orderedIds.map((id) => sanitizeSafeText(id, 80)).filter(Boolean) : [];
+  const byId = new Map(current.sections.map((s) => [s.id, s]));
+  const reordered = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const id of cleanOrdered) {
+    const found = byId.get(id);
+    if (found && !seen.has(id)) {
+      reordered.push(found);
+      seen.add(id);
+    }
+  }
+  for (const section of current.sections) {
+    if (!seen.has(section.id)) {
+      reordered.push(section);
+    }
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const numbered = reordered.map((section, idx) => ({
+    ...section,
+    displayOrder: idx + 1,
+    updatedAt: now
+  }));
+  await persistHomepageShowcaseState(
+    { sections: numbered, staticSlots: current.staticSlots },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+async function deleteHomepageShowcaseSection(sectionId, actor) {
+  const current = await readRawHomepageShowcaseState();
+  const exists = current.sections.some((s) => s.id === sectionId);
+  if (!exists) {
+    throw Object.assign(new Error("Homepage showcase section not found."), { status: 404 });
+  }
+  const remaining = current.sections.filter((s) => s.id !== sectionId).map((s, idx) => ({ ...s, displayOrder: idx + 1 }));
+  await persistHomepageShowcaseState(
+    { sections: remaining, staticSlots: current.staticSlots },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+function parseValidatedManualShowcaseInput(input, productMap, sectionType) {
+  const title = sanitizeSafeText(input?.title, 160);
+  if (!title || title.length < 2) {
+    throw Object.assign(new Error("Showcase item title must be at least 2 characters."), {
+      status: 400
+    });
+  }
+  const rawImage = typeof input?.imageUrl === "string" ? input.imageUrl.trim() : "";
+  let imageUrl = null;
+  if (rawImage) {
+    if (!isValidShopImageUrl(rawImage)) {
+      throw Object.assign(
+        new Error("Image URL must be a valid uploaded asset or safe HTTPS image link."),
+        { status: 400 }
+      );
+    }
+    imageUrl = rawImage;
+  }
+  let price = null;
+  if (input?.price !== void 0 && input?.price !== null && input?.price !== "") {
+    const parsedPrice = Number(input.price);
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      throw Object.assign(new Error("Price must be a valid non-negative number."), { status: 400 });
+    }
+    if (parsedPrice > 0) {
+      price = Math.round(parsedPrice * 100) / 100;
+    }
+  }
+  let originalPrice = null;
+  if (input?.originalPrice !== void 0 && input?.originalPrice !== null && input?.originalPrice !== "") {
+    const parsedOrig = Number(input.originalPrice);
+    if (!Number.isFinite(parsedOrig) || parsedOrig < 0) {
+      throw Object.assign(new Error("Original price must be a valid non-negative number."), {
+        status: 400
+      });
+    }
+    if (parsedOrig > 0) {
+      originalPrice = Math.round(parsedOrig * 100) / 100;
+    }
+  }
+  const rawPriceType = String(input?.priceType || "").trim().toUpperCase();
+  const priceType = VALID_SERVICE_PRICE_TYPES.has(rawPriceType) ? rawPriceType : null;
+  const rawDest = typeof input?.destinationUrl === "string" ? input.destinationUrl.trim() : "";
+  let destinationUrl = null;
+  if (rawDest) {
+    destinationUrl = sanitizeShopCtaUrl(rawDest);
+    if (!destinationUrl) {
+      throw Object.assign(
+        new Error("Destination URL must be an internal /path or valid http(s) URL."),
+        { status: 400 }
+      );
+    }
+  }
+  const linkedProductId = sanitizeOptionalText(input?.linkedProductId, 80);
+  if (linkedProductId && !productMap.has(linkedProductId)) {
+    throw Object.assign(new Error("Selected linked Shop product does not exist."), { status: 400 });
+  }
+  return {
+    itemKind: sectionType === "SERVICES" ? "SERVICE" : "PRODUCT",
+    title,
+    imageUrl,
+    shortDescription: sanitizeOptionalText(input?.shortDescription, 320),
+    price,
+    originalPrice,
+    priceType,
+    category: sanitizeOptionalText(input?.category, 80),
+    brand: sanitizeOptionalText(input?.brand, 80),
+    model: sanitizeOptionalText(input?.model, 120),
+    deviceType: sanitizeOptionalText(input?.deviceType, 60),
+    estimatedTime: sanitizeOptionalText(input?.estimatedTime, 80),
+    destinationUrl,
+    linkedProductId,
+    isActive: input?.isActive !== void 0 ? Boolean(input.isActive) : true
+  };
+}
+async function addItemsToHomepageShowcaseSection(sectionId, input, actor) {
+  const [current, products, services] = await Promise.all([
+    readRawHomepageShowcaseState(),
+    listShopProducts(),
+    listRepairServicesForShowcase()
+  ]);
+  const sectionIdx = current.sections.findIndex((s) => s.id === sectionId);
+  if (sectionIdx === -1) {
+    throw Object.assign(new Error("Homepage showcase section not found."), { status: 404 });
+  }
+  const section = current.sections[sectionIdx];
+  const productMap = new Map(products.map((p) => [p.id, p]));
+  const serviceMap = new Map(services.map((s) => [s.id, s]));
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const nextItems = [...section.items];
+  const rawType = String(input?.itemType || "").trim().toUpperCase();
+  if (rawType === "EXISTING_PRODUCT" || Array.isArray(input?.productIds) || Boolean(input?.productId)) {
+    const requestedIds = Array.from(
+      new Set(
+        (Array.isArray(input?.productIds) ? input.productIds : input?.productId ? [input.productId] : []).map((id) => sanitizeSafeText(id, 80)).filter((id) => typeof id === "string" && id.length > 0)
+      )
+    );
+    if (requestedIds.length === 0) {
+      throw Object.assign(new Error("Select at least one Shop product to add."), { status: 400 });
+    }
+    const existingProductIds = new Set(
+      nextItems.filter((item) => item.itemType === "EXISTING_PRODUCT" && item.productId).map((item) => item.productId)
+    );
+    let addedCount = 0;
+    let skippedDuplicates = 0;
+    for (const productId of requestedIds) {
+      if (!productMap.has(productId)) {
+        throw Object.assign(new Error(`Product (${productId}) was not found in the Shop catalog.`), {
+          status: 404
+        });
+      }
+      if (existingProductIds.has(productId)) {
+        skippedDuplicates += 1;
+        continue;
+      }
+      existingProductIds.add(productId);
+      nextItems.push({
+        id: uuidv415(),
+        itemType: "EXISTING_PRODUCT",
+        productId,
+        serviceId: null,
+        itemKind: "PRODUCT",
+        displayOrder: nextItems.length + 1,
+        isActive: input?.isActive !== void 0 ? Boolean(input.isActive) : true,
+        title: null,
+        imageUrl: null,
+        shortDescription: null,
+        price: null,
+        originalPrice: null,
+        priceType: null,
+        category: null,
+        brand: null,
+        model: null,
+        deviceType: null,
+        estimatedTime: null,
+        destinationUrl: null,
+        linkedProductId: null,
+        createdAt: now,
+        updatedAt: now
+      });
+      addedCount += 1;
+    }
+    if (addedCount === 0 && skippedDuplicates > 0) {
+      throw Object.assign(new Error("Selected product(s) are already in this section."), {
+        status: 409
+      });
+    }
+    const nextSections2 = [...current.sections];
+    nextSections2[sectionIdx] = {
+      ...section,
+      items: nextItems,
+      updatedAt: now
+    };
+    await persistHomepageShowcaseState(
+      { sections: nextSections2, staticSlots: current.staticSlots },
+      actor
+    );
+    return { payload: await getHomepageShowcaseAdmin(), addedCount, skippedDuplicates };
+  }
+  if (rawType === "EXISTING_SERVICE" || Array.isArray(input?.serviceIds) || Boolean(input?.serviceId)) {
+    const requestedIds = Array.from(
+      new Set(
+        (Array.isArray(input?.serviceIds) ? input.serviceIds : input?.serviceId ? [input.serviceId] : []).map((id) => sanitizeSafeText(id, 80)).filter((id) => typeof id === "string" && id.length > 0)
+      )
+    );
+    if (requestedIds.length === 0) {
+      throw Object.assign(new Error("Select at least one repair service to add."), { status: 400 });
+    }
+    const existingServiceIds = new Set(
+      nextItems.filter((item) => item.itemType === "EXISTING_SERVICE" && item.serviceId).map((item) => item.serviceId)
+    );
+    let addedCount = 0;
+    let skippedDuplicates = 0;
+    for (const serviceId of requestedIds) {
+      if (!serviceMap.has(serviceId)) {
+        throw Object.assign(
+          new Error(`Repair service (${serviceId}) was not found in the repair price catalog.`),
+          { status: 404 }
+        );
+      }
+      if (existingServiceIds.has(serviceId)) {
+        skippedDuplicates += 1;
+        continue;
+      }
+      existingServiceIds.add(serviceId);
+      const customImageUrl = typeof input?.imageUrl === "string" && isValidShopImageUrl(input.imageUrl.trim()) ? input.imageUrl.trim() : null;
+      nextItems.push({
+        id: uuidv415(),
+        itemType: "EXISTING_SERVICE",
+        productId: null,
+        serviceId,
+        itemKind: "SERVICE",
+        displayOrder: nextItems.length + 1,
+        isActive: input?.isActive !== void 0 ? Boolean(input.isActive) : true,
+        title: null,
+        imageUrl: customImageUrl,
+        shortDescription: null,
+        price: null,
+        originalPrice: null,
+        priceType: null,
+        category: null,
+        brand: null,
+        model: null,
+        deviceType: null,
+        estimatedTime: null,
+        destinationUrl: null,
+        linkedProductId: null,
+        createdAt: now,
+        updatedAt: now
+      });
+      addedCount += 1;
+    }
+    if (addedCount === 0 && skippedDuplicates > 0) {
+      throw Object.assign(new Error("Selected repair service(s) are already in this section."), {
+        status: 409
+      });
+    }
+    const nextSections2 = [...current.sections];
+    nextSections2[sectionIdx] = {
+      ...section,
+      items: nextItems,
+      updatedAt: now
+    };
+    await persistHomepageShowcaseState(
+      { sections: nextSections2, staticSlots: current.staticSlots },
+      actor
+    );
+    return { payload: await getHomepageShowcaseAdmin(), addedCount, skippedDuplicates };
+  }
+  const manualFields = parseValidatedManualShowcaseInput(input, productMap, section.sectionType);
+  nextItems.push({
+    id: uuidv415(),
+    itemType: "MANUAL",
+    productId: null,
+    serviceId: null,
+    displayOrder: nextItems.length + 1,
+    createdAt: now,
+    updatedAt: now,
+    ...manualFields
+  });
+  const nextSections = [...current.sections];
+  nextSections[sectionIdx] = {
+    ...section,
+    items: nextItems,
+    updatedAt: now
+  };
+  await persistHomepageShowcaseState(
+    { sections: nextSections, staticSlots: current.staticSlots },
+    actor
+  );
+  return { payload: await getHomepageShowcaseAdmin(), addedCount: 1, skippedDuplicates: 0 };
+}
+async function updateItemInHomepageShowcaseSection(sectionId, itemId, input, actor) {
+  const [current, products] = await Promise.all([
+    readRawHomepageShowcaseState(),
+    listShopProducts()
+  ]);
+  const sectionIdx = current.sections.findIndex((s) => s.id === sectionId);
+  if (sectionIdx === -1) {
+    throw Object.assign(new Error("Homepage showcase section not found."), { status: 404 });
+  }
+  const section = current.sections[sectionIdx];
+  const itemIdx = section.items.findIndex((item) => item.id === itemId);
+  if (itemIdx === -1) {
+    throw Object.assign(new Error("Homepage showcase item not found."), { status: 404 });
+  }
+  const existing = section.items[itemIdx];
+  const productMap = new Map(products.map((p) => [p.id, p]));
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const nextItems = [...section.items];
+  if (existing.itemType === "EXISTING_PRODUCT") {
+    nextItems[itemIdx] = {
+      ...existing,
+      isActive: input?.isActive !== void 0 ? Boolean(input.isActive) : existing.isActive,
+      updatedAt: now
+    };
+  } else if (existing.itemType === "EXISTING_SERVICE") {
+    let nextImageUrl = existing.imageUrl ?? null;
+    if (input?.imageUrl !== void 0) {
+      const rawImg = typeof input.imageUrl === "string" ? input.imageUrl.trim() : "";
+      if (!rawImg) {
+        nextImageUrl = null;
+      } else if (!isValidShopImageUrl(rawImg)) {
+        throw Object.assign(
+          new Error("Image URL must be a valid uploaded asset or safe HTTPS image link."),
+          { status: 400 }
+        );
+      } else {
+        nextImageUrl = rawImg;
+      }
+    }
+    nextItems[itemIdx] = {
+      ...existing,
+      imageUrl: nextImageUrl,
+      isActive: input?.isActive !== void 0 ? Boolean(input.isActive) : existing.isActive,
+      updatedAt: now
+    };
+  } else {
+    const mergedInput = {
+      title: input?.title !== void 0 ? input.title : existing.title,
+      imageUrl: input?.imageUrl !== void 0 ? input.imageUrl : existing.imageUrl,
+      shortDescription: input?.shortDescription !== void 0 ? input.shortDescription : existing.shortDescription,
+      price: input?.price !== void 0 ? input.price : existing.price,
+      originalPrice: input?.originalPrice !== void 0 ? input.originalPrice : existing.originalPrice,
+      priceType: input?.priceType !== void 0 ? input.priceType : existing.priceType,
+      category: input?.category !== void 0 ? input.category : existing.category,
+      brand: input?.brand !== void 0 ? input.brand : existing.brand,
+      model: input?.model !== void 0 ? input.model : existing.model,
+      deviceType: input?.deviceType !== void 0 ? input.deviceType : existing.deviceType,
+      estimatedTime: input?.estimatedTime !== void 0 ? input.estimatedTime : existing.estimatedTime,
+      destinationUrl: input?.destinationUrl !== void 0 ? input.destinationUrl : existing.destinationUrl,
+      linkedProductId: input?.linkedProductId !== void 0 ? input.linkedProductId : existing.linkedProductId,
+      isActive: input?.isActive !== void 0 ? input.isActive : existing.isActive
+    };
+    const manualFields = parseValidatedManualShowcaseInput(
+      mergedInput,
+      productMap,
+      section.sectionType
+    );
+    nextItems[itemIdx] = {
+      ...existing,
+      ...manualFields,
+      updatedAt: now
+    };
+  }
+  const nextSections = [...current.sections];
+  nextSections[sectionIdx] = { ...section, items: nextItems, updatedAt: now };
+  await persistHomepageShowcaseState(
+    { sections: nextSections, staticSlots: current.staticSlots },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+async function toggleItemStatusInHomepageShowcaseSection(sectionId, itemId, isActive, actor) {
+  const current = await readRawHomepageShowcaseState();
+  const sectionIdx = current.sections.findIndex((s) => s.id === sectionId);
+  if (sectionIdx === -1) {
+    throw Object.assign(new Error("Homepage showcase section not found."), { status: 404 });
+  }
+  const section = current.sections[sectionIdx];
+  const itemIdx = section.items.findIndex((i) => i.id === itemId);
+  if (itemIdx === -1) {
+    throw Object.assign(new Error("Homepage showcase item not found."), { status: 404 });
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const nextItems = [...section.items];
+  nextItems[itemIdx] = {
+    ...nextItems[itemIdx],
+    isActive: isActive !== void 0 ? Boolean(isActive) : !nextItems[itemIdx].isActive,
+    updatedAt: now
+  };
+  const nextSections = [...current.sections];
+  nextSections[sectionIdx] = { ...section, items: nextItems, updatedAt: now };
+  await persistHomepageShowcaseState(
+    { sections: nextSections, staticSlots: current.staticSlots },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+async function reorderItemsInHomepageShowcaseSection(sectionId, orderedIds, actor) {
+  const current = await readRawHomepageShowcaseState();
+  const sectionIdx = current.sections.findIndex((s) => s.id === sectionId);
+  if (sectionIdx === -1) {
+    throw Object.assign(new Error("Homepage showcase section not found."), { status: 404 });
+  }
+  const section = current.sections[sectionIdx];
+  const cleanOrdered = Array.isArray(orderedIds) ? orderedIds.map((id) => sanitizeSafeText(id, 80)).filter(Boolean) : [];
+  const itemById = new Map(section.items.map((item) => [item.id, item]));
+  const reordered = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const id of cleanOrdered) {
+    const found = itemById.get(id);
+    if (found && !seen.has(id)) {
+      reordered.push(found);
+      seen.add(id);
+    }
+  }
+  for (const item of section.items) {
+    if (!seen.has(item.id)) {
+      reordered.push(item);
+    }
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const numbered = reordered.map((item, idx) => ({
+    ...item,
+    displayOrder: idx + 1,
+    updatedAt: now
+  }));
+  const nextSections = [...current.sections];
+  nextSections[sectionIdx] = { ...section, items: numbered, updatedAt: now };
+  await persistHomepageShowcaseState(
+    { sections: nextSections, staticSlots: current.staticSlots },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+async function deleteItemFromHomepageShowcaseSection(sectionId, itemId, actor) {
+  const current = await readRawHomepageShowcaseState();
+  const sectionIdx = current.sections.findIndex((s) => s.id === sectionId);
+  if (sectionIdx === -1) {
+    throw Object.assign(new Error("Homepage showcase section not found."), { status: 404 });
+  }
+  const section = current.sections[sectionIdx];
+  if (!section.items.some((item) => item.id === itemId)) {
+    throw Object.assign(new Error("Homepage showcase item not found."), { status: 404 });
+  }
+  const remaining = section.items.filter((item) => item.id !== itemId).map((item, idx) => ({ ...item, displayOrder: idx + 1 }));
+  const nextSections = [...current.sections];
+  nextSections[sectionIdx] = {
+    ...section,
+    items: remaining,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  await persistHomepageShowcaseState(
+    { sections: nextSections, staticSlots: current.staticSlots },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+function parseValidatedStaticSlotInput(input, existing) {
+  const name = sanitizeSafeText(
+    input?.name !== void 0 ? input.name : input?.title !== void 0 ? input.title : existing?.name,
+    120
+  );
+  if (!name || name.length < 2) {
+    throw Object.assign(new Error("Static slot name must be at least 2 characters."), {
+      status: 400
+    });
+  }
+  const rawImage = input?.imageUrl !== void 0 ? typeof input.imageUrl === "string" ? input.imageUrl.trim() : "" : existing?.imageUrl || "";
+  if (!rawImage || !isValidShopImageUrl(rawImage)) {
+    throw Object.assign(
+      new Error("Static image slot requires a valid uploaded image or HTTPS image URL."),
+      { status: 400 }
+    );
+  }
+  let mobileImageUrl = existing?.mobileImageUrl ?? null;
+  if (input?.mobileImageUrl !== void 0) {
+    const rawMobile = typeof input.mobileImageUrl === "string" ? input.mobileImageUrl.trim() : "";
+    if (!rawMobile) {
+      mobileImageUrl = null;
+    } else if (!isValidShopImageUrl(rawMobile)) {
+      throw Object.assign(
+        new Error("Mobile image URL must be a valid uploaded asset or safe HTTPS image link."),
+        { status: 400 }
+      );
+    } else {
+      mobileImageUrl = rawMobile;
+    }
+  }
+  let destinationUrl = existing?.destinationUrl ?? null;
+  if (input?.destinationUrl !== void 0) {
+    const rawDest = typeof input.destinationUrl === "string" ? input.destinationUrl.trim() : "";
+    if (!rawDest) {
+      destinationUrl = null;
+    } else {
+      destinationUrl = sanitizeShopCtaUrl(rawDest);
+      if (!destinationUrl) {
+        throw Object.assign(
+          new Error("Destination URL must be an internal /path or valid http(s) URL."),
+          { status: 400 }
+        );
+      }
+    }
+  }
+  const heading = input?.heading !== void 0 ? sanitizeOptionalText(input.heading, 140) : existing?.heading ?? null;
+  const description = input?.description !== void 0 ? sanitizeOptionalText(input.description, 320) : existing?.description ?? null;
+  const altText = sanitizeSafeText(input?.altText !== void 0 ? input.altText : existing?.altText, 240) || name;
+  return {
+    name,
+    heading,
+    description,
+    imageUrl: rawImage,
+    mobileImageUrl,
+    altText,
+    destinationUrl,
+    isExternalUrl: Boolean(destinationUrl && /^https?:\/\//i.test(destinationUrl)),
+    isActive: input?.isActive !== void 0 ? Boolean(input.isActive) : existing?.isActive ?? true,
+    isPublished: input?.isPublished !== void 0 ? Boolean(input.isPublished) : existing?.isPublished ?? true
+  };
+}
+async function createHomepageStaticSlot(input, actor) {
+  const current = await readRawHomepageShowcaseState();
+  const fields = parseValidatedStaticSlotInput(input);
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const slotId = uuidv415();
+  const created = {
+    id: slotId,
+    ...fields,
+    displayOrder: current.staticSlots.length + 1,
+    createdAt: now,
+    updatedAt: now
+  };
+  await persistHomepageShowcaseState(
+    { sections: current.sections, staticSlots: [...current.staticSlots, created] },
+    actor
+  );
+  return {
+    payload: await getHomepageShowcaseAdmin(),
+    slotId
+  };
+}
+async function updateHomepageStaticSlot(slotId, input, actor) {
+  const current = await readRawHomepageShowcaseState();
+  const idx = current.staticSlots.findIndex((s) => s.id === slotId);
+  if (idx === -1) {
+    throw Object.assign(new Error("Static image slot not found."), { status: 404 });
+  }
+  const existing = current.staticSlots[idx];
+  const fields = parseValidatedStaticSlotInput(input, existing);
+  const nextSlots = [...current.staticSlots];
+  nextSlots[idx] = {
+    ...existing,
+    ...fields,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  await persistHomepageShowcaseState(
+    { sections: current.sections, staticSlots: nextSlots },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+async function reorderHomepageStaticSlots(orderedIds, actor) {
+  const current = await readRawHomepageShowcaseState();
+  const cleanOrdered = Array.isArray(orderedIds) ? orderedIds.map((id) => sanitizeSafeText(id, 80)).filter(Boolean) : [];
+  const byId = new Map(current.staticSlots.map((s) => [s.id, s]));
+  const reordered = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const id of cleanOrdered) {
+    const found = byId.get(id);
+    if (found && !seen.has(id)) {
+      reordered.push(found);
+      seen.add(id);
+    }
+  }
+  for (const slot of current.staticSlots) {
+    if (!seen.has(slot.id)) {
+      reordered.push(slot);
+    }
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const numbered = reordered.map((slot, idx) => ({
+    ...slot,
+    displayOrder: idx + 1,
+    updatedAt: now
+  }));
+  await persistHomepageShowcaseState(
+    { sections: current.sections, staticSlots: numbered },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+async function deleteHomepageStaticSlot(slotId, actor) {
+  const current = await readRawHomepageShowcaseState();
+  if (!current.staticSlots.some((s) => s.id === slotId)) {
+    throw Object.assign(new Error("Static image slot not found."), { status: 404 });
+  }
+  const remaining = current.staticSlots.filter((s) => s.id !== slotId).map((s, idx) => ({ ...s, displayOrder: idx + 1 }));
+  await persistHomepageShowcaseState(
+    { sections: current.sections, staticSlots: remaining },
+    actor
+  );
+  return getHomepageShowcaseAdmin();
+}
+async function ensureDefaultPrimarySection(actor) {
+  const current = await readRawHomepageShowcaseState();
+  if (current.sections.length > 0) {
+    return current.sections[0].id;
+  }
+  const { sectionId } = await createHomepageShowcaseSection(
+    {
+      title: DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.heading,
+      subtitle: DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.subtitle,
+      sectionType: "PRODUCTS",
+      layout: "HORIZONTAL",
+      maxItems: DEFAULT_HOMEPAGE_SHOWCASE_CONFIG.maxItems,
+      isActive: true,
+      isPublished: true
+    },
+    actor
+  );
+  return sectionId;
+}
+async function updateHomepageShowcaseConfig(input, actor) {
+  const sectionId = await ensureDefaultPrimarySection(actor);
+  return updateHomepageShowcaseSection(
+    sectionId,
+    {
+      title: input?.heading,
+      subtitle: input?.subtitle,
+      maxItems: input?.maxItems,
+      isActive: input?.enabled,
+      isPublished: input?.enabled
+    },
+    actor
+  );
+}
+async function addHomepageShowcaseItems(input, actor) {
+  const sectionId = await ensureDefaultPrimarySection(actor);
+  return addItemsToHomepageShowcaseSection(sectionId, input, actor);
+}
+async function updateHomepageShowcaseItem(id, input, actor) {
+  const current = await readRawHomepageShowcaseState();
+  const owner = current.sections.find((s) => s.items.some((i) => i.id === id));
+  if (!owner) {
+    throw Object.assign(new Error("Homepage showcase item not found."), { status: 404 });
+  }
+  return updateItemInHomepageShowcaseSection(owner.id, id, input, actor);
+}
+async function toggleHomepageShowcaseItemStatus(id, isActive, actor) {
+  const current = await readRawHomepageShowcaseState();
+  const owner = current.sections.find((s) => s.items.some((i) => i.id === id));
+  if (!owner) {
+    throw Object.assign(new Error("Homepage showcase item not found."), { status: 404 });
+  }
+  return toggleItemStatusInHomepageShowcaseSection(owner.id, id, isActive, actor);
+}
+async function reorderHomepageShowcaseItems(orderedIds, actor) {
+  const current = await readRawHomepageShowcaseState();
+  if (current.sections.length === 0) {
+    throw Object.assign(new Error("Homepage showcase section not found."), { status: 404 });
+  }
+  return reorderItemsInHomepageShowcaseSection(current.sections[0].id, orderedIds, actor);
+}
+async function deleteHomepageShowcaseItem(id, actor) {
+  const current = await readRawHomepageShowcaseState();
+  const owner = current.sections.find((s) => s.items.some((i) => i.id === id));
+  if (!owner) {
+    throw Object.assign(new Error("Homepage showcase item not found."), { status: 404 });
+  }
+  return deleteItemFromHomepageShowcaseSection(owner.id, id, actor);
+}
+async function pruneDeletedProductFromHomepageShowcase(deletedProductId, actor) {
+  const current = await readRawHomepageShowcaseState();
+  let changed = false;
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const nextSections = current.sections.map((section) => {
+    const cleanedItems = section.items.filter((item) => {
+      if (item.itemType === "EXISTING_PRODUCT" && item.productId === deletedProductId) {
+        changed = true;
+        return false;
+      }
+      return true;
+    }).map((item) => {
+      if (item.itemType === "MANUAL" && item.linkedProductId === deletedProductId) {
+        changed = true;
+        return { ...item, linkedProductId: null, updatedAt: now };
+      }
+      return item;
+    });
+    return {
+      ...section,
+      items: cleanedItems.map((item, idx) => ({ ...item, displayOrder: idx + 1 }))
+    };
+  });
+  if (changed) {
+    await persistHomepageShowcaseState(
+      { sections: nextSections, staticSlots: current.staticSlots },
+      actor
+    );
+  }
+}
+
 // api/_server/routes/repairPrices.ts
 var router11 = Router11();
 var customRepairFoldersRegistry = /* @__PURE__ */ new Map();
@@ -19640,12 +26569,12 @@ function getFolderStoreCandidatePaths() {
   }
   const candidates = [];
   try {
-    candidates.push(path4.join(process.cwd(), "data", "repair_price_folders.json"));
+    candidates.push(path5.join(process.cwd(), "data", "repair_price_folders.json"));
   } catch (_) {
   }
   try {
     const tmpDir = process.env.TEMP || process.env.TMPDIR || "/tmp";
-    candidates.push(path4.join(tmpDir, "repair_price_folders.json"));
+    candidates.push(path5.join(tmpDir, "repair_price_folders.json"));
   } catch (_) {
   }
   return candidates;
@@ -19656,14 +26585,14 @@ function ensureFoldersHydrated() {
   if (!isLocalSnapshotEnabled()) return;
   for (const filePath of getFolderStoreCandidatePaths()) {
     try {
-      if (fs4.existsSync(filePath)) {
-        const raw = fs4.readFileSync(filePath, "utf-8");
+      if (fs5.existsSync(filePath)) {
+        const raw = fs5.readFileSync(filePath, "utf-8");
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
           parsed.forEach((f) => {
             if (f && typeof f.brand === "string" && f.brand.trim()) {
               const entry = {
-                id: f.id || uuidv415(),
+                id: f.id || uuidv416(),
                 name: String(f.name || f.category || f.model || f.brand).trim(),
                 level: f.level === "category" || f.level === "model" ? f.level : "brand",
                 brand: f.brand.trim(),
@@ -19689,11 +26618,11 @@ function persistCustomFolders() {
   const payload = JSON.stringify(list, null, 2);
   for (const filePath of getFolderStoreCandidatePaths()) {
     try {
-      const dir = path4.dirname(filePath);
-      if (!fs4.existsSync(dir)) {
-        fs4.mkdirSync(dir, { recursive: true });
+      const dir = path5.dirname(filePath);
+      if (!fs5.existsSync(dir)) {
+        fs5.mkdirSync(dir, { recursive: true });
       }
-      fs4.writeFileSync(filePath, payload, "utf-8");
+      fs5.writeFileSync(filePath, payload, "utf-8");
     } catch (_) {
     }
   }
@@ -19743,6 +26672,7 @@ function getOverlayContext() {
     notifyChanged: notifyRepairPricesChanged
   };
 }
+registerRepairServicesLoaderForShowcase(() => loadAllRepairPricesSnapshot(getOverlayContext()));
 var importUpload = multer3({
   storage: multer3.memoryStorage(),
   limits: {
@@ -20166,7 +27096,7 @@ router11.post("/folders", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "MANA
       return res.status(409).json({ error: `Folder "${trimmedName}" already exists at this location.` });
     }
     const entry = {
-      id: uuidv415(),
+      id: uuidv416(),
       name: trimmedName,
       level,
       brand: targetBrand,
@@ -20588,7 +27518,7 @@ router11.post("/", authenticate, authorize(["SUPER_ADMIN", "ADMIN", "RECEPTIONIS
     });
     const nowIso = (/* @__PURE__ */ new Date()).toISOString();
     const newPrice = {
-      id: uuidv415(),
+      id: uuidv416(),
       brand: String(brand).trim(),
       model: String(model).trim(),
       variant: variant && String(variant).trim() ? String(variant).trim() : "Standard",
@@ -20856,296 +27786,14 @@ var repairPrices_default = router11;
 // api/_server/routes/slides.ts
 import { Router as Router12 } from "express";
 import multer4 from "multer";
+import fs7 from "fs";
+import path7 from "path";
+import { v4 as uuidv418 } from "uuid";
+
+// api/_server/services/slidesStorage.ts
 import fs6 from "fs";
 import path6 from "path";
 import { v4 as uuidv417 } from "uuid";
-
-// api/_server/services/cloudinaryService.ts
-import { v2 as cloudinary } from "cloudinary";
-var isConfigured = false;
-var CLOUDINARY_PING_TIMEOUT_MS = 5e3;
-var CLOUDINARY_UPLOAD_TIMEOUT_MS = 2e4;
-var CLOUDINARY_DELETE_TIMEOUT_MS = 8e3;
-var PING_CACHE_TTL_MS = 3e4;
-var cachedPing = null;
-function ensureCloudinaryConfigured() {
-  const creds = config.getCloudinaryCredentials();
-  if (creds.cloudName && creds.apiKey && creds.apiSecret) {
-    cloudinary.config({
-      cloud_name: creds.cloudName,
-      api_key: creds.apiKey,
-      api_secret: creds.apiSecret,
-      secure: true
-    });
-    isConfigured = true;
-    return true;
-  }
-  if (creds.cldUrl) {
-    cloudinary.config({
-      url: creds.cldUrl,
-      secure: true
-    });
-    isConfigured = true;
-    return true;
-  }
-  isConfigured = false;
-  return false;
-}
-ensureCloudinaryConfigured();
-function isCloudinaryConfigured() {
-  return ensureCloudinaryConfigured();
-}
-async function pingCloudinary() {
-  if (!ensureCloudinaryConfigured()) {
-    const creds = config.getCloudinaryCredentials();
-    return {
-      connected: false,
-      cloudName: creds.cloudName || "",
-      status: "NOT_CONFIGURED",
-      error: "Cloudinary credentials (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET or CLOUDINARY_URL) are not set."
-    };
-  }
-  if (cachedPing && Date.now() < cachedPing.expiresAt) {
-    return cachedPing.payload;
-  }
-  try {
-    const pingResult = await retryIdempotent(
-      () => cloudinary.api.ping(),
-      { retries: 1, baseDelayMs: 200, timeoutMs: CLOUDINARY_PING_TIMEOUT_MS, label: "cloudinary-ping" }
-    );
-    const creds = config.getCloudinaryCredentials();
-    const payload = {
-      connected: true,
-      cloudName: creds.cloudName || cloudinary.config().cloud_name || "",
-      status: pingResult.status || "ok",
-      rateLimit: {
-        allowed: pingResult.rate_limit_allowed,
-        remaining: pingResult.rate_limit_remaining,
-        resetAt: pingResult.rate_limit_reset_at
-      }
-    };
-    cachedPing = { expiresAt: Date.now() + PING_CACHE_TTL_MS, payload };
-    return payload;
-  } catch (err) {
-    const creds = config.getCloudinaryCredentials();
-    return {
-      connected: false,
-      cloudName: creds.cloudName || cloudinary.config().cloud_name || "",
-      status: "ERROR",
-      error: err.message || "Failed to ping Cloudinary API."
-    };
-  }
-}
-async function testCloudinaryUpload() {
-  if (!ensureCloudinaryConfigured()) {
-    return {
-      success: false,
-      error: "Cloudinary is not configured. Missing credentials."
-    };
-  }
-  const start = Date.now();
-  const testPixel = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-  const testPublicId = `mts_lab/test/test_ping_${Date.now()}`;
-  try {
-    const uploadResult = await withTimeout(
-      () => cloudinary.uploader.upload(testPixel, {
-        folder: "mts_lab/test",
-        public_id: testPublicId,
-        overwrite: true,
-        tags: ["mts_lab", "test", "health_check"]
-      }),
-      CLOUDINARY_UPLOAD_TIMEOUT_MS,
-      "cloudinary-test-upload"
-    );
-    const latencyMs = Date.now() - start;
-    try {
-      await withTimeout(
-        () => cloudinary.uploader.destroy(uploadResult.public_id),
-        CLOUDINARY_DELETE_TIMEOUT_MS,
-        "cloudinary-test-cleanup"
-      );
-    } catch (_) {
-    }
-    return {
-      success: true,
-      url: uploadResult.secure_url,
-      publicId: uploadResult.public_id,
-      latencyMs
-    };
-  } catch (err) {
-    return {
-      success: false,
-      error: err.message || "Upload test failed.",
-      latencyMs: Date.now() - start
-    };
-  }
-}
-function uploadBufferOnce(fileBuffer, opts, fallbackType) {
-  const folder = opts.folder || "mts_lab";
-  const rType = opts.resourceType || fallbackType || "auto";
-  return withTimeout(
-    () => new Promise((resolve, reject) => {
-      const uploadStream = cloudinary.uploader.upload_stream(
-        {
-          folder,
-          resource_type: rType,
-          public_id: opts.publicId,
-          overwrite: opts.overwrite ?? false,
-          tags: opts.tags
-        },
-        (error, result) => {
-          if (error || !result) {
-            return reject(error || new Error("Cloudinary upload failed."));
-          }
-          resolve(result);
-        }
-      );
-      uploadStream.end(fileBuffer);
-    }),
-    CLOUDINARY_UPLOAD_TIMEOUT_MS,
-    "cloudinary-upload-stream"
-  );
-}
-async function uploadToCloudinary(fileBuffer, folderOrOptions = "mts_lab", resourceType = "auto") {
-  if (!ensureCloudinaryConfigured()) {
-    throw new Error("Cloudinary is not configured. Missing API credentials.");
-  }
-  const opts = typeof folderOrOptions === "string" ? { folder: folderOrOptions, resourceType } : folderOrOptions;
-  if (opts.publicId && opts.overwrite) {
-    return retryIdempotent(
-      () => uploadBufferOnce(fileBuffer, opts, resourceType),
-      { retries: 1, baseDelayMs: 250, timeoutMs: CLOUDINARY_UPLOAD_TIMEOUT_MS, label: "cloudinary-idempotent-upload" }
-    );
-  }
-  return uploadBufferOnce(fileBuffer, opts, resourceType);
-}
-async function uploadBase64ToCloudinary(base64Data, folderOrOptions = "mts_lab") {
-  if (!ensureCloudinaryConfigured()) {
-    throw new Error("Cloudinary is not configured. Missing API credentials.");
-  }
-  const opts = typeof folderOrOptions === "string" ? { folder: folderOrOptions } : folderOrOptions;
-  const folder = opts.folder || "mts_lab";
-  const exec = () => cloudinary.uploader.upload(base64Data, {
-    folder,
-    resource_type: opts.resourceType || "auto",
-    public_id: opts.publicId,
-    overwrite: opts.overwrite ?? false,
-    tags: opts.tags
-  });
-  if (opts.publicId && opts.overwrite) {
-    return retryIdempotent(exec, {
-      retries: 1,
-      baseDelayMs: 250,
-      timeoutMs: CLOUDINARY_UPLOAD_TIMEOUT_MS,
-      label: "cloudinary-idempotent-base64-upload"
-    });
-  }
-  return withTimeout(exec, CLOUDINARY_UPLOAD_TIMEOUT_MS, "cloudinary-base64-upload");
-}
-async function uploadPdfToCloudinary(pdfInput, docType = "GENERAL", referenceId) {
-  if (!ensureCloudinaryConfigured()) {
-    throw new Error("Cloudinary is not configured. Missing API credentials.");
-  }
-  let folder = "mts_lab/documents";
-  let prefix = "DOC";
-  if (docType === "SERVICE_SLIP") {
-    folder = "mts_lab/service-slips";
-    prefix = "SLIP";
-  } else if (docType === "BATTERY_WARRANTY") {
-    folder = "mts_lab/battery-warranties";
-    prefix = "WARRANTY";
-  }
-  const cleanRef = (referenceId || "doc").replace(/[^a-zA-Z0-9_-]/g, "_");
-  const publicId = `${prefix}_${cleanRef}_${Date.now()}`;
-  if (Buffer.isBuffer(pdfInput)) {
-    return uploadToCloudinary(pdfInput, {
-      folder,
-      resourceType: "auto",
-      publicId,
-      overwrite: true,
-      tags: ["mts_lab", docType.toLowerCase(), cleanRef]
-    });
-  } else {
-    return uploadBase64ToCloudinary(pdfInput, {
-      folder,
-      resourceType: "auto",
-      publicId,
-      overwrite: true,
-      tags: ["mts_lab", docType.toLowerCase(), cleanRef]
-    });
-  }
-}
-function normalizeCloudinaryUrl(url) {
-  if (!url || typeof url !== "string") return "";
-  const trimmed = url.trim();
-  if (/^http:\/\/res\.cloudinary\.com\//i.test(trimmed)) {
-    return trimmed.replace(/^http:\/\//i, "https://");
-  }
-  return trimmed;
-}
-function extractPublicIdFromUrl(url) {
-  if (!url || typeof url !== "string") return null;
-  const trimmed = url.trim();
-  if (!trimmed.toLowerCase().includes("cloudinary.com")) {
-    if (trimmed.startsWith("mts_lab/") || trimmed.startsWith("mts_slides/")) return trimmed;
-    return null;
-  }
-  try {
-    const urlObj = new URL(trimmed);
-    const parts = urlObj.pathname.split("/");
-    const uploadIdx = parts.findIndex((p) => p === "upload");
-    if (uploadIdx === -1) return null;
-    const afterUpload = parts.slice(uploadIdx + 1);
-    const cleaned = afterUpload.filter((p) => {
-      if (!p) return false;
-      if (/^v\d+$/.test(p)) return false;
-      if (p.includes(",") || /^(f_|q_|w_|h_|c_|dpr_|g_|ar_|e_)/.test(p)) return false;
-      return true;
-    });
-    const fullPath = cleaned.join("/");
-    return fullPath.replace(/\.[^/.]+$/, "");
-  } catch {
-    return null;
-  }
-}
-async function deleteFromCloudinary(publicIdOrUrl, resourceType = "image") {
-  if (!ensureCloudinaryConfigured()) {
-    throw new Error("Cloudinary is not configured.");
-  }
-  let publicId = extractPublicIdFromUrl(publicIdOrUrl) || publicIdOrUrl;
-  if (!publicId) {
-    throw new Error("Invalid public ID or URL.");
-  }
-  if (!publicId.startsWith("mts_lab") && !publicId.startsWith("mts_slides")) {
-    throw new Error("Permission denied: Asset is outside MTS Lab root.");
-  }
-  try {
-    const res = await retryIdempotent(
-      () => cloudinary.uploader.destroy(publicId, {
-        resource_type: resourceType
-      }),
-      { retries: 1, baseDelayMs: 200, timeoutMs: CLOUDINARY_DELETE_TIMEOUT_MS, label: "cloudinary-destroy" }
-    );
-    if (res.result === "not found" && resourceType === "image") {
-      const rawRes = await retryIdempotent(
-        () => cloudinary.uploader.destroy(publicId, {
-          resource_type: "raw"
-        }),
-        { retries: 1, baseDelayMs: 200, timeoutMs: CLOUDINARY_DELETE_TIMEOUT_MS, label: "cloudinary-destroy-raw" }
-      );
-      return { result: rawRes.result, publicId };
-    }
-    return { result: res.result, publicId };
-  } catch (err) {
-    console.error(`[CLOUDINARY DELETE ERROR: ${publicId}]`, err?.message || err);
-    throw err;
-  }
-}
-
-// api/_server/services/slidesStorage.ts
-import fs5 from "fs";
-import path5 from "path";
-import { v4 as uuidv416 } from "uuid";
 function deriveSlideDefaults(slide) {
   const title = (slide.title || "").toLowerCase();
   let defaultCategory = "MTS LAB \u2014 SMARTPHONE REPAIR";
@@ -21188,8 +27836,8 @@ function deriveSlideDefaults(slide) {
     overlayIntensity: slide.overlayIntensity || "heavy"
   };
 }
-var DATA_DIR3 = path5.join(process.cwd(), "data");
-var SLIDES_FILE = path5.join(DATA_DIR3, "home_slides.json");
+var DATA_DIR4 = path6.join(process.cwd(), "data");
+var SLIDES_FILE = path6.join(DATA_DIR4, "home_slides.json");
 var SlidesStorageUnavailableError = class extends Error {
   constructor(message) {
     super(message);
@@ -21285,8 +27933,8 @@ function loadLocalFile3() {
     return INITIAL_PRESET_SLIDES;
   }
   try {
-    if (fs5.existsSync(SLIDES_FILE)) {
-      const content = fs5.readFileSync(SLIDES_FILE, "utf-8");
+    if (fs6.existsSync(SLIDES_FILE)) {
+      const content = fs6.readFileSync(SLIDES_FILE, "utf-8");
       const parsed = JSON.parse(content);
       if (Array.isArray(parsed) && parsed.length > 0) {
         return parsed;
@@ -21300,12 +27948,12 @@ function loadLocalFile3() {
 function saveLocalFile3(data) {
   if (!isLocalSnapshotEnabled()) return;
   try {
-    if (!fs5.existsSync(DATA_DIR3)) {
-      fs5.mkdirSync(DATA_DIR3, { recursive: true });
+    if (!fs6.existsSync(DATA_DIR4)) {
+      fs6.mkdirSync(DATA_DIR4, { recursive: true });
     }
     const tempPath = `${SLIDES_FILE}.tmp.${Date.now()}`;
-    fs5.writeFileSync(tempPath, JSON.stringify(data, null, 2), "utf-8");
-    fs5.renameSync(tempPath, SLIDES_FILE);
+    fs6.writeFileSync(tempPath, JSON.stringify(data, null, 2), "utf-8");
+    fs6.renameSync(tempPath, SLIDES_FILE);
   } catch (err) {
     console.warn(`[STORAGE LOCAL WRITE WARN: ${SLIDES_FILE}]`, err?.message || err);
   }
@@ -21441,7 +28089,7 @@ async function getSlideById(id) {
 }
 async function createSlide(slideData, userId) {
   await initializeSlidesStorage();
-  const id = slideData.id || uuidv416();
+  const id = slideData.id || uuidv417();
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const derived = deriveSlideDefaults(slideData);
   const newSlide = {
@@ -21728,17 +28376,17 @@ router12.post(
             error: "Cloud media storage (Cloudinary) is not configured in this production environment. Please configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
           });
         }
-        const uploadDir = path6.join(process.cwd(), "public", "assets", "images");
-        if (!fs6.existsSync(uploadDir)) {
-          fs6.mkdirSync(uploadDir, { recursive: true });
+        const uploadDir = path7.join(process.cwd(), "public", "assets", "images");
+        if (!fs7.existsSync(uploadDir)) {
+          fs7.mkdirSync(uploadDir, { recursive: true });
         }
-        const fileName = `slide_${Date.now()}_${uuidv417()}${validation.ext}`;
-        const filePath = path6.join(uploadDir, fileName);
-        fs6.writeFileSync(filePath, uploadedFile.buffer);
+        const fileName = `slide_${Date.now()}_${uuidv418()}${validation.ext}`;
+        const filePath = path7.join(uploadDir, fileName);
+        fs7.writeFileSync(filePath, uploadedFile.buffer);
         try {
-          const generalUploadsDir = path6.join(process.cwd(), "uploads");
-          if (fs6.existsSync(generalUploadsDir)) {
-            fs6.writeFileSync(path6.join(generalUploadsDir, fileName), uploadedFile.buffer);
+          const generalUploadsDir = path7.join(process.cwd(), "uploads");
+          if (fs7.existsSync(generalUploadsDir)) {
+            fs7.writeFileSync(path7.join(generalUploadsDir, fileName), uploadedFile.buffer);
           }
         } catch (_) {
         }
@@ -21780,17 +28428,17 @@ router12.post(
             error: "Cloud media storage (Cloudinary) is not configured in this production environment. Please configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
           });
         }
-        const uploadDir = path6.join(process.cwd(), "public", "assets", "images");
-        if (!fs6.existsSync(uploadDir)) {
-          fs6.mkdirSync(uploadDir, { recursive: true });
+        const uploadDir = path7.join(process.cwd(), "public", "assets", "images");
+        if (!fs7.existsSync(uploadDir)) {
+          fs7.mkdirSync(uploadDir, { recursive: true });
         }
-        const fileName = `slide_${Date.now()}_${uuidv417()}${validation.ext}`;
-        const filePath = path6.join(uploadDir, fileName);
-        fs6.writeFileSync(filePath, buffer);
+        const fileName = `slide_${Date.now()}_${uuidv418()}${validation.ext}`;
+        const filePath = path7.join(uploadDir, fileName);
+        fs7.writeFileSync(filePath, buffer);
         try {
-          const generalUploadsDir = path6.join(process.cwd(), "uploads");
-          if (fs6.existsSync(generalUploadsDir)) {
-            fs6.writeFileSync(path6.join(generalUploadsDir, fileName), buffer);
+          const generalUploadsDir = path7.join(process.cwd(), "uploads");
+          if (fs7.existsSync(generalUploadsDir)) {
+            fs7.writeFileSync(path7.join(generalUploadsDir, fileName), buffer);
           }
         } catch (_) {
         }
@@ -21977,14 +28625,14 @@ var slides_default = router12;
 // api/_server/routes/slidesCms.ts
 import { Router as Router13 } from "express";
 import multer5 from "multer";
-import fs8 from "fs";
-import path8 from "path";
+import fs9 from "fs";
+import path9 from "path";
 import crypto9 from "crypto";
 
 // api/_server/services/promotionalBannersStorage.ts
-import fs7 from "fs";
-import path7 from "path";
-import { v4 as uuidv418 } from "uuid";
+import fs8 from "fs";
+import path8 from "path";
+import { v4 as uuidv419 } from "uuid";
 
 // src/lib/nepalDate.ts
 var NEPAL_TIMEZONE2 = "Asia/Kathmandu";
@@ -22241,42 +28889,42 @@ function computeBannerStats(banners, refDate = /* @__PURE__ */ new Date()) {
 }
 
 // api/_server/services/promotionalBannersStorage.ts
-var DATA_DIR4 = path7.join(process.cwd(), "data");
-var CMS_CACHE_FILE = path7.join(DATA_DIR4, "promotional_banners_cms.json");
+var DATA_DIR5 = path8.join(process.cwd(), "data");
+var CMS_CACHE_FILE = path8.join(DATA_DIR5, "promotional_banners_cms.json");
 var VALID_TEXT_ALIGNS = /* @__PURE__ */ new Set(["left", "center", "right"]);
 var VALID_CONTENT_POSITIONS = /* @__PURE__ */ new Set(["left", "center", "right"]);
 var VALID_OVERLAY_STRENGTHS = /* @__PURE__ */ new Set(["none", "subtle", "medium", "strong"]);
 var VALID_TRANSITIONS = /* @__PURE__ */ new Set(["fade", "slide", "none"]);
-var SCHEMA_RETRY_COOLDOWN_MS = 15e3;
+var SCHEMA_RETRY_COOLDOWN_MS2 = 15e3;
 var promoBannerTableSupported = null;
 var promoCategoryTableSupported = null;
 var slideshowSettingsTableSupported = null;
-var lastSchemaProbeAt = 0;
+var lastSchemaProbeAt2 = 0;
 var schemaDetectPromise = null;
 var snapshotHydratePromise = null;
-var lastSupabaseHydrateAt = 0;
+var lastSupabaseHydrateAt2 = 0;
 function invalidatePromoBannersCache() {
   serverCache.invalidateNamespace("promo-banners");
 }
-var emptySnapshot = () => ({
+var emptySnapshot2 = () => ({
   banners: {},
   categories: {},
   settings: null,
   deletedBannerIds: [],
   deletedCategoryIds: []
 });
-var memorySnapshot = emptySnapshot();
-function loadLocalSnapshot() {
+var memorySnapshot2 = emptySnapshot2();
+function loadLocalSnapshot2() {
   if (!isLocalSnapshotEnabled()) {
-    return emptySnapshot();
+    return emptySnapshot2();
   }
   return readLocalSnapshotJson(
     CMS_CACHE_FILE,
-    emptySnapshot,
+    emptySnapshot2,
     "PROMO_CMS_LOCAL_READ"
   );
 }
-function saveLocalSnapshot(snapshot) {
+function saveLocalSnapshot2(snapshot) {
   if (!isLocalSnapshotEnabled()) {
     return;
   }
@@ -22286,9 +28934,9 @@ function saveLocalSnapshot(snapshot) {
     "PROMO_CMS_LOCAL_SAVE"
   );
 }
-async function detectSchemaCapabilities() {
+async function detectSchemaCapabilities2() {
   const now = Date.now();
-  if (now - lastSchemaProbeAt >= SCHEMA_RETRY_COOLDOWN_MS) {
+  if (now - lastSchemaProbeAt2 >= SCHEMA_RETRY_COOLDOWN_MS2) {
     if (promoBannerTableSupported === false) promoBannerTableSupported = null;
     if (promoCategoryTableSupported === false) promoCategoryTableSupported = null;
     if (slideshowSettingsTableSupported === false) slideshowSettingsTableSupported = null;
@@ -22297,7 +28945,7 @@ async function detectSchemaCapabilities() {
     return;
   }
   if (schemaDetectPromise) return schemaDetectPromise;
-  lastSchemaProbeAt = now;
+  lastSchemaProbeAt2 = now;
   schemaDetectPromise = (async () => {
     const tasks = [];
     if (promoBannerTableSupported === null) {
@@ -22306,7 +28954,7 @@ async function detectSchemaCapabilities() {
           const { error } = await supabaseAdmin.from("PromotionalBanner").select("id").limit(1);
           if (!error) {
             promoBannerTableSupported = true;
-          } else if (isMissingSchemaError(error)) {
+          } else if (isSchemaOrDevPermissionUnavailableError(error)) {
             promoBannerTableSupported = false;
           } else {
             console.error("[PROMO BANNER SCHEMA CHECK ERROR]", {
@@ -22326,7 +28974,7 @@ async function detectSchemaCapabilities() {
           const { error } = await supabaseAdmin.from("BannerCategory").select("id").limit(1);
           if (!error) {
             promoCategoryTableSupported = true;
-          } else if (isMissingSchemaError(error)) {
+          } else if (isSchemaOrDevPermissionUnavailableError(error)) {
             promoCategoryTableSupported = false;
           } else {
             console.error("[BANNER CATEGORY SCHEMA CHECK ERROR]", {
@@ -22346,7 +28994,7 @@ async function detectSchemaCapabilities() {
           const { error } = await supabaseAdmin.from("SlideshowSettings").select("id").limit(1);
           if (!error) {
             slideshowSettingsTableSupported = true;
-          } else if (isMissingSchemaError(error)) {
+          } else if (isSchemaOrDevPermissionUnavailableError(error)) {
             slideshowSettingsTableSupported = false;
           } else {
             console.error("[SLIDESHOW SETTINGS SCHEMA CHECK ERROR]", {
@@ -22366,22 +29014,22 @@ async function detectSchemaCapabilities() {
   });
   return schemaDetectPromise;
 }
-async function hydrateSnapshotFromSupabase(force = false) {
+async function hydrateSnapshotFromSupabase2(force = false) {
   if (!isLocalSnapshotEnabled()) {
-    memorySnapshot = emptySnapshot();
-    return memorySnapshot;
+    memorySnapshot2 = emptySnapshot2();
+    return memorySnapshot2;
   }
   const now = Date.now();
-  if (!force && lastSupabaseHydrateAt > 0 && now - lastSupabaseHydrateAt < 4e3) {
-    return memorySnapshot;
+  if (!force && lastSupabaseHydrateAt2 > 0 && now - lastSupabaseHydrateAt2 < 4e3) {
+    return memorySnapshot2;
   }
   if (!force && snapshotHydratePromise) {
     return snapshotHydratePromise;
   }
   const run = (async () => {
-    const next = loadLocalSnapshot();
-    lastSupabaseHydrateAt = Date.now();
-    memorySnapshot = {
+    const next = loadLocalSnapshot2();
+    lastSupabaseHydrateAt2 = Date.now();
+    memorySnapshot2 = {
       banners: next?.banners && typeof next.banners === "object" ? next.banners : {},
       categories: next?.categories && typeof next.categories === "object" ? next.categories : {},
       settings: next?.settings && typeof next.settings === "object" ? next.settings : null,
@@ -22389,7 +29037,7 @@ async function hydrateSnapshotFromSupabase(force = false) {
       deletedCategoryIds: Array.isArray(next?.deletedCategoryIds) ? next.deletedCategoryIds : [],
       hydratedAt: next?.hydratedAt
     };
-    return memorySnapshot;
+    return memorySnapshot2;
   })().finally(() => {
     snapshotHydratePromise = null;
   });
@@ -22411,10 +29059,10 @@ function normalizeImageMeta(raw) {
     publicId: sanitizeOptionalBannerText(raw.publicId, 240)
   };
 }
-function normalizeCategoryRecord(raw) {
+function normalizeCategoryRecord2(raw) {
   const name = sanitizeBannerText(raw?.name, 100) || "General Announcements";
   return {
-    id: String(raw?.id || uuidv418()),
+    id: String(raw?.id || uuidv419()),
     name,
     slug: slugifyBannerCategory(raw?.slug || name) || `cat-${String(raw?.id || "").slice(0, 8)}`,
     description: sanitizeOptionalBannerText(raw?.description, 300),
@@ -22425,7 +29073,7 @@ function normalizeCategoryRecord(raw) {
     updatedAt: raw?.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
   };
 }
-function normalizeBannerRecord(raw, now = /* @__PURE__ */ new Date()) {
+function normalizeBannerRecord2(raw, now = /* @__PURE__ */ new Date()) {
   const desktopConfig = normalizeViewportImageConfig(
     raw?.desktopConfig || raw?.desktopConfigJson,
     DEFAULT_DESKTOP_IMAGE_CONFIG
@@ -22444,7 +29092,7 @@ function normalizeBannerRecord(raw, now = /* @__PURE__ */ new Date()) {
   const isPublished = raw?.isPublished !== void 0 ? Boolean(raw.isPublished) : false;
   const isActive = raw?.isActive !== void 0 ? Boolean(raw.isActive) : true;
   const base = {
-    id: String(raw?.id || uuidv418()),
+    id: String(raw?.id || uuidv419()),
     eyebrowLabel: sanitizeOptionalBannerText(raw?.eyebrowLabel, 80),
     title: sanitizeBannerText(raw?.title, 180) || "Untitled Banner",
     subtitle: sanitizeOptionalBannerText(raw?.subtitle, 240),
@@ -22524,8 +29172,8 @@ function parseScheduleInputField(isoValue, dateValue, timeValue, fieldName, defa
   return parsedDate.toISOString();
 }
 async function listBannerCategories(options) {
-  await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase(Boolean(options?.forceRefresh));
+  await detectSchemaCapabilities2();
+  const snapshot = await hydrateSnapshotFromSupabase2(Boolean(options?.forceRefresh));
   const map = /* @__PURE__ */ new Map();
   for (const seed of DEFAULT_BANNER_CATEGORY_SEEDS) {
     if (!snapshot.deletedCategoryIds.includes(seed.id)) {
@@ -22540,10 +29188,13 @@ async function listBannerCategories(options) {
   if (promoCategoryTableSupported) {
     const { data, error } = await supabaseAdmin.from("BannerCategory").select("*").order("displayOrder", { ascending: true });
     if (error) {
-      console.error("[BANNER CATEGORY DB READ ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to load banner categories from database."), { status: 503 });
-    }
-    if (Array.isArray(data)) {
+      if (isDevPermissionFallbackError(error)) {
+        promoCategoryTableSupported = false;
+      } else {
+        console.error("[BANNER CATEGORY DB READ ERROR]", { code: error.code, message: error.message });
+        throw Object.assign(new Error("Failed to load banner categories from database."), { status: 503 });
+      }
+    } else if (Array.isArray(data)) {
       for (const row of data) {
         if (!snapshot.deletedCategoryIds.includes(row.id)) {
           map.set(row.id, row);
@@ -22566,7 +29217,7 @@ async function listBannerCategories(options) {
     }
   }
   let categories = Array.from(map.values()).map((raw) => {
-    const normalized = normalizeCategoryRecord(raw);
+    const normalized = normalizeCategoryRecord2(raw);
     return {
       ...normalized,
       bannerCount: counts.get(normalized.id) || 0
@@ -22580,8 +29231,8 @@ async function listBannerCategories(options) {
   );
 }
 async function createBannerCategory(input, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const name = sanitizeBannerText(input?.name, 100);
   if (!name || name.length < 2) {
     throw Object.assign(new Error("Category name must be at least 2 characters."), { status: 400 });
@@ -22598,8 +29249,8 @@ async function createBannerCategory(input, actor) {
     throw Object.assign(new Error(`Banner category "${duplicate.name}" already exists.`), { status: 409 });
   }
   const now = (/* @__PURE__ */ new Date()).toISOString();
-  const record = normalizeCategoryRecord({
-    id: uuidv418(),
+  const record = normalizeCategoryRecord2({
+    id: uuidv419(),
     name,
     slug,
     description: input?.description,
@@ -22620,20 +29271,20 @@ async function createBannerCategory(input, actor) {
     throw Object.assign(new Error("Banner category database table is not available."), { status: 503 });
   }
   if (isLocalSnapshotEnabled()) {
-    memorySnapshot.categories[record.id] = record;
-    memorySnapshot.deletedCategoryIds = memorySnapshot.deletedCategoryIds.filter((d) => d !== record.id);
-    saveLocalSnapshot(memorySnapshot);
+    memorySnapshot2.categories[record.id] = record;
+    memorySnapshot2.deletedCategoryIds = memorySnapshot2.deletedCategoryIds.filter((d) => d !== record.id);
+    saveLocalSnapshot2(memorySnapshot2);
   }
   invalidatePromoBannersCache();
   await broadcastServerChange("BannerCategory", "CREATE", record.id, record);
   return { ...record, bannerCount: 0 };
 }
 async function updateBannerCategory(id, input, actor) {
-  await detectSchemaCapabilities();
+  await detectSchemaCapabilities2();
   if (!promoCategoryTableSupported && !isLocalSnapshotEnabled()) {
     throw Object.assign(new Error("Banner category database table is not available."), { status: 503 });
   }
-  await hydrateSnapshotFromSupabase();
+  await hydrateSnapshotFromSupabase2();
   const existingList = await listBannerCategories();
   const existing = existingList.find((c) => c.id === id);
   if (!existing) {
@@ -22652,7 +29303,7 @@ async function updateBannerCategory(id, input, actor) {
       status: 409
     });
   }
-  const updated = normalizeCategoryRecord({
+  const updated = normalizeCategoryRecord2({
     ...existing,
     name: nextName,
     slug: nextSlug,
@@ -22673,8 +29324,8 @@ async function updateBannerCategory(id, input, actor) {
     throw Object.assign(new Error("Banner category database table is not available."), { status: 503 });
   }
   if (isLocalSnapshotEnabled()) {
-    memorySnapshot.categories[id] = updated;
-    saveLocalSnapshot(memorySnapshot);
+    memorySnapshot2.categories[id] = updated;
+    saveLocalSnapshot2(memorySnapshot2);
   }
   if (existing.name !== updated.name) {
     const banners = await listPromotionalBanners();
@@ -22689,11 +29340,11 @@ async function updateBannerCategory(id, input, actor) {
   return { ...updated, bannerCount: existing.bannerCount || 0 };
 }
 async function deleteBannerCategory(id, actor) {
-  await detectSchemaCapabilities();
+  await detectSchemaCapabilities2();
   if (!promoCategoryTableSupported && !isLocalSnapshotEnabled()) {
     throw Object.assign(new Error("Banner category database table is not available."), { status: 503 });
   }
-  await hydrateSnapshotFromSupabase();
+  await hydrateSnapshotFromSupabase2();
   const existingList = await listBannerCategories();
   const existing = existingList.find((c) => c.id === id);
   if (!existing) {
@@ -22719,25 +29370,28 @@ async function deleteBannerCategory(id, actor) {
     throw Object.assign(new Error("Banner category database table is not available."), { status: 503 });
   }
   if (isLocalSnapshotEnabled()) {
-    delete memorySnapshot.categories[id];
-    if (!memorySnapshot.deletedCategoryIds.includes(id)) {
-      memorySnapshot.deletedCategoryIds.push(id);
+    delete memorySnapshot2.categories[id];
+    if (!memorySnapshot2.deletedCategoryIds.includes(id)) {
+      memorySnapshot2.deletedCategoryIds.push(id);
     }
-    saveLocalSnapshot(memorySnapshot);
+    saveLocalSnapshot2(memorySnapshot2);
   }
   invalidatePromoBannersCache();
   await broadcastServerChange("BannerCategory", "DELETE", id);
 }
 async function getSlideshowTimingSettings(options) {
-  await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase(Boolean(options?.forceRefresh));
+  await detectSchemaCapabilities2();
+  const snapshot = await hydrateSnapshotFromSupabase2(Boolean(options?.forceRefresh));
   if (slideshowSettingsTableSupported) {
     const { data, error } = await supabaseAdmin.from("SlideshowSettings").select("*").eq("id", "default").maybeSingle();
     if (error) {
-      console.error("[SLIDESHOW SETTINGS DB READ ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to load slideshow timing settings from database."), { status: 503 });
-    }
-    if (data) {
+      if (isDevPermissionFallbackError(error)) {
+        slideshowSettingsTableSupported = false;
+      } else {
+        console.error("[SLIDESHOW SETTINGS DB READ ERROR]", { code: error.code, message: error.message });
+        throw Object.assign(new Error("Failed to load slideshow timing settings from database."), { status: 503 });
+      }
+    } else if (data) {
       return normalizeTimingSettings(data);
     }
   }
@@ -22747,8 +29401,8 @@ async function getSlideshowTimingSettings(options) {
   return normalizeTimingSettings(DEFAULT_SLIDESHOW_TIMING_SETTINGS);
 }
 async function updateSlideshowTimingSettings(input, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const current = await getSlideshowTimingSettings();
   if (input?.slideDurationSeconds !== void 0) {
     const val = Number(input.slideDurationSeconds);
@@ -22798,24 +29452,27 @@ async function updateSlideshowTimingSettings(input, actor) {
     throw Object.assign(new Error("Slideshow settings database table is not available."), { status: 503 });
   }
   if (isLocalSnapshotEnabled()) {
-    memorySnapshot.settings = next;
-    saveLocalSnapshot(memorySnapshot);
+    memorySnapshot2.settings = next;
+    saveLocalSnapshot2(memorySnapshot2);
   }
   invalidatePromoBannersCache();
   await broadcastServerChange("SlideshowSettings", "UPDATE", "default", next);
   return next;
 }
 async function listPromotionalBanners(filters) {
-  await detectSchemaCapabilities();
-  const snapshot = await hydrateSnapshotFromSupabase(Boolean(filters?.forceRefresh));
+  await detectSchemaCapabilities2();
+  const snapshot = await hydrateSnapshotFromSupabase2(Boolean(filters?.forceRefresh));
   const bannerMap = /* @__PURE__ */ new Map();
   if (promoBannerTableSupported) {
     const { data, error } = await supabaseAdmin.from("PromotionalBanner").select("*").order("displayOrder", { ascending: true });
     if (error) {
-      console.error("[PROMO BANNER DB READ ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to load promotional banners from database."), { status: 503 });
-    }
-    if (Array.isArray(data)) {
+      if (isDevPermissionFallbackError(error)) {
+        promoBannerTableSupported = false;
+      } else {
+        console.error("[PROMO BANNER DB READ ERROR]", { code: error.code, message: error.message });
+        throw Object.assign(new Error("Failed to load promotional banners from database."), { status: 503 });
+      }
+    } else if (Array.isArray(data)) {
       for (const row of data) {
         if (!snapshot.deletedBannerIds.includes(row.id)) {
           bannerMap.set(row.id, row);
@@ -22831,7 +29488,7 @@ async function listPromotionalBanners(filters) {
     }
   }
   const now = /* @__PURE__ */ new Date();
-  let banners = Array.from(bannerMap.values()).map((raw) => normalizeBannerRecord(raw, now));
+  let banners = Array.from(bannerMap.values()).map((raw) => normalizeBannerRecord2(raw, now));
   if (filters?.publicOnly) {
     banners = banners.filter((b) => isPromotionalBannerPublicEligible(b, now));
   } else if (filters?.status && filters.status !== "ALL") {
@@ -22967,8 +29624,8 @@ function toPrismaRow(record) {
   };
 }
 async function createPromotionalBanner(input, actor) {
-  await detectSchemaCapabilities();
-  await hydrateSnapshotFromSupabase();
+  await detectSchemaCapabilities2();
+  await hydrateSnapshotFromSupabase2();
   const title = sanitizeBannerText(input?.title, 180);
   if (!title) {
     throw Object.assign(new Error("Banner title is required."), { status: 400 });
@@ -23005,8 +29662,8 @@ async function createPromotionalBanner(input, actor) {
   const existing = await listPromotionalBanners();
   const maxOrder = existing.reduce((max, item) => Math.max(max, item.displayOrder), 0);
   const now = (/* @__PURE__ */ new Date()).toISOString();
-  const record = normalizeBannerRecord({
-    id: uuidv418(),
+  const record = normalizeBannerRecord2({
+    id: uuidv419(),
     eyebrowLabel: input?.eyebrowLabel,
     title,
     subtitle: input?.subtitle,
@@ -23049,20 +29706,20 @@ async function createPromotionalBanner(input, actor) {
     throw Object.assign(new Error("Promotional banner database table is not available."), { status: 503 });
   }
   if (isLocalSnapshotEnabled()) {
-    memorySnapshot.banners[record.id] = record;
-    memorySnapshot.deletedBannerIds = memorySnapshot.deletedBannerIds.filter((d) => d !== record.id);
-    saveLocalSnapshot(memorySnapshot);
+    memorySnapshot2.banners[record.id] = record;
+    memorySnapshot2.deletedBannerIds = memorySnapshot2.deletedBannerIds.filter((d) => d !== record.id);
+    saveLocalSnapshot2(memorySnapshot2);
   }
   invalidatePromoBannersCache();
   await broadcastServerChange("PromotionalBanner", "CREATE", record.id, record);
   return record;
 }
 async function updatePromotionalBanner(id, input, actor) {
-  await detectSchemaCapabilities();
+  await detectSchemaCapabilities2();
   if (!promoBannerTableSupported && !isLocalSnapshotEnabled()) {
     throw Object.assign(new Error("Promotional banner database table is not available."), { status: 503 });
   }
-  await hydrateSnapshotFromSupabase();
+  await hydrateSnapshotFromSupabase2();
   const existing = await getPromotionalBannerById(id);
   if (!existing) {
     throw Object.assign(new Error("Banner not found."), { status: 404 });
@@ -23100,7 +29757,7 @@ async function updatePromotionalBanner(id, input, actor) {
     );
   }
   const category = input?.categoryId !== void 0 || input?.categoryName !== void 0 ? await resolveCategoryForBanner(input?.categoryId, input?.categoryName) : { categoryId: existing.categoryId, categoryName: existing.categoryName };
-  const updated = normalizeBannerRecord({
+  const updated = normalizeBannerRecord2({
     ...existing,
     eyebrowLabel: input?.eyebrowLabel !== void 0 ? input.eyebrowLabel : existing.eyebrowLabel,
     title,
@@ -23143,8 +29800,8 @@ async function updatePromotionalBanner(id, input, actor) {
     throw Object.assign(new Error("Promotional banner database table is not available."), { status: 503 });
   }
   if (isLocalSnapshotEnabled()) {
-    memorySnapshot.banners[id] = updated;
-    saveLocalSnapshot(memorySnapshot);
+    memorySnapshot2.banners[id] = updated;
+    saveLocalSnapshot2(memorySnapshot2);
   }
   invalidatePromoBannersCache();
   await broadcastServerChange("PromotionalBanner", "UPDATE", id, updated);
@@ -23173,7 +29830,7 @@ async function reorderPromotionalBanners(orderedIds, actor) {
   if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
     throw Object.assign(new Error("orderedIds array is required."), { status: 400 });
   }
-  await detectSchemaCapabilities();
+  await detectSchemaCapabilities2();
   if (!promoBannerTableSupported && !isLocalSnapshotEnabled()) {
     throw Object.assign(new Error("Promotional banner database table is not available."), { status: 503 });
   }
@@ -23201,11 +29858,11 @@ async function reorderPromotionalBanners(orderedIds, actor) {
   return listPromotionalBanners({ sortBy: "displayOrder", sortDir: "asc" });
 }
 async function deletePromotionalBanner(id, actor) {
-  await detectSchemaCapabilities();
+  await detectSchemaCapabilities2();
   if (!promoBannerTableSupported && !isLocalSnapshotEnabled()) {
     throw Object.assign(new Error("Promotional banner database table is not available."), { status: 503 });
   }
-  await hydrateSnapshotFromSupabase();
+  await hydrateSnapshotFromSupabase2();
   const existing = await getPromotionalBannerById(id);
   if (!existing) {
     throw Object.assign(new Error("Banner not found."), { status: 404 });
@@ -23252,22 +29909,22 @@ async function deletePromotionalBanner(id, actor) {
         console.warn("[PROMO BANNER CLOUDINARY DELETE WARN]", err);
       }
     } else if (isLocalSnapshotEnabled() && target.url.startsWith("/uploads/promo-banner-")) {
-      const safeName = path7.basename(target.url);
-      const localPath = path7.join(process.cwd(), "uploads", safeName);
-      if (fs7.existsSync(localPath)) {
+      const safeName = path8.basename(target.url);
+      const localPath = path8.join(process.cwd(), "uploads", safeName);
+      if (fs8.existsSync(localPath)) {
         try {
-          fs7.unlinkSync(localPath);
+          fs8.unlinkSync(localPath);
         } catch (_) {
         }
       }
     }
   }
   if (isLocalSnapshotEnabled()) {
-    delete memorySnapshot.banners[id];
-    if (!memorySnapshot.deletedBannerIds.includes(id)) {
-      memorySnapshot.deletedBannerIds.push(id);
+    delete memorySnapshot2.banners[id];
+    if (!memorySnapshot2.deletedBannerIds.includes(id)) {
+      memorySnapshot2.deletedBannerIds.push(id);
     }
-    saveLocalSnapshot(memorySnapshot);
+    saveLocalSnapshot2(memorySnapshot2);
   }
   invalidatePromoBannersCache();
   await broadcastServerChange("PromotionalBanner", "DELETE", id);
@@ -23391,9 +30048,9 @@ function saveBannerImageLocally(buffer, mimeType) {
     err.status = 503;
     throw err;
   }
-  const uploadsDir = path8.join(process.cwd(), "uploads");
-  if (!fs8.existsSync(uploadsDir)) {
-    fs8.mkdirSync(uploadsDir, { recursive: true });
+  const uploadsDir = path9.join(process.cwd(), "uploads");
+  if (!fs9.existsSync(uploadsDir)) {
+    fs9.mkdirSync(uploadsDir, { recursive: true });
   }
   const extMap = {
     "image/jpeg": ".jpg",
@@ -23406,8 +30063,8 @@ function saveBannerImageLocally(buffer, mimeType) {
   const mime = mimeType.toLowerCase();
   const ext = extMap[mime] || ".jpg";
   const filename = `promo-banner-${Date.now()}-${crypto9.randomBytes(6).toString("hex")}${ext}`;
-  const fullPath = path8.join(uploadsDir, filename);
-  fs8.writeFileSync(fullPath, buffer);
+  const fullPath = path9.join(uploadsDir, filename);
+  fs9.writeFileSync(fullPath, buffer);
   return {
     url: `/uploads/${filename}`,
     publicId: filename,
@@ -23893,4842 +30550,6 @@ var slidesCms_default = router13;
 
 // api/_server/routes/products.ts
 import { Router as Router14 } from "express";
-
-// api/_server/services/shopStorage.ts
-import fs9 from "fs";
-import path9 from "path";
-import { v4 as uuidv419 } from "uuid";
-
-// src/types/shop.ts
-function normalizeShopRoleKey(role) {
-  return String(role || "").trim().toUpperCase().replace(/[\s-]+/g, "_").replace(/^SUPERADMIN$/, "SUPER_ADMIN");
-}
-function getShopCapabilitiesForRole(role) {
-  const normalized = normalizeShopRoleKey(role);
-  const isSuperOrAdmin = normalized === "SUPER_ADMIN" || normalized === "ADMIN";
-  const isReceptionist = normalized === "RECEPTIONIST";
-  const hasShopAccess = isSuperOrAdmin || isReceptionist;
-  return {
-    canAccessShopDashboard: hasShopAccess,
-    canViewProducts: hasShopAccess,
-    canCreateProducts: hasShopAccess,
-    canEditPermittedProducts: hasShopAccess,
-    canPublishProducts: isSuperOrAdmin,
-    canArchiveProducts: isSuperOrAdmin,
-    canDeleteProducts: isSuperOrAdmin,
-    canViewCategories: hasShopAccess,
-    canManageCategories: isSuperOrAdmin,
-    canDeleteCategories: isSuperOrAdmin,
-    canViewMedia: hasShopAccess,
-    canUploadMedia: hasShopAccess,
-    canEditMediaMetadata: hasShopAccess,
-    canDeleteMedia: isSuperOrAdmin,
-    canManageBanners: isSuperOrAdmin,
-    canViewEnquiries: hasShopAccess,
-    canUpdateEnquiries: hasShopAccess,
-    canManageSettings: isSuperOrAdmin
-  };
-}
-function slugifyShopText(input) {
-  return String(input || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").replace(/-{2,}/g, "-").slice(0, 120);
-}
-var MTS_SHOP_WHATSAPP_NUMBER = "9779869276668";
-var MTS_SHOP_WHATSAPP_DISPLAY = "+977 9869276668";
-var MTS_SHOP_PUBLIC_ORIGIN = "https://www.mobiletechnologystation.com.np";
-function sanitizeShopCtaUrl(rawUrl2) {
-  return sanitizeSafeCtaUrl(rawUrl2, 2e3);
-}
-function isShopBannerCurrentlyEligible(banner, now = /* @__PURE__ */ new Date()) {
-  if (!banner || banner.status !== "ACTIVE") return false;
-  const nowMs = now.getTime();
-  if (banner.startsAt) {
-    const startMs = new Date(banner.startsAt).getTime();
-    if (!Number.isNaN(startMs) && nowMs < startMs) {
-      return false;
-    }
-  }
-  if (banner.endsAt) {
-    const endMs = new Date(banner.endsAt).getTime();
-    if (!Number.isNaN(endMs) && nowMs > endMs) {
-      return false;
-    }
-  }
-  return true;
-}
-function isStaticSlotPlacement(placement) {
-  return placement === "SHOP_STATIC_1" || placement === "SHOP_STATIC_2" || placement === "SHOP_STATIC_3";
-}
-function sanitizeBannerCssColor(raw) {
-  if (!raw || typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (trimmed === "transparent") return "transparent";
-  if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(trimmed)) {
-    return trimmed;
-  }
-  if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d+))?\s*\)$/.test(trimmed)) {
-    return trimmed;
-  }
-  return null;
-}
-function clampBannerDimension(value, min, max) {
-  if (value === null || value === void 0 || value === "") return null;
-  const num = Number(value);
-  if (!Number.isFinite(num)) return null;
-  return Math.max(min, Math.min(max, Math.round(num)));
-}
-var VALID_FOCAL_POINTS = /* @__PURE__ */ new Set([
-  "center",
-  "top",
-  "bottom",
-  "left",
-  "right",
-  "top-left",
-  "top-right",
-  "bottom-left",
-  "bottom-right"
-]);
-var VALID_ASPECT_RATIOS = /* @__PURE__ */ new Set([
-  "auto",
-  "21/9",
-  "16/9",
-  "16/10",
-  "3/2",
-  "4/3",
-  "1/1",
-  "4/5"
-]);
-var VALID_OVERLAY_INTENSITIES = /* @__PURE__ */ new Set([
-  "none",
-  "light",
-  "medium",
-  "dark"
-]);
-var VALID_BORDER_STYLES = /* @__PURE__ */ new Set(["subtle", "solid", "none"]);
-function normalizeBannerLayoutConfig(raw) {
-  const src = raw && typeof raw === "object" ? raw : {};
-  const slotPosNum = Number(src.slotPosition);
-  const slotPosition = slotPosNum === 1 || slotPosNum === 2 || slotPosNum === 3 ? slotPosNum : null;
-  const colSpanNum = Number(src.gridColSpan);
-  const gridColSpan = colSpanNum === 1 || colSpanNum === 2 || colSpanNum === 3 ? colSpanNum : null;
-  const rowSpanNum = Number(src.gridRowSpan);
-  const gridRowSpan = rowSpanNum === 1 || rowSpanNum === 2 ? rowSpanNum : null;
-  const focalPoint = VALID_FOCAL_POINTS.has(src.focalPoint) ? src.focalPoint : void 0;
-  const aspectRatio = VALID_ASPECT_RATIOS.has(src.aspectRatio) ? src.aspectRatio : void 0;
-  const overlayIntensity = VALID_OVERLAY_INTENSITIES.has(src.overlayIntensity) ? src.overlayIntensity : void 0;
-  const borderStyle = VALID_BORDER_STYLES.has(src.borderStyle) ? src.borderStyle : void 0;
-  const horizontalAlign = src.horizontalAlign === "left" || src.horizontalAlign === "center" || src.horizontalAlign === "right" ? src.horizontalAlign : void 0;
-  const verticalPosition = src.verticalPosition === "top" || src.verticalPosition === "center" || src.verticalPosition === "bottom" ? src.verticalPosition : void 0;
-  const textPlacement = src.textPlacement === "top" || src.textPlacement === "center" || src.textPlacement === "bottom" || src.textPlacement === "left" || src.textPlacement === "right" ? src.textPlacement : void 0;
-  const textAlign = src.textAlign === "left" || src.textAlign === "center" || src.textAlign === "right" ? src.textAlign : void 0;
-  const objectFit = src.objectFit === "contain" || src.objectFit === "cover" ? src.objectFit : void 0;
-  const out = {};
-  if (typeof src.visible === "boolean") out.visible = src.visible;
-  if (slotPosition !== null) out.slotPosition = slotPosition;
-  if (src.order !== void 0 && src.order !== null && Number.isFinite(Number(src.order))) {
-    out.order = Math.max(1, Math.min(99, Math.round(Number(src.order))));
-  }
-  if (gridColSpan !== null) out.gridColSpan = gridColSpan;
-  if (gridRowSpan !== null) out.gridRowSpan = gridRowSpan;
-  if (horizontalAlign) out.horizontalAlign = horizontalAlign;
-  if (verticalPosition) out.verticalPosition = verticalPosition;
-  if (textPlacement) out.textPlacement = textPlacement;
-  if (textAlign) out.textAlign = textAlign;
-  if (objectFit) out.objectFit = objectFit;
-  if (focalPoint) out.focalPoint = focalPoint;
-  if (aspectRatio) out.aspectRatio = aspectRatio;
-  const minH = clampBannerDimension(src.minHeightPx, 72, 600);
-  const maxH = clampBannerDimension(src.maxHeightPx, 84, 800);
-  const maxW = clampBannerDimension(src.maxWidthPx, 140, 1600);
-  const radius = clampBannerDimension(src.borderRadiusPx, 0, 40);
-  const padding = clampBannerDimension(src.paddingPx, 0, 40);
-  if (minH !== null) out.minHeightPx = minH;
-  if (maxH !== null) out.maxHeightPx = maxH !== null && minH !== null ? Math.max(minH, maxH) : maxH;
-  if (maxW !== null) out.maxWidthPx = maxW;
-  if (radius !== null) out.borderRadiusPx = radius;
-  if (padding !== null) out.paddingPx = padding;
-  if (overlayIntensity) out.overlayIntensity = overlayIntensity;
-  const cleanBg = sanitizeBannerCssColor(src.backgroundColor);
-  if (cleanBg) out.backgroundColor = cleanBg;
-  if (borderStyle) out.borderStyle = borderStyle;
-  return out;
-}
-function extractBannerPublishedSnapshot(banner) {
-  return {
-    title: banner.title,
-    subtitle: banner.subtitle ?? null,
-    badgeText: banner.badgeText ?? null,
-    promotionalDescription: banner.promotionalDescription ?? null,
-    desktopImageUrl: banner.desktopImageUrl,
-    tabletImageUrl: banner.tabletImageUrl ?? null,
-    mobileImageUrl: banner.mobileImageUrl ?? null,
-    ctaText: banner.ctaText ?? null,
-    ctaUrl: banner.ctaUrl ?? null,
-    secondaryCtaText: banner.secondaryCtaText ?? null,
-    secondaryCtaUrl: banner.secondaryCtaUrl ?? null,
-    placement: banner.placement,
-    categoryId: banner.categoryId ?? null,
-    categoryName: banner.categoryName ?? null,
-    displayOrder: banner.displayOrder,
-    status: banner.status,
-    startsAt: banner.startsAt ?? null,
-    endsAt: banner.endsAt ?? null,
-    targetDevice: banner.targetDevice ?? "all",
-    staticSlotConfig: banner.staticSlotConfig ?? null,
-    deviceConfigs: banner.deviceConfigs ?? null
-  };
-}
-function resolvePublishedBannerForPublic(banner) {
-  if (!banner) return null;
-  if (banner.publishedSnapshot) {
-    return {
-      ...banner,
-      ...banner.publishedSnapshot,
-      id: banner.id,
-      publishState: "PUBLISHED",
-      hasUnpublishedChanges: false,
-      publishedSnapshot: null
-    };
-  }
-  if (banner.publishState === "DRAFT") {
-    return null;
-  }
-  return {
-    ...banner,
-    publishState: "PUBLISHED",
-    hasUnpublishedChanges: false
-  };
-}
-var DEFAULT_WHATSAPP_ENQUIRY_TEMPLATE = "Namaste MTS Lab, I am interested in {productName}{skuPart}. Please provide more details, availability, and pricing.{customNotePart} Product link: {productUrl}";
-
-// src/lib/seo.ts
-var SITE_URL = "https://www.mobiletechnologystation.com.np";
-var BUSINESS_NAME = "MTS Lab";
-var BUSINESS_LEGAL_NAME = "Mobile Technology Station (MTS Lab)";
-var BUSINESS_PHONE = "9869276668";
-var BUSINESS_PHONE_INTL = "+977-9869276668";
-var BUSINESS_LANDLINE = "015364307";
-var BUSINESS_EMAIL = "support@mobiletechnologystation.com.np";
-var BUSINESS_ADDRESS = {
-  streetAddress: "Pakosadak, New Road (Opposite People's Plaza back gate)",
-  addressLocality: "Kathmandu",
-  addressRegion: "Bagmati Province",
-  postalCode: "44600",
-  addressCountry: "NP"
-};
-var BUSINESS_GEO = {
-  latitude: 27.7029,
-  longitude: 85.3123
-};
-function escapeHtml2(str) {
-  if (!str) return "";
-  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-function safeJsonLdString(obj) {
-  return JSON.stringify(obj).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
-}
-function formatNprPrice(price, priceType) {
-  if (priceType === "ON_INSPECTION" || priceType === "CONTACT_FOR_PRICE" || !price || price <= 0) {
-    return "Price on Inspection";
-  }
-  const formatted = `NPR ${price.toLocaleString("en-US")}`;
-  if (priceType === "STARTING_FROM") {
-    return `Starting from ${formatted}`;
-  }
-  return formatted;
-}
-function deduplicateTokens(tokens) {
-  const result = [];
-  for (const token of tokens) {
-    if (!token) continue;
-    if (result.length > 0 && result[result.length - 1] === token) {
-      continue;
-    }
-    const isNum = /^\d+$/.test(token);
-    if (!isNum && result.includes(token)) {
-      continue;
-    }
-    result.push(token);
-  }
-  return result;
-}
-function generateBaseSlug(service) {
-  const brand = (service.brand || "").trim().toLowerCase();
-  const model = (service.model || "").trim().toLowerCase();
-  const variant = (service.variant || "").trim().toLowerCase();
-  const serviceName = (service.serviceName || "").trim().toLowerCase();
-  const rawCombined = `${brand} ${model} ${variant} ${serviceName}`.replace(/[+/&]/g, " and ").replace(/[^a-z0-9\s-]/g, " ").replace(/\s+/g, " ").trim();
-  const words = rawCombined.split(" ").filter(Boolean);
-  const deduped = deduplicateTokens(words);
-  const slug = deduped.join("-").replace(/-+/g, "-").replace(/^-|-$/g, "");
-  return slug || "service";
-}
-function buildSlugMap(services) {
-  const slugToService = /* @__PURE__ */ new Map();
-  const serviceIdToSlug = /* @__PURE__ */ new Map();
-  const slugCounts = /* @__PURE__ */ new Map();
-  const sorted = [...services].sort((a, b) => {
-    const brandCmp = (a.brand || "").localeCompare(b.brand || "");
-    if (brandCmp !== 0) return brandCmp;
-    const modelCmp = (a.model || "").localeCompare(b.model || "");
-    if (modelCmp !== 0) return modelCmp;
-    const nameCmp = (a.serviceName || "").localeCompare(b.serviceName || "");
-    if (nameCmp !== 0) return nameCmp;
-    return (a.id || "").localeCompare(b.id || "");
-  });
-  for (const service of sorted) {
-    const base = generateBaseSlug(service);
-    const count = (slugCounts.get(base) || 0) + 1;
-    slugCounts.set(base, count);
-    let finalSlug = base;
-    if (count > 1) {
-      if (service.variant && service.variant.trim()) {
-        const vSlug = service.variant.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-");
-        finalSlug = `${base}-${vSlug}`;
-      } else {
-        const shortId = (service.id || "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6).toLowerCase();
-        finalSlug = `${base}-${shortId || count}`;
-      }
-    }
-    let collisionCounter = 2;
-    while (slugToService.has(finalSlug)) {
-      finalSlug = `${base}-${collisionCounter}`;
-      collisionCounter++;
-    }
-    slugToService.set(finalSlug, service);
-    serviceIdToSlug.set(service.id, finalSlug);
-  }
-  return {
-    slugToService,
-    serviceIdToSlug,
-    allSlugs: Array.from(slugToService.keys())
-  };
-}
-var LEGACY_SLUGS = {
-  // iPhone 14 Pro Max legacy/outdated variants
-  "iphone-14-pro-max-standard-original-2": "iphone-14-pro-max-14-original-display-replacement",
-  "iphone-14-pro-max-standard-original": "iphone-14-pro-max-14-original-display-replacement",
-  "iphone-14-pro-max-standard-original-standard": "iphone-14-pro-max-14-original-display-replacement",
-  "iphone-14-pro-max-original-display-replacement": "iphone-14-pro-max-14-original-display-replacement",
-  // iPhone 11 & 12 legacy slug variants without repetitive model tokens
-  "iphone-11-pro-max-original-display-replacement": "iphone-11-pro-max-11-original-display-replacement",
-  "iphone-12-pro-max-original-display-replacement": "iphone-12-pro-max-12-original-display-replacement",
-  // iPhone 13 & 15 Pro Max legacy slug variants
-  "iphone-13-pro-max-original-display-replacement": "iphone-13-pro-max-13-original-display-replacement",
-  "iphone-15-pro-max-original-display-replacement": "iphone-15-pro-max-15-original-display-replacement"
-};
-var KNOWN_LEGACY_NOISE_PHRASES = [
-  "all-storage-sizes-and-colors",
-  "all-compatible-variants-confirm-before-repair",
-  "confirm-before-repair",
-  "all-storage-sizes-and-all-colors",
-  "all-storage-sizes-and-color",
-  "all-storage-sizes",
-  "all-compatible-variants",
-  "all-storage-variants",
-  "all-standard-variants",
-  "all-colors-and-variants",
-  "all-colors",
-  "confirm-before-visiting",
-  "confirm-before-order",
-  "subject-to-availability",
-  "check-color-availability",
-  "contact-to-confirm-availability",
-  "standard-variants",
-  "all-variants",
-  "standard"
-];
-function stripLegacyNoisePhrases(slug) {
-  if (!slug) return "";
-  let cleaned = slug;
-  let changed = true;
-  let passes = 0;
-  while (changed && passes < 10) {
-    changed = false;
-    passes++;
-    for (const phrase of KNOWN_LEGACY_NOISE_PHRASES) {
-      const pattern = new RegExp(`(^|-)${phrase}(-|$)`, "g");
-      if (pattern.test(cleaned)) {
-        cleaned = cleaned.replace(pattern, "$1-$2").replace(/-+/g, "-").replace(/^-|-$/g, "");
-        changed = true;
-      }
-    }
-  }
-  return cleaned.replace(/-+/g, "-").replace(/^-|-$/g, "");
-}
-function stripTrailingDuplicateCounter(slug) {
-  if (!slug) return "";
-  const match = slug.match(/[-_](\d+)$/);
-  if (!match) return slug;
-  const num = match[1];
-  if (/^iphone-\d+$/.test(slug)) {
-    return slug;
-  }
-  if (/(?:^|-)iphone-\d+$/.test(slug)) {
-    return slug;
-  }
-  return slug.replace(/[-_]\d+$/, "");
-}
-function normalizeLegacySlug(rawSlug) {
-  if (!rawSlug) return "";
-  let slug = String(rawSlug).trim().toLowerCase();
-  slug = stripTrailingDuplicateCounter(slug);
-  slug = slug.replace(/[+/_&]/g, "-").replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
-  slug = stripLegacyNoisePhrases(slug);
-  slug = stripTrailingDuplicateCounter(slug);
-  return slug;
-}
-var KNOWN_MODEL_PATTERNS = [
-  { id: "iphone-15-pro-max", regex: /(?:^|-)iphone-15-pro-max(?:-|$)/, name: "15 pro max" },
-  { id: "iphone-15-pro", regex: /(?:^|-)iphone-15-pro(?:-|$)(?!max)/, name: "15 pro" },
-  { id: "iphone-15-plus", regex: /(?:^|-)iphone-15-plus(?:-|$)/, name: "15 plus" },
-  { id: "iphone-15", regex: /(?:^|-)iphone-15(?:-|$)(?!pro|max|plus)/, name: "15" },
-  { id: "iphone-14-pro-max", regex: /(?:^|-)iphone-14-pro-max(?:-|$)/, name: "14 pro max" },
-  { id: "iphone-14-pro", regex: /(?:^|-)iphone-14-pro(?:-|$)(?!max)/, name: "14 pro" },
-  { id: "iphone-14-plus", regex: /(?:^|-)iphone-14-plus(?:-|$)/, name: "14 plus" },
-  { id: "iphone-14", regex: /(?:^|-)iphone-14(?:-|$)(?!pro|max|plus)/, name: "14" },
-  { id: "iphone-13-pro-max", regex: /(?:^|-)iphone-13-pro-max(?:-|$)/, name: "13 pro max" },
-  { id: "iphone-13-pro", regex: /(?:^|-)iphone-13-pro(?:-|$)(?!max)/, name: "13 pro" },
-  { id: "iphone-13-mini", regex: /(?:^|-)iphone-13-mini(?:-|$)/, name: "13 mini" },
-  { id: "iphone-13", regex: /(?:^|-)iphone-13(?:-|$)(?!pro|max|mini)/, name: "13" },
-  { id: "iphone-12-pro-max", regex: /(?:^|-)iphone-12-pro-max(?:-|$)/, name: "12 pro max" },
-  { id: "iphone-12-pro", regex: /(?:^|-)iphone-12-pro(?:-|$)(?!max)/, name: "12 pro" },
-  { id: "iphone-12-mini", regex: /(?:^|-)iphone-12-mini(?:-|$)/, name: "12 mini" },
-  { id: "iphone-12", regex: /(?:^|-)iphone-12(?:-|$)(?!pro|max|mini)/, name: "12" },
-  { id: "iphone-11-pro-max", regex: /(?:^|-)iphone-11-pro-max(?:-|$)/, name: "11 pro max" },
-  { id: "iphone-11-pro", regex: /(?:^|-)iphone-11-pro(?:-|$)(?!max)/, name: "11 pro" },
-  { id: "iphone-11", regex: /(?:^|-)iphone-11(?:-|$)(?!pro|max)/, name: "11" },
-  { id: "iphone-xs-max", regex: /(?:^|-)iphone-(?:xs-max|xsmax|xsmax-xs-max)(?:-|$)/, name: "xsmax" },
-  { id: "iphone-xr", regex: /(?:^|-)iphone-xr(?:-|$)/, name: "xr" },
-  { id: "iphone-xs", regex: /(?:^|-)iphone-xs(?:-|$)(?!max)/, name: "xs" },
-  { id: "iphone-x", regex: /(?:^|-)iphone-x(?:-|$)(?!r|s)/, name: "x" },
-  { id: "iphone-se", regex: /(?:^|-)iphone-se(?:-|$)/, name: "se" },
-  { id: "iphone-8-plus", regex: /(?:^|-)iphone-8-plus(?:-|$)/, name: "8 plus" },
-  { id: "iphone-8", regex: /(?:^|-)iphone-8(?:-|$)(?!plus)/, name: "8" },
-  { id: "iphone-7-plus", regex: /(?:^|-)iphone-7-plus(?:-|$)/, name: "7 plus" },
-  { id: "iphone-7", regex: /(?:^|-)iphone-7(?:-|$)(?!plus)/, name: "7" }
-];
-function extractModelIdentifier(slug) {
-  for (const item of KNOWN_MODEL_PATTERNS) {
-    if (item.regex.test(slug)) {
-      return { id: item.id, name: item.name };
-    }
-  }
-  return null;
-}
-function normalizeAndMatchLegacySlug(requestedSlug, activeServices, slugToServiceMap) {
-  const norm = normalizeLegacySlug(requestedSlug);
-  if (!norm) return null;
-  const slugToService = slugToServiceMap || buildSlugMap(activeServices).slugToService;
-  if (slugToService.has(norm)) {
-    const s = slugToService.get(norm);
-    return {
-      targetSlug: norm,
-      targetUrl: `/services/${norm}`,
-      service: s,
-      reason: "NORMALIZED_SLUG",
-      recognizedModel: s.model
-    };
-  }
-  const collapsed = norm.replace(/iphone-(\d+)-\1-/, "iphone-$1-");
-  if (slugToService.has(collapsed)) {
-    const s = slugToService.get(collapsed);
-    return {
-      targetSlug: collapsed,
-      targetUrl: `/services/${collapsed}`,
-      service: s,
-      reason: "NORMALIZED_SLUG",
-      recognizedModel: s.model
-    };
-  }
-  const inserted = norm.replace(/iphone-(\d+)-(pro-max)-/, "iphone-$1-$2-$1-");
-  if (slugToService.has(inserted)) {
-    const s = slugToService.get(inserted);
-    return {
-      targetSlug: inserted,
-      targetUrl: `/services/${inserted}`,
-      service: s,
-      reason: "NORMALIZED_SLUG",
-      recognizedModel: s.model
-    };
-  }
-  const modelMatch = extractModelIdentifier(norm);
-  if (!modelMatch) {
-    return null;
-  }
-  const modelServices = activeServices.filter((s) => {
-    const sModel = (s.model || "").trim().toLowerCase();
-    if (modelMatch.id === "iphone-xs-max") {
-      return sModel === "xsmax" || sModel === "xs max";
-    }
-    return sModel === modelMatch.name;
-  });
-  if (modelServices.length === 0) {
-    return null;
-  }
-  const getPrimaryDisplayService = () => {
-    const displays = modelServices.filter(
-      (s) => (s.category || "").toLowerCase() === "display" || s.serviceName.toLowerCase().includes("display")
-    );
-    if (displays.length === 0) return null;
-    const origDisplay = displays.find(
-      (s) => s.serviceName.toLowerCase().includes("original") && !s.serviceName.toLowerCase().includes("gx") && !s.serviceName.toLowerCase().includes("dd") && !s.serviceName.toLowerCase().includes("copy")
-    ) || displays[0];
-    const slug = Array.from(slugToService.entries()).find(([_, s]) => s.id === origDisplay.id)?.[0];
-    return slug ? { slug, service: origDisplay } : null;
-  };
-  const isDisplay = norm.includes("display") || norm.includes("screen") || norm.includes("lcd") || norm.includes("oled") || norm.includes("amoled");
-  const isBattery = norm.includes("battery");
-  const isCamera = norm.includes("camera");
-  const isBackPanel = norm.includes("back-panel") || norm.includes("back-cover") || norm.includes("back-glass") || norm.includes("rear-glass");
-  const isSpeaker = norm.includes("speaker") || norm.includes("buzzer") || norm.includes("ringer");
-  const isCharging = norm.includes("charging") || norm.includes("dock-flex") || norm.includes("charging-flex");
-  const hasOriginal = norm.includes("original") || norm.includes("genuine");
-  const hasGx = norm.includes("gx");
-  const hasCopy = norm.includes("copy") || norm.includes("aftermarket");
-  const hasDd = norm.includes("dd");
-  const hasIncell = norm.includes("incell") || norm.includes("in-cell");
-  const isConflictingGrade = hasGx && hasOriginal || hasCopy && hasOriginal || hasCopy && hasGx;
-  if (isDisplay || isConflictingGrade || hasOriginal && !isBattery && !isCamera && !isSpeaker && !isCharging && !isBackPanel) {
-    const compServices = modelServices.filter(
-      (s) => (s.category || "").toLowerCase() === "display" || s.serviceName.toLowerCase().includes("display")
-    );
-    if (isConflictingGrade) {
-      const primary = getPrimaryDisplayService();
-      if (primary) {
-        return {
-          targetSlug: primary.slug,
-          targetUrl: `/services/${primary.slug}`,
-          service: primary.service,
-          reason: "MODEL_DEFAULT_FALLBACK",
-          recognizedModel: modelMatch.id
-        };
-      }
-      return {
-        targetUrl: `/services?model=${encodeURIComponent(modelMatch.id)}`,
-        reason: "MODEL_LISTING_FALLBACK",
-        recognizedModel: modelMatch.id
-      };
-    }
-    if (compServices.length > 0) {
-      let filtered = [];
-      if (hasOriginal && !hasCopy && !hasGx && !hasDd && !hasIncell) {
-        filtered = compServices.filter(
-          (s) => s.serviceName.toLowerCase().includes("original") && !s.serviceName.toLowerCase().includes("gx") && !s.serviceName.toLowerCase().includes("dd") && !s.serviceName.toLowerCase().includes("copy")
-        );
-      } else if (hasCopy) {
-        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("copy"));
-      } else if (hasGx) {
-        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("gx"));
-      } else if (hasDd) {
-        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("dd"));
-      } else if (hasIncell) {
-        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("incell") || s.serviceName.toLowerCase().includes("in-cell"));
-      } else {
-        if (compServices.length === 1) {
-          filtered = compServices;
-        } else {
-          const primary = getPrimaryDisplayService();
-          if (primary) {
-            return {
-              targetSlug: primary.slug,
-              targetUrl: `/services/${primary.slug}`,
-              service: primary.service,
-              reason: "MODEL_DEFAULT_FALLBACK",
-              recognizedModel: modelMatch.id
-            };
-          }
-        }
-      }
-      if (filtered.length === 1) {
-        const match = filtered[0];
-        const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
-        if (targetSlug) {
-          return {
-            targetSlug,
-            targetUrl: `/services/${targetSlug}`,
-            service: match,
-            reason: "MODEL_COMPONENT_MATCH",
-            recognizedModel: modelMatch.id
-          };
-        }
-      }
-    }
-  }
-  if (isBattery) {
-    const compServices = modelServices.filter(
-      (s) => (s.category || "").toLowerCase() === "battery" || s.serviceName.toLowerCase().includes("battery")
-    );
-    if (compServices.length > 0) {
-      const isMarket = norm.includes("market");
-      const isCopy = norm.includes("copy");
-      const isOrig = (hasOriginal || norm.includes("1-year-warranty")) && !isMarket && !isCopy;
-      let filtered = [];
-      if (isMarket) {
-        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("market"));
-      } else if (isCopy) {
-        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("copy"));
-      } else if (isOrig) {
-        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("original") && !s.serviceName.toLowerCase().includes("market"));
-      } else if (compServices.length === 1) {
-        filtered = compServices;
-      }
-      if (filtered.length === 1) {
-        const match = filtered[0];
-        const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
-        if (targetSlug) {
-          return {
-            targetSlug,
-            targetUrl: `/services/${targetSlug}`,
-            service: match,
-            reason: "MODEL_COMPONENT_MATCH",
-            recognizedModel: modelMatch.id
-          };
-        }
-      }
-    }
-  }
-  if (isCamera) {
-    const compServices = modelServices.filter(
-      (s) => (s.category || "").toLowerCase() === "camera" || s.serviceName.toLowerCase().includes("camera")
-    );
-    if (compServices.length > 0) {
-      const isFront = norm.includes("front") || norm.includes("selfie");
-      const isBack = norm.includes("back") || norm.includes("rear");
-      if (isFront && !isBack) {
-        const filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("front"));
-        if (filtered.length === 1) {
-          const match = filtered[0];
-          const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
-          if (targetSlug) {
-            return {
-              targetSlug,
-              targetUrl: `/services/${targetSlug}`,
-              service: match,
-              reason: "MODEL_COMPONENT_MATCH",
-              recognizedModel: modelMatch.id
-            };
-          }
-        }
-      } else if (isBack && !isFront) {
-        const filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("back"));
-        if (filtered.length === 1) {
-          const match = filtered[0];
-          const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
-          if (targetSlug) {
-            return {
-              targetSlug,
-              targetUrl: `/services/${targetSlug}`,
-              service: match,
-              reason: "MODEL_COMPONENT_MATCH",
-              recognizedModel: modelMatch.id
-            };
-          }
-        }
-      }
-    }
-  }
-  if (isSpeaker) {
-    const compServices = modelServices.filter(
-      (s) => (s.category || "").toLowerCase() === "speaker" || s.serviceName.toLowerCase().includes("speaker") || s.serviceName.toLowerCase().includes("buzzer")
-    );
-    if (compServices.length > 0) {
-      if (norm.includes("buzzer")) {
-        const buz = compServices.filter((s) => s.serviceName.toLowerCase().includes("buzzer"));
-        if (buz.length === 1) {
-          const match = buz[0];
-          const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
-          if (targetSlug) {
-            return {
-              targetSlug,
-              targetUrl: `/services/${targetSlug}`,
-              service: match,
-              reason: "MODEL_COMPONENT_MATCH",
-              recognizedModel: modelMatch.id
-            };
-          }
-        }
-      }
-      if (compServices.length === 1) {
-        const match = compServices[0];
-        const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
-        if (targetSlug) {
-          return {
-            targetSlug,
-            targetUrl: `/services/${targetSlug}`,
-            service: match,
-            reason: "MODEL_COMPONENT_MATCH",
-            recognizedModel: modelMatch.id
-          };
-        }
-      }
-    }
-  }
-  if (isCharging) {
-    const compServices = modelServices.filter(
-      (s) => (s.category || "").toLowerCase().includes("charging") || s.serviceName.toLowerCase().includes("charging")
-    );
-    if (compServices.length > 0) {
-      if (compServices.length === 1) {
-        const match = compServices[0];
-        const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
-        if (targetSlug) {
-          return {
-            targetSlug,
-            targetUrl: `/services/${targetSlug}`,
-            service: match,
-            reason: "MODEL_COMPONENT_MATCH",
-            recognizedModel: modelMatch.id
-          };
-        }
-      }
-      const isMarket = norm.includes("market");
-      const isGenuine = norm.includes("genuine");
-      let filtered = [];
-      if (isMarket) {
-        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("market"));
-      } else if (isGenuine) {
-        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("genuine") || s.serviceName.toLowerCase().includes("original"));
-      }
-      if (filtered.length === 1) {
-        const match = filtered[0];
-        const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
-        if (targetSlug) {
-          return {
-            targetSlug,
-            targetUrl: `/services/${targetSlug}`,
-            service: match,
-            reason: "MODEL_COMPONENT_MATCH",
-            recognizedModel: modelMatch.id
-          };
-        }
-      }
-    }
-  }
-  if (isBackPanel) {
-    const compServices = modelServices.filter(
-      (s) => (s.category || "").toLowerCase().includes("back panel") || s.serviceName.toLowerCase().includes("back panel")
-    );
-    if (compServices.length > 0) {
-      const isHq = norm.includes("high-quality") || norm.includes("high quality");
-      const isCopy = norm.includes("copy");
-      const isOrig = hasOriginal && !isCopy;
-      let filtered = [];
-      if (isHq) {
-        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("high quality") || s.serviceName.toLowerCase().includes("high-quality"));
-      } else if (isCopy) {
-        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("copy") && !s.serviceName.toLowerCase().includes("high quality"));
-      } else if (isOrig) {
-        filtered = compServices.filter((s) => s.serviceName.toLowerCase().includes("original"));
-      } else if (compServices.length === 1) {
-        filtered = compServices;
-      }
-      if (filtered.length === 1) {
-        const match = filtered[0];
-        const targetSlug = Array.from(slugToService.entries()).find(([_, s]) => s.id === match.id)?.[0];
-        if (targetSlug) {
-          return {
-            targetSlug,
-            targetUrl: `/services/${targetSlug}`,
-            service: match,
-            reason: "MODEL_COMPONENT_MATCH",
-            recognizedModel: modelMatch.id
-          };
-        }
-      }
-    }
-  }
-  const primaryDisplay = getPrimaryDisplayService();
-  if (primaryDisplay) {
-    return {
-      targetSlug: primaryDisplay.slug,
-      targetUrl: `/services/${primaryDisplay.slug}`,
-      service: primaryDisplay.service,
-      reason: "MODEL_DEFAULT_FALLBACK",
-      recognizedModel: modelMatch.id
-    };
-  }
-  return {
-    targetUrl: `/services?model=${encodeURIComponent(modelMatch.id)}`,
-    reason: "MODEL_LISTING_FALLBACK",
-    recognizedModel: modelMatch.id
-  };
-}
-function resolveServiceSlug(rawRequestedSlug, slugMapOrServices) {
-  const requestedSlug = rawRequestedSlug ? String(rawRequestedSlug) : "";
-  const cleanSlug = requestedSlug.trim().replace(/^\/+|\/+$/g, "").toLowerCase();
-  if (!cleanSlug) {
-    return {
-      type: "NOT_FOUND",
-      requestedSlug,
-      cleanSlug: "",
-      reason: "UNKNOWN_MODEL"
-    };
-  }
-  const slugToService = Array.isArray(slugMapOrServices) ? buildSlugMap(slugMapOrServices).slugToService : slugMapOrServices;
-  const activeServices = Array.isArray(slugMapOrServices) ? slugMapOrServices : Array.from(slugToService.values());
-  if (slugToService.has(cleanSlug)) {
-    const activeService = slugToService.get(cleanSlug);
-    return {
-      type: "ACTIVE",
-      requestedSlug,
-      cleanSlug,
-      service: activeService,
-      matchStrategy: "EXACT_ACTIVE",
-      reason: "EXACT_ACTIVE",
-      recognizedModel: activeService?.model
-    };
-  }
-  if (Object.prototype.hasOwnProperty.call(LEGACY_SLUGS, cleanSlug)) {
-    let currentSlug = cleanSlug;
-    const visited = /* @__PURE__ */ new Set([currentSlug]);
-    let target = LEGACY_SLUGS[currentSlug]?.trim().toLowerCase();
-    let steps = 0;
-    while (target && Object.prototype.hasOwnProperty.call(LEGACY_SLUGS, target) && steps < 5) {
-      const nextTarget = LEGACY_SLUGS[target]?.trim().toLowerCase();
-      if (!nextTarget || visited.has(nextTarget)) {
-        break;
-      }
-      visited.add(nextTarget);
-      target = nextTarget;
-      steps++;
-    }
-    if (target && slugToService.has(target)) {
-      const matched = slugToService.get(target);
-      return {
-        type: "REDIRECT",
-        requestedSlug,
-        cleanSlug,
-        targetSlug: target,
-        targetUrl: `/services/${target}`,
-        service: matched,
-        matchStrategy: "EXPLICIT_LEGACY",
-        reason: "LEGACY_ALIAS",
-        recognizedModel: matched?.model
-      };
-    }
-  }
-  const autoMatch = normalizeAndMatchLegacySlug(cleanSlug, activeServices, slugToService);
-  if (autoMatch && (autoMatch.targetSlug || autoMatch.targetUrl)) {
-    const targetSlug = autoMatch.targetSlug;
-    const targetUrl = autoMatch.targetUrl || (targetSlug ? `/services/${targetSlug}` : void 0);
-    return {
-      type: "REDIRECT",
-      requestedSlug,
-      cleanSlug,
-      targetSlug,
-      targetUrl,
-      service: autoMatch.service,
-      matchStrategy: "AUTOMATED_LEGACY",
-      reason: autoMatch.reason,
-      recognizedModel: autoMatch.recognizedModel
-    };
-  }
-  return {
-    type: "NOT_FOUND",
-    requestedSlug,
-    cleanSlug,
-    reason: "UNKNOWN_MODEL"
-  };
-}
-function getServiceSeoTitle(service) {
-  const device = `${service.brand} ${service.model}${service.variant ? ` ${service.variant}` : ""}`.trim();
-  const title = `${service.serviceName} for ${device} | MTS Lab Kathmandu`;
-  if (title.length <= 65) return title;
-  return `${service.serviceName} - ${device} | MTS Lab`;
-}
-function getServiceSeoDescription(service) {
-  const device = `${service.brand} ${service.model}`.trim();
-  const priceStr = formatNprPrice(service.price, service.priceType);
-  const timeStr = service.estimatedTime ? ` Time: ${service.estimatedTime}.` : "";
-  let desc = `Professional ${service.serviceName} for ${device} at MTS Lab Kathmandu.${timeStr} Cost: ${priceStr}. Certified repair in New Road. Call 9869276668.`;
-  if (desc.length > 158) {
-    desc = `${service.serviceName} for ${device} at MTS Lab Kathmandu. Cost: ${priceStr}. New Road lab. Call 9869276668.`;
-  }
-  if (desc.length > 158) {
-    desc = `${service.serviceName} for ${device} at MTS Lab Kathmandu. ${priceStr}. Call 9869276668.`;
-  }
-  return desc.slice(0, 158);
-}
-function getServiceDirectAnswer(service) {
-  const device = `${service.brand} ${service.model}${service.variant ? ` ${service.variant}` : ""}`.trim();
-  const priceStr = formatNprPrice(service.price, service.priceType);
-  const timeStr = service.estimatedTime ? ` Estimated turnaround time is ${service.estimatedTime}.` : "";
-  const problem = service.problem ? ` Solves: ${service.problem}.` : "";
-  return generateContextAwareDirectAnswer(service, {
-    device,
-    priceStr,
-    timeStr,
-    problemStr: problem
-  });
-}
-function getServiceFaqs(service) {
-  const device = `${service.brand} ${service.model}${service.variant ? ` ${service.variant}` : ""}`.trim();
-  const priceStr = formatNprPrice(service.price, service.priceType);
-  const estTime = service.estimatedTime || "1 to 2 hours";
-  return generateContextAwareFaqs(service, {
-    device,
-    priceStr,
-    estTime
-  });
-}
-function getLocalBusinessJsonLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "LocalBusiness",
-    "@id": `${SITE_URL}/#localbusiness`,
-    name: BUSINESS_NAME,
-    legalName: BUSINESS_LEGAL_NAME,
-    url: SITE_URL,
-    logo: `${SITE_URL}/mts-logo.jpg`,
-    image: `${SITE_URL}/mts-logo.jpg`,
-    telephone: BUSINESS_PHONE_INTL,
-    email: BUSINESS_EMAIL,
-    priceRange: "NPR",
-    currenciesAccepted: "NPR",
-    paymentAccepted: "Cash, Fonepay, Bank Transfer",
-    address: {
-      "@type": "PostalAddress",
-      ...BUSINESS_ADDRESS
-    },
-    geo: {
-      "@type": "GeoCoordinates",
-      ...BUSINESS_GEO
-    },
-    openingHoursSpecification: [
-      {
-        "@type": "OpeningHoursSpecification",
-        dayOfWeek: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-        opens: "10:20",
-        closes: "18:30"
-      }
-    ],
-    sameAs: ["https://www.facebook.com/mtslabnepal"]
-  };
-}
-function getServicePageJsonLd(service, slug) {
-  const serviceUrl = `${SITE_URL}/services/${slug}`;
-  const device = `${service.brand} ${service.model}${service.variant ? ` ${service.variant}` : ""}`.trim();
-  const faqs = getServiceFaqs(service);
-  const breadcrumbsJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      {
-        "@type": "ListItem",
-        position: 1,
-        name: "Home",
-        item: SITE_URL
-      },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name: "Repair Services",
-        item: `${SITE_URL}/services`
-      },
-      {
-        "@type": "ListItem",
-        position: 3,
-        name: `${service.serviceName} (${device})`,
-        item: serviceUrl
-      }
-    ]
-  };
-  const serviceJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Service",
-    "@id": `${serviceUrl}#service`,
-    name: `${service.serviceName} for ${device}`,
-    serviceType: service.category || "Smartphone Hardware Repair",
-    description: getServiceSeoDescription(service),
-    provider: {
-      "@type": "LocalBusiness",
-      name: BUSINESS_NAME,
-      telephone: BUSINESS_PHONE_INTL,
-      address: {
-        "@type": "PostalAddress",
-        ...BUSINESS_ADDRESS
-      }
-    },
-    areaServed: {
-      "@type": "City",
-      name: "Kathmandu"
-    }
-  };
-  if (service.price && service.price > 0 && service.priceType !== "ON_INSPECTION" && service.priceType !== "CONTACT_FOR_PRICE") {
-    serviceJsonLd.offers = {
-      "@type": "Offer",
-      price: String(service.price),
-      priceCurrency: "NPR",
-      priceValidUntil: "2026-12-31",
-      availability: "https://schema.org/InStock",
-      url: serviceUrl
-    };
-  }
-  const faqJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: faqs.map((f) => ({
-      "@type": "Question",
-      name: f.question,
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: f.answer
-      }
-    }))
-  };
-  return [breadcrumbsJsonLd, serviceJsonLd, faqJsonLd];
-}
-var STATIC_PAGES_SEO = {
-  "/": {
-    title: "MTS Lab \u2013 Smartphone Hardware & Chip-Level Repair Lab Kathmandu",
-    description: "Premier mobile repair laboratory in New Road, Kathmandu. Laser screen repair, OCA glass replacement, motherboard IC microsoldering, battery replacement & tracking.",
-    canonical: `${SITE_URL}/`
-  },
-  "/services": {
-    title: "Repair Price Finder & Services Catalog | MTS Lab Kathmandu",
-    description: "Explore verified repair prices for Apple, Samsung, OnePlus, Xiaomi & more. Laser line fix, display replacement, glass change & IC repairs in New Road.",
-    canonical: `${SITE_URL}/services`
-  },
-  "/price-finder": {
-    title: "Repair Price Finder & Services Catalog | MTS Lab Kathmandu",
-    description: "Explore verified repair prices for Apple, Samsung, OnePlus, Xiaomi & more. Laser line fix, display replacement, glass change & IC repairs in New Road.",
-    canonical: `${SITE_URL}/services`
-    // Canonicalizes to /services
-  },
-  "/about": {
-    title: "About MTS Lab \u2013 Advanced Mobile Hardware Technology Station",
-    description: "Learn about MTS Lab Kathmandu, our cleanroom hardware facility, master technician team, advanced laser machines, and chip-level repair expertise.",
-    canonical: `${SITE_URL}/about`
-  },
-  "/contact": {
-    title: "Contact MTS Lab Kathmandu \u2013 Hotline, Location & Support",
-    description: "Visit MTS Lab at Pakosadak, New Road (Opposite People's Plaza back gate), Kathmandu. Hotline: 9869276668, Landline: 015364307. Directions & inquiry.",
-    canonical: `${SITE_URL}/contact`
-  },
-  "/track": {
-    title: "Track Repair Status Online | MTS Lab Kathmandu",
-    description: "Enter your Repair Tracking ID to monitor live repair progress, diagnostic results, technician notes, and delivery status in real-time.",
-    canonical: `${SITE_URL}/track`
-  },
-  "/shop": {
-    title: "Hardware & Accessories Shop | MTS Lab Kathmandu",
-    description: "Shop genuine smartphone accessories, displays, batteries, cables, and certified replacement parts at MTS Lab New Road, Kathmandu.",
-    canonical: `${SITE_URL}/shop`
-  },
-  "/terms": {
-    title: "Terms of Service | MTS Lab Kathmandu",
-    description: "Terms of service, repair warranty policies, diagnostic assessment terms, and customer rights at MTS Lab Kathmandu.",
-    canonical: `${SITE_URL}/terms`
-  },
-  "/privacy": {
-    title: "Privacy Policy | MTS Lab Kathmandu",
-    description: "Privacy policy and data protection commitments for repair tracking and customer communications at MTS Lab Kathmandu.",
-    canonical: `${SITE_URL}/privacy`
-  }
-};
-function resolveAbsoluteSeoImageUrl(rawImage) {
-  const clean = (rawImage || "/mts-logo.jpg").trim();
-  if (clean.startsWith("http://") || clean.startsWith("https://")) {
-    return clean;
-  }
-  return `${SITE_URL}${clean.startsWith("/") ? "" : "/"}${clean}`;
-}
-function getOrganizationJsonLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    "@id": `${SITE_URL}/#organization`,
-    name: BUSINESS_NAME,
-    legalName: BUSINESS_LEGAL_NAME,
-    url: `${SITE_URL}/`,
-    logo: {
-      "@type": "ImageObject",
-      url: `${SITE_URL}/mts-logo.jpg`
-    },
-    sameAs: ["https://www.facebook.com/mtslabnepal"],
-    contactPoint: [
-      {
-        "@type": "ContactPoint",
-        telephone: BUSINESS_PHONE_INTL,
-        contactType: "customer service",
-        areaServed: "NP",
-        availableLanguage: ["English", "Nepali"]
-      }
-    ]
-  };
-}
-function getWebSiteJsonLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    "@id": `${SITE_URL}/#website`,
-    name: BUSINESS_NAME,
-    url: `${SITE_URL}/`,
-    publisher: {
-      "@id": `${SITE_URL}/#organization`
-    },
-    potentialAction: {
-      "@type": "SearchAction",
-      target: `${SITE_URL}/shop?search={search_term_string}`,
-      "query-input": "required name=search_term_string"
-    }
-  };
-}
-function getShopStorefrontJsonLd(params) {
-  const shopUrl = params?.canonicalUrl || `${SITE_URL}/shop`;
-  const collectionPage = {
-    "@context": "https://schema.org",
-    "@type": "CollectionPage",
-    "@id": `${shopUrl}#collectionpage`,
-    name: params?.title || STATIC_PAGES_SEO["/shop"].title,
-    description: params?.description || STATIC_PAGES_SEO["/shop"].description,
-    url: shopUrl,
-    isPartOf: {
-      "@id": `${SITE_URL}/#website`
-    },
-    about: {
-      "@id": `${SITE_URL}/#organization`
-    }
-  };
-  const breadcrumbs = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      {
-        "@type": "ListItem",
-        position: 1,
-        name: "Home",
-        item: `${SITE_URL}/`
-      },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name: "Shop",
-        item: `${SITE_URL}/shop`
-      }
-    ]
-  };
-  return [getOrganizationJsonLd(), getWebSiteJsonLd(), breadcrumbs, collectionPage];
-}
-function applyProductSeoTemplate(template, product) {
-  const raw = (template || "{productName} | MTS Lab Kathmandu").trim();
-  return raw.replace(/\{productName\}/g, product.name || "Hardware Product").replace(/\{category\}/g, product.category || "Accessories").replace(/\{brand\}/g, product.brand || "").replace(/\{model\}/g, product.model || "").replace(/\{sku\}/g, product.sku || "").replace(/\{shortDescription\}/g, product.shortDescription || "").replace(/\s{2,}/g, " ").replace(/\s+\|/g, " |").trim();
-}
-function buildDefaultShopProductSeo(product, templates) {
-  const templatedTitle = applyProductSeoTemplate(templates?.defaultProductSeoTemplate, product);
-  const seoTitle = templatedTitle.length <= 68 ? templatedTitle : `${product.name.slice(0, 48).trim()} | MTS Lab`.slice(0, 68);
-  const fallbackSummary = product.shortDescription || `${product.name}${product.brand ? ` (${product.brand}${product.model ? ` ${product.model}` : ""})` : ""} available for inspection & WhatsApp enquiry at MTS Lab New Road, Kathmandu.`;
-  const rawDesc = templates?.defaultProductDescTemplate ? applyProductSeoTemplate(templates.defaultProductDescTemplate, {
-    ...product,
-    shortDescription: product.shortDescription || fallbackSummary
-  }) : fallbackSummary;
-  const seoMetaDescription = rawDesc.slice(0, 158).trim();
-  const seoCanonicalUrl = `${SITE_URL}/shop/${String(product.slug || "").replace(/^\/+/, "")}`;
-  const ogImageUrl = resolveAbsoluteSeoImageUrl(product.ogImageUrl || product.imageUrl);
-  const compatPart = product.specifications?.deviceCompatibility ? ` Compatible with ${product.specifications.deviceCompatibility}.` : "";
-  const pricePart = product.showPublicPrice && (product.discountPrice || product.price) ? ` Display price starts at NPR ${Number(product.discountPrice || product.price).toLocaleString("en-NP")}.` : "";
-  const aeoDirectAnswer = `${product.name} is stocked for showcase & lab enquiry at MTS Lab (New Road, Kathmandu).${compatPart}${pricePart} Contact MTS Lab via WhatsApp for live availability, fitting options, and verification.`.replace(/\s{2,}/g, " ").trim();
-  return {
-    seoTitle,
-    seoMetaDescription,
-    seoCanonicalUrl,
-    ogTitle: seoTitle,
-    ogDescription: seoMetaDescription,
-    ogImageUrl,
-    aeoDirectAnswer
-  };
-}
-function validateShopProductSeoAeo(product) {
-  const issues = [];
-  let score = 100;
-  const title = (product.seoTitle || "").trim();
-  if (!title) {
-    issues.push("Missing custom SEO title (using template fallback)");
-    score -= 12;
-  } else if (title.length < 25 || title.length > 68) {
-    issues.push(`Advisory: SEO title length is ${title.length} chars (ideal 30-65 chars)`);
-    score -= 6;
-  }
-  const desc = (product.seoMetaDescription || product.shortDescription || "").trim();
-  if (!desc) {
-    issues.push("Missing meta description & short description");
-    score -= 18;
-  } else if (!product.seoMetaDescription?.trim()) {
-    issues.push("Missing custom meta description (using short description fallback)");
-    score -= 8;
-  } else if (desc.length < 70 || desc.length > 160) {
-    issues.push(`Advisory: Meta description is ${desc.length} chars (ideal 80-158 chars)`);
-    score -= 5;
-  }
-  if (!product.focusKeyword?.trim()) {
-    issues.push("Missing primary focus keyword");
-    score -= 8;
-  }
-  if (!product.imageUrl && !product.ogImageUrl) {
-    issues.push("Missing product main image / Open Graph preview image");
-    score -= 18;
-  }
-  const missingAlt = Array.isArray(product.galleryImages) ? product.galleryImages.some((img) => !img.altText || img.altText.trim().length < 3) : false;
-  if (missingAlt) {
-    issues.push("One or more gallery images lack descriptive alt text");
-    score -= 8;
-  }
-  if (!product.aeoDirectAnswer?.trim()) {
-    issues.push("Missing AEO concise direct-answer summary");
-    score -= 10;
-  }
-  const validFaqs = (product.aeoFaqs || []).filter((f) => f.question?.trim() && f.answer?.trim());
-  if (validFaqs.length === 0) {
-    issues.push("No product FAQs configured for AEO FAQPage schema");
-    score -= 8;
-  }
-  const hasSpecs = Boolean(product.specifications?.deviceCompatibility?.trim()) || Boolean(product.specifications?.qualityGrade?.trim()) || Boolean(product.specifications?.items?.length);
-  if (!hasSpecs) {
-    issues.push("No structured specifications or device compatibility filled");
-    score -= 7;
-  }
-  const advisoryScore = Math.max(0, Math.min(100, score));
-  const severity = advisoryScore < 65 ? "HIGH" : advisoryScore < 85 ? "MEDIUM" : "INFO";
-  return {
-    advisoryScore,
-    issues,
-    severity
-  };
-}
-function getShopProductJsonLd(product) {
-  const productUrl = product.seoCanonicalUrl?.trim().startsWith("http") ? product.seoCanonicalUrl.trim() : `${SITE_URL}/shop/${product.slug}`;
-  const rawImage = product.ogImageUrl || product.imageUrl || "/mts-logo.jpg";
-  const absoluteImage = resolveAbsoluteSeoImageUrl(rawImage);
-  const imageList = Array.from(
-    new Set(
-      [
-        absoluteImage,
-        ...(product.galleryImages || []).map((img) => resolveAbsoluteSeoImageUrl(img.url))
-      ].filter(Boolean)
-    )
-  );
-  const breadcrumbsJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      {
-        "@type": "ListItem",
-        position: 1,
-        name: "Home",
-        item: `${SITE_URL}/`
-      },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name: "Shop",
-        item: `${SITE_URL}/shop`
-      },
-      {
-        "@type": "ListItem",
-        position: 3,
-        name: product.name,
-        item: productUrl
-      }
-    ]
-  };
-  const availabilityUrl = product.availabilityStatus === "OUT_OF_STOCK" ? "https://schema.org/OutOfStock" : product.availabilityStatus === "LIMITED_STOCK" ? "https://schema.org/LimitedAvailability" : product.availabilityStatus === "ON_ORDER" ? "https://schema.org/PreOrder" : "https://schema.org/InStock";
-  const effectivePrice = product.discountPrice && product.discountPrice > 0 ? product.discountPrice : product.price && product.price > 0 ? product.price : null;
-  const additionalProperties = [];
-  if (product.specifications?.deviceCompatibility) {
-    additionalProperties.push({
-      "@type": "PropertyValue",
-      name: "Device Compatibility",
-      value: product.specifications.deviceCompatibility
-    });
-  }
-  if (product.specifications?.condition) {
-    additionalProperties.push({
-      "@type": "PropertyValue",
-      name: "Condition",
-      value: product.specifications.condition
-    });
-  }
-  if (product.specifications?.qualityGrade) {
-    additionalProperties.push({
-      "@type": "PropertyValue",
-      name: "Quality Grade",
-      value: product.specifications.qualityGrade
-    });
-  }
-  if (product.specifications?.packageContents) {
-    additionalProperties.push({
-      "@type": "PropertyValue",
-      name: "Package Contents",
-      value: product.specifications.packageContents
-    });
-  }
-  if (product.specifications?.warrantyInfo) {
-    additionalProperties.push({
-      "@type": "PropertyValue",
-      name: "Warranty Information",
-      value: product.specifications.warrantyInfo
-    });
-  }
-  if (Array.isArray(product.specifications?.items)) {
-    for (const row of product.specifications.items) {
-      if (row.name?.trim() && row.value?.trim()) {
-        additionalProperties.push({
-          "@type": "PropertyValue",
-          name: row.name.trim(),
-          value: row.value.trim()
-        });
-      }
-    }
-  }
-  const productSchema = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    "@id": `${productUrl}#product`,
-    name: product.name,
-    url: productUrl,
-    image: imageList,
-    description: product.seoMetaDescription || product.aeoDirectAnswer || product.shortDescription || product.fullDescription || `${product.name} available for WhatsApp enquiry at ${BUSINESS_NAME} Kathmandu.`,
-    category: product.category || "Smartphone Hardware & Accessories",
-    ...product.sku ? { sku: product.sku } : {},
-    ...product.brand ? {
-      brand: {
-        "@type": "Brand",
-        name: product.brand
-      }
-    } : {},
-    ...product.model ? { model: product.model } : {},
-    ...additionalProperties.length > 0 ? { additionalProperty: additionalProperties } : {}
-  };
-  if (product.showPublicPrice && effectivePrice) {
-    productSchema.offers = {
-      "@type": "Offer",
-      url: productUrl,
-      priceCurrency: "NPR",
-      price: String(effectivePrice),
-      availability: availabilityUrl,
-      seller: {
-        "@type": "Organization",
-        "@id": `${SITE_URL}/#organization`,
-        name: BUSINESS_NAME
-      }
-    };
-  }
-  const schemas = [breadcrumbsJsonLd, productSchema];
-  const validFaqs = (product.aeoFaqs || []).filter(
-    (item) => item && item.question?.trim() && item.answer?.trim()
-  );
-  if (validFaqs.length > 0) {
-    schemas.push({
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "@id": `${productUrl}#faqpage`,
-      mainEntity: validFaqs.map((faq) => ({
-        "@type": "Question",
-        name: faq.question.trim(),
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: faq.answer.trim()
-        }
-      }))
-    });
-  }
-  return schemas;
-}
-
-// api/_server/services/shopStorage.ts
-var DATA_DIR5 = path9.join(process.cwd(), "data");
-var SHOP_CACHE_FILE = path9.join(DATA_DIR5, "shop_foundation.json");
-var VALID_PRODUCT_STATUSES = /* @__PURE__ */ new Set(["DRAFT", "PUBLISHED", "UNPUBLISHED", "ARCHIVED"]);
-var VALID_AVAILABILITY_STATUSES = /* @__PURE__ */ new Set([
-  "IN_STOCK",
-  "LIMITED_STOCK",
-  "OUT_OF_STOCK",
-  "ON_ORDER",
-  "ENQUIRE"
-]);
-var VALID_CATEGORY_STATUSES = /* @__PURE__ */ new Set(["ACTIVE", "INACTIVE", "ARCHIVED"]);
-var VALID_BANNER_PLACEMENTS = /* @__PURE__ */ new Set([
-  "MAIN_HOME_HERO",
-  "SHOP_HERO",
-  "SHOP_STATIC_1",
-  "SHOP_STATIC_2",
-  "SHOP_STATIC_3",
-  "SHOP_PROMO",
-  "CATEGORY_PROMO"
-]);
-var VALID_BANNER_STATUSES = /* @__PURE__ */ new Set(["ACTIVE", "INACTIVE"]);
-var VALID_ENQUIRY_STATUSES = /* @__PURE__ */ new Set(["NEW", "CONTACTED", "FOLLOW_UP", "RESOLVED"]);
-var VALID_ENQUIRY_SOURCES = /* @__PURE__ */ new Set([
-  "PRODUCT_CARD",
-  "PRODUCT_DETAIL",
-  "BANNER_CTA",
-  "STOREFRONT"
-]);
-var SCHEMA_RETRY_COOLDOWN_MS2 = 15e3;
-var extendedProductColumnsSupported = null;
-var productSeoColumnsSupported = null;
-var shopCategoryTableSupported = null;
-var shopMediaTableSupported = null;
-var shopBannerTableSupported = null;
-var shopBannerExtendedColumnsSupported = null;
-var shopEnquiryTableSupported = null;
-var shopSettingsTableSupported = null;
-var shopRedirectTableSupported = null;
-var lastSchemaProbeAt2 = 0;
-var lastSupabaseHydrateAt2 = 0;
-var schemaCapabilityDetectPromise = null;
-var snapshotHydrationPromise = null;
-var shopSeoChangeListeners = /* @__PURE__ */ new Set();
-function onShopSeoChanged(listener) {
-  shopSeoChangeListeners.add(listener);
-  return () => {
-    shopSeoChangeListeners.delete(listener);
-  };
-}
-function notifyShopSeoChanged() {
-  serverCache.invalidateNamespace("shop-public");
-  for (const fn of shopSeoChangeListeners) {
-    try {
-      fn();
-    } catch (_) {
-    }
-  }
-}
-var emptySnapshot2 = () => ({
-  categories: {},
-  productsMeta: {},
-  media: {},
-  banners: {},
-  enquiries: {},
-  redirects: {},
-  settings: null,
-  deletedProductIds: [],
-  deletedCategoryIds: [],
-  deletedMediaIds: [],
-  deletedBannerIds: [],
-  deletedRedirectIds: []
-});
-var memorySnapshot2 = emptySnapshot2();
-function loadLocalSnapshot2() {
-  if (!isLocalSnapshotEnabled()) {
-    return emptySnapshot2();
-  }
-  const parsed = readLocalSnapshotJson(
-    SHOP_CACHE_FILE,
-    emptySnapshot2,
-    "SHOP_STORAGE_LOCAL_READ"
-  );
-  return {
-    categories: parsed?.categories && typeof parsed.categories === "object" ? parsed.categories : {},
-    productsMeta: parsed?.productsMeta && typeof parsed.productsMeta === "object" ? parsed.productsMeta : {},
-    media: parsed?.media && typeof parsed.media === "object" ? parsed.media : {},
-    banners: parsed?.banners && typeof parsed.banners === "object" ? parsed.banners : {},
-    enquiries: parsed?.enquiries && typeof parsed.enquiries === "object" ? parsed.enquiries : {},
-    redirects: parsed?.redirects && typeof parsed.redirects === "object" ? parsed.redirects : {},
-    settings: parsed?.settings && typeof parsed.settings === "object" ? parsed.settings : null,
-    deletedProductIds: Array.isArray(parsed?.deletedProductIds) ? parsed.deletedProductIds : [],
-    deletedCategoryIds: Array.isArray(parsed?.deletedCategoryIds) ? parsed.deletedCategoryIds : [],
-    deletedMediaIds: Array.isArray(parsed?.deletedMediaIds) ? parsed.deletedMediaIds : [],
-    deletedBannerIds: Array.isArray(parsed?.deletedBannerIds) ? parsed.deletedBannerIds : [],
-    deletedRedirectIds: Array.isArray(parsed?.deletedRedirectIds) ? parsed.deletedRedirectIds : [],
-    hydratedAt: parsed?.hydratedAt
-  };
-}
-function saveLocalSnapshot2(snapshot) {
-  if (!isLocalSnapshotEnabled()) {
-    return;
-  }
-  writeLocalSnapshotJson(
-    SHOP_CACHE_FILE,
-    { ...snapshot, hydratedAt: (/* @__PURE__ */ new Date()).toISOString() },
-    "SHOP_STORAGE_LOCAL_SAVE"
-  );
-}
-async function detectSchemaCapabilities2() {
-  const now = Date.now();
-  if (now - lastSchemaProbeAt2 >= SCHEMA_RETRY_COOLDOWN_MS2) {
-    if (extendedProductColumnsSupported === false) extendedProductColumnsSupported = null;
-    if (productSeoColumnsSupported === false) productSeoColumnsSupported = null;
-    if (shopCategoryTableSupported === false) shopCategoryTableSupported = null;
-    if (shopMediaTableSupported === false) shopMediaTableSupported = null;
-    if (shopBannerTableSupported === false) shopBannerTableSupported = null;
-    if (shopBannerExtendedColumnsSupported === false) shopBannerExtendedColumnsSupported = null;
-    if (shopEnquiryTableSupported === false) shopEnquiryTableSupported = null;
-    if (shopSettingsTableSupported === false) shopSettingsTableSupported = null;
-    if (shopRedirectTableSupported === false) shopRedirectTableSupported = null;
-  }
-  if (extendedProductColumnsSupported !== null && productSeoColumnsSupported !== null && shopCategoryTableSupported !== null && shopMediaTableSupported !== null && shopBannerTableSupported !== null && shopBannerExtendedColumnsSupported !== null && shopEnquiryTableSupported !== null && shopSettingsTableSupported !== null && shopRedirectTableSupported !== null) {
-    return;
-  }
-  if (schemaCapabilityDetectPromise) {
-    return schemaCapabilityDetectPromise;
-  }
-  lastSchemaProbeAt2 = now;
-  const probeCapability = async (label, queryFn) => {
-    try {
-      const { error } = await queryFn();
-      if (!error) return true;
-      if (isMissingSchemaError(error)) return false;
-      console.error(`[SHOP SCHEMA CHECK ERROR] ${label}`, {
-        code: error.code,
-        message: error.message
-      });
-      throw Object.assign(new Error("Shop database is temporarily unavailable."), { status: 503 });
-    } catch (err) {
-      if (err?.status === 503) throw err;
-      if (isMissingSchemaError(err)) return false;
-      console.error(`[SHOP SCHEMA CHECK EXCEPTION] ${label}`, {
-        message: err?.message || "Unknown database error"
-      });
-      throw Object.assign(new Error("Shop database is temporarily unavailable."), { status: 503 });
-    }
-  };
-  schemaCapabilityDetectPromise = (async () => {
-    const tasks = [];
-    if (extendedProductColumnsSupported === null) {
-      tasks.push(
-        (async () => {
-          extendedProductColumnsSupported = await probeCapability(
-            "Product.extended",
-            () => supabaseAdmin.from("Product").select("id,slug,sku,status").limit(1)
-          );
-        })()
-      );
-    }
-    if (productSeoColumnsSupported === null) {
-      tasks.push(
-        (async () => {
-          productSeoColumnsSupported = await probeCapability(
-            "Product.seo",
-            () => supabaseAdmin.from("Product").select("id,seoTitle,noIndex,aeoDirectAnswer,aeoFaqsJson").limit(1)
-          );
-        })()
-      );
-    }
-    if (shopCategoryTableSupported === null) {
-      tasks.push(
-        (async () => {
-          shopCategoryTableSupported = await probeCapability(
-            "ShopCategory",
-            () => supabaseAdmin.from("ShopCategory").select("id").limit(1)
-          );
-        })()
-      );
-    }
-    if (shopMediaTableSupported === null) {
-      tasks.push(
-        (async () => {
-          shopMediaTableSupported = await probeCapability(
-            "ShopMedia",
-            () => supabaseAdmin.from("ShopMedia").select("id").limit(1)
-          );
-        })()
-      );
-    }
-    if (shopBannerTableSupported === null) {
-      tasks.push(
-        (async () => {
-          shopBannerTableSupported = await probeCapability(
-            "ShopBanner",
-            () => supabaseAdmin.from("ShopBanner").select("id").limit(1)
-          );
-        })()
-      );
-    }
-    if (shopBannerExtendedColumnsSupported === null) {
-      tasks.push(
-        (async () => {
-          shopBannerExtendedColumnsSupported = await probeCapability(
-            "ShopBanner.extended",
-            () => supabaseAdmin.from("ShopBanner").select("id,badgeText,publishState,publishedSnapshotJson,staticSlotConfigJson,deviceConfigsJson").limit(1)
-          );
-        })()
-      );
-    }
-    if (shopEnquiryTableSupported === null) {
-      tasks.push(
-        (async () => {
-          shopEnquiryTableSupported = await probeCapability(
-            "ShopEnquiry",
-            () => supabaseAdmin.from("ShopEnquiry").select("id").limit(1)
-          );
-        })()
-      );
-    }
-    if (shopSettingsTableSupported === null) {
-      tasks.push(
-        (async () => {
-          shopSettingsTableSupported = await probeCapability(
-            "ShopSettings",
-            () => supabaseAdmin.from("ShopSettings").select("id").limit(1)
-          );
-        })()
-      );
-    }
-    if (shopRedirectTableSupported === null) {
-      tasks.push(
-        (async () => {
-          shopRedirectTableSupported = await probeCapability(
-            "ShopRedirect",
-            () => supabaseAdmin.from("ShopRedirect").select("id").limit(1)
-          );
-        })()
-      );
-    }
-    await Promise.all(tasks);
-  })().finally(() => {
-    schemaCapabilityDetectPromise = null;
-  });
-  return schemaCapabilityDetectPromise;
-}
-async function hydrateSnapshotFromSupabase2(force = false) {
-  if (!isLocalSnapshotEnabled()) {
-    memorySnapshot2 = emptySnapshot2();
-    return memorySnapshot2;
-  }
-  const now = Date.now();
-  if (!force && lastSupabaseHydrateAt2 > 0 && now - lastSupabaseHydrateAt2 < 4e3) {
-    return memorySnapshot2;
-  }
-  if (!force && snapshotHydrationPromise) {
-    return snapshotHydrationPromise;
-  }
-  const run = (async () => {
-    const next = loadLocalSnapshot2();
-    lastSupabaseHydrateAt2 = Date.now();
-    memorySnapshot2 = next;
-    return memorySnapshot2;
-  })().finally(() => {
-    snapshotHydrationPromise = null;
-  });
-  if (!force) {
-    snapshotHydrationPromise = run;
-  }
-  return run;
-}
-function sanitizeSafeText(value, maxLength = 2e3) {
-  if (value === null || value === void 0) return "";
-  return String(value).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, maxLength);
-}
-function sanitizeOptionalText(value, maxLength = 2e3) {
-  const cleaned = sanitizeSafeText(value, maxLength);
-  return cleaned ? cleaned : null;
-}
-function isValidShopImageUrl(url) {
-  return isSafeHttpOrUploadUrl2(url);
-}
-function normalizeGalleryImages(input, fallbackMainUrl, fallbackAlt) {
-  const rawList = Array.isArray(input) ? input : [];
-  const normalized = [];
-  const seenUrls = /* @__PURE__ */ new Set();
-  for (let i = 0; i < rawList.length; i++) {
-    const item = rawList[i];
-    if (!item || !isValidShopImageUrl(item.url)) continue;
-    const url = String(item.url).trim();
-    if (seenUrls.has(url)) continue;
-    seenUrls.add(url);
-    normalized.push({
-      id: sanitizeSafeText(item.id, 80) || uuidv419(),
-      mediaId: sanitizeOptionalText(item.mediaId, 80),
-      url,
-      altText: sanitizeSafeText(item.altText, 240) || sanitizeSafeText(fallbackAlt, 240) || "Product image",
-      caption: sanitizeSafeText(item.caption, 300) || void 0,
-      sortOrder: typeof item.sortOrder === "number" && Number.isFinite(item.sortOrder) ? item.sortOrder : i,
-      isMain: Boolean(item.isMain)
-    });
-  }
-  if (fallbackMainUrl && isValidShopImageUrl(fallbackMainUrl)) {
-    const cleanMain = fallbackMainUrl.trim();
-    const existingMainIdx = normalized.findIndex((img) => img.url === cleanMain);
-    if (existingMainIdx === -1) {
-      normalized.unshift({
-        id: uuidv419(),
-        url: cleanMain,
-        altText: sanitizeSafeText(fallbackAlt, 240) || "Product image",
-        sortOrder: 0,
-        isMain: true
-      });
-    } else if (!normalized.some((img) => img.isMain)) {
-      normalized[existingMainIdx].isMain = true;
-    }
-  }
-  if (normalized.length > 0 && !normalized.some((img) => img.isMain)) {
-    normalized[0].isMain = true;
-  }
-  let foundMain = false;
-  return normalized.sort((a, b) => a.sortOrder - b.sortOrder).map((img, idx) => {
-    const isMain = img.isMain && !foundMain;
-    if (isMain) foundMain = true;
-    return { ...img, sortOrder: idx, isMain };
-  });
-}
-function normalizeSpecifications(input) {
-  const raw = input && typeof input === "object" ? input : {};
-  const rawItems = Array.isArray(raw.items) ? raw.items : [];
-  const items = rawItems.map((item) => ({
-    id: sanitizeSafeText(item?.id, 80) || uuidv419(),
-    name: sanitizeSafeText(item?.name, 120),
-    value: sanitizeSafeText(item?.value, 500)
-  })).filter((item) => item.name.length > 0 && item.value.length > 0);
-  return {
-    items,
-    deviceCompatibility: sanitizeOptionalText(raw.deviceCompatibility, 500) || void 0,
-    technicalDetails: sanitizeOptionalText(raw.technicalDetails, 4e3) || void 0,
-    packageContents: sanitizeOptionalText(raw.packageContents, 1e3) || void 0,
-    condition: sanitizeOptionalText(raw.condition, 160) || void 0,
-    qualityGrade: sanitizeOptionalText(raw.qualityGrade, 160) || void 0,
-    warrantyInfo: sanitizeOptionalText(raw.warrantyInfo, 500) || void 0,
-    notes: sanitizeOptionalText(raw.notes, 2e3) || void 0
-  };
-}
-function normalizeProductStatus(status, fallback = "DRAFT") {
-  const s = String(status || "").trim().toUpperCase();
-  return VALID_PRODUCT_STATUSES.has(s) ? s : fallback;
-}
-function normalizeAvailabilityStatus(status, stockQuantity, trackStock) {
-  const s = String(status || "").trim().toUpperCase();
-  if (VALID_AVAILABILITY_STATUSES.has(s)) {
-    if (trackStock && stockQuantity <= 0 && s === "IN_STOCK") {
-      return "OUT_OF_STOCK";
-    }
-    return s;
-  }
-  if (trackStock && stockQuantity <= 0) return "OUT_OF_STOCK";
-  return "ENQUIRE";
-}
-function normalizeCategoryRecord2(raw, productCount = 0) {
-  const statusUpper = String(raw?.status || "ACTIVE").trim().toUpperCase();
-  const status = VALID_CATEGORY_STATUSES.has(statusUpper) ? statusUpper : "ACTIVE";
-  const isArchived = Boolean(raw?.isArchived) || status === "ARCHIVED";
-  const name = sanitizeSafeText(raw?.name, 120) || "Unnamed Category";
-  return {
-    id: String(raw?.id || uuidv419()),
-    name,
-    slug: slugifyShopText(raw?.slug || name) || `category-${String(raw?.id || "").slice(0, 8)}`,
-    imageUrl: isValidShopImageUrl(raw?.imageUrl) ? String(raw.imageUrl).trim() : null,
-    shortDescription: sanitizeOptionalText(raw?.shortDescription, 500),
-    displayOrder: Number.isFinite(Number(raw?.displayOrder)) ? Number(raw.displayOrder) : 1,
-    status: isArchived ? "ARCHIVED" : status,
-    isArchived,
-    seoMetaTitle: sanitizeOptionalText(raw?.seoMetaTitle, 160),
-    seoMetaDescription: sanitizeOptionalText(raw?.seoMetaDescription, 320),
-    seoCanonicalSlug: raw?.seoCanonicalSlug ? slugifyShopText(raw.seoCanonicalSlug) : null,
-    productCount,
-    createdById: raw?.createdById || null,
-    updatedById: raw?.updatedById || null,
-    createdAt: raw?.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
-    updatedAt: raw?.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
-  };
-}
-function normalizeProductFaqs(input) {
-  if (!Array.isArray(input)) return [];
-  return input.map((item) => ({
-    id: sanitizeSafeText(item?.id, 80) || uuidv419(),
-    question: sanitizeSafeText(item?.question, 300),
-    answer: sanitizeSafeText(item?.answer, 2e3)
-  })).filter((faq) => faq.question.length > 0 && faq.answer.length > 0).slice(0, 15);
-}
-function normalizeSeoCanonicalInput(raw) {
-  const cleaned = sanitizeOptionalText(raw, 500);
-  if (!cleaned) return null;
-  if (cleaned.startsWith("/")) {
-    return `${SITE_URL}${cleaned}`;
-  }
-  try {
-    const parsed = new URL(cleaned);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return parsed.toString();
-    }
-  } catch {
-  }
-  return null;
-}
-function mergeProductRow(dbRow, meta, categoriesMap) {
-  const merged = {
-    ...dbRow || {},
-    ...meta || {}
-  };
-  const name = sanitizeSafeText(merged.name, 200) || "Untitled Product";
-  const stockQuantity = Math.max(0, Math.floor(Number(merged.stockQuantity ?? 0) || 0));
-  const trackStock = merged.trackStock !== void 0 ? Boolean(merged.trackStock) : true;
-  const showPublicPrice = merged.showPublicPrice !== void 0 ? Boolean(merged.showPublicPrice) : true;
-  const price = Math.max(0, Number(merged.price ?? 0) || 0);
-  const discountPrice = merged.discountPrice !== null && merged.discountPrice !== void 0 && Number(merged.discountPrice) > 0 ? Number(merged.discountPrice) : null;
-  const matchedCategoryById = merged.categoryId ? categoriesMap.get(String(merged.categoryId)) : void 0;
-  const categoryName = matchedCategoryById?.name || sanitizeSafeText(merged.category, 120) || "Uncategorized";
-  const gallerySource = Array.isArray(merged.galleryImages) ? merged.galleryImages : Array.isArray(merged.galleryImagesJson) ? merged.galleryImagesJson : [];
-  const galleryImages = normalizeGalleryImages(gallerySource, merged.imageUrl, name);
-  const mainImage = galleryImages.find((g) => g.isMain) || galleryImages[0];
-  const imageUrl = mainImage?.url || (isValidShopImageUrl(merged.imageUrl) ? String(merged.imageUrl).trim() : null);
-  const specsSource = merged.specifications || merged.specificationsJson || {};
-  const specifications = normalizeSpecifications(specsSource);
-  const status = normalizeProductStatus(merged.status, "DRAFT");
-  const availabilityStatus = normalizeAvailabilityStatus(merged.availabilityStatus, stockQuantity, trackStock);
-  const faqsSource = Array.isArray(merged.aeoFaqs) ? merged.aeoFaqs : Array.isArray(merged.aeoFaqsJson) ? merged.aeoFaqsJson : [];
-  const aeoFaqs = normalizeProductFaqs(faqsSource);
-  const ogImageUrl = isValidShopImageUrl(merged.ogImageUrl) ? String(merged.ogImageUrl).trim() : null;
-  return {
-    id: String(merged.id),
-    name,
-    slug: slugifyShopText(merged.slug || `${name}-${String(merged.id).slice(0, 6)}`),
-    sku: sanitizeOptionalText(merged.sku, 80),
-    categoryId: matchedCategoryById?.id || sanitizeOptionalText(merged.categoryId, 80),
-    category: categoryName,
-    brand: sanitizeOptionalText(merged.brand, 100),
-    model: sanitizeOptionalText(merged.model, 140),
-    shortDescription: sanitizeOptionalText(merged.shortDescription, 500),
-    fullDescription: sanitizeOptionalText(merged.fullDescription || merged.description, 1e4),
-    description: sanitizeOptionalText(merged.fullDescription || merged.description || merged.shortDescription, 1e4),
-    price,
-    discountPrice,
-    priceLabel: sanitizeOptionalText(merged.priceLabel, 120),
-    showPublicPrice,
-    availabilityStatus,
-    stockQuantity,
-    trackStock,
-    customEnquiryMessage: sanitizeOptionalText(merged.customEnquiryMessage, 500),
-    imageUrl,
-    galleryImages,
-    specifications,
-    status,
-    isFeatured: Boolean(merged.isFeatured),
-    isBestSeller: Boolean(merged.isBestSeller),
-    rating: Number(merged.rating ?? 4.8) || 4.8,
-    seoTitle: sanitizeOptionalText(merged.seoTitle, 160),
-    seoMetaDescription: sanitizeOptionalText(merged.seoMetaDescription, 320),
-    seoCanonicalUrl: normalizeSeoCanonicalInput(merged.seoCanonicalUrl),
-    focusKeyword: sanitizeOptionalText(merged.focusKeyword, 120),
-    secondaryKeywords: sanitizeOptionalText(merged.secondaryKeywords, 300),
-    ogTitle: sanitizeOptionalText(merged.ogTitle, 160),
-    ogDescription: sanitizeOptionalText(merged.ogDescription, 320),
-    ogImageUrl,
-    noIndex: Boolean(merged.noIndex),
-    aeoDirectAnswer: sanitizeOptionalText(merged.aeoDirectAnswer, 1200),
-    aeoFaqs,
-    publishedAt: merged.publishedAt || (status === "PUBLISHED" ? merged.updatedAt || merged.createdAt : null),
-    createdById: merged.createdById || null,
-    updatedById: merged.updatedById || null,
-    createdAt: merged.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
-    updatedAt: merged.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
-  };
-}
-function buildShopProductSearchHaystack(p) {
-  const specItems = Array.isArray(p.specifications?.items) ? p.specifications.items.map((item) => `${item?.name || ""} ${item?.value || ""}`).join(" ") : "";
-  return [
-    p.name,
-    p.slug,
-    p.sku,
-    p.brand,
-    p.model,
-    p.category,
-    p.shortDescription,
-    p.fullDescription,
-    p.description,
-    p.priceLabel,
-    p.seoTitle,
-    p.focusKeyword,
-    p.secondaryKeywords,
-    p.specifications?.deviceCompatibility,
-    p.specifications?.technicalDetails,
-    p.specifications?.qualityGrade,
-    p.specifications?.condition,
-    p.specifications?.packageContents,
-    p.specifications?.warrantyInfo,
-    p.specifications?.notes,
-    specItems
-  ].filter(Boolean).join(" ").replace(/\s+/g, " ").trim().toLowerCase();
-}
-function matchesShopProductSearch(p, rawSearch) {
-  const q = String(rawSearch || "").replace(/\s+/g, " ").trim().toLowerCase();
-  if (!q) return true;
-  const haystack = buildShopProductSearchHaystack(p);
-  if (haystack.includes(q)) return true;
-  const tokens = q.split(/\s+/).filter(Boolean);
-  return tokens.length > 0 && tokens.every((token) => haystack.includes(token));
-}
-function scoreShopProductSearchRelevance(p, rawSearch) {
-  const q = String(rawSearch || "").replace(/\s+/g, " ").trim().toLowerCase();
-  if (!q) return 0;
-  const sku = String(p.sku || "").trim().toLowerCase();
-  const name = String(p.name || "").trim().toLowerCase();
-  const brand = String(p.brand || "").trim().toLowerCase();
-  const model = String(p.model || "").trim().toLowerCase();
-  const category = String(p.category || "").trim().toLowerCase();
-  const compat = String(p.specifications?.deviceCompatibility || "").trim().toLowerCase();
-  const specValues = Array.isArray(p.specifications?.items) ? p.specifications.items.map((i) => `${i?.name || ""} ${i?.value || ""}`).join(" ").toLowerCase() : "";
-  const keywords = `${p.focusKeyword || ""} ${p.secondaryKeywords || ""}`.toLowerCase();
-  let score = 0;
-  if (sku && sku === q) score += 120;
-  else if (sku && sku.includes(q)) score += 60;
-  if (name === q || model === q) score += 100;
-  else if (name.startsWith(q)) score += 75;
-  else if (name.includes(q)) score += 55;
-  if (compat.includes(q) || model.includes(q)) score += 45;
-  if (brand.includes(q) || category.includes(q)) score += 35;
-  if (specValues.includes(q) || keywords.includes(q)) score += 30;
-  const tokens = q.split(/\s+/).filter(Boolean);
-  if (tokens.length > 1) {
-    const primaryText = `${name} ${brand} ${model} ${compat} ${category} ${sku}`;
-    if (tokens.every((t) => primaryText.includes(t))) {
-      score += 32;
-    }
-    const matchedPrimaryCount = tokens.filter((t) => primaryText.includes(t)).length;
-    score += matchedPrimaryCount * 6;
-  }
-  if (p.isFeatured) score += 4;
-  if (p.isBestSeller) score += 2;
-  return score;
-}
-async function listShopCategories(options) {
-  await detectSchemaCapabilities2();
-  const snapshot = await hydrateSnapshotFromSupabase2();
-  const useLocalSnapshot = isLocalSnapshotEnabled();
-  const rawCategoriesMap = /* @__PURE__ */ new Map();
-  const fetchCategories = async () => {
-    if (!shopCategoryTableSupported) return [];
-    const { data, error } = await supabaseAdmin.from("ShopCategory").select("*").order("displayOrder", { ascending: true });
-    if (error) {
-      if (isMissingSchemaError(error)) {
-        shopCategoryTableSupported = false;
-        return [];
-      }
-      console.error("[SHOP CATEGORIES DB READ ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to load shop categories from database."), { status: 503 });
-    }
-    return Array.isArray(data) ? data : [];
-  };
-  const [dbCategories, productsForCounts] = await Promise.all([
-    fetchCategories(),
-    options?.skipProductCounts ? Promise.resolve([]) : listShopProducts()
-  ]);
-  for (const row of dbCategories) {
-    if (!useLocalSnapshot || !snapshot.deletedCategoryIds.includes(row.id)) {
-      rawCategoriesMap.set(row.id, row);
-    }
-  }
-  if (useLocalSnapshot) {
-    for (const [id, cat] of Object.entries(snapshot.categories)) {
-      if (!snapshot.deletedCategoryIds.includes(id)) {
-        rawCategoriesMap.set(id, { ...rawCategoriesMap.get(id) || {}, ...cat });
-      }
-    }
-  }
-  const countById = /* @__PURE__ */ new Map();
-  const countByName = /* @__PURE__ */ new Map();
-  if (!options?.skipProductCounts) {
-    for (const p of productsForCounts) {
-      if (p.categoryId) {
-        countById.set(p.categoryId, (countById.get(p.categoryId) || 0) + 1);
-      } else if (p.category) {
-        const key = p.category.trim().toLowerCase();
-        countByName.set(key, (countByName.get(key) || 0) + 1);
-      }
-    }
-  }
-  let list = Array.from(rawCategoriesMap.values()).map((raw) => {
-    const base = normalizeCategoryRecord2(raw, 0);
-    const byId = countById.get(base.id) || 0;
-    const byName = countByName.get(base.name.trim().toLowerCase()) || 0;
-    return {
-      ...base,
-      productCount: byId + byName
-    };
-  });
-  if (!options?.includeArchived) {
-    list = list.filter((c) => !c.isArchived && c.status !== "ARCHIVED");
-  }
-  if (options?.activeOnly) {
-    list = list.filter((c) => c.status === "ACTIVE" && !c.isArchived);
-  }
-  return list.sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name));
-}
-async function listShopProducts(filters) {
-  await detectSchemaCapabilities2();
-  const snapshot = await hydrateSnapshotFromSupabase2();
-  const useLocalSnapshot = isLocalSnapshotEnabled();
-  const rawCatMap = /* @__PURE__ */ new Map();
-  if (shopCategoryTableSupported) {
-    const { data: data2, error: catErr } = await supabaseAdmin.from("ShopCategory").select("*");
-    if (catErr) {
-      if (isMissingSchemaError(catErr)) {
-        shopCategoryTableSupported = false;
-      } else {
-        console.error("[SHOP PRODUCT CATEGORIES READ ERROR]", { code: catErr.code, message: catErr.message });
-        throw Object.assign(new Error("Failed to load shop categories from database."), { status: 503 });
-      }
-    } else if (Array.isArray(data2)) {
-      for (const r of data2) {
-        if (!useLocalSnapshot || !snapshot.deletedCategoryIds.includes(r.id)) {
-          rawCatMap.set(r.id, normalizeCategoryRecord2(r));
-        }
-      }
-    }
-  }
-  if (useLocalSnapshot) {
-    for (const [id, c] of Object.entries(snapshot.categories)) {
-      if (!snapshot.deletedCategoryIds.includes(id)) {
-        rawCatMap.set(id, normalizeCategoryRecord2({ ...rawCatMap.get(id) || {}, ...c }));
-      }
-    }
-  }
-  const dbRowsMap = /* @__PURE__ */ new Map();
-  const { data, error } = await supabaseAdmin.from("Product").select("*").order("createdAt", { ascending: false });
-  if (error) {
-    console.error("[SHOP PRODUCTS DB READ ERROR]", { code: error.code, message: error.message });
-    throw Object.assign(new Error("Failed to load shop products from database."), { status: 503 });
-  }
-  if (Array.isArray(data)) {
-    for (const row of data) {
-      if (!useLocalSnapshot || !snapshot.deletedProductIds.includes(row.id)) {
-        dbRowsMap.set(row.id, row);
-      }
-    }
-  }
-  if (useLocalSnapshot) {
-    for (const [id, meta] of Object.entries(snapshot.productsMeta)) {
-      if (!snapshot.deletedProductIds.includes(id) && !dbRowsMap.has(id)) {
-        dbRowsMap.set(id, meta);
-      }
-    }
-  }
-  let items = Array.from(dbRowsMap.entries()).map(
-    ([id, dbRow]) => mergeProductRow(dbRow, useLocalSnapshot ? snapshot.productsMeta[id] : void 0, rawCatMap)
-  );
-  if (filters?.publicOnly) {
-    items = items.filter((p) => p.status === "PUBLISHED");
-  } else if (filters?.status && filters.status !== "ALL") {
-    const targetStatus = String(filters.status).toUpperCase();
-    items = items.filter((p) => p.status === targetStatus);
-  }
-  if (filters?.categoryId && filters.categoryId !== "ALL") {
-    items = items.filter((p) => p.categoryId === filters.categoryId);
-  } else if (filters?.category && filters.category !== "ALL") {
-    const catLower = String(filters.category).trim().toLowerCase();
-    items = items.filter((p) => p.category.toLowerCase() === catLower);
-  }
-  if (filters?.availabilityStatus && filters.availabilityStatus !== "ALL") {
-    const avail = String(filters.availabilityStatus).toUpperCase();
-    items = items.filter((p) => p.availabilityStatus === avail);
-  }
-  if (filters?.brand && filters.brand !== "ALL") {
-    const brandLower = String(filters.brand).trim().toLowerCase();
-    items = items.filter((p) => (p.brand || "").toLowerCase() === brandLower);
-  }
-  if (filters?.featuredOnly) {
-    items = items.filter((p) => p.isFeatured);
-  }
-  if (filters?.search && filters.search.trim()) {
-    items = items.filter((p) => matchesShopProductSearch(p, filters.search));
-  }
-  return items.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-}
-async function getShopProductById(idOrSlug, publicOnly = false) {
-  const all = await listShopProducts({ publicOnly });
-  return all.find((p) => p.id === idOrSlug || p.slug === idOrSlug) || null;
-}
-async function getShopOverviewMetrics() {
-  const [products, categories, media, banners, enquiries] = await Promise.all([
-    listShopProducts(),
-    listShopCategories({ includeArchived: true, skipProductCounts: true }),
-    listShopMedia(),
-    listShopBanners(),
-    listShopEnquiries()
-  ]);
-  const totalProducts = products.length;
-  const publishedProducts = products.filter((p) => p.status === "PUBLISHED").length;
-  const draftProducts = products.filter((p) => p.status === "DRAFT").length;
-  const unpublishedProducts = products.filter((p) => p.status === "UNPUBLISHED").length;
-  const archivedProducts = products.filter((p) => p.status === "ARCHIVED").length;
-  const activeCategories = categories.filter((c) => c.status === "ACTIVE" && !c.isArchived).length;
-  const outOfStockProducts = products.filter(
-    (p) => p.status !== "ARCHIVED" && (p.availabilityStatus === "OUT_OF_STOCK" || p.trackStock && p.stockQuantity <= 0)
-  ).length;
-  const activeBanners = banners.filter((b) => isShopBannerCurrentlyEligible(b)).length;
-  const newEnquiries = enquiries.filter((e) => e.status === "NEW").length;
-  const recentlyAdded = [...products].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 6);
-  const recentlyUpdated = [...products].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()).slice(0, 6);
-  return {
-    totalProducts,
-    publishedProducts,
-    draftProducts,
-    unpublishedProducts,
-    archivedProducts,
-    activeCategories,
-    totalCategories: categories.filter((c) => !c.isArchived).length,
-    outOfStockProducts,
-    totalMediaAssets: media.length,
-    activeBanners,
-    totalBanners: banners.length,
-    totalEnquiries: enquiries.length,
-    newEnquiries,
-    recentlyAdded,
-    recentlyUpdated
-  };
-}
-async function generateUniqueProductSlug(baseInput, excludeId) {
-  const existing = await listShopProducts();
-  const used = new Set(
-    existing.filter((p) => p.id !== excludeId).map((p) => p.slug.toLowerCase())
-  );
-  const base = slugifyShopText(baseInput) || `product-${Date.now()}`;
-  if (!used.has(base)) return base;
-  let counter = 2;
-  while (used.has(`${base}-${counter}`)) {
-    counter += 1;
-  }
-  return `${base}-${counter}`;
-}
-async function createShopProduct(input, actor) {
-  await detectSchemaCapabilities2();
-  if (!extendedProductColumnsSupported && !isLocalSnapshotEnabled()) {
-    throw Object.assign(
-      new Error("Product extended database columns are not available. Please run the latest database migration."),
-      { status: 503 }
-    );
-  }
-  await hydrateSnapshotFromSupabase2();
-  const name = sanitizeSafeText(input?.name, 200);
-  if (!name) {
-    throw Object.assign(new Error("Product title is required."), { status: 400 });
-  }
-  const existingProducts = await listShopProducts();
-  const categories = await listShopCategories({ includeArchived: true });
-  const requestedSlug = input?.slug ? slugifyShopText(input.slug) : "";
-  if (requestedSlug) {
-    const slugConflict = existingProducts.find((p) => p.slug.toLowerCase() === requestedSlug);
-    if (slugConflict) {
-      throw Object.assign(new Error(`Product slug "${requestedSlug}" is already in use.`), { status: 409 });
-    }
-  }
-  const slug = requestedSlug || await generateUniqueProductSlug(name);
-  const sku = sanitizeOptionalText(input?.sku, 80);
-  if (sku) {
-    const skuConflict = existingProducts.find((p) => (p.sku || "").toLowerCase() === sku.toLowerCase());
-    if (skuConflict) {
-      throw Object.assign(new Error(`SKU "${sku}" is already assigned to another product.`), { status: 409 });
-    }
-  }
-  let categoryId = sanitizeOptionalText(input?.categoryId, 80);
-  let categoryName = sanitizeSafeText(input?.category, 120);
-  if (categoryId) {
-    const matchedCat = categories.find((c) => c.id === categoryId);
-    if (!matchedCat) {
-      throw Object.assign(new Error("Selected product category does not exist."), { status: 400 });
-    }
-    categoryName = matchedCat.name;
-  } else if (categoryName) {
-    const matchedByName = categories.find((c) => c.name.toLowerCase() === categoryName.toLowerCase());
-    if (matchedByName) {
-      categoryId = matchedByName.id;
-      categoryName = matchedByName.name;
-    }
-  } else {
-    categoryName = "Uncategorized";
-  }
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  const id = uuidv419();
-  const stockQuantity = Math.max(0, Math.floor(Number(input?.stockQuantity ?? 0) || 0));
-  const trackStock = input?.trackStock !== void 0 ? Boolean(input.trackStock) : true;
-  const price = input?.price !== void 0 && input?.price !== null && input?.price !== "" ? Math.max(0, Number(input.price) || 0) : 0;
-  const discountPrice = input?.discountPrice !== void 0 && input?.discountPrice !== null && input?.discountPrice !== "" && Number(input.discountPrice) > 0 ? Number(input.discountPrice) : null;
-  const status = normalizeProductStatus(input?.status, "DRAFT");
-  const availabilityStatus = normalizeAvailabilityStatus(input?.availabilityStatus, stockQuantity, trackStock);
-  const galleryImages = normalizeGalleryImages(input?.galleryImages, input?.imageUrl, name);
-  const mainImage = galleryImages.find((g) => g.isMain) || galleryImages[0];
-  const imageUrl = mainImage?.url || (isValidShopImageUrl(input?.imageUrl) ? String(input.imageUrl).trim() : null);
-  const specifications = normalizeSpecifications(input?.specifications);
-  const shortDescription = sanitizeOptionalText(input?.shortDescription, 500);
-  const fullDescription = sanitizeOptionalText(input?.fullDescription ?? input?.description, 1e4);
-  const record = {
-    id,
-    name,
-    slug,
-    sku,
-    categoryId,
-    category: categoryName,
-    brand: sanitizeOptionalText(input?.brand, 100),
-    model: sanitizeOptionalText(input?.model, 140),
-    shortDescription,
-    fullDescription,
-    description: fullDescription || shortDescription,
-    price,
-    discountPrice,
-    priceLabel: sanitizeOptionalText(input?.priceLabel, 120),
-    showPublicPrice: input?.showPublicPrice !== void 0 ? Boolean(input.showPublicPrice) : true,
-    availabilityStatus,
-    stockQuantity,
-    trackStock,
-    customEnquiryMessage: sanitizeOptionalText(input?.customEnquiryMessage, 500),
-    imageUrl,
-    galleryImages,
-    specifications,
-    status,
-    isFeatured: Boolean(input?.isFeatured),
-    isBestSeller: Boolean(input?.isBestSeller),
-    rating: 4.8,
-    seoTitle: sanitizeOptionalText(input?.seoTitle, 160),
-    seoMetaDescription: sanitizeOptionalText(input?.seoMetaDescription, 320),
-    seoCanonicalUrl: normalizeSeoCanonicalInput(input?.seoCanonicalUrl),
-    focusKeyword: sanitizeOptionalText(input?.focusKeyword, 120),
-    secondaryKeywords: sanitizeOptionalText(input?.secondaryKeywords, 300),
-    ogTitle: sanitizeOptionalText(input?.ogTitle, 160),
-    ogDescription: sanitizeOptionalText(input?.ogDescription, 320),
-    ogImageUrl: isValidShopImageUrl(input?.ogImageUrl) ? String(input.ogImageUrl).trim() : null,
-    noIndex: Boolean(input?.noIndex),
-    aeoDirectAnswer: sanitizeOptionalText(input?.aeoDirectAnswer, 1200),
-    aeoFaqs: normalizeProductFaqs(input?.aeoFaqs),
-    publishedAt: status === "PUBLISHED" ? now : null,
-    createdById: actor?.id || null,
-    updatedById: actor?.id || null,
-    createdAt: now,
-    updatedAt: now
-  };
-  const dbPayload = {
-    id: record.id,
-    name: record.name,
-    description: record.description,
-    price: record.price,
-    discountPrice: record.discountPrice,
-    stockQuantity: record.stockQuantity,
-    category: record.category,
-    imageUrl: record.imageUrl,
-    rating: record.rating,
-    isFeatured: record.isFeatured,
-    isBestSeller: record.isBestSeller,
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt
-  };
-  if (extendedProductColumnsSupported) {
-    Object.assign(dbPayload, {
-      slug: record.slug,
-      sku: record.sku,
-      shortDescription: record.shortDescription,
-      fullDescription: record.fullDescription,
-      priceLabel: record.priceLabel,
-      showPublicPrice: record.showPublicPrice,
-      trackStock: record.trackStock,
-      availabilityStatus: record.availabilityStatus,
-      categoryId: record.categoryId,
-      brand: record.brand,
-      model: record.model,
-      galleryImagesJson: record.galleryImages,
-      specificationsJson: record.specifications,
-      customEnquiryMessage: record.customEnquiryMessage,
-      status: record.status,
-      publishedAt: record.publishedAt,
-      createdById: record.createdById,
-      updatedById: record.updatedById
-    });
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(
-      new Error("Product extended database columns are not available. Please run the latest database migration."),
-      { status: 503 }
-    );
-  }
-  if (productSeoColumnsSupported) {
-    Object.assign(dbPayload, {
-      seoTitle: record.seoTitle,
-      seoMetaDescription: record.seoMetaDescription,
-      seoCanonicalUrl: record.seoCanonicalUrl,
-      focusKeyword: record.focusKeyword,
-      secondaryKeywords: record.secondaryKeywords,
-      ogTitle: record.ogTitle,
-      ogDescription: record.ogDescription,
-      ogImageUrl: record.ogImageUrl,
-      noIndex: Boolean(record.noIndex),
-      aeoDirectAnswer: record.aeoDirectAnswer,
-      aeoFaqsJson: record.aeoFaqs || []
-    });
-  }
-  const { error: insertErr } = await supabaseAdmin.from("Product").insert([dbPayload]);
-  if (insertErr) {
-    console.error("[SHOP PRODUCT INSERT ERROR]", { code: insertErr.code, message: insertErr.message });
-    throw Object.assign(new Error("Failed to persist product to database."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    memorySnapshot2.productsMeta[record.id] = record;
-    memorySnapshot2.deletedProductIds = memorySnapshot2.deletedProductIds.filter((d) => d !== record.id);
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  await attachProductMediaReferences(record.id, record.galleryImages, record.imageUrl, actor);
-  notifyShopSeoChanged();
-  await broadcastServerChange("ShopProduct", "CREATE", record.id, record);
-  await broadcastServerChange("Product", "CREATE", record.id, record);
-  return record;
-}
-async function updateShopProduct(id, input, actor) {
-  await detectSchemaCapabilities2();
-  if (!extendedProductColumnsSupported && !isLocalSnapshotEnabled()) {
-    throw Object.assign(
-      new Error("Product extended database columns are not available. Please run the latest database migration."),
-      { status: 503 }
-    );
-  }
-  await hydrateSnapshotFromSupabase2();
-  const existingProducts = await listShopProducts();
-  const existing = existingProducts.find((p) => p.id === id);
-  if (!existing) {
-    throw Object.assign(new Error("Product not found."), { status: 404 });
-  }
-  const categories = await listShopCategories({ includeArchived: true });
-  const name = input?.name !== void 0 ? sanitizeSafeText(input.name, 200) : existing.name;
-  if (!name) {
-    throw Object.assign(new Error("Product title cannot be empty."), { status: 400 });
-  }
-  let slug = existing.slug;
-  if (input?.slug !== void 0) {
-    const requestedSlug = slugifyShopText(input.slug);
-    if (!requestedSlug) {
-      throw Object.assign(new Error("Product slug cannot be empty."), { status: 400 });
-    }
-    const slugConflict = existingProducts.find((p) => p.id !== id && p.slug.toLowerCase() === requestedSlug);
-    if (slugConflict) {
-      throw Object.assign(new Error(`Product slug "${requestedSlug}" is already in use.`), { status: 409 });
-    }
-    slug = requestedSlug;
-  }
-  let sku = existing.sku;
-  if (input?.sku !== void 0) {
-    sku = sanitizeOptionalText(input.sku, 80);
-    if (sku) {
-      const skuConflict = existingProducts.find(
-        (p) => p.id !== id && (p.sku || "").toLowerCase() === sku.toLowerCase()
-      );
-      if (skuConflict) {
-        throw Object.assign(new Error(`SKU "${sku}" is already assigned to another product.`), { status: 409 });
-      }
-    }
-  }
-  let categoryId = input?.categoryId !== void 0 ? sanitizeOptionalText(input.categoryId, 80) : existing.categoryId;
-  let categoryName = input?.category !== void 0 ? sanitizeSafeText(input.category, 120) : existing.category;
-  if (input?.categoryId !== void 0) {
-    if (categoryId) {
-      const matchedCat = categories.find((c) => c.id === categoryId);
-      if (!matchedCat) {
-        throw Object.assign(new Error("Selected product category does not exist."), { status: 400 });
-      }
-      categoryName = matchedCat.name;
-    } else if (!categoryName) {
-      categoryName = "Uncategorized";
-    }
-  } else if (input?.category !== void 0 && categoryName) {
-    const matchedByName = categories.find((c) => c.name.toLowerCase() === categoryName.toLowerCase());
-    if (matchedByName) {
-      categoryId = matchedByName.id;
-      categoryName = matchedByName.name;
-    }
-  }
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  const stockQuantity = input?.stockQuantity !== void 0 ? Math.max(0, Math.floor(Number(input.stockQuantity) || 0)) : existing.stockQuantity;
-  const trackStock = input?.trackStock !== void 0 ? Boolean(input.trackStock) : existing.trackStock;
-  const price = input?.price !== void 0 ? Math.max(0, Number(input.price) || 0) : existing.price;
-  const discountPrice = input?.discountPrice !== void 0 ? input.discountPrice !== null && input.discountPrice !== "" && Number(input.discountPrice) > 0 ? Number(input.discountPrice) : null : existing.discountPrice;
-  const status = input?.status !== void 0 ? normalizeProductStatus(input.status, existing.status) : existing.status;
-  const availabilityStatus = input?.availabilityStatus !== void 0 ? normalizeAvailabilityStatus(input.availabilityStatus, stockQuantity, trackStock) : normalizeAvailabilityStatus(existing.availabilityStatus, stockQuantity, trackStock);
-  let galleryImages;
-  let imageUrl;
-  if (input?.galleryImages !== void 0) {
-    galleryImages = normalizeGalleryImages(
-      input.galleryImages,
-      input?.imageUrl !== void 0 ? input.imageUrl : existing.imageUrl,
-      name
-    );
-    const mainImage = galleryImages.find((g) => g.isMain) || galleryImages[0];
-    imageUrl = mainImage?.url || (input?.imageUrl !== void 0 ? isValidShopImageUrl(input.imageUrl) ? String(input.imageUrl).trim() : null : existing.imageUrl);
-  } else if (input?.imageUrl !== void 0) {
-    const rawImg = input.imageUrl ? String(input.imageUrl).trim() : "";
-    if (!rawImg) {
-      galleryImages = [];
-      imageUrl = null;
-    } else if (isValidShopImageUrl(rawImg)) {
-      const otherExisting = (existing.galleryImages || []).filter((g) => g.url !== rawImg).map((g, idx) => ({ ...g, isMain: false, sortOrder: idx + 1 }));
-      const existingMatch = (existing.galleryImages || []).find((g) => g.url === rawImg);
-      const primaryItem = {
-        id: existingMatch?.id || uuidv419(),
-        mediaId: existingMatch?.mediaId || null,
-        url: rawImg,
-        altText: existingMatch?.altText || name,
-        sortOrder: 0,
-        isMain: true
-      };
-      galleryImages = [primaryItem, ...otherExisting];
-      imageUrl = rawImg;
-    } else {
-      galleryImages = existing.galleryImages;
-      imageUrl = existing.imageUrl;
-    }
-  } else {
-    galleryImages = existing.galleryImages;
-    imageUrl = existing.imageUrl;
-  }
-  const specifications = input?.specifications !== void 0 ? normalizeSpecifications(input.specifications) : existing.specifications;
-  const shortDescription = input?.shortDescription !== void 0 ? sanitizeOptionalText(input.shortDescription, 500) : existing.shortDescription;
-  const fullDescription = input?.fullDescription !== void 0 || input?.description !== void 0 ? sanitizeOptionalText(input?.fullDescription ?? input?.description, 1e4) : existing.fullDescription;
-  const updated = {
-    ...existing,
-    name,
-    slug,
-    sku,
-    categoryId,
-    category: categoryName || "Uncategorized",
-    brand: input?.brand !== void 0 ? sanitizeOptionalText(input.brand, 100) : existing.brand,
-    model: input?.model !== void 0 ? sanitizeOptionalText(input.model, 140) : existing.model,
-    shortDescription,
-    fullDescription,
-    description: fullDescription || shortDescription,
-    price,
-    discountPrice,
-    priceLabel: input?.priceLabel !== void 0 ? sanitizeOptionalText(input.priceLabel, 120) : existing.priceLabel,
-    showPublicPrice: input?.showPublicPrice !== void 0 ? Boolean(input.showPublicPrice) : existing.showPublicPrice,
-    availabilityStatus,
-    stockQuantity,
-    trackStock,
-    customEnquiryMessage: input?.customEnquiryMessage !== void 0 ? sanitizeOptionalText(input.customEnquiryMessage, 500) : existing.customEnquiryMessage,
-    imageUrl,
-    galleryImages,
-    specifications,
-    status,
-    isFeatured: input?.isFeatured !== void 0 ? Boolean(input.isFeatured) : existing.isFeatured,
-    isBestSeller: input?.isBestSeller !== void 0 ? Boolean(input.isBestSeller) : existing.isBestSeller,
-    seoTitle: input?.seoTitle !== void 0 ? sanitizeOptionalText(input.seoTitle, 160) : existing.seoTitle,
-    seoMetaDescription: input?.seoMetaDescription !== void 0 ? sanitizeOptionalText(input.seoMetaDescription, 320) : existing.seoMetaDescription,
-    seoCanonicalUrl: input?.seoCanonicalUrl !== void 0 ? normalizeSeoCanonicalInput(input.seoCanonicalUrl) : existing.seoCanonicalUrl,
-    focusKeyword: input?.focusKeyword !== void 0 ? sanitizeOptionalText(input.focusKeyword, 120) : existing.focusKeyword,
-    secondaryKeywords: input?.secondaryKeywords !== void 0 ? sanitizeOptionalText(input.secondaryKeywords, 300) : existing.secondaryKeywords,
-    ogTitle: input?.ogTitle !== void 0 ? sanitizeOptionalText(input.ogTitle, 160) : existing.ogTitle,
-    ogDescription: input?.ogDescription !== void 0 ? sanitizeOptionalText(input.ogDescription, 320) : existing.ogDescription,
-    ogImageUrl: input?.ogImageUrl !== void 0 ? isValidShopImageUrl(input.ogImageUrl) ? String(input.ogImageUrl).trim() : null : existing.ogImageUrl,
-    noIndex: input?.noIndex !== void 0 ? Boolean(input.noIndex) : Boolean(existing.noIndex),
-    aeoDirectAnswer: input?.aeoDirectAnswer !== void 0 ? sanitizeOptionalText(input.aeoDirectAnswer, 1200) : existing.aeoDirectAnswer,
-    aeoFaqs: input?.aeoFaqs !== void 0 ? normalizeProductFaqs(input.aeoFaqs) : existing.aeoFaqs || [],
-    publishedAt: status === "PUBLISHED" ? existing.publishedAt || now : existing.publishedAt,
-    updatedById: actor?.id || existing.updatedById,
-    updatedAt: now
-  };
-  const dbPayload = {
-    name: updated.name,
-    description: updated.description,
-    price: updated.price,
-    discountPrice: updated.discountPrice,
-    stockQuantity: updated.stockQuantity,
-    category: updated.category,
-    imageUrl: updated.imageUrl,
-    isFeatured: updated.isFeatured,
-    isBestSeller: updated.isBestSeller,
-    updatedAt: updated.updatedAt
-  };
-  if (extendedProductColumnsSupported) {
-    Object.assign(dbPayload, {
-      slug: updated.slug,
-      sku: updated.sku,
-      shortDescription: updated.shortDescription,
-      fullDescription: updated.fullDescription,
-      priceLabel: updated.priceLabel,
-      showPublicPrice: updated.showPublicPrice,
-      trackStock: updated.trackStock,
-      availabilityStatus: updated.availabilityStatus,
-      categoryId: updated.categoryId,
-      brand: updated.brand,
-      model: updated.model,
-      galleryImagesJson: updated.galleryImages,
-      specificationsJson: updated.specifications,
-      customEnquiryMessage: updated.customEnquiryMessage,
-      status: updated.status,
-      publishedAt: updated.publishedAt,
-      updatedById: updated.updatedById
-    });
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(
-      new Error("Product extended database columns are not available. Please run the latest database migration."),
-      { status: 503 }
-    );
-  }
-  if (productSeoColumnsSupported) {
-    Object.assign(dbPayload, {
-      seoTitle: updated.seoTitle,
-      seoMetaDescription: updated.seoMetaDescription,
-      seoCanonicalUrl: updated.seoCanonicalUrl,
-      focusKeyword: updated.focusKeyword,
-      secondaryKeywords: updated.secondaryKeywords,
-      ogTitle: updated.ogTitle,
-      ogDescription: updated.ogDescription,
-      ogImageUrl: updated.ogImageUrl,
-      noIndex: Boolean(updated.noIndex),
-      aeoDirectAnswer: updated.aeoDirectAnswer,
-      aeoFaqsJson: updated.aeoFaqs || []
-    });
-  }
-  const { error: updateErr } = await supabaseAdmin.from("Product").update(dbPayload).eq("id", id);
-  if (updateErr) {
-    console.error("[SHOP PRODUCT UPDATE ERROR]", { code: updateErr.code, message: updateErr.message });
-    throw Object.assign(new Error("Failed to update product in database."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    memorySnapshot2.productsMeta[id] = updated;
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  await attachProductMediaReferences(updated.id, updated.galleryImages, updated.imageUrl, actor);
-  if (existing.slug && updated.slug && existing.slug !== updated.slug) {
-    await upsertAutoSlugRedirect({
-      sourcePath: `/shop/${existing.slug}`,
-      targetPath: `/shop/${updated.slug}`,
-      entityType: "PRODUCT",
-      entityId: updated.id,
-      actor,
-      notes: `Auto 301 redirect after product slug change for "${updated.name}"`
-    });
-  }
-  if (updated.status === "ARCHIVED") {
-    await deactivateRedirectsForTarget(`/shop/${updated.slug}`, actor);
-  }
-  notifyShopSeoChanged();
-  await broadcastServerChange("ShopProduct", "UPDATE", id, updated);
-  await broadcastServerChange("Product", "UPDATE", id, updated);
-  return updated;
-}
-async function deleteShopProduct(id, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const existing = await getShopProductById(id);
-  if (!existing) {
-    throw Object.assign(new Error("Product not found."), { status: 404 });
-  }
-  const { error } = await supabaseAdmin.from("Product").delete().eq("id", id);
-  if (error) {
-    console.error("[SHOP PRODUCT DELETE ERROR]", { code: error.code, message: error.message });
-    throw Object.assign(new Error("Failed to delete product from database."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    delete memorySnapshot2.productsMeta[id];
-    if (!memorySnapshot2.deletedProductIds.includes(id)) {
-      memorySnapshot2.deletedProductIds.push(id);
-    }
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  await deactivateRedirectsForTarget(`/shop/${existing.slug}`, actor);
-  notifyShopSeoChanged();
-  await broadcastServerChange("ShopProduct", "DELETE", id);
-  await broadcastServerChange("Product", "DELETE", id);
-}
-async function generateUniqueCategorySlug(baseInput, excludeId) {
-  const existing = await listShopCategories({ includeArchived: true });
-  const used = new Set(existing.filter((c) => c.id !== excludeId).map((c) => c.slug.toLowerCase()));
-  const base = slugifyShopText(baseInput) || `category-${Date.now()}`;
-  if (!used.has(base)) return base;
-  let counter = 2;
-  while (used.has(`${base}-${counter}`)) counter += 1;
-  return `${base}-${counter}`;
-}
-async function createShopCategory(input, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const name = sanitizeSafeText(input?.name, 120);
-  if (!name) {
-    throw Object.assign(new Error("Category name is required."), { status: 400 });
-  }
-  const existing = await listShopCategories({ includeArchived: true });
-  if (existing.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
-    throw Object.assign(new Error(`Category "${name}" already exists.`), { status: 409 });
-  }
-  const requestedSlug = input?.slug ? slugifyShopText(input.slug) : "";
-  if (requestedSlug && existing.some((c) => c.slug.toLowerCase() === requestedSlug)) {
-    throw Object.assign(new Error(`Category slug "${requestedSlug}" is already in use.`), { status: 409 });
-  }
-  const slug = requestedSlug || await generateUniqueCategorySlug(name);
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  const statusUpper = String(input?.status || "ACTIVE").trim().toUpperCase();
-  const status = VALID_CATEGORY_STATUSES.has(statusUpper) ? statusUpper : "ACTIVE";
-  const record = {
-    id: uuidv419(),
-    name,
-    slug,
-    imageUrl: isValidShopImageUrl(input?.imageUrl) ? String(input.imageUrl).trim() : null,
-    shortDescription: sanitizeOptionalText(input?.shortDescription, 500),
-    displayOrder: Number.isFinite(Number(input?.displayOrder)) ? Number(input.displayOrder) : existing.length + 1,
-    status,
-    isArchived: status === "ARCHIVED" || Boolean(input?.isArchived),
-    seoMetaTitle: sanitizeOptionalText(input?.seoMetaTitle, 160),
-    seoMetaDescription: sanitizeOptionalText(input?.seoMetaDescription, 320),
-    seoCanonicalSlug: input?.seoCanonicalSlug ? slugifyShopText(input.seoCanonicalSlug) : null,
-    productCount: 0,
-    createdById: actor?.id || null,
-    updatedById: actor?.id || null,
-    createdAt: now,
-    updatedAt: now
-  };
-  if (shopCategoryTableSupported) {
-    const { productCount: _pc, ...dbCat } = record;
-    const { error } = await supabaseAdmin.from("ShopCategory").insert([dbCat]);
-    if (error) {
-      console.error("[SHOP CATEGORY INSERT ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to create shop category in database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop category database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    memorySnapshot2.categories[record.id] = record;
-    memorySnapshot2.deletedCategoryIds = memorySnapshot2.deletedCategoryIds.filter((d) => d !== record.id);
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  await attachEntityMediaReferences("CATEGORY", record.id, [record.imageUrl]);
-  notifyShopSeoChanged();
-  await broadcastServerChange("ShopCategory", "CREATE", record.id, record);
-  return record;
-}
-async function updateShopCategory(id, input, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const existingList = await listShopCategories({ includeArchived: true });
-  const existing = existingList.find((c) => c.id === id);
-  if (!existing) {
-    throw Object.assign(new Error("Category not found."), { status: 404 });
-  }
-  const name = input?.name !== void 0 ? sanitizeSafeText(input.name, 120) : existing.name;
-  if (!name) {
-    throw Object.assign(new Error("Category name cannot be empty."), { status: 400 });
-  }
-  if (existingList.some((c) => c.id !== id && c.name.toLowerCase() === name.toLowerCase())) {
-    throw Object.assign(new Error(`Category "${name}" already exists.`), { status: 409 });
-  }
-  let slug = existing.slug;
-  if (input?.slug !== void 0) {
-    const requestedSlug = slugifyShopText(input.slug);
-    if (!requestedSlug) {
-      throw Object.assign(new Error("Category slug cannot be empty."), { status: 400 });
-    }
-    if (existingList.some((c) => c.id !== id && c.slug.toLowerCase() === requestedSlug)) {
-      throw Object.assign(new Error(`Category slug "${requestedSlug}" is already in use.`), { status: 409 });
-    }
-    slug = requestedSlug;
-  }
-  const nextStatusRaw = input?.status !== void 0 ? String(input.status).trim().toUpperCase() : existing.status;
-  const status = VALID_CATEGORY_STATUSES.has(nextStatusRaw) ? nextStatusRaw : existing.status;
-  const isArchived = input?.isArchived !== void 0 ? Boolean(input.isArchived) : status === "ARCHIVED";
-  const updated = {
-    ...existing,
-    name,
-    slug,
-    imageUrl: input?.imageUrl !== void 0 ? isValidShopImageUrl(input.imageUrl) ? String(input.imageUrl).trim() : null : existing.imageUrl,
-    shortDescription: input?.shortDescription !== void 0 ? sanitizeOptionalText(input.shortDescription, 500) : existing.shortDescription,
-    displayOrder: input?.displayOrder !== void 0 && Number.isFinite(Number(input.displayOrder)) ? Number(input.displayOrder) : existing.displayOrder,
-    status: isArchived ? "ARCHIVED" : status,
-    isArchived,
-    seoMetaTitle: input?.seoMetaTitle !== void 0 ? sanitizeOptionalText(input.seoMetaTitle, 160) : existing.seoMetaTitle,
-    seoMetaDescription: input?.seoMetaDescription !== void 0 ? sanitizeOptionalText(input.seoMetaDescription, 320) : existing.seoMetaDescription,
-    seoCanonicalSlug: input?.seoCanonicalSlug !== void 0 ? input.seoCanonicalSlug ? slugifyShopText(input.seoCanonicalSlug) : null : existing.seoCanonicalSlug,
-    updatedById: actor?.id || existing.updatedById,
-    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-  };
-  if (shopCategoryTableSupported) {
-    const { productCount: _pc, id: _id, ...dbCat } = updated;
-    const { error } = await supabaseAdmin.from("ShopCategory").update(dbCat).eq("id", id);
-    if (error) {
-      console.error("[SHOP CATEGORY UPDATE ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to update shop category in database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop category database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    memorySnapshot2.categories[id] = updated;
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  await attachEntityMediaReferences("CATEGORY", updated.id, [updated.imageUrl]);
-  if (existing.name !== updated.name) {
-    const products = await listShopProducts();
-    for (const prod of products) {
-      if (prod.categoryId === id || prod.category.toLowerCase() === existing.name.toLowerCase()) {
-        await updateShopProduct(
-          prod.id,
-          { categoryId: id, category: updated.name },
-          actor
-        );
-      }
-    }
-  }
-  if (existing.slug && updated.slug && existing.slug !== updated.slug) {
-    await upsertAutoSlugRedirect({
-      sourcePath: `/shop?category=${existing.slug}`,
-      targetPath: `/shop?category=${updated.slug}`,
-      entityType: "CATEGORY",
-      entityId: updated.id,
-      actor,
-      notes: `Auto 301 redirect after category slug change for "${updated.name}"`
-    });
-  }
-  if (updated.isArchived || updated.status === "ARCHIVED") {
-    await deactivateRedirectsForTarget(`/shop?category=${updated.slug}`, actor);
-  }
-  notifyShopSeoChanged();
-  await broadcastServerChange("ShopCategory", "UPDATE", id, updated);
-  return updated;
-}
-async function deleteOrArchiveShopCategory(id, options, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const existingList = await listShopCategories({ includeArchived: true });
-  const existing = existingList.find((c) => c.id === id);
-  if (!existing) {
-    throw Object.assign(new Error("Category not found."), { status: 404 });
-  }
-  const allProducts = await listShopProducts();
-  const linkedProducts = allProducts.filter(
-    (p) => p.categoryId === id || !p.categoryId && p.category.toLowerCase() === existing.name.toLowerCase()
-  );
-  if (options.archiveOnly) {
-    await updateShopCategory(id, { status: "ARCHIVED", isArchived: true }, actor);
-    return { action: "ARCHIVED", reassignedCount: 0 };
-  }
-  if (linkedProducts.length > 0) {
-    if (!options.reassignToCategoryId) {
-      throw Object.assign(
-        new Error(
-          `Cannot delete "${existing.name}" because ${linkedProducts.length} product(s) are assigned to it. Reassign those products to another category or archive the category instead.`
-        ),
-        {
-          status: 409,
-          code: "CATEGORY_HAS_PRODUCTS",
-          productCount: linkedProducts.length
-        }
-      );
-    }
-    if (options.reassignToCategoryId === id) {
-      throw Object.assign(new Error("Cannot reassign products to the same category being deleted."), { status: 400 });
-    }
-    const targetCategory = existingList.find((c) => c.id === options.reassignToCategoryId && !c.isArchived);
-    if (!targetCategory) {
-      throw Object.assign(new Error("Reassignment target category was not found or is archived."), { status: 400 });
-    }
-    for (const prod of linkedProducts) {
-      await updateShopProduct(prod.id, { categoryId: targetCategory.id, category: targetCategory.name }, actor);
-    }
-  }
-  if (shopCategoryTableSupported) {
-    const { error } = await supabaseAdmin.from("ShopCategory").delete().eq("id", id);
-    if (error) {
-      console.error("[SHOP CATEGORY DELETE ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to delete shop category from database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop category database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    delete memorySnapshot2.categories[id];
-    if (!memorySnapshot2.deletedCategoryIds.includes(id)) {
-      memorySnapshot2.deletedCategoryIds.push(id);
-    }
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  await deactivateRedirectsForTarget(`/shop?category=${existing.slug}`, actor);
-  notifyShopSeoChanged();
-  await broadcastServerChange("ShopCategory", "DELETE", id);
-  return { action: "DELETED", reassignedCount: linkedProducts.length };
-}
-async function listShopMedia(filters) {
-  await detectSchemaCapabilities2();
-  const snapshot = await hydrateSnapshotFromSupabase2();
-  const useLocalSnapshot = isLocalSnapshotEnabled();
-  const mediaMap = /* @__PURE__ */ new Map();
-  if (shopMediaTableSupported) {
-    const { data, error } = await supabaseAdmin.from("ShopMedia").select("*").order("createdAt", { ascending: false });
-    if (error) {
-      if (isMissingSchemaError(error)) {
-        shopMediaTableSupported = false;
-      } else {
-        console.error("[SHOP MEDIA DB READ ERROR]", { code: error.code, message: error.message });
-        throw Object.assign(new Error("Failed to load shop media from database."), { status: 503 });
-      }
-    } else if (Array.isArray(data)) {
-      for (const r of data) {
-        if (!useLocalSnapshot || !snapshot.deletedMediaIds.includes(r.id)) {
-          mediaMap.set(r.id, r);
-        }
-      }
-    }
-  }
-  if (useLocalSnapshot) {
-    for (const [id, item] of Object.entries(snapshot.media)) {
-      if (!snapshot.deletedMediaIds.includes(id)) {
-        mediaMap.set(id, { ...mediaMap.get(id) || {}, ...item });
-      }
-    }
-  }
-  const [products, categories, banners] = await Promise.all([
-    listShopProducts(),
-    listShopCategories({ includeArchived: true }),
-    listShopBanners()
-  ]);
-  let items = Array.from(mediaMap.values()).map((asset) => {
-    const usedByTitles = [];
-    for (const p of products) {
-      const usedInProduct = p.imageUrl === asset.url || p.galleryImages.some((g) => g.url === asset.url || g.mediaId === asset.id);
-      if (usedInProduct) usedByTitles.push(p.name);
-    }
-    for (const c of categories) {
-      if (c.imageUrl === asset.url) usedByTitles.push(`Category: ${c.name}`);
-    }
-    for (const b of banners) {
-      if (b.desktopImageUrl === asset.url || b.tabletImageUrl === asset.url || b.mobileImageUrl === asset.url) {
-        usedByTitles.push(`Banner: ${b.title}`);
-      }
-    }
-    return {
-      ...asset,
-      usageCount: usedByTitles.length,
-      usedByTitles
-    };
-  });
-  if (filters?.entityType && filters.entityType !== "ALL") {
-    const et = String(filters.entityType).toUpperCase();
-    items = items.filter((m) => m.entityType === et);
-  }
-  if (filters?.search && filters.search.trim()) {
-    const q = filters.search.trim().toLowerCase();
-    items = items.filter(
-      (m) => (m.fileName || "").toLowerCase().includes(q) || (m.altText || "").toLowerCase().includes(q) || (m.caption || "").toLowerCase().includes(q) || m.usedByTitles?.some((t) => t.toLowerCase().includes(q))
-    );
-  }
-  return items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-}
-async function createShopMediaRecord(input, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  const record = {
-    id: uuidv419(),
-    url: input.url,
-    secureUrl: input.secureUrl || input.url,
-    publicId: input.publicId || null,
-    storageProvider: input.storageProvider || "LOCAL_STORAGE",
-    folder: input.folder || "mts_lab/products",
-    fileName: sanitizeOptionalText(input.fileName, 200),
-    mimeType: input.mimeType,
-    format: sanitizeOptionalText(input.format, 20),
-    bytes: Number(input.bytes) || 0,
-    width: input.width ?? null,
-    height: input.height ?? null,
-    altText: sanitizeOptionalText(input.altText, 240),
-    caption: sanitizeOptionalText(input.caption, 300),
-    entityType: input.entityType || "PRODUCT",
-    entityId: sanitizeOptionalText(input.entityId, 80),
-    uploadedById: actor?.id || null,
-    uploadedByName: actor?.name || "Staff",
-    createdAt: now,
-    updatedAt: now
-  };
-  if (shopMediaTableSupported) {
-    const { usageCount: _uc, usedByTitles: _ut, ...dbMedia } = record;
-    const { error } = await supabaseAdmin.from("ShopMedia").insert([dbMedia]);
-    if (error) {
-      console.error("[SHOP MEDIA INSERT ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to persist media record to database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop media database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    memorySnapshot2.media[record.id] = record;
-    memorySnapshot2.deletedMediaIds = memorySnapshot2.deletedMediaIds.filter((d) => d !== record.id);
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  await broadcastServerChange("ShopMedia", "CREATE", record.id, record);
-  return { ...record, usageCount: 0, usedByTitles: [] };
-}
-async function updateShopMediaMetadata(id, input, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const mediaList = await listShopMedia();
-  const existing = mediaList.find((m) => m.id === id);
-  if (!existing) {
-    throw Object.assign(new Error("Media asset not found."), { status: 404 });
-  }
-  const updated = {
-    ...existing,
-    altText: input.altText !== void 0 ? sanitizeOptionalText(input.altText, 240) : existing.altText,
-    caption: input.caption !== void 0 ? sanitizeOptionalText(input.caption, 300) : existing.caption,
-    entityType: input.entityType || existing.entityType,
-    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-  };
-  if (shopMediaTableSupported) {
-    const { error } = await supabaseAdmin.from("ShopMedia").update({
-      altText: updated.altText,
-      caption: updated.caption,
-      entityType: updated.entityType,
-      updatedAt: updated.updatedAt
-    }).eq("id", id);
-    if (error) {
-      console.error("[SHOP MEDIA UPDATE ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to update media record in database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop media database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updated;
-    memorySnapshot2.media[id] = cleanRecord;
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  await broadcastServerChange("ShopMedia", "UPDATE", id, updated);
-  return updated;
-}
-async function deleteShopMediaAsset(id, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const mediaList = await listShopMedia();
-  const existing = mediaList.find((m) => m.id === id);
-  if (!existing) {
-    throw Object.assign(new Error("Media asset not found."), { status: 404 });
-  }
-  if (existing.storageProvider === "CLOUDINARY" && existing.publicId && isCloudinaryConfigured()) {
-    try {
-      await deleteFromCloudinary(existing.publicId, "image");
-    } catch (err) {
-      console.warn("[SHOP MEDIA CLOUDINARY DELETE WARN]", err);
-    }
-  } else if (isLocalSnapshotEnabled() && existing.url && existing.url.startsWith("/uploads/")) {
-    const fileName = path9.basename(existing.url);
-    const localPath = path9.join(process.cwd(), "uploads", fileName);
-    if (fs9.existsSync(localPath)) {
-      try {
-        fs9.unlinkSync(localPath);
-      } catch (_) {
-      }
-    }
-  }
-  if (shopMediaTableSupported) {
-    const { error } = await supabaseAdmin.from("ShopMedia").delete().eq("id", id);
-    if (error) {
-      console.error("[SHOP MEDIA DELETE ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to delete media record from database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop media database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    delete memorySnapshot2.media[id];
-    if (!memorySnapshot2.deletedMediaIds.includes(id)) {
-      memorySnapshot2.deletedMediaIds.push(id);
-    }
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  await broadcastServerChange("ShopMedia", "DELETE", id);
-}
-async function attachEntityMediaReferences(entityType, entityId, urls) {
-  const referencedUrls = new Set(
-    urls.map((u) => u ? String(u).trim() : "").filter(Boolean)
-  );
-  if (referencedUrls.size === 0) return;
-  const mediaList = await listShopMedia();
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  for (const asset of mediaList) {
-    if (!referencedUrls.has(asset.url)) continue;
-    if (asset.entityType === entityType && !asset.entityId) {
-      const updatedAsset = {
-        ...asset,
-        entityId,
-        updatedAt: now
-      };
-      const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updatedAsset;
-      if (shopMediaTableSupported) {
-        try {
-          await supabaseAdmin.from("ShopMedia").update({ entityId, updatedAt: now }).eq("id", asset.id);
-        } catch (_) {
-        }
-      }
-      if (isLocalSnapshotEnabled()) {
-        memorySnapshot2.media[asset.id] = cleanRecord;
-      }
-    }
-  }
-  if (isLocalSnapshotEnabled()) {
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-}
-async function attachProductMediaReferences(productId, galleryImages, mainImageUrl, _actor) {
-  const referencedIds = /* @__PURE__ */ new Set();
-  const referencedUrls = /* @__PURE__ */ new Set();
-  for (const img of galleryImages || []) {
-    if (img?.mediaId) referencedIds.add(String(img.mediaId));
-    if (img?.url) referencedUrls.add(String(img.url).trim());
-  }
-  if (mainImageUrl) {
-    referencedUrls.add(String(mainImageUrl).trim());
-  }
-  if (referencedIds.size === 0 && referencedUrls.size === 0) return;
-  const mediaList = await listShopMedia();
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  for (const asset of mediaList) {
-    const matches = referencedIds.has(asset.id) || referencedUrls.has(asset.url);
-    if (!matches) continue;
-    if (asset.entityType === "PRODUCT" && !asset.entityId) {
-      const updatedAsset = {
-        ...asset,
-        entityId: productId,
-        updatedAt: now
-      };
-      const { usageCount: _uc, usedByTitles: _ut, ...cleanRecord } = updatedAsset;
-      if (shopMediaTableSupported) {
-        try {
-          await supabaseAdmin.from("ShopMedia").update({ entityId: productId, updatedAt: now }).eq("id", asset.id);
-        } catch (_) {
-        }
-      }
-      if (isLocalSnapshotEnabled()) {
-        memorySnapshot2.media[asset.id] = cleanRecord;
-      }
-    }
-  }
-  if (isLocalSnapshotEnabled()) {
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-}
-async function cleanupUnattachedShopMedia(mediaIds, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const cleanTargetIds = Array.from(
-    new Set(
-      (Array.isArray(mediaIds) ? mediaIds : []).map((id) => sanitizeSafeText(id, 80)).filter(Boolean)
-    )
-  ).slice(0, 50);
-  if (cleanTargetIds.length === 0) {
-    return { cleanedIds: [], skippedIds: [] };
-  }
-  const mediaList = await listShopMedia();
-  const mediaById = new Map(mediaList.map((m) => [m.id, m]));
-  const actorRole = String(actor?.role || "").trim().toUpperCase();
-  const isAdmin = actorRole === "SUPER_ADMIN" || actorRole === "ADMIN" || actorRole === "SUPERADMIN";
-  const cleanedIds = [];
-  const skippedIds = [];
-  for (const id of cleanTargetIds) {
-    const existing = mediaById.get(id);
-    if (!existing) {
-      skippedIds.push(id);
-      continue;
-    }
-    const isUnattachedProductAsset = existing.entityType === "PRODUCT" && !existing.entityId;
-    const isUnusedAnywhere = (existing.usageCount ?? 0) === 0;
-    const hasOwnership = isAdmin || actor?.id && existing.uploadedById === actor.id;
-    if (!isUnattachedProductAsset || !isUnusedAnywhere || !hasOwnership) {
-      skippedIds.push(id);
-      continue;
-    }
-    await deleteShopMediaAsset(id, actor);
-    cleanedIds.push(id);
-  }
-  return { cleanedIds, skippedIds };
-}
-function parseOptionalIsoDate2(value, fieldName) {
-  if (value === null || value === void 0 || value === "") return null;
-  const parsed = new Date(String(value));
-  if (Number.isNaN(parsed.getTime())) {
-    throw Object.assign(new Error(`Invalid ${fieldName} date/time format.`), { status: 400 });
-  }
-  return parsed.toISOString();
-}
-var VALID_TARGET_DEVICES = /* @__PURE__ */ new Set(["all", "desktop", "tablet", "mobile"]);
-function normalizeBannerDeviceConfigs(raw) {
-  if (!raw || typeof raw !== "object") return null;
-  const result = {};
-  for (const key of ["desktop", "tablet", "mobile"]) {
-    if (raw[key] && typeof raw[key] === "object") {
-      const cleaned = normalizeBannerLayoutConfig(raw[key]);
-      if (Object.keys(cleaned).length > 0) {
-        result[key] = cleaned;
-      }
-    }
-  }
-  return Object.keys(result).length > 0 ? result : null;
-}
-function normalizeBannerSnapshot(raw) {
-  if (!raw || typeof raw !== "object") return null;
-  const placementRaw = String(raw?.placement || "SHOP_HERO").trim().toUpperCase();
-  const placement = VALID_BANNER_PLACEMENTS.has(placementRaw) ? placementRaw : "SHOP_HERO";
-  const statusRaw = String(raw?.status || "ACTIVE").trim().toUpperCase();
-  const status = VALID_BANNER_STATUSES.has(statusRaw) ? statusRaw : "ACTIVE";
-  const targetRaw = String(raw?.targetDevice || "all").trim().toLowerCase();
-  const targetDevice = VALID_TARGET_DEVICES.has(targetRaw) ? targetRaw : "all";
-  const cleanStaticCfg = raw?.staticSlotConfig ? normalizeBannerLayoutConfig(raw.staticSlotConfig) : null;
-  return {
-    title: sanitizeSafeText(raw?.title, 180) || "Untitled Banner",
-    subtitle: sanitizeOptionalText(raw?.subtitle, 240),
-    badgeText: sanitizeOptionalText(raw?.badgeText, 60),
-    promotionalDescription: sanitizeOptionalText(raw?.promotionalDescription, 1200),
-    desktopImageUrl: isValidShopImageUrl(raw?.desktopImageUrl) ? String(raw.desktopImageUrl).trim() : "",
-    tabletImageUrl: isValidShopImageUrl(raw?.tabletImageUrl) ? String(raw.tabletImageUrl).trim() : null,
-    mobileImageUrl: isValidShopImageUrl(raw?.mobileImageUrl) ? String(raw.mobileImageUrl).trim() : null,
-    ctaText: sanitizeOptionalText(raw?.ctaText, 80),
-    ctaUrl: sanitizeShopCtaUrl(raw?.ctaUrl),
-    secondaryCtaText: sanitizeOptionalText(raw?.secondaryCtaText, 80),
-    secondaryCtaUrl: sanitizeShopCtaUrl(raw?.secondaryCtaUrl),
-    placement,
-    categoryId: sanitizeOptionalText(raw?.categoryId, 80),
-    categoryName: sanitizeOptionalText(raw?.categoryName, 120),
-    displayOrder: Number.isFinite(Number(raw?.displayOrder)) ? Number(raw.displayOrder) : 1,
-    status,
-    startsAt: raw?.startsAt ? new Date(raw.startsAt).toISOString() : null,
-    endsAt: raw?.endsAt ? new Date(raw.endsAt).toISOString() : null,
-    targetDevice,
-    staticSlotConfig: cleanStaticCfg && Object.keys(cleanStaticCfg).length > 0 ? cleanStaticCfg : null,
-    deviceConfigs: normalizeBannerDeviceConfigs(raw?.deviceConfigs)
-  };
-}
-function normalizeBannerRecord2(raw) {
-  const placementRaw = String(raw?.placement || "SHOP_HERO").trim().toUpperCase();
-  const placement = VALID_BANNER_PLACEMENTS.has(placementRaw) ? placementRaw : "SHOP_HERO";
-  const statusRaw = String(raw?.status || "ACTIVE").trim().toUpperCase();
-  const status = VALID_BANNER_STATUSES.has(statusRaw) ? statusRaw : "ACTIVE";
-  const targetRaw = String(raw?.targetDevice || "all").trim().toLowerCase();
-  const targetDevice = VALID_TARGET_DEVICES.has(targetRaw) ? targetRaw : "all";
-  const publishStateRaw = String(raw?.publishState || "PUBLISHED").trim().toUpperCase();
-  const publishState = publishStateRaw === "DRAFT" ? "DRAFT" : "PUBLISHED";
-  const sanitizedCtaUrl = sanitizeShopCtaUrl(raw?.ctaUrl);
-  const sanitizedSecondaryCtaUrl = sanitizeShopCtaUrl(raw?.secondaryCtaUrl);
-  const desktopImageUrl = isValidShopImageUrl(raw?.desktopImageUrl) ? String(raw.desktopImageUrl).trim() : "";
-  const tabletImageUrl = isValidShopImageUrl(raw?.tabletImageUrl) ? String(raw.tabletImageUrl).trim() : null;
-  const mobileImageUrl = isValidShopImageUrl(raw?.mobileImageUrl) ? String(raw.mobileImageUrl).trim() : null;
-  const rawStaticCfg = raw?.staticSlotConfig ?? raw?.staticSlotConfigJson;
-  const cleanStaticCfg = rawStaticCfg ? normalizeBannerLayoutConfig(rawStaticCfg) : null;
-  const rawPublishedSnapshot = raw?.publishedSnapshot ?? raw?.publishedSnapshotJson;
-  const rawDeviceConfigs = raw?.deviceConfigs ?? raw?.deviceConfigsJson;
-  return {
-    id: String(raw?.id || uuidv419()),
-    title: sanitizeSafeText(raw?.title, 180) || "Untitled Banner",
-    subtitle: sanitizeOptionalText(raw?.subtitle, 240),
-    badgeText: sanitizeOptionalText(raw?.badgeText, 60),
-    promotionalDescription: sanitizeOptionalText(raw?.promotionalDescription, 1200),
-    desktopImageUrl,
-    tabletImageUrl,
-    mobileImageUrl,
-    ctaText: sanitizeOptionalText(raw?.ctaText, 80),
-    ctaUrl: sanitizedCtaUrl,
-    secondaryCtaText: sanitizeOptionalText(raw?.secondaryCtaText, 80),
-    secondaryCtaUrl: sanitizedSecondaryCtaUrl,
-    placement,
-    categoryId: sanitizeOptionalText(raw?.categoryId, 80),
-    categoryName: sanitizeOptionalText(raw?.categoryName, 120),
-    displayOrder: Number.isFinite(Number(raw?.displayOrder)) ? Number(raw.displayOrder) : 1,
-    status,
-    publishState,
-    hasUnpublishedChanges: Boolean(raw?.hasUnpublishedChanges),
-    publishedAt: raw?.publishedAt ? new Date(raw.publishedAt).toISOString() : null,
-    publishedSnapshot: normalizeBannerSnapshot(rawPublishedSnapshot),
-    targetDevice,
-    staticSlotConfig: cleanStaticCfg && Object.keys(cleanStaticCfg).length > 0 ? cleanStaticCfg : null,
-    deviceConfigs: normalizeBannerDeviceConfigs(rawDeviceConfigs),
-    startsAt: raw?.startsAt ? new Date(raw.startsAt).toISOString() : null,
-    endsAt: raw?.endsAt ? new Date(raw.endsAt).toISOString() : null,
-    createdById: raw?.createdById || null,
-    updatedById: raw?.updatedById || null,
-    createdAt: raw?.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
-    updatedAt: raw?.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
-  };
-}
-function toBaseSupabaseBannerRow(record) {
-  return {
-    id: record.id,
-    title: record.title,
-    subtitle: record.subtitle ?? null,
-    promotionalDescription: record.promotionalDescription ?? null,
-    desktopImageUrl: record.desktopImageUrl,
-    mobileImageUrl: record.mobileImageUrl ?? null,
-    ctaText: record.ctaText ?? null,
-    ctaUrl: record.ctaUrl ?? null,
-    placement: record.placement,
-    categoryId: record.categoryId ?? null,
-    categoryName: record.categoryName ?? null,
-    displayOrder: record.displayOrder,
-    status: record.status,
-    startsAt: record.startsAt ?? null,
-    endsAt: record.endsAt ?? null,
-    createdById: record.createdById ?? null,
-    updatedById: record.updatedById ?? null,
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt
-  };
-}
-function toSupabaseBannerRow(record) {
-  const base = toBaseSupabaseBannerRow(record);
-  if (!shopBannerExtendedColumnsSupported) {
-    return base;
-  }
-  return {
-    ...base,
-    badgeText: record.badgeText ?? null,
-    tabletImageUrl: record.tabletImageUrl ?? null,
-    secondaryCtaText: record.secondaryCtaText ?? null,
-    secondaryCtaUrl: record.secondaryCtaUrl ?? null,
-    publishState: record.publishState,
-    hasUnpublishedChanges: Boolean(record.hasUnpublishedChanges),
-    publishedAt: record.publishedAt ?? null,
-    publishedSnapshotJson: record.publishedSnapshot ?? null,
-    targetDevice: record.targetDevice ?? "all",
-    staticSlotConfigJson: record.staticSlotConfig ?? null,
-    deviceConfigsJson: record.deviceConfigs ?? null
-  };
-}
-async function listShopBanners(filters) {
-  await detectSchemaCapabilities2();
-  const snapshot = await hydrateSnapshotFromSupabase2();
-  const useLocalSnapshot = isLocalSnapshotEnabled();
-  const bannerMap = /* @__PURE__ */ new Map();
-  if (shopBannerTableSupported) {
-    const { data, error } = await supabaseAdmin.from("ShopBanner").select("*").order("displayOrder", { ascending: true });
-    if (error) {
-      if (isMissingSchemaError(error)) {
-        shopBannerTableSupported = false;
-      } else {
-        console.error("[SHOP BANNERS DB READ ERROR]", { code: error.code, message: error.message });
-        throw Object.assign(new Error("Failed to load shop banners from database."), { status: 503 });
-      }
-    } else if (Array.isArray(data)) {
-      for (const row of data) {
-        if (!useLocalSnapshot || !snapshot.deletedBannerIds.includes(row.id)) {
-          bannerMap.set(row.id, row);
-        }
-      }
-    }
-  }
-  if (useLocalSnapshot) {
-    for (const [id, b] of Object.entries(snapshot.banners)) {
-      if (!snapshot.deletedBannerIds.includes(id)) {
-        bannerMap.set(id, { ...bannerMap.get(id) || {}, ...b });
-      }
-    }
-  }
-  let banners = Array.from(bannerMap.values()).map(normalizeBannerRecord2);
-  if (filters?.activeEligibleOnly) {
-    const now = /* @__PURE__ */ new Date();
-    banners = banners.map((b) => resolvePublishedBannerForPublic(b)).filter((b) => Boolean(b && isShopBannerCurrentlyEligible(b, now)));
-  }
-  if (filters?.placement && filters.placement !== "ALL") {
-    const targetPlacement = String(filters.placement).trim().toUpperCase();
-    banners = banners.filter((b) => b.placement === targetPlacement);
-  }
-  if (filters?.categoryId && filters.categoryId !== "ALL") {
-    banners = banners.filter((b) => !b.categoryId || b.categoryId === filters.categoryId);
-  }
-  if (!filters?.activeEligibleOnly && filters?.status && filters.status !== "ALL") {
-    const targetStatus = String(filters.status).trim().toUpperCase();
-    banners = banners.filter((b) => b.status === targetStatus);
-  }
-  return banners.sort(
-    (a, b) => a.displayOrder - b.displayOrder || new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-  );
-}
-async function getShopBannerById(id) {
-  const banners = await listShopBanners();
-  return banners.find((b) => b.id === id) || null;
-}
-function validateAndSanitizeBannerImages(input, placement, isDraft, hasBackgroundColor) {
-  const rawDesktop = input?.desktopImageUrl !== void 0 && input?.desktopImageUrl !== null ? String(input.desktopImageUrl).trim() : "";
-  if (rawDesktop && !isValidShopImageUrl(rawDesktop)) {
-    throw Object.assign(new Error("Desktop banner image URL is invalid."), { status: 400 });
-  }
-  if (!rawDesktop && !isStaticSlotPlacement(placement) && !isDraft && !hasBackgroundColor) {
-    throw Object.assign(new Error("A valid desktop banner image URL or background color is required."), { status: 400 });
-  }
-  const rawTablet = input?.tabletImageUrl !== void 0 && input?.tabletImageUrl !== null ? String(input.tabletImageUrl).trim() : "";
-  if (rawTablet && !isValidShopImageUrl(rawTablet)) {
-    throw Object.assign(new Error("Tablet banner image URL is invalid."), { status: 400 });
-  }
-  const rawMobile = input?.mobileImageUrl !== void 0 && input?.mobileImageUrl !== null ? String(input.mobileImageUrl).trim() : "";
-  if (rawMobile && !isValidShopImageUrl(rawMobile)) {
-    throw Object.assign(new Error("Mobile banner image URL is invalid."), { status: 400 });
-  }
-  return {
-    desktopImageUrl: rawDesktop,
-    tabletImageUrl: rawTablet || null,
-    mobileImageUrl: rawMobile || null
-  };
-}
-async function createShopBanner(input, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const title = sanitizeSafeText(input?.title, 180);
-  if (!title) {
-    throw Object.assign(new Error("Banner title is required."), { status: 400 });
-  }
-  const placementRaw = String(input?.placement || "SHOP_HERO").trim().toUpperCase();
-  if (!VALID_BANNER_PLACEMENTS.has(placementRaw)) {
-    throw Object.assign(new Error("Invalid banner placement."), { status: 400 });
-  }
-  const saveAsDraft = input?.saveMode === "draft" || String(input?.publishState || "").trim().toUpperCase() === "DRAFT";
-  const cleanStaticCfg = input?.staticSlotConfig ? normalizeBannerLayoutConfig(input.staticSlotConfig) : null;
-  const staticSlotConfig = cleanStaticCfg && Object.keys(cleanStaticCfg).length > 0 ? cleanStaticCfg : null;
-  const deviceConfigs = normalizeBannerDeviceConfigs(input?.deviceConfigs);
-  const targetRaw = String(input?.targetDevice || "all").trim().toLowerCase();
-  const targetDevice = VALID_TARGET_DEVICES.has(targetRaw) ? targetRaw : "all";
-  const images = validateAndSanitizeBannerImages(
-    input,
-    placementRaw,
-    saveAsDraft,
-    Boolean(staticSlotConfig?.backgroundColor)
-  );
-  const rawCtaUrl = input?.ctaUrl !== void 0 && input?.ctaUrl !== null ? String(input.ctaUrl).trim() : "";
-  const ctaUrl = rawCtaUrl ? sanitizeShopCtaUrl(rawCtaUrl) : null;
-  if (rawCtaUrl && !ctaUrl) {
-    throw Object.assign(new Error("CTA destination URL must be a safe relative path or http/https URL."), { status: 400 });
-  }
-  const rawSecondaryCtaUrl = input?.secondaryCtaUrl !== void 0 && input?.secondaryCtaUrl !== null ? String(input.secondaryCtaUrl).trim() : "";
-  const secondaryCtaUrl = rawSecondaryCtaUrl ? sanitizeShopCtaUrl(rawSecondaryCtaUrl) : null;
-  if (rawSecondaryCtaUrl && !secondaryCtaUrl) {
-    throw Object.assign(new Error("Secondary CTA destination URL must be a safe relative path or http/https URL."), { status: 400 });
-  }
-  const startsAt = parseOptionalIsoDate2(input?.startsAt, "start");
-  const endsAt = parseOptionalIsoDate2(input?.endsAt, "end");
-  if (startsAt && endsAt && new Date(endsAt).getTime() < new Date(startsAt).getTime()) {
-    throw Object.assign(new Error("Banner schedule end time must be after the start time."), { status: 400 });
-  }
-  let categoryId = sanitizeOptionalText(input?.categoryId, 80);
-  let categoryName = sanitizeOptionalText(input?.categoryName, 120);
-  if (categoryId) {
-    const categories = await listShopCategories({ includeArchived: true });
-    const matched = categories.find((c) => c.id === categoryId);
-    if (!matched) {
-      throw Object.assign(new Error("Linked category does not exist."), { status: 400 });
-    }
-    categoryName = matched.name;
-  }
-  const existing = await listShopBanners();
-  const statusRaw = String(input?.status || "ACTIVE").trim().toUpperCase();
-  const status = VALID_BANNER_STATUSES.has(statusRaw) ? statusRaw : "ACTIVE";
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  const record = {
-    id: uuidv419(),
-    title,
-    subtitle: sanitizeOptionalText(input?.subtitle, 240),
-    badgeText: sanitizeOptionalText(input?.badgeText, 60),
-    promotionalDescription: sanitizeOptionalText(input?.promotionalDescription, 1200),
-    desktopImageUrl: images.desktopImageUrl,
-    tabletImageUrl: images.tabletImageUrl,
-    mobileImageUrl: images.mobileImageUrl,
-    ctaText: sanitizeOptionalText(input?.ctaText, 80),
-    ctaUrl,
-    secondaryCtaText: sanitizeOptionalText(input?.secondaryCtaText, 80),
-    secondaryCtaUrl,
-    placement: placementRaw,
-    categoryId,
-    categoryName,
-    displayOrder: Number.isFinite(Number(input?.displayOrder)) ? Number(input.displayOrder) : existing.length + 1,
-    status,
-    publishState: saveAsDraft ? "DRAFT" : "PUBLISHED",
-    hasUnpublishedChanges: saveAsDraft,
-    publishedAt: saveAsDraft ? null : now,
-    publishedSnapshot: null,
-    targetDevice,
-    staticSlotConfig,
-    deviceConfigs,
-    startsAt,
-    endsAt,
-    createdById: actor?.id || null,
-    updatedById: actor?.id || null,
-    createdAt: now,
-    updatedAt: now
-  };
-  if (!saveAsDraft) {
-    record.publishedSnapshot = extractBannerPublishedSnapshot(record);
-  }
-  if (shopBannerTableSupported) {
-    const { error } = await supabaseAdmin.from("ShopBanner").insert([toSupabaseBannerRow(record)]);
-    if (error) {
-      console.error("[SHOP BANNER INSERT ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to create shop banner in database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop banner database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    memorySnapshot2.banners[record.id] = record;
-    memorySnapshot2.deletedBannerIds = memorySnapshot2.deletedBannerIds.filter((d) => d !== record.id);
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  await attachEntityMediaReferences("BANNER", record.id, [
-    record.desktopImageUrl,
-    record.tabletImageUrl,
-    record.mobileImageUrl
-  ]);
-  if (!saveAsDraft) {
-    notifyShopSeoChanged();
-  }
-  await broadcastServerChange("ShopBanner", "CREATE", record.id, record);
-  return record;
-}
-async function updateShopBanner(id, input, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const existing = await getShopBannerById(id);
-  if (!existing) {
-    throw Object.assign(new Error("Banner not found."), { status: 404 });
-  }
-  const title = input?.title !== void 0 ? sanitizeSafeText(input.title, 180) : existing.title;
-  if (!title) {
-    throw Object.assign(new Error("Banner title cannot be empty."), { status: 400 });
-  }
-  let placement = existing.placement;
-  if (input?.placement !== void 0) {
-    const placementRaw = String(input.placement).trim().toUpperCase();
-    if (!VALID_BANNER_PLACEMENTS.has(placementRaw)) {
-      throw Object.assign(new Error("Invalid banner placement."), { status: 400 });
-    }
-    placement = placementRaw;
-  }
-  const saveMode = input?.saveMode === "draft" ? "draft" : "publish";
-  const isDraftSave = saveMode === "draft";
-  const cleanStaticCfg = input?.staticSlotConfig !== void 0 ? input.staticSlotConfig ? normalizeBannerLayoutConfig(input.staticSlotConfig) : null : existing.staticSlotConfig ?? null;
-  const staticSlotConfig = cleanStaticCfg && Object.keys(cleanStaticCfg).length > 0 ? cleanStaticCfg : null;
-  const deviceConfigs = input?.deviceConfigs !== void 0 ? normalizeBannerDeviceConfigs(input.deviceConfigs) : existing.deviceConfigs ?? null;
-  let targetDevice = existing.targetDevice ?? "all";
-  if (input?.targetDevice !== void 0) {
-    const targetRaw = String(input.targetDevice || "all").trim().toLowerCase();
-    targetDevice = VALID_TARGET_DEVICES.has(targetRaw) ? targetRaw : "all";
-  }
-  const mergedImageInput = {
-    desktopImageUrl: input?.desktopImageUrl !== void 0 ? input.desktopImageUrl : existing.desktopImageUrl,
-    tabletImageUrl: input?.tabletImageUrl !== void 0 ? input.tabletImageUrl : existing.tabletImageUrl,
-    mobileImageUrl: input?.mobileImageUrl !== void 0 ? input.mobileImageUrl : existing.mobileImageUrl
-  };
-  const images = validateAndSanitizeBannerImages(
-    mergedImageInput,
-    placement,
-    isDraftSave || existing.publishState === "DRAFT",
-    Boolean(staticSlotConfig?.backgroundColor)
-  );
-  let ctaUrl = existing.ctaUrl;
-  if (input?.ctaUrl !== void 0) {
-    const rawCtaUrl = input.ctaUrl !== null ? String(input.ctaUrl).trim() : "";
-    if (!rawCtaUrl) {
-      ctaUrl = null;
-    } else {
-      const cleaned = sanitizeShopCtaUrl(rawCtaUrl);
-      if (!cleaned) {
-        throw Object.assign(new Error("CTA destination URL must be a safe relative path or http/https URL."), {
-          status: 400
-        });
-      }
-      ctaUrl = cleaned;
-    }
-  }
-  let secondaryCtaUrl = existing.secondaryCtaUrl ?? null;
-  if (input?.secondaryCtaUrl !== void 0) {
-    const rawSecondaryUrl = input.secondaryCtaUrl !== null ? String(input.secondaryCtaUrl).trim() : "";
-    if (!rawSecondaryUrl) {
-      secondaryCtaUrl = null;
-    } else {
-      const cleaned = sanitizeShopCtaUrl(rawSecondaryUrl);
-      if (!cleaned) {
-        throw Object.assign(new Error("Secondary CTA destination URL must be a safe relative path or http/https URL."), {
-          status: 400
-        });
-      }
-      secondaryCtaUrl = cleaned;
-    }
-  }
-  let status = existing.status;
-  if (input?.status !== void 0) {
-    const statusRaw = String(input.status).trim().toUpperCase();
-    if (!VALID_BANNER_STATUSES.has(statusRaw)) {
-      throw Object.assign(new Error("Invalid banner status."), { status: 400 });
-    }
-    status = statusRaw;
-  }
-  const startsAt = input?.startsAt !== void 0 ? parseOptionalIsoDate2(input.startsAt, "start") : existing.startsAt;
-  const endsAt = input?.endsAt !== void 0 ? parseOptionalIsoDate2(input.endsAt, "end") : existing.endsAt;
-  if (startsAt && endsAt && new Date(endsAt).getTime() < new Date(startsAt).getTime()) {
-    throw Object.assign(new Error("Banner schedule end time must be after the start time."), { status: 400 });
-  }
-  let categoryId = input?.categoryId !== void 0 ? sanitizeOptionalText(input.categoryId, 80) : existing.categoryId;
-  let categoryName = input?.categoryName !== void 0 ? sanitizeOptionalText(input.categoryName, 120) : existing.categoryName;
-  if (input?.categoryId !== void 0) {
-    if (categoryId) {
-      const categories = await listShopCategories({ includeArchived: true });
-      const matched = categories.find((c) => c.id === categoryId);
-      if (!matched) {
-        throw Object.assign(new Error("Linked category does not exist."), { status: 400 });
-      }
-      categoryName = matched.name;
-    } else {
-      categoryName = null;
-    }
-  }
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  const preservedPublishedSnapshot = isDraftSave ? existing.publishedSnapshot || (existing.publishState !== "DRAFT" ? extractBannerPublishedSnapshot(existing) : null) : null;
-  const updated = {
-    ...existing,
-    title,
-    subtitle: input?.subtitle !== void 0 ? sanitizeOptionalText(input.subtitle, 240) : existing.subtitle,
-    badgeText: input?.badgeText !== void 0 ? sanitizeOptionalText(input.badgeText, 60) : existing.badgeText ?? null,
-    promotionalDescription: input?.promotionalDescription !== void 0 ? sanitizeOptionalText(input.promotionalDescription, 1200) : existing.promotionalDescription,
-    desktopImageUrl: images.desktopImageUrl,
-    tabletImageUrl: images.tabletImageUrl,
-    mobileImageUrl: images.mobileImageUrl,
-    ctaText: input?.ctaText !== void 0 ? sanitizeOptionalText(input.ctaText, 80) : existing.ctaText,
-    ctaUrl,
-    secondaryCtaText: input?.secondaryCtaText !== void 0 ? sanitizeOptionalText(input.secondaryCtaText, 80) : existing.secondaryCtaText ?? null,
-    secondaryCtaUrl,
-    placement,
-    categoryId,
-    categoryName,
-    displayOrder: input?.displayOrder !== void 0 && Number.isFinite(Number(input.displayOrder)) ? Number(input.displayOrder) : existing.displayOrder,
-    status,
-    publishState: isDraftSave ? existing.publishedSnapshot || existing.publishState !== "DRAFT" ? "PUBLISHED" : "DRAFT" : "PUBLISHED",
-    hasUnpublishedChanges: isDraftSave ? true : false,
-    publishedAt: isDraftSave ? existing.publishedAt ?? null : now,
-    publishedSnapshot: null,
-    targetDevice,
-    staticSlotConfig,
-    deviceConfigs,
-    startsAt: startsAt || null,
-    endsAt: endsAt || null,
-    updatedById: actor?.id || existing.updatedById,
-    updatedAt: now
-  };
-  updated.publishedSnapshot = isDraftSave ? preservedPublishedSnapshot : extractBannerPublishedSnapshot(updated);
-  if (shopBannerTableSupported) {
-    const { id: _id, ...dbBanner } = toSupabaseBannerRow(updated);
-    const { error } = await supabaseAdmin.from("ShopBanner").update(dbBanner).eq("id", id);
-    if (error) {
-      console.error("[SHOP BANNER UPDATE ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to update shop banner in database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop banner database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    memorySnapshot2.banners[id] = updated;
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  await attachEntityMediaReferences("BANNER", updated.id, [
-    updated.desktopImageUrl,
-    updated.tabletImageUrl,
-    updated.mobileImageUrl
-  ]);
-  if (!isDraftSave) {
-    notifyShopSeoChanged();
-  }
-  await broadcastServerChange("ShopBanner", "UPDATE", id, updated);
-  return updated;
-}
-async function publishShopBanner(id, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const existing = await getShopBannerById(id);
-  if (!existing) {
-    throw Object.assign(new Error("Banner not found."), { status: 404 });
-  }
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  const published = {
-    ...existing,
-    publishState: "PUBLISHED",
-    hasUnpublishedChanges: false,
-    publishedAt: now,
-    publishedSnapshot: null,
-    updatedById: actor?.id || existing.updatedById,
-    updatedAt: now
-  };
-  published.publishedSnapshot = extractBannerPublishedSnapshot(published);
-  if (shopBannerTableSupported) {
-    const { id: _id, ...dbBanner } = toSupabaseBannerRow(published);
-    const { error } = await supabaseAdmin.from("ShopBanner").update(dbBanner).eq("id", id);
-    if (error) {
-      console.error("[SHOP BANNER PUBLISH ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to publish shop banner in database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop banner database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    memorySnapshot2.banners[id] = published;
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  notifyShopSeoChanged();
-  await broadcastServerChange("ShopBanner", "UPDATE", id, published);
-  return published;
-}
-async function publishAllPendingShopBanners(actor) {
-  const all = await listShopBanners();
-  const pending = all.filter((b) => b.hasUnpublishedChanges || b.publishState === "DRAFT");
-  for (const item of pending) {
-    await publishShopBanner(item.id, actor);
-  }
-  const latest = await listShopBanners();
-  return { publishedCount: pending.length, banners: latest };
-}
-async function reorderShopBanners(orderedIds, actor) {
-  if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
-    throw Object.assign(new Error("orderedIds array is required."), { status: 400 });
-  }
-  const banners = await listShopBanners();
-  const byId = new Map(banners.map((b) => [b.id, b]));
-  const seen = /* @__PURE__ */ new Set();
-  const finalOrder = [];
-  for (const id of orderedIds) {
-    if (byId.has(id) && !seen.has(id)) {
-      seen.add(id);
-      finalOrder.push(id);
-    }
-  }
-  for (const b of banners) {
-    if (!seen.has(b.id)) finalOrder.push(b.id);
-  }
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  for (let idx = 0; idx < finalOrder.length; idx++) {
-    const id = finalOrder[idx];
-    const current = byId.get(id);
-    const nextOrder = idx + 1;
-    if (current && current.displayOrder !== nextOrder) {
-      const updated = {
-        ...current,
-        displayOrder: nextOrder,
-        publishedSnapshot: current.publishedSnapshot ? { ...current.publishedSnapshot, displayOrder: nextOrder } : current.publishedSnapshot ?? null,
-        updatedById: actor?.id || current.updatedById,
-        updatedAt: now
-      };
-      if (shopBannerTableSupported) {
-        const reorderPatch = {
-          displayOrder: nextOrder,
-          updatedAt: now
-        };
-        if (shopBannerExtendedColumnsSupported && updated.publishedSnapshot !== void 0) {
-          reorderPatch.publishedSnapshotJson = updated.publishedSnapshot;
-        }
-        const { error } = await supabaseAdmin.from("ShopBanner").update(reorderPatch).eq("id", id);
-        if (error) {
-          console.error("[SHOP BANNER REORDER ERROR]", { code: error.code, message: error.message });
-          throw Object.assign(new Error("Failed to reorder shop banners in database."), { status: 503 });
-        }
-      } else if (!isLocalSnapshotEnabled()) {
-        throw Object.assign(new Error("Shop banner database table is not available."), { status: 503 });
-      }
-      if (isLocalSnapshotEnabled()) {
-        memorySnapshot2.banners[id] = updated;
-      }
-    }
-  }
-  if (isLocalSnapshotEnabled()) {
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  notifyShopSeoChanged();
-  await broadcastServerChange("ShopBanner", "UPDATE", "reorder", { orderedIds: finalOrder });
-  return listShopBanners();
-}
-async function deleteShopBanner(id, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const existing = await getShopBannerById(id);
-  if (!existing) {
-    throw Object.assign(new Error("Banner not found."), { status: 404 });
-  }
-  if (shopBannerTableSupported) {
-    const { error } = await supabaseAdmin.from("ShopBanner").delete().eq("id", id);
-    if (error) {
-      console.error("[SHOP BANNER DELETE ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to delete shop banner from database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop banner database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    delete memorySnapshot2.banners[id];
-    if (!memorySnapshot2.deletedBannerIds.includes(id)) {
-      memorySnapshot2.deletedBannerIds.push(id);
-    }
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  notifyShopSeoChanged();
-  await broadcastServerChange("ShopBanner", "DELETE", id);
-}
-async function queryPublicShopCatalog(params) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const [allPublished, rawCategories, allBanners, shopConfig] = await Promise.all([
-    listShopProducts({ publicOnly: true }),
-    listShopCategories({ activeOnly: true, skipProductCounts: true }),
-    listShopBanners(),
-    getShopSettings()
-  ]);
-  const now = /* @__PURE__ */ new Date();
-  const publishedBanners = allBanners.map((b) => resolvePublishedBannerForPublic(b)).filter((b) => Boolean(b));
-  const activeBanners = publishedBanners.filter((b) => isShopBannerCurrentlyEligible(b, now));
-  const visiblePublished = shopConfig.store.showOutOfStockInCatalog ? allPublished : allPublished.filter((p) => p.availabilityStatus !== "OUT_OF_STOCK");
-  const getComparablePublicPrice = (p) => {
-    if (!p.showPublicPrice) return null;
-    const base = Number(p.price ?? 0);
-    const disc = p.discountPrice !== null && p.discountPrice !== void 0 ? Number(p.discountPrice) : null;
-    const effective = disc !== null && Number.isFinite(disc) && disc > 0 && disc < base ? disc : base;
-    return Number.isFinite(effective) && effective > 0 ? effective : null;
-  };
-  const countByCatId = /* @__PURE__ */ new Map();
-  const countByCatName = /* @__PURE__ */ new Map();
-  const brandSet = /* @__PURE__ */ new Set();
-  const modelSet = /* @__PURE__ */ new Set();
-  let minObservedPrice = null;
-  let maxObservedPrice = null;
-  for (const p of visiblePublished) {
-    if (p.categoryId) {
-      countByCatId.set(p.categoryId, (countByCatId.get(p.categoryId) || 0) + 1);
-    } else if (p.category) {
-      const k = p.category.trim().toLowerCase();
-      countByCatName.set(k, (countByCatName.get(k) || 0) + 1);
-    }
-    if (p.brand && p.brand.trim()) {
-      brandSet.add(p.brand.trim());
-    }
-    if (p.model && p.model.trim()) {
-      modelSet.add(p.model.trim());
-    }
-    const pubPrice = getComparablePublicPrice(p);
-    if (pubPrice !== null) {
-      minObservedPrice = minObservedPrice === null ? pubPrice : Math.min(minObservedPrice, pubPrice);
-      maxObservedPrice = maxObservedPrice === null ? pubPrice : Math.max(maxObservedPrice, pubPrice);
-    }
-  }
-  const hasPublicPricedProducts = minObservedPrice !== null && maxObservedPrice !== null;
-  const priceRange = hasPublicPricedProducts ? { min: minObservedPrice, max: maxObservedPrice } : null;
-  const categories = rawCategories.map((cat) => ({
-    ...cat,
-    productCount: (countByCatId.get(cat.id) || 0) + (countByCatName.get(cat.name.trim().toLowerCase()) || 0)
-  }));
-  const featuredProducts = visiblePublished.filter((p) => p.isFeatured).slice(0, 8);
-  const latestProducts = [...visiblePublished].sort(
-    (a, b) => new Date(b.publishedAt || b.createdAt).getTime() - new Date(a.publishedAt || a.createdAt).getTime()
-  ).slice(0, 8);
-  let filtered = [...visiblePublished];
-  if (params?.categoryId && params.categoryId !== "ALL") {
-    filtered = filtered.filter((p) => p.categoryId === params.categoryId);
-  } else if (params?.category && params.category !== "ALL") {
-    const targetCat = params.category.trim().toLowerCase();
-    const matchedCat = categories.find(
-      (c) => c.slug.toLowerCase() === targetCat || c.name.toLowerCase() === targetCat
-    );
-    if (matchedCat) {
-      filtered = filtered.filter(
-        (p) => p.categoryId === matchedCat.id || p.category.toLowerCase() === matchedCat.name.toLowerCase()
-      );
-    } else {
-      filtered = filtered.filter((p) => p.category.toLowerCase() === targetCat);
-    }
-  }
-  if (params?.brand && params.brand !== "ALL") {
-    const brandLower = params.brand.trim().toLowerCase();
-    filtered = filtered.filter((p) => (p.brand || "").toLowerCase() === brandLower);
-  }
-  if (params?.model && params.model !== "ALL") {
-    const modelLower = params.model.trim().toLowerCase();
-    filtered = filtered.filter((p) => (p.model || "").trim().toLowerCase() === modelLower);
-  }
-  if (params?.availability && params.availability !== "ALL") {
-    const availUpper = params.availability.trim().toUpperCase();
-    filtered = filtered.filter((p) => p.availabilityStatus === availUpper);
-  }
-  if (params?.featuredOnly) {
-    filtered = filtered.filter((p) => p.isFeatured);
-  }
-  const minPriceFilter = params?.minPrice !== void 0 && Number.isFinite(Number(params.minPrice)) && Number(params.minPrice) > 0 ? Number(params.minPrice) : null;
-  const maxPriceFilter = params?.maxPrice !== void 0 && Number.isFinite(Number(params.maxPrice)) && Number(params.maxPrice) > 0 ? Number(params.maxPrice) : null;
-  if (minPriceFilter !== null || maxPriceFilter !== null) {
-    filtered = filtered.filter((p) => {
-      const priceVal = getComparablePublicPrice(p);
-      if (priceVal === null) return false;
-      if (minPriceFilter !== null && priceVal < minPriceFilter) return false;
-      if (maxPriceFilter !== null && priceVal > maxPriceFilter) return false;
-      return true;
-    });
-  }
-  const trimmedSearch = String(params?.search || "").trim();
-  if (trimmedSearch) {
-    filtered = filtered.filter((p) => matchesShopProductSearch(p, trimmedSearch));
-  }
-  const sortMode = String(params?.sort || "featured").toLowerCase();
-  if (sortMode === "latest") {
-    filtered.sort(
-      (a, b) => new Date(b.publishedAt || b.createdAt).getTime() - new Date(a.publishedAt || a.createdAt).getTime()
-    );
-  } else if (sortMode === "name_asc") {
-    filtered.sort((a, b) => a.name.localeCompare(b.name));
-  } else if (sortMode === "name_desc") {
-    filtered.sort((a, b) => b.name.localeCompare(a.name));
-  } else if (sortMode === "price_asc" || sortMode === "price_desc") {
-    filtered.sort((a, b) => {
-      const pa = getComparablePublicPrice(a);
-      const pb = getComparablePublicPrice(b);
-      if (pa === null && pb === null) return a.name.localeCompare(b.name);
-      if (pa === null) return 1;
-      if (pb === null) return -1;
-      if (pa !== pb) return sortMode === "price_asc" ? pa - pb : pb - pa;
-      return a.name.localeCompare(b.name);
-    });
-  } else {
-    filtered.sort((a, b) => {
-      if (trimmedSearch) {
-        const diff = scoreShopProductSearchRelevance(b, trimmedSearch) - scoreShopProductSearchRelevance(a, trimmedSearch);
-        if (diff !== 0) return diff;
-      }
-      if (a.isFeatured !== b.isFeatured) return a.isFeatured ? -1 : 1;
-      if (a.isBestSeller !== b.isBestSeller) return a.isBestSeller ? -1 : 1;
-      return new Date(b.publishedAt || b.updatedAt).getTime() - new Date(a.publishedAt || a.updatedAt).getTime();
-    });
-  }
-  const defaultLimit = Math.min(48, Math.max(4, Math.floor(Number(shopConfig.store.defaultProductsPerPage) || 12)));
-  const page = Math.max(1, Math.floor(Number(params?.page) || 1));
-  const limit = Math.min(48, Math.max(1, Math.floor(Number(params?.limit) || defaultLimit)));
-  const total = filtered.length;
-  const totalPages = Math.max(1, Math.ceil(total / limit));
-  const safePage = Math.min(page, totalPages);
-  const offset = (safePage - 1) * limit;
-  const orderedStaticBanners = activeBanners.filter((b) => isStaticSlotPlacement(b.placement)).sort((a, b) => {
-    const orderDiff = (Number(a.displayOrder) || 99) - (Number(b.displayOrder) || 99);
-    if (orderDiff !== 0) return orderDiff;
-    const slotA = a.staticSlotConfig?.slotPosition ?? (a.placement === "SHOP_STATIC_1" ? 1 : a.placement === "SHOP_STATIC_2" ? 2 : 3);
-    const slotB = b.staticSlotConfig?.slotPosition ?? (b.placement === "SHOP_STATIC_1" ? 1 : b.placement === "SHOP_STATIC_2" ? 2 : 3);
-    if (slotA !== slotB) return slotA - slotB;
-    return a.placement.localeCompare(b.placement);
-  });
-  return {
-    products: filtered.slice(offset, offset + limit),
-    featuredProducts,
-    latestProducts,
-    categories,
-    banners: {
-      hero: activeBanners.filter((b) => b.placement === "SHOP_HERO"),
-      promo: activeBanners.filter((b) => b.placement === "SHOP_PROMO"),
-      categoryPromo: activeBanners.filter((b) => b.placement === "CATEGORY_PROMO"),
-      staticBanners: {
-        slot1: orderedStaticBanners.find((b) => b.placement === "SHOP_STATIC_1") || null,
-        slot2: orderedStaticBanners.find((b) => b.placement === "SHOP_STATIC_2") || null,
-        slot3: orderedStaticBanners.find((b) => b.placement === "SHOP_STATIC_3") || null,
-        items: orderedStaticBanners,
-        configuredSlots: {
-          slot1: allBanners.some((b) => b.placement === "SHOP_STATIC_1"),
-          slot2: allBanners.some((b) => b.placement === "SHOP_STATIC_2"),
-          slot3: allBanners.some((b) => b.placement === "SHOP_STATIC_3")
-        },
-        version: now.toISOString()
-      }
-    },
-    availableBrands: Array.from(brandSet).sort((a, b) => a.localeCompare(b)),
-    availableModels: Array.from(modelSet).sort((a, b) => a.localeCompare(b)),
-    totalPublishedCount: visiblePublished.length,
-    hasPublicPricedProducts,
-    priceRange,
-    pagination: {
-      page: safePage,
-      limit,
-      total,
-      totalPages
-    }
-  };
-}
-async function getPublicShopProductDetail(idOrSlug) {
-  const allPublished = await listShopProducts({ publicOnly: true });
-  const targetLower = String(idOrSlug || "").trim().toLowerCase();
-  const product = allPublished.find(
-    (p) => p.id.toLowerCase() === targetLower || p.slug.toLowerCase() === targetLower
-  );
-  if (!product) {
-    const matchedRedirect = await resolveShopRedirect(`/shop/${targetLower}`, { recordHit: false });
-    if (matchedRedirect && matchedRedirect.targetPath) {
-      return {
-        product: null,
-        relatedProducts: [],
-        redirectTo: matchedRedirect.targetPath,
-        redirectStatusCode: matchedRedirect.statusCode
-      };
-    }
-    return null;
-  }
-  const others = allPublished.filter((p) => p.id !== product.id);
-  const scored = others.map((candidate) => {
-    let score = 0;
-    if (product.categoryId && candidate.categoryId === product.categoryId) score += 4;
-    else if (product.category && candidate.category.toLowerCase() === product.category.toLowerCase()) score += 3;
-    if (product.brand && candidate.brand && product.brand.toLowerCase() === candidate.brand.toLowerCase()) score += 2;
-    if (candidate.isFeatured) score += 1;
-    return { candidate, score };
-  }).sort((a, b) => b.score - a.score || new Date(b.candidate.updatedAt).getTime() - new Date(a.candidate.updatedAt).getTime()).slice(0, 4).map((item) => item.candidate);
-  return {
-    product,
-    relatedProducts: scored
-  };
-}
-async function getShopStorefrontPreviewData(includeDrafts) {
-  const [allProducts, rawCategories, allBanners] = await Promise.all([
-    listShopProducts(),
-    listShopCategories({ includeArchived: false }),
-    listShopBanners()
-  ]);
-  const products = includeDrafts ? allProducts.filter((p) => p.status !== "ARCHIVED") : allProducts.filter((p) => p.status === "PUBLISHED");
-  const countByCatId = /* @__PURE__ */ new Map();
-  const countByCatName = /* @__PURE__ */ new Map();
-  for (const p of products) {
-    if (p.categoryId) {
-      countByCatId.set(p.categoryId, (countByCatId.get(p.categoryId) || 0) + 1);
-    } else if (p.category) {
-      const k = p.category.trim().toLowerCase();
-      countByCatName.set(k, (countByCatName.get(k) || 0) + 1);
-    }
-  }
-  const categories = (includeDrafts ? rawCategories : rawCategories.filter((c) => c.status === "ACTIVE")).map((cat) => ({
-    ...cat,
-    productCount: (countByCatId.get(cat.id) || 0) + (countByCatName.get(cat.name.trim().toLowerCase()) || 0)
-  }));
-  const now = /* @__PURE__ */ new Date();
-  const activeEligibleBanners = allBanners.map((b) => resolvePublishedBannerForPublic(b)).filter((b) => Boolean(b && isShopBannerCurrentlyEligible(b, now)));
-  const banners = includeDrafts ? allBanners : activeEligibleBanners;
-  return {
-    includeDrafts,
-    products,
-    categories,
-    banners,
-    counts: {
-      totalProducts: allProducts.length,
-      publishedProducts: allProducts.filter((p) => p.status === "PUBLISHED").length,
-      draftProducts: allProducts.filter((p) => p.status === "DRAFT" || p.status === "UNPUBLISHED").length,
-      activeEligibleBanners: activeEligibleBanners.length,
-      totalBanners: allBanners.length
-    }
-  };
-}
-function normalizeEnquiryRecord(raw) {
-  const statusRaw = String(raw?.status || "NEW").trim().toUpperCase();
-  const status = VALID_ENQUIRY_STATUSES.has(statusRaw) ? statusRaw : "NEW";
-  const sourceRaw = String(raw?.source || "PRODUCT_DETAIL").trim().toUpperCase();
-  const source = VALID_ENQUIRY_SOURCES.has(sourceRaw) ? sourceRaw : "PRODUCT_DETAIL";
-  return {
-    id: String(raw?.id || uuidv419()),
-    productId: sanitizeOptionalText(raw?.productId, 80),
-    productTitle: sanitizeSafeText(raw?.productTitle, 200) || "Storefront Product Enquiry",
-    productSlug: sanitizeOptionalText(raw?.productSlug, 140),
-    productSku: sanitizeOptionalText(raw?.productSku, 80),
-    productUrl: sanitizeSafeText(raw?.productUrl, 600) || "/shop",
-    categoryName: sanitizeOptionalText(raw?.categoryName, 120),
-    whatsappNumber: sanitizeSafeText(raw?.whatsappNumber, 40) || MTS_SHOP_WHATSAPP_NUMBER,
-    whatsappMessage: sanitizeSafeText(raw?.whatsappMessage, 1200) || "",
-    source,
-    status,
-    internalNotes: sanitizeOptionalText(raw?.internalNotes, 2e3),
-    handledById: raw?.handledById || null,
-    handledByName: raw?.handledByName || null,
-    createdAt: raw?.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
-    updatedAt: raw?.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
-  };
-}
-async function createShopEnquiryInitiation(input) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  let matchedProduct = null;
-  if (input.productId) {
-    matchedProduct = await getShopProductById(String(input.productId), true);
-  } else if (input.productSlug) {
-    matchedProduct = await getShopProductById(String(input.productSlug), true);
-  }
-  const productTitle = matchedProduct?.name || sanitizeSafeText(input.productTitle, 200);
-  if (!productTitle) {
-    throw Object.assign(new Error("Product title or product identifier is required."), { status: 400 });
-  }
-  const settings = await getShopSettings();
-  const rawSource = String(input.source || "PRODUCT_DETAIL").trim().toUpperCase();
-  const source = VALID_ENQUIRY_SOURCES.has(rawSource) ? rawSource : "PRODUCT_DETAIL";
-  const safeUrl = sanitizeShopCtaUrl(input.productUrl) || (matchedProduct ? `/shop/${matchedProduct.slug}` : "/shop");
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  const configuredPhone = String(settings.whatsapp.whatsappNumber || MTS_SHOP_WHATSAPP_NUMBER).replace(/[^\d]/g, "") || MTS_SHOP_WHATSAPP_NUMBER;
-  const record = {
-    id: uuidv419(),
-    productId: matchedProduct?.id || sanitizeOptionalText(input.productId, 80),
-    productTitle,
-    productSlug: matchedProduct?.slug || sanitizeOptionalText(input.productSlug, 140),
-    productSku: matchedProduct?.sku || sanitizeOptionalText(input.productSku, 80),
-    productUrl: safeUrl,
-    categoryName: matchedProduct?.category || sanitizeOptionalText(input.categoryName, 120),
-    whatsappNumber: configuredPhone,
-    whatsappMessage: sanitizeSafeText(input.whatsappMessage, 1200) || `Namaste MTS Lab, I am interested in ${productTitle}. Product link: ${safeUrl}`,
-    source,
-    status: "NEW",
-    internalNotes: null,
-    handledById: null,
-    handledByName: null,
-    createdAt: now,
-    updatedAt: now
-  };
-  if (shopEnquiryTableSupported) {
-    const { error } = await supabaseAdmin.from("ShopEnquiry").insert([record]);
-    if (error) {
-      console.error("[SHOP ENQUIRY INSERT ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to persist shop enquiry to database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop enquiry database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    memorySnapshot2.enquiries[record.id] = record;
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  await broadcastServerChange("ShopEnquiry", "CREATE", record.id, record);
-  return record;
-}
-async function listShopEnquiries(filters) {
-  await detectSchemaCapabilities2();
-  const snapshot = await hydrateSnapshotFromSupabase2();
-  const useLocalSnapshot = isLocalSnapshotEnabled();
-  const enquiryMap = /* @__PURE__ */ new Map();
-  if (shopEnquiryTableSupported) {
-    const { data, error } = await supabaseAdmin.from("ShopEnquiry").select("*").order("createdAt", { ascending: false }).limit(1e3);
-    if (error) {
-      if (isMissingSchemaError(error)) {
-        shopEnquiryTableSupported = false;
-      } else {
-        console.error("[SHOP ENQUIRIES DB READ ERROR]", { code: error.code, message: error.message });
-        throw Object.assign(new Error("Failed to load shop enquiries from database."), { status: 503 });
-      }
-    } else if (Array.isArray(data)) {
-      for (const row of data) {
-        enquiryMap.set(row.id, row);
-      }
-    }
-  }
-  if (useLocalSnapshot) {
-    for (const [id, item] of Object.entries(snapshot.enquiries)) {
-      enquiryMap.set(id, { ...enquiryMap.get(id) || {}, ...item });
-    }
-  }
-  let list = Array.from(enquiryMap.values()).map(normalizeEnquiryRecord);
-  if (filters?.status && filters.status !== "ALL") {
-    const targetStatus = String(filters.status).trim().toUpperCase();
-    list = list.filter((e) => e.status === targetStatus);
-  }
-  if (filters?.productId && filters.productId !== "ALL") {
-    list = list.filter((e) => e.productId === filters.productId);
-  }
-  if (filters?.fromDate) {
-    const fromMs = (/* @__PURE__ */ new Date(`${filters.fromDate}T00:00:00.000Z`)).getTime();
-    if (!Number.isNaN(fromMs)) {
-      list = list.filter((e) => new Date(e.createdAt).getTime() >= fromMs);
-    }
-  }
-  if (filters?.toDate) {
-    const toMs = (/* @__PURE__ */ new Date(`${filters.toDate}T23:59:59.999Z`)).getTime();
-    if (!Number.isNaN(toMs)) {
-      list = list.filter((e) => new Date(e.createdAt).getTime() <= toMs);
-    }
-  }
-  if (filters?.search && filters.search.trim()) {
-    const q = filters.search.trim().toLowerCase();
-    list = list.filter(
-      (e) => e.productTitle.toLowerCase().includes(q) || (e.productSlug || "").toLowerCase().includes(q) || (e.productSku || "").toLowerCase().includes(q) || (e.categoryName || "").toLowerCase().includes(q) || (e.internalNotes || "").toLowerCase().includes(q)
-    );
-  }
-  return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-}
-async function updateShopEnquiry(id, input, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const existingList = await listShopEnquiries();
-  const existing = existingList.find((e) => e.id === id);
-  if (!existing) {
-    throw Object.assign(new Error("Product enquiry record not found."), { status: 404 });
-  }
-  let nextStatus = existing.status;
-  if (input.status !== void 0) {
-    const candidate = String(input.status).trim().toUpperCase();
-    if (!VALID_ENQUIRY_STATUSES.has(candidate)) {
-      throw Object.assign(new Error("Invalid enquiry status."), { status: 400 });
-    }
-    nextStatus = candidate;
-  }
-  const updated = {
-    ...existing,
-    status: nextStatus,
-    internalNotes: input.internalNotes !== void 0 ? sanitizeOptionalText(input.internalNotes, 2e3) : existing.internalNotes,
-    handledById: actor?.id || existing.handledById,
-    handledByName: actor?.name || existing.handledByName,
-    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-  };
-  if (shopEnquiryTableSupported) {
-    const { error } = await supabaseAdmin.from("ShopEnquiry").update({
-      status: updated.status,
-      internalNotes: updated.internalNotes,
-      handledById: updated.handledById,
-      handledByName: updated.handledByName,
-      updatedAt: updated.updatedAt
-    }).eq("id", id);
-    if (error) {
-      console.error("[SHOP ENQUIRY UPDATE ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to update shop enquiry in database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop enquiry database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    memorySnapshot2.enquiries[id] = updated;
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  await broadcastServerChange("ShopEnquiry", "UPDATE", id, updated);
-  return updated;
-}
-async function deleteShopEnquiry(id, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  if (shopEnquiryTableSupported) {
-    const { error } = await supabaseAdmin.from("ShopEnquiry").delete().eq("id", id);
-    if (error) {
-      console.error("[SHOP ENQUIRY DELETE ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to delete shop enquiry from database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop enquiry database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    delete memorySnapshot2.enquiries[id];
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  await broadcastServerChange("ShopEnquiry", "DELETE", id);
-}
-function getDefaultShopSettings() {
-  const shopSeo = STATIC_PAGES_SEO["/shop"];
-  return {
-    seo: {
-      shopSeoTitle: shopSeo.title,
-      metaDescription: shopSeo.description,
-      canonicalUrl: `${MTS_SHOP_PUBLIC_ORIGIN}/shop`,
-      ogTitle: shopSeo.title,
-      ogDescription: shopSeo.description,
-      ogImageUrl: `${MTS_SHOP_PUBLIC_ORIGIN}/mts-logo.jpg`,
-      twitterCardType: "summary_large_image",
-      defaultProductSeoTemplate: "{productName} | {category} | MTS Lab Kathmandu",
-      defaultProductDescTemplate: "{shortDescription} Genuine smartphone hardware & accessories available for enquiry at MTS Lab, New Road, Kathmandu.",
-      defaultCategorySeoTemplate: "{categoryName} Hardware & Parts | MTS Lab Shop Kathmandu",
-      allowIndexing: true,
-      allowFollowing: true
-    },
-    homepageSections: [
-      {
-        key: "HERO_BANNER",
-        title: "Storefront Hero Banner",
-        subtitle: "Primary showcase banners configured in Banner Management",
-        enabled: true,
-        displayOrder: 1
-      },
-      {
-        key: "CATEGORIES_STRIP",
-        title: "Shop by Category",
-        subtitle: "Quick category filter navigation cards",
-        enabled: true,
-        displayOrder: 2
-      },
-      {
-        key: "PROMO_BANNER",
-        title: "Promotional Showcase Strip",
-        subtitle: "Mid-page promotional campaign banners",
-        enabled: true,
-        displayOrder: 3
-      },
-      {
-        key: "FEATURED_PRODUCTS",
-        title: "Featured Lab Picks",
-        subtitle: "Curated displays, batteries, and workshop hardware",
-        enabled: true,
-        displayOrder: 4
-      },
-      {
-        key: "CATALOG_GRID",
-        title: "Full Product Showcase Catalog",
-        subtitle: "Filterable showcase catalog with direct WhatsApp enquiry",
-        enabled: true,
-        displayOrder: 5
-      },
-      {
-        key: "LAB_GUARANTEE",
-        title: "Why Enquire With MTS Lab",
-        subtitle: "New Road technician support, quality checks, and direct desk pickup",
-        enabled: true,
-        displayOrder: 6
-      }
-    ],
-    whatsapp: {
-      whatsappNumber: MTS_SHOP_WHATSAPP_NUMBER,
-      displayPhone: MTS_SHOP_WHATSAPP_DISPLAY,
-      defaultMessageTemplate: DEFAULT_WHATSAPP_ENQUIRY_TEMPLATE,
-      ctaButtonLabel: "Enquire on WhatsApp",
-      enquiryIntroText: "Questions about compatibility, fitting, or stock? Message our Pakosadak Lab desk directly on WhatsApp.",
-      enableInitiationTracking: true
-    },
-    store: {
-      storefrontTitle: "MTS Lab Hardware & Accessories Shop",
-      storefrontTagline: "Explore genuine smartphone displays, batteries, cables, and precision repair tools available at our New Road, Kathmandu lab.",
-      enquiryOnlyNotice: "Showcase & WhatsApp Enquiry Only \u2014 No Online Checkout",
-      defaultProductsPerPage: 12,
-      defaultShowPublicPrice: true,
-      showOutOfStockInCatalog: true,
-      labAddressLine: "Pakosadak, New Road (Opposite People's Plaza back gate), Kathmandu",
-      labHoursSummary: "Sun\u2013Fri: 10:20 AM \u2013 6:30 PM | Sat: 10:20 AM \u2013 6:00 PM",
-      heroAutoplayEnabled: true,
-      heroSlideDurationMs: 5500
-    },
-    robots: {
-      customDirectives: "",
-      allowPublicShop: true,
-      allowPublicServices: true,
-      crawlDelaySeconds: null,
-      updatedAt: null
-    },
-    updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
-    updatedByName: "System"
-  };
-}
-function mergeShopSettings(raw) {
-  const defaults = getDefaultShopSettings();
-  const seoSrc = raw?.seo || raw?.seoJson || {};
-  const sectionsSrc = Array.isArray(raw?.homepageSections) ? raw.homepageSections : Array.isArray(raw?.homepageSectionsJson) ? raw.homepageSectionsJson : null;
-  const waSrc = raw?.whatsapp || raw?.whatsappJson || {};
-  const storeSrc = raw?.store || raw?.storeJson || {};
-  const robotsSrc = raw?.robots || raw?.robotsJson || {};
-  const mergedSections = sectionsSrc ? defaults.homepageSections.map((def) => {
-    const match = sectionsSrc.find((s) => s?.key === def.key);
-    return match ? {
-      key: def.key,
-      title: sanitizeSafeText(match.title, 120) || def.title,
-      subtitle: sanitizeOptionalText(match.subtitle, 240) ?? def.subtitle,
-      enabled: match.enabled !== void 0 ? Boolean(match.enabled) : def.enabled,
-      displayOrder: typeof match.displayOrder === "number" && Number.isFinite(match.displayOrder) ? match.displayOrder : def.displayOrder
-    } : def;
-  }) : defaults.homepageSections;
-  mergedSections.sort((a, b) => a.displayOrder - b.displayOrder);
-  return {
-    seo: {
-      shopSeoTitle: sanitizeSafeText(seoSrc.shopSeoTitle, 160) || defaults.seo.shopSeoTitle,
-      metaDescription: sanitizeSafeText(seoSrc.metaDescription, 320) || defaults.seo.metaDescription,
-      canonicalUrl: normalizeSeoCanonicalInput(seoSrc.canonicalUrl) || defaults.seo.canonicalUrl,
-      ogTitle: sanitizeSafeText(seoSrc.ogTitle, 160) || sanitizeSafeText(seoSrc.shopSeoTitle, 160) || defaults.seo.ogTitle,
-      ogDescription: sanitizeSafeText(seoSrc.ogDescription, 320) || sanitizeSafeText(seoSrc.metaDescription, 320) || defaults.seo.ogDescription,
-      ogImageUrl: isValidShopImageUrl(seoSrc.ogImageUrl) ? String(seoSrc.ogImageUrl).trim() : defaults.seo.ogImageUrl,
-      twitterCardType: seoSrc.twitterCardType === "summary" ? "summary" : "summary_large_image",
-      defaultProductSeoTemplate: sanitizeSafeText(seoSrc.defaultProductSeoTemplate, 200) || defaults.seo.defaultProductSeoTemplate,
-      defaultProductDescTemplate: sanitizeSafeText(seoSrc.defaultProductDescTemplate, 400) || defaults.seo.defaultProductDescTemplate,
-      defaultCategorySeoTemplate: sanitizeSafeText(seoSrc.defaultCategorySeoTemplate, 200) || defaults.seo.defaultCategorySeoTemplate,
-      allowIndexing: seoSrc.allowIndexing !== void 0 ? Boolean(seoSrc.allowIndexing) : defaults.seo.allowIndexing,
-      allowFollowing: seoSrc.allowFollowing !== void 0 ? Boolean(seoSrc.allowFollowing) : defaults.seo.allowFollowing
-    },
-    homepageSections: mergedSections.map((sec, idx) => ({ ...sec, displayOrder: idx + 1 })),
-    whatsapp: {
-      whatsappNumber: String(waSrc.whatsappNumber || "").replace(/[^\d]/g, "") || defaults.whatsapp.whatsappNumber,
-      displayPhone: sanitizeSafeText(waSrc.displayPhone, 40) || defaults.whatsapp.displayPhone,
-      defaultMessageTemplate: sanitizeSafeText(waSrc.defaultMessageTemplate, 800) || defaults.whatsapp.defaultMessageTemplate,
-      ctaButtonLabel: sanitizeSafeText(waSrc.ctaButtonLabel, 60) || defaults.whatsapp.ctaButtonLabel,
-      enquiryIntroText: sanitizeSafeText(waSrc.enquiryIntroText, 400) || defaults.whatsapp.enquiryIntroText,
-      enableInitiationTracking: waSrc.enableInitiationTracking !== void 0 ? Boolean(waSrc.enableInitiationTracking) : defaults.whatsapp.enableInitiationTracking
-    },
-    store: {
-      storefrontTitle: sanitizeSafeText(storeSrc.storefrontTitle, 160) || defaults.store.storefrontTitle,
-      storefrontTagline: sanitizeSafeText(storeSrc.storefrontTagline, 400) || defaults.store.storefrontTagline,
-      enquiryOnlyNotice: sanitizeSafeText(storeSrc.enquiryOnlyNotice, 160) || defaults.store.enquiryOnlyNotice,
-      defaultProductsPerPage: Math.min(
-        48,
-        Math.max(4, Math.floor(Number(storeSrc.defaultProductsPerPage) || defaults.store.defaultProductsPerPage))
-      ),
-      defaultShowPublicPrice: storeSrc.defaultShowPublicPrice !== void 0 ? Boolean(storeSrc.defaultShowPublicPrice) : defaults.store.defaultShowPublicPrice,
-      showOutOfStockInCatalog: storeSrc.showOutOfStockInCatalog !== void 0 ? Boolean(storeSrc.showOutOfStockInCatalog) : defaults.store.showOutOfStockInCatalog,
-      labAddressLine: sanitizeSafeText(storeSrc.labAddressLine, 240) || defaults.store.labAddressLine,
-      labHoursSummary: sanitizeSafeText(storeSrc.labHoursSummary, 200) || defaults.store.labHoursSummary,
-      heroAutoplayEnabled: storeSrc.heroAutoplayEnabled !== void 0 ? Boolean(storeSrc.heroAutoplayEnabled) : defaults.store.heroAutoplayEnabled,
-      heroSlideDurationMs: Math.min(
-        15e3,
-        Math.max(
-          2500,
-          Math.floor(Number(storeSrc.heroSlideDurationMs) || defaults.store.heroSlideDurationMs || 5500)
-        )
-      )
-    },
-    robots: {
-      customDirectives: sanitizeSafeText(robotsSrc.customDirectives, 4e3),
-      allowPublicShop: robotsSrc.allowPublicShop !== void 0 ? Boolean(robotsSrc.allowPublicShop) : defaults.robots.allowPublicShop,
-      allowPublicServices: robotsSrc.allowPublicServices !== void 0 ? Boolean(robotsSrc.allowPublicServices) : defaults.robots.allowPublicServices,
-      crawlDelaySeconds: robotsSrc.crawlDelaySeconds !== null && robotsSrc.crawlDelaySeconds !== void 0 && Number(robotsSrc.crawlDelaySeconds) > 0 ? Math.min(60, Math.floor(Number(robotsSrc.crawlDelaySeconds))) : null,
-      updatedAt: robotsSrc.updatedAt || null
-    },
-    updatedAt: raw?.updatedAt || defaults.updatedAt,
-    updatedByName: raw?.updatedByName || defaults.updatedByName
-  };
-}
-async function getShopSettings() {
-  await detectSchemaCapabilities2();
-  const snapshot = await hydrateSnapshotFromSupabase2();
-  let dbRow = null;
-  if (shopSettingsTableSupported) {
-    const { data, error } = await supabaseAdmin.from("ShopSettings").select("*").eq("id", "default").maybeSingle();
-    if (error) {
-      if (isMissingSchemaError(error)) {
-        shopSettingsTableSupported = false;
-      } else {
-        console.error("[SHOP SETTINGS DB READ ERROR]", { code: error.code, message: error.message });
-        throw Object.assign(new Error("Failed to load shop settings from database."), { status: 503 });
-      }
-    } else if (data) {
-      dbRow = data;
-    }
-  }
-  return mergeShopSettings(dbRow || (isLocalSnapshotEnabled() ? snapshot.settings : null) || {});
-}
-async function getPublicShopConfig() {
-  const full = await getShopSettings();
-  return {
-    seo: full.seo,
-    homepageSections: full.homepageSections,
-    whatsapp: full.whatsapp,
-    store: full.store
-  };
-}
-async function updateShopSettingsSection(section, data, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const current = await getShopSettings();
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  const candidate = {
-    seo: section === "seo" ? { ...current.seo, ...data || {} } : section === "all" && data?.seo ? { ...current.seo, ...data.seo } : current.seo,
-    homepageSections: section === "homepageSections" ? Array.isArray(data) ? data : Array.isArray(data?.homepageSections) ? data.homepageSections : current.homepageSections : section === "all" && Array.isArray(data?.homepageSections) ? data.homepageSections : current.homepageSections,
-    whatsapp: section === "whatsapp" ? { ...current.whatsapp, ...data || {} } : section === "all" && data?.whatsapp ? { ...current.whatsapp, ...data.whatsapp } : current.whatsapp,
-    store: section === "store" ? { ...current.store, ...data || {} } : section === "all" && data?.store ? { ...current.store, ...data.store } : current.store,
-    robots: section === "robots" ? { ...current.robots, ...data || {}, updatedAt: now } : section === "all" && data?.robots ? { ...current.robots, ...data.robots, updatedAt: now } : current.robots,
-    updatedAt: now,
-    updatedByName: actor?.name || "Admin"
-  };
-  const merged = mergeShopSettings(candidate);
-  if (shopSettingsTableSupported) {
-    const dbRow = {
-      id: "default",
-      seoJson: merged.seo,
-      homepageSectionsJson: merged.homepageSections,
-      whatsappJson: merged.whatsapp,
-      storeJson: merged.store,
-      robotsJson: merged.robots,
-      updatedById: actor?.id || null,
-      updatedByName: merged.updatedByName,
-      updatedAt: merged.updatedAt
-    };
-    const { error } = await supabaseAdmin.from("ShopSettings").upsert([dbRow], { onConflict: "id" });
-    if (error) {
-      console.error("[SHOP SETTINGS UPSERT ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to save shop settings to database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop settings database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    memorySnapshot2.settings = merged;
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  notifyShopSeoChanged();
-  await broadcastServerChange("ShopSettings", "UPDATE", "default", merged);
-  return merged;
-}
-function normalizeShopRedirectPath(rawPath) {
-  if (!rawPath || typeof rawPath !== "string") return null;
-  let trimmed = rawPath.trim();
-  if (!trimmed) return null;
-  if (/^(javascript|data|vbscript):/i.test(trimmed)) return null;
-  if (/^\/\//.test(trimmed)) return null;
-  if (/^https?:\/\//i.test(trimmed)) {
-    try {
-      const parsed = new URL(trimmed);
-      trimmed = `${parsed.pathname}${parsed.search}`;
-    } catch {
-      return null;
-    }
-  }
-  if (!trimmed.startsWith("/")) {
-    trimmed = `/${trimmed}`;
-  }
-  const [pathOnly, queryPart] = trimmed.split("?");
-  const cleanPath = (pathOnly.replace(/\/+$/, "") || "/").toLowerCase();
-  if (queryPart && queryPart.trim()) {
-    const params = new URLSearchParams(queryPart.trim());
-    const normalizedQuery = params.toString();
-    return normalizedQuery ? `${cleanPath}?${normalizedQuery}` : cleanPath;
-  }
-  return cleanPath;
-}
-function normalizeRedirectRecord(raw) {
-  const statusCode = Number(raw?.statusCode) === 302 ? 302 : 301;
-  const etRaw = String(raw?.entityType || "MANUAL").trim().toUpperCase();
-  const entityType = etRaw === "PRODUCT" || etRaw === "CATEGORY" ? etRaw : "MANUAL";
-  return {
-    id: String(raw?.id || uuidv419()),
-    sourcePath: normalizeShopRedirectPath(raw?.sourcePath) || "/shop/unknown",
-    targetPath: normalizeShopRedirectPath(raw?.targetPath) || "/shop",
-    statusCode,
-    entityType,
-    entityId: sanitizeOptionalText(raw?.entityId, 80),
-    isAuto: Boolean(raw?.isAuto),
-    isActive: raw?.isActive !== void 0 ? Boolean(raw.isActive) : true,
-    hitCount: Math.max(0, Math.floor(Number(raw?.hitCount ?? 0) || 0)),
-    lastHitAt: raw?.lastHitAt || null,
-    notes: sanitizeOptionalText(raw?.notes, 300),
-    createdById: raw?.createdById || null,
-    updatedById: raw?.updatedById || null,
-    createdAt: raw?.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
-    updatedAt: raw?.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
-  };
-}
-async function listShopRedirects() {
-  await detectSchemaCapabilities2();
-  const snapshot = await hydrateSnapshotFromSupabase2();
-  const useLocalSnapshot = isLocalSnapshotEnabled();
-  const map = /* @__PURE__ */ new Map();
-  if (shopRedirectTableSupported) {
-    const { data, error } = await supabaseAdmin.from("ShopRedirect").select("*").order("updatedAt", { ascending: false });
-    if (error) {
-      if (isMissingSchemaError(error)) {
-        shopRedirectTableSupported = false;
-      } else {
-        console.error("[SHOP REDIRECTS DB READ ERROR]", { code: error.code, message: error.message });
-        throw Object.assign(new Error("Failed to load shop redirects from database."), { status: 503 });
-      }
-    } else if (Array.isArray(data)) {
-      for (const row of data) {
-        if (!useLocalSnapshot || !snapshot.deletedRedirectIds.includes(row.id)) {
-          map.set(row.id, row);
-        }
-      }
-    }
-  }
-  if (useLocalSnapshot) {
-    for (const [id, rec] of Object.entries(snapshot.redirects)) {
-      if (!snapshot.deletedRedirectIds.includes(id)) {
-        map.set(id, { ...map.get(id) || {}, ...rec });
-      }
-    }
-  }
-  return Array.from(map.values()).map(normalizeRedirectRecord).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-}
-function assertNoRedirectLoop(sourcePath, targetPath, existing, excludeId) {
-  if (sourcePath === targetPath) {
-    throw Object.assign(new Error("Source path and target path cannot be identical."), { status: 400 });
-  }
-  const activeBySource = /* @__PURE__ */ new Map();
-  for (const r of existing) {
-    if (r.id === excludeId || !r.isActive) continue;
-    activeBySource.set(r.sourcePath, r.targetPath);
-  }
-  activeBySource.set(sourcePath, targetPath);
-  const visited = /* @__PURE__ */ new Set([sourcePath]);
-  let cursor = targetPath;
-  for (let hop = 0; hop < 12; hop++) {
-    if (visited.has(cursor)) {
-      throw Object.assign(
-        new Error(`Redirect rule would create a loop (${sourcePath} -> ${targetPath}).`),
-        { status: 400 }
-      );
-    }
-    visited.add(cursor);
-    const nextTarget = activeBySource.get(cursor);
-    if (!nextTarget) break;
-    cursor = nextTarget;
-  }
-}
-async function persistRedirectRecord(record, actor) {
-  if (shopRedirectTableSupported) {
-    const { error } = await supabaseAdmin.from("ShopRedirect").upsert([record], { onConflict: "id" });
-    if (error) {
-      console.error("[SHOP REDIRECT UPSERT ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to persist shop redirect to database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop redirect database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    memorySnapshot2.redirects[record.id] = record;
-    memorySnapshot2.deletedRedirectIds = memorySnapshot2.deletedRedirectIds.filter((d) => d !== record.id);
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-}
-async function upsertAutoSlugRedirect(params) {
-  const sourcePath = normalizeShopRedirectPath(params.sourcePath);
-  const targetPath = normalizeShopRedirectPath(params.targetPath);
-  if (!sourcePath || !targetPath || sourcePath === targetPath) return;
-  const all = await listShopRedirects();
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  for (const item of all) {
-    if (item.targetPath === sourcePath && item.sourcePath !== targetPath && item.isActive) {
-      const flattened = {
-        ...item,
-        targetPath,
-        updatedAt: now
-      };
-      await persistRedirectRecord(flattened, params.actor);
-    }
-  }
-  const reverse = all.find((r) => r.sourcePath === targetPath);
-  if (reverse && reverse.isActive) {
-    await persistRedirectRecord({ ...reverse, isActive: false, updatedAt: now }, params.actor);
-  }
-  const existingSameSource = all.find((r) => r.sourcePath === sourcePath);
-  const record = existingSameSource ? {
-    ...existingSameSource,
-    targetPath,
-    statusCode: 301,
-    entityType: params.entityType,
-    entityId: params.entityId,
-    isAuto: true,
-    isActive: true,
-    notes: params.notes || existingSameSource.notes,
-    updatedById: params.actor?.id || existingSameSource.updatedById,
-    updatedAt: now
-  } : {
-    id: uuidv419(),
-    sourcePath,
-    targetPath,
-    statusCode: 301,
-    entityType: params.entityType,
-    entityId: params.entityId,
-    isAuto: true,
-    isActive: true,
-    hitCount: 0,
-    lastHitAt: null,
-    notes: params.notes || null,
-    createdById: params.actor?.id || null,
-    updatedById: params.actor?.id || null,
-    createdAt: now,
-    updatedAt: now
-  };
-  await persistRedirectRecord(record, params.actor);
-}
-async function deactivateRedirectsForTarget(targetPathRaw, actor) {
-  const targetPath = normalizeShopRedirectPath(targetPathRaw);
-  if (!targetPath) return;
-  const all = await listShopRedirects();
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  for (const item of all) {
-    if (item.isActive && item.targetPath === targetPath) {
-      await persistRedirectRecord({ ...item, isActive: false, updatedAt: now }, actor);
-    }
-  }
-}
-async function createShopRedirect(input, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const sourcePath = normalizeShopRedirectPath(input?.sourcePath);
-  const targetPath = normalizeShopRedirectPath(input?.targetPath);
-  if (!sourcePath || !sourcePath.startsWith("/shop")) {
-    throw Object.assign(
-      new Error("Source path must be a valid relative path inside /shop (e.g. /shop/old-slug)."),
-      { status: 400 }
-    );
-  }
-  if (!targetPath) {
-    throw Object.assign(new Error("Target path must be a valid relative URL path."), { status: 400 });
-  }
-  const all = await listShopRedirects();
-  if (all.some((r) => r.sourcePath === sourcePath)) {
-    throw Object.assign(new Error(`A redirect rule for "${sourcePath}" already exists.`), { status: 409 });
-  }
-  assertNoRedirectLoop(sourcePath, targetPath, all);
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  const record = {
-    id: uuidv419(),
-    sourcePath,
-    targetPath,
-    statusCode: Number(input?.statusCode) === 302 ? 302 : 301,
-    entityType: input?.entityType === "PRODUCT" || input?.entityType === "CATEGORY" ? input.entityType : "MANUAL",
-    entityId: null,
-    isAuto: false,
-    isActive: input?.isActive !== void 0 ? Boolean(input.isActive) : true,
-    hitCount: 0,
-    lastHitAt: null,
-    notes: sanitizeOptionalText(input?.notes, 300),
-    createdById: actor?.id || null,
-    updatedById: actor?.id || null,
-    createdAt: now,
-    updatedAt: now
-  };
-  await persistRedirectRecord(record, actor);
-  notifyShopSeoChanged();
-  await broadcastServerChange("ShopRedirect", "CREATE", record.id, record);
-  return record;
-}
-async function updateShopRedirect(id, input, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const all = await listShopRedirects();
-  const existing = all.find((r) => r.id === id);
-  if (!existing) {
-    throw Object.assign(new Error("Redirect rule not found."), { status: 404 });
-  }
-  const sourcePath = input?.sourcePath !== void 0 ? normalizeShopRedirectPath(input.sourcePath) : existing.sourcePath;
-  const targetPath = input?.targetPath !== void 0 ? normalizeShopRedirectPath(input.targetPath) : existing.targetPath;
-  if (!sourcePath || !sourcePath.startsWith("/shop")) {
-    throw Object.assign(new Error("Source path must start with /shop."), { status: 400 });
-  }
-  if (!targetPath) {
-    throw Object.assign(new Error("Invalid target path."), { status: 400 });
-  }
-  if (all.some((r) => r.id !== id && r.sourcePath === sourcePath)) {
-    throw Object.assign(new Error(`Another redirect already exists for "${sourcePath}".`), { status: 409 });
-  }
-  const nextActive = input?.isActive !== void 0 ? Boolean(input.isActive) : existing.isActive;
-  if (nextActive) {
-    assertNoRedirectLoop(sourcePath, targetPath, all, id);
-  }
-  const updated = {
-    ...existing,
-    sourcePath,
-    targetPath,
-    statusCode: input?.statusCode !== void 0 ? Number(input.statusCode) === 302 ? 302 : 301 : existing.statusCode,
-    isActive: nextActive,
-    notes: input?.notes !== void 0 ? sanitizeOptionalText(input.notes, 300) : existing.notes,
-    updatedById: actor?.id || existing.updatedById,
-    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-  };
-  await persistRedirectRecord(updated, actor);
-  notifyShopSeoChanged();
-  await broadcastServerChange("ShopRedirect", "UPDATE", id, updated);
-  return updated;
-}
-async function deleteShopRedirect(id, actor) {
-  await detectSchemaCapabilities2();
-  await hydrateSnapshotFromSupabase2();
-  const all = await listShopRedirects();
-  const existing = all.find((r) => r.id === id);
-  if (!existing) {
-    throw Object.assign(new Error("Redirect rule not found."), { status: 404 });
-  }
-  if (shopRedirectTableSupported) {
-    const { error } = await supabaseAdmin.from("ShopRedirect").delete().eq("id", id);
-    if (error) {
-      console.error("[SHOP REDIRECT DELETE ERROR]", { code: error.code, message: error.message });
-      throw Object.assign(new Error("Failed to delete shop redirect from database."), { status: 503 });
-    }
-  } else if (!isLocalSnapshotEnabled()) {
-    throw Object.assign(new Error("Shop redirect database table is not available."), { status: 503 });
-  }
-  if (isLocalSnapshotEnabled()) {
-    delete memorySnapshot2.redirects[id];
-    if (!memorySnapshot2.deletedRedirectIds.includes(id)) {
-      memorySnapshot2.deletedRedirectIds.push(id);
-    }
-    saveLocalSnapshot2(memorySnapshot2);
-  }
-  notifyShopSeoChanged();
-  await broadcastServerChange("ShopRedirect", "DELETE", id);
-}
-async function resolveShopRedirect(rawRequestUrlOrPath, options) {
-  const normalizedFull = normalizeShopRedirectPath(rawRequestUrlOrPath);
-  if (!normalizedFull) return null;
-  const pathOnly = normalizedFull.split("?")[0];
-  const all = await listShopRedirects();
-  const activeMap = /* @__PURE__ */ new Map();
-  for (const r of all) {
-    if (r.isActive) activeMap.set(r.sourcePath, r);
-  }
-  const direct = activeMap.get(normalizedFull) || (normalizedFull !== pathOnly ? activeMap.get(pathOnly) : void 0);
-  if (!direct) return null;
-  let finalTarget = direct.targetPath;
-  const visited = /* @__PURE__ */ new Set([direct.sourcePath]);
-  for (let i = 0; i < 5; i++) {
-    if (visited.has(finalTarget)) break;
-    visited.add(finalTarget);
-    const hop = activeMap.get(finalTarget);
-    if (!hop) break;
-    finalTarget = hop.targetPath;
-  }
-  const resolved = { ...direct, targetPath: finalTarget };
-  if (options?.recordHit) {
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    const bumped = {
-      ...direct,
-      hitCount: (direct.hitCount || 0) + 1,
-      lastHitAt: now
-    };
-    if (isLocalSnapshotEnabled()) {
-      memorySnapshot2.redirects[direct.id] = bumped;
-      saveLocalSnapshot2(memorySnapshot2);
-    }
-    if (shopRedirectTableSupported) {
-      supabaseAdmin.from("ShopRedirect").update({ hitCount: bumped.hitCount, lastHitAt: now }).eq("id", direct.id).then(
-        () => {
-        },
-        () => {
-        }
-      );
-    }
-  }
-  return resolved;
-}
-async function buildDynamicRobotsTxt() {
-  const settings = await getShopSettings();
-  const rc = settings.robots;
-  const lockedRules = [
-    "Allow: /api/public/",
-    "Disallow: /dashboard",
-    "Disallow: /dashboard/",
-    "Disallow: /login",
-    "Disallow: /forgot-password",
-    "Disallow: /reset-password",
-    "Disallow: /pending-approval",
-    "Disallow: /rejected-access",
-    "Disallow: /api/"
-  ];
-  const blockedPatterns = [
-    /^allow:\s*\/dashboard/i,
-    /^allow:\s*\/login/i,
-    /^allow:\s*\/api\/(?!public\/)/i,
-    /^sitemap:/i
-  ];
-  const customLines = (rc.customDirectives || "").split("\n").map((line) => line.replace(/[\u0000-\u001F\u007F]/g, "").trim()).filter((line) => line.length > 0 && !blockedPatterns.some((re) => re.test(line)));
-  const lines = [
-    "# MTS Lab Kathmandu Authoritative Robots.txt",
-    "User-agent: *",
-    "Allow: /",
-    rc.allowPublicServices ? "Allow: /services" : "Disallow: /services",
-    rc.allowPublicShop ? "Allow: /shop" : "Disallow: /shop",
-    "Allow: /about",
-    "Allow: /contact",
-    "Allow: /track",
-    ...lockedRules
-  ];
-  if (rc.crawlDelaySeconds && rc.crawlDelaySeconds > 0) {
-    lines.push(`Crawl-delay: ${rc.crawlDelaySeconds}`);
-  }
-  if (customLines.length > 0) {
-    lines.push("", "# Custom Storefront & Search Directives", ...customLines);
-  }
-  lines.push(
-    "",
-    "# AI Search & Answer Engine Crawlers (AEO)",
-    "User-agent: OAI-SearchBot",
-    "Allow: /",
-    rc.allowPublicShop ? "Allow: /shop" : "Disallow: /shop",
-    "Allow: /api/public/",
-    "Disallow: /dashboard",
-    "Disallow: /dashboard/",
-    "Disallow: /login",
-    "Disallow: /api/",
-    "",
-    "User-agent: PerplexityBot",
-    "Allow: /",
-    rc.allowPublicShop ? "Allow: /shop" : "Disallow: /shop",
-    "Allow: /api/public/",
-    "Disallow: /dashboard",
-    "Disallow: /dashboard/",
-    "Disallow: /login",
-    "Disallow: /api/",
-    "",
-    `Sitemap: ${SITE_URL}/sitemap.xml`,
-    ""
-  );
-  return {
-    content: lines.join("\n"),
-    robotsConfig: rc,
-    lockedRules
-  };
-}
-async function buildShopSeoAuditReport() {
-  const [products, categories, redirects, settings] = await Promise.all([
-    listShopProducts(),
-    listShopCategories({ includeArchived: false }),
-    listShopRedirects(),
-    getShopSettings()
-  ]);
-  const activeProducts = products.filter((p) => p.status !== "ARCHIVED");
-  const publishedProducts = activeProducts.filter((p) => p.status === "PUBLISHED");
-  const indexableProducts = publishedProducts.filter((p) => !p.noIndex && settings.seo.allowIndexing);
-  const noIndexProducts = publishedProducts.filter((p) => Boolean(p.noIndex));
-  const items = [];
-  let productsMissingSeoTitle = 0;
-  let productsMissingMetaDesc = 0;
-  let productsMissingAltText = 0;
-  let productsMissingOgImage = 0;
-  let productsWithAeoAnswer = 0;
-  let productsWithFaqs = 0;
-  for (const prod of activeProducts) {
-    if (!prod.seoTitle?.trim()) productsMissingSeoTitle += 1;
-    if (!prod.seoMetaDescription?.trim()) productsMissingMetaDesc += 1;
-    if (!prod.imageUrl && !prod.ogImageUrl) productsMissingOgImage += 1;
-    if (prod.galleryImages.some((g) => !g.altText || g.altText.trim().length < 3)) {
-      productsMissingAltText += 1;
-    }
-    if (prod.aeoDirectAnswer?.trim()) productsWithAeoAnswer += 1;
-    const validFaqCount = (prod.aeoFaqs || []).filter((f) => f.question?.trim() && f.answer?.trim()).length;
-    if (validFaqCount > 0) productsWithFaqs += 1;
-    const report = validateShopProductSeoAeo(prod);
-    const specCount = (prod.specifications?.items?.length || 0) + (prod.specifications?.deviceCompatibility ? 1 : 0) + (prod.specifications?.qualityGrade ? 1 : 0) + (prod.specifications?.condition ? 1 : 0) + (prod.specifications?.warrantyInfo ? 1 : 0);
-    items.push({
-      id: prod.id,
-      entityType: "PRODUCT",
-      entityName: prod.name,
-      slug: prod.slug,
-      status: prod.status,
-      severity: report.severity,
-      issues: report.issues,
-      advisoryScore: report.advisoryScore,
-      hasCustomSeoTitle: Boolean(prod.seoTitle?.trim()),
-      hasCustomMetaDescription: Boolean(prod.seoMetaDescription?.trim()),
-      hasFocusKeyword: Boolean(prod.focusKeyword?.trim()),
-      hasOgImage: Boolean(prod.ogImageUrl || prod.imageUrl),
-      noIndex: Boolean(prod.noIndex),
-      hasAeoAnswer: Boolean(prod.aeoDirectAnswer?.trim()),
-      faqCount: validFaqCount,
-      specCount
-    });
-  }
-  let categoriesMissingSeo = 0;
-  for (const cat of categories) {
-    const catIssues = [];
-    let catScore = 100;
-    if (!cat.seoMetaTitle?.trim()) {
-      catIssues.push("Missing category SEO title override (uses template fallback)");
-      catScore -= 15;
-    }
-    if (!cat.seoMetaDescription?.trim()) {
-      catIssues.push("Missing category meta description");
-      catScore -= 15;
-    }
-    if (!cat.shortDescription?.trim()) {
-      catIssues.push("Missing category short description");
-      catScore -= 10;
-    }
-    if (catIssues.length > 0) categoriesMissingSeo += 1;
-    applyProductSeoTemplate(settings.seo.defaultCategorySeoTemplate, { name: cat.name, category: cat.name });
-    items.push({
-      id: cat.id,
-      entityType: "CATEGORY",
-      entityName: cat.name,
-      slug: cat.slug,
-      status: cat.status,
-      severity: catScore < 75 ? "MEDIUM" : "INFO",
-      issues: catIssues,
-      advisoryScore: catScore,
-      hasCustomSeoTitle: Boolean(cat.seoMetaTitle?.trim()),
-      hasCustomMetaDescription: Boolean(cat.seoMetaDescription?.trim()),
-      hasFocusKeyword: Boolean(cat.seoCanonicalSlug?.trim()),
-      hasOgImage: Boolean(cat.imageUrl),
-      noIndex: cat.status !== "ACTIVE",
-      hasAeoAnswer: Boolean(cat.shortDescription?.trim()),
-      faqCount: 0,
-      specCount: cat.productCount || 0
-    });
-  }
-  const activeCategories = categories.filter((c) => c.status === "ACTIVE" && !c.isArchived);
-  const activeRedirectsCount = redirects.filter((r) => r.isActive).length;
-  return {
-    totalPublishedProducts: publishedProducts.length,
-    indexableProducts: indexableProducts.length,
-    noIndexProducts: noIndexProducts.length,
-    productsMissingSeoTitle,
-    productsMissingMetaDesc,
-    productsMissingAltText,
-    productsMissingOgImage,
-    productsWithAeoAnswer,
-    productsWithFaqs,
-    totalCategories: categories.length,
-    activeCategories: activeCategories.length,
-    categoriesMissingSeo,
-    activeRedirectsCount,
-    sitemapUrlCount: indexableProducts.length + activeCategories.length + 1,
-    items: items.sort((a, b) => a.advisoryScore - b.advisoryScore)
-  };
-}
-
-// api/_server/routes/products.ts
 var router14 = Router14();
 var SHOP_ACCESS_ROLES = ["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"];
 var SHOP_ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN"];
@@ -28843,6 +30664,476 @@ import crypto10 from "crypto";
 import { Router as Router15 } from "express";
 import fs10 from "fs";
 import path10 from "path";
+
+// src/lib/relatedServices.ts
+var RELATED_LIMIT_MAX = 12;
+var DEFAULT_RELATED_LIMIT = 4;
+var MAX_INPUT_LENGTH = 500;
+var PART_TYPE_LABELS = {
+  display: "Display",
+  battery: "Battery",
+  "back-panel": "Back Panel",
+  glass: "Glass",
+  "charging-port": "Charging Port",
+  camera: "Camera",
+  speaker: "Speaker",
+  "ic-repair": "IC Repair",
+  software: "Software",
+  other: "Repair"
+};
+var PART_TYPE_PRIORITY = {
+  display: 1,
+  battery: 2,
+  "charging-port": 3,
+  "back-panel": 4,
+  glass: 5,
+  camera: 6,
+  speaker: 7,
+  "ic-repair": 8,
+  software: 9,
+  other: 10
+};
+var BRAND_FAMILIES = {
+  xiaomi: ["xiaomi", "redmi", "poco"],
+  redmi: ["xiaomi", "redmi", "poco"],
+  poco: ["xiaomi", "redmi", "poco"]
+};
+var PART_TYPE_RULES = [
+  {
+    partType: "back-panel",
+    keywords: ["back glass", "back panel", "back cover", "rear glass", "housing", "body"]
+  },
+  {
+    partType: "glass",
+    keywords: ["front glass", "outer glass", "oca", "glass change", "glass lamination"]
+  },
+  {
+    partType: "display",
+    keywords: ["display", "screen", "lcd", "oled", "amoled", "touch"]
+  },
+  {
+    partType: "battery",
+    keywords: ["battery"]
+  },
+  {
+    partType: "charging-port",
+    keywords: ["charging", "usb", "type-c", "port", "dock"]
+  },
+  {
+    partType: "camera",
+    keywords: ["camera"]
+  },
+  {
+    partType: "speaker",
+    keywords: ["speaker", "earpiece", "ringer", "buzzer"]
+  },
+  {
+    partType: "ic-repair",
+    keywords: ["power ic", "ic", "motherboard", "chip", "micro-soldering", "microsoldering", "reballing"]
+  },
+  {
+    partType: "software",
+    keywords: ["software", "firmware", "update"]
+  }
+];
+var MODEL_LEADING_FILLER_WORDS = /* @__PURE__ */ new Set([
+  "galaxy",
+  "iphone",
+  "apple",
+  "samsung",
+  "phone"
+]);
+function safeText(value) {
+  if (value === null || value === void 0) return "";
+  if (typeof value !== "string") return "";
+  const trimmed = value.length > MAX_INPUT_LENGTH ? value.slice(0, MAX_INPUT_LENGTH) : value;
+  return trimmed.trim();
+}
+function normalizeForTokens(value) {
+  const raw = safeText(value);
+  if (!raw) return "";
+  return raw.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+}
+function normalizeBrandFields(rawBrand) {
+  const cleaned = safeText(rawBrand).replace(/\s+/g, " ");
+  if (!cleaned) {
+    return { brandKey: "", displayBrand: "" };
+  }
+  const normalized = normalizeDeviceBrand(cleaned);
+  const displayBrand = normalized || cleaned;
+  const brandKey = normalizeForTokens(displayBrand).replace(/\s+/g, "-");
+  return { brandKey, displayBrand };
+}
+function normalizeModelFields(rawModel, rawBrand, displayBrand) {
+  const cleanedModel = safeText(rawModel).replace(/\s+/g, " ");
+  if (!cleanedModel) {
+    return { modelKey: null, displayModel: null };
+  }
+  const brandTokenSet = new Set(MODEL_LEADING_FILLER_WORDS);
+  for (const token of normalizeForTokens(rawBrand).split(" ")) {
+    if (token) brandTokenSet.add(token);
+  }
+  for (const token of normalizeForTokens(displayBrand).split(" ")) {
+    if (token) brandTokenSet.add(token);
+  }
+  const modelTokens = normalizeForTokens(cleanedModel).split(" ").filter(Boolean);
+  if (modelTokens.length === 0) {
+    return { modelKey: null, displayModel: null };
+  }
+  let startIdx = 0;
+  while (startIdx < modelTokens.length && brandTokenSet.has(modelTokens[startIdx])) {
+    startIdx += 1;
+  }
+  const strippedTokens = modelTokens.slice(startIdx);
+  if (strippedTokens.length === 0) {
+    return { modelKey: null, displayModel: null };
+  }
+  const modelKey = strippedTokens.join(" ");
+  const rawDisplayTokens = cleanedModel.split(" ").filter(Boolean);
+  const brandWords = /* @__PURE__ */ new Set();
+  for (const token of normalizeForTokens(displayBrand).split(" ")) {
+    if (token) brandWords.add(token);
+  }
+  for (const token of normalizeForTokens(rawBrand).split(" ")) {
+    if (token) brandWords.add(token);
+  }
+  let displayStart = 0;
+  while (displayStart < rawDisplayTokens.length) {
+    const normalizedToken = normalizeForTokens(rawDisplayTokens[displayStart]);
+    if (normalizedToken && brandWords.has(normalizedToken)) {
+      displayStart += 1;
+    } else {
+      break;
+    }
+  }
+  const displayModel = rawDisplayTokens.slice(displayStart).join(" ").trim() || cleanedModel;
+  return { modelKey, displayModel };
+}
+function matchPartTypeInField(fieldValue) {
+  const normalized = normalizeForTokens(fieldValue);
+  if (!normalized) return null;
+  const padded = ` ${normalized} `;
+  const paddedWithoutTouchId = padded.replaceAll(" touch id ", " ");
+  for (const rule of PART_TYPE_RULES) {
+    const haystack = rule.partType === "display" ? paddedWithoutTouchId : padded;
+    for (const kw of rule.keywords) {
+      const kwNorm = normalizeForTokens(kw);
+      if (kwNorm && haystack.includes(` ${kwNorm} `)) {
+        return rule.partType;
+      }
+    }
+  }
+  return null;
+}
+function inferPartType(service) {
+  return matchPartTypeInField(service?.category) ?? matchPartTypeInField(service?.serviceName) ?? matchPartTypeInField(service?.problem) ?? "other";
+}
+function normalizeDeviceType(rawDeviceType) {
+  const cleaned = safeText(rawDeviceType).toLowerCase().replace(/\s+/g, " ");
+  return cleaned || "smartphone";
+}
+function normalizeServiceMeta(service) {
+  const { brandKey, displayBrand } = normalizeBrandFields(service?.brand);
+  const { modelKey, displayModel } = normalizeModelFields(service?.model, service?.brand, displayBrand);
+  const deviceType = normalizeDeviceType(service?.deviceType);
+  const partType = inferPartType({
+    category: service?.category,
+    serviceName: service?.serviceName ?? "",
+    problem: service?.problem
+  });
+  return {
+    brandKey,
+    displayBrand,
+    modelKey,
+    displayModel,
+    partType,
+    deviceType
+  };
+}
+function isServiceActive(service) {
+  if (!service || typeof service !== "object") return false;
+  if (typeof service.id !== "string" || !service.id.trim()) return false;
+  return safeText(service.status).toUpperCase() === "ACTIVE";
+}
+function clampRelatedLimit(limit) {
+  if (typeof limit !== "number" || !Number.isFinite(limit)) {
+    return DEFAULT_RELATED_LIMIT;
+  }
+  return Math.max(0, Math.min(RELATED_LIMIT_MAX, Math.floor(limit)));
+}
+function compareStable(a, b) {
+  const prioDiff = PART_TYPE_PRIORITY[a.meta.partType] - PART_TYPE_PRIORITY[b.meta.partType];
+  if (prioDiff !== 0) return prioDiff;
+  const nameA = safeText(a.service.serviceName).toLowerCase();
+  const nameB = safeText(b.service.serviceName).toLowerCase();
+  const nameCmp = nameA.localeCompare(nameB);
+  if (nameCmp !== 0) return nameCmp;
+  return safeText(a.service.id).localeCompare(safeText(b.service.id));
+}
+function scorePopularService(service) {
+  let score = 0;
+  const text = `${safeText(service.serviceName)} ${safeText(service.category)} ${safeText(service.model)}`.toLowerCase();
+  if (typeof service.price === "number" && service.price > 0) score += 20;
+  if (text.includes("original") || text.includes("genuine")) score += 15;
+  if (text.includes("copy") || text.includes("compatible")) score -= 12;
+  if (typeof service.rating === "number" && service.rating > 0) score += service.rating * 4;
+  if (text.includes("display")) score += 8;
+  if (text.includes("battery")) score += 6;
+  if (text.includes("camera") || text.includes("back glass")) score += 5;
+  if (text.includes("iphone 15") || text.includes("iphone 14") || text.includes("s23") || text.includes("s24")) {
+    score += 6;
+  }
+  return score;
+}
+function selectGenericPopular(candidates, limit) {
+  if (candidates.length === 0 || limit <= 0) return [];
+  const ranked = [...candidates].sort((a, b) => {
+    const scoreDiff = scorePopularService(b.service) - scorePopularService(a.service);
+    if (scoreDiff !== 0) return scoreDiff;
+    return compareStable(a, b);
+  });
+  const selected = [];
+  const usedIds = /* @__PURE__ */ new Set();
+  const usedParts = /* @__PURE__ */ new Set();
+  const usedDevices = /* @__PURE__ */ new Set();
+  for (const entry of ranked) {
+    if (selected.length >= limit) break;
+    const partKey = entry.meta.partType === "other" ? normalizeForTokens(entry.service.category) || "other" : entry.meta.partType;
+    const devKey = `${entry.meta.brandKey}|${entry.meta.modelKey || ""}`;
+    if (!usedParts.has(partKey) && !usedDevices.has(devKey)) {
+      selected.push(entry.service);
+      usedIds.add(entry.service.id);
+      usedParts.add(partKey);
+      usedDevices.add(devKey);
+    }
+  }
+  if (selected.length < limit) {
+    for (const entry of ranked) {
+      if (selected.length >= limit) break;
+      if (usedIds.has(entry.service.id)) continue;
+      const partKey = entry.meta.partType === "other" ? normalizeForTokens(entry.service.category) || "other" : entry.meta.partType;
+      if (!usedParts.has(partKey)) {
+        selected.push(entry.service);
+        usedIds.add(entry.service.id);
+        usedParts.add(partKey);
+      }
+    }
+  }
+  if (selected.length < limit) {
+    for (const entry of ranked) {
+      if (selected.length >= limit) break;
+      if (usedIds.has(entry.service.id)) continue;
+      selected.push(entry.service);
+      usedIds.add(entry.service.id);
+    }
+  }
+  return selected;
+}
+function getArchiveDeviceTypeParam(deviceType) {
+  const norm = normalizeDeviceType(deviceType);
+  if (norm === "smartphone") return null;
+  if (norm === "smart tv" || norm === "tv") return "tv";
+  if (norm === "ipad" || norm === "tablet") return "tablet";
+  if (norm === "laptop") return "laptop";
+  return norm;
+}
+function resolveScopeFromItems(currentMeta, itemsMeta, isGenericFallback) {
+  if (isGenericFallback || itemsMeta.length === 0 || !currentMeta.brandKey) {
+    return { scope: "generic", displayBrand: null, displayModel: null };
+  }
+  const allSameBrand = itemsMeta.every((m) => m.brandKey === currentMeta.brandKey);
+  if (!allSameBrand) {
+    return { scope: "generic", displayBrand: null, displayModel: null };
+  }
+  if (currentMeta.modelKey && itemsMeta.every((m) => m.modelKey !== null && m.modelKey === currentMeta.modelKey)) {
+    return {
+      scope: "model",
+      displayBrand: currentMeta.displayBrand,
+      displayModel: currentMeta.displayModel
+    };
+  }
+  if (itemsMeta.every((m) => m.partType === currentMeta.partType)) {
+    return {
+      scope: "partType",
+      displayBrand: currentMeta.displayBrand,
+      displayModel: null
+    };
+  }
+  return {
+    scope: "brand",
+    displayBrand: currentMeta.displayBrand,
+    displayModel: null
+  };
+}
+function getRelatedServices(current, all, options = {}) {
+  const limit = clampRelatedLimit(options.limit);
+  const currentMeta = normalizeServiceMeta(current);
+  if (!current || !Array.isArray(all) || all.length === 0 || limit <= 0) {
+    return {
+      items: [],
+      scope: "generic",
+      brandKey: currentMeta.brandKey,
+      displayBrand: null,
+      displayModel: null,
+      deviceType: currentMeta.deviceType
+    };
+  }
+  const uniqueActive = [];
+  const seenIds = /* @__PURE__ */ new Set();
+  for (const item of all) {
+    if (!isServiceActive(item)) continue;
+    if (seenIds.has(item.id)) continue;
+    seenIds.add(item.id);
+    uniqueActive.push(item);
+  }
+  const idToSlug = options.serviceIdToSlug ?? buildSlugMap(
+    isServiceActive(current) && !seenIds.has(current.id) ? [current, ...uniqueActive] : uniqueActive
+  ).serviceIdToSlug;
+  const currentId = safeText(current.id);
+  const currentSlug = safeText(options.currentSlug || idToSlug.get(currentId)).toLowerCase();
+  const candidates = [];
+  for (const item of uniqueActive) {
+    if (item.id === currentId) continue;
+    if (currentSlug) {
+      const itemSlug = safeText(idToSlug.get(item.id)).toLowerCase();
+      if (itemSlug && itemSlug === currentSlug) continue;
+    }
+    const meta = normalizeServiceMeta(item);
+    if (meta.deviceType !== currentMeta.deviceType) continue;
+    candidates.push({ service: item, meta });
+  }
+  const sameBrandPool = currentMeta.brandKey ? candidates.filter((c) => c.meta.brandKey === currentMeta.brandKey) : [];
+  const familyKeys = currentMeta.brandKey ? BRAND_FAMILIES[currentMeta.brandKey] : void 0;
+  const familyOtherPool = familyKeys ? candidates.filter(
+    (c) => c.meta.brandKey !== currentMeta.brandKey && familyKeys.includes(c.meta.brandKey)
+  ) : [];
+  if (sameBrandPool.length === 0) {
+    if (familyOtherPool.length > 0) {
+      const familySorted = [...familyOtherPool].sort(compareStable);
+      const familyPicked = familySorted.slice(0, limit);
+      return {
+        items: familyPicked.map((p) => p.service),
+        scope: "generic",
+        brandKey: currentMeta.brandKey,
+        displayBrand: null,
+        displayModel: null,
+        deviceType: currentMeta.deviceType
+      };
+    }
+    const genericItems = selectGenericPopular(candidates, limit);
+    return {
+      items: genericItems,
+      scope: "generic",
+      brandKey: currentMeta.brandKey,
+      displayBrand: null,
+      displayModel: null,
+      deviceType: currentMeta.deviceType
+    };
+  }
+  const selected = [];
+  const pickedIds = /* @__PURE__ */ new Set();
+  const pushEntry = (entry) => {
+    if (selected.length >= limit) return;
+    if (pickedIds.has(entry.service.id)) return;
+    pickedIds.add(entry.service.id);
+    selected.push(entry);
+  };
+  if (currentMeta.modelKey) {
+    const tier1 = sameBrandPool.filter((c) => c.meta.modelKey !== null && c.meta.modelKey === currentMeta.modelKey).sort(compareStable);
+    const usedPartTypes = /* @__PURE__ */ new Set([currentMeta.partType]);
+    for (const entry of tier1) {
+      if (selected.length >= limit) break;
+      if (!usedPartTypes.has(entry.meta.partType)) {
+        usedPartTypes.add(entry.meta.partType);
+        pushEntry(entry);
+      }
+    }
+    for (const entry of tier1) {
+      if (selected.length >= limit) break;
+      pushEntry(entry);
+    }
+  }
+  if (selected.length < limit) {
+    const tier2 = sameBrandPool.filter((c) => !pickedIds.has(c.service.id) && c.meta.partType === currentMeta.partType).sort(compareStable);
+    for (const entry of tier2) {
+      if (selected.length >= limit) break;
+      pushEntry(entry);
+    }
+  }
+  if (selected.length < limit) {
+    const tier3SameBrand = sameBrandPool.filter((c) => !pickedIds.has(c.service.id)).sort(compareStable);
+    for (const entry of tier3SameBrand) {
+      if (selected.length >= limit) break;
+      pushEntry(entry);
+    }
+  }
+  if (selected.length < limit && familyOtherPool.length > 0) {
+    const tier3Family = [...familyOtherPool].sort(compareStable);
+    for (const entry of tier3Family) {
+      if (selected.length >= limit) break;
+      pushEntry(entry);
+    }
+  }
+  const { scope, displayBrand, displayModel } = resolveScopeFromItems(
+    currentMeta,
+    selected.map((s) => s.meta),
+    false
+  );
+  return {
+    items: selected.map((s) => s.service),
+    scope,
+    brandKey: currentMeta.brandKey,
+    displayBrand,
+    displayModel,
+    deviceType: currentMeta.deviceType
+  };
+}
+function buildRelatedHeading(result) {
+  const archiveDeviceType = getArchiveDeviceTypeParam(result.deviceType);
+  const params = new URLSearchParams();
+  if (result.scope === "model" && result.displayBrand && result.displayModel) {
+    params.set("brand", result.displayBrand);
+    params.set("model", result.displayModel);
+    if (archiveDeviceType) params.set("deviceType", archiveDeviceType);
+    return {
+      title: `More Repairs for ${result.displayBrand} ${result.displayModel}`,
+      viewAllHref: `/services?${params.toString()}`,
+      viewAllLabel: `View All ${result.displayBrand} ${result.displayModel} Repairs`
+    };
+  }
+  if ((result.scope === "partType" || result.scope === "brand") && result.displayBrand) {
+    params.set("brand", result.displayBrand);
+    if (archiveDeviceType) params.set("deviceType", archiveDeviceType);
+    return {
+      title: `Related Repairs for ${result.displayBrand}`,
+      viewAllHref: `/services?${params.toString()}`,
+      viewAllLabel: `View All ${result.displayBrand} Repairs`
+    };
+  }
+  if (archiveDeviceType) params.set("deviceType", archiveDeviceType);
+  const query = params.toString();
+  return {
+    title: "Other Popular Repairs",
+    viewAllHref: query ? `/services?${query}` : "/services",
+    viewAllLabel: "View All Services"
+  };
+}
+function buildRelatedAnchorText(service) {
+  const meta = normalizeServiceMeta(service);
+  const brand = meta.displayBrand;
+  const model = meta.displayModel || safeText(service.model);
+  const serviceName = safeText(service.serviceName) || PART_TYPE_LABELS[meta.partType];
+  const deviceParts = [brand, model].filter(Boolean).join(" ").trim();
+  if (!deviceParts) return serviceName;
+  const normDevice = normalizeForTokens(deviceParts);
+  const normService = normalizeForTokens(serviceName);
+  if (normService && normService.startsWith(normDevice)) {
+    return serviceName;
+  }
+  return `${deviceParts} ${serviceName}`.trim();
+}
+
+// api/_server/routes/seo.ts
 var router15 = Router15();
 var cachedActiveServices = null;
 var lastCacheFetchTime = 0;
@@ -28929,6 +31220,77 @@ async function sendSeoHtml(req, res, statusCode, html) {
   }
   return res.status(statusCode).send(output);
 }
+function replaceRootContainer(html, bodyHtml) {
+  const marker = '<div id="root">';
+  const startIdx = html.indexOf(marker);
+  if (startIdx === -1) return html;
+  let depth = 0;
+  let cursor = startIdx;
+  while (cursor < html.length) {
+    const nextOpen = html.indexOf("<div", cursor);
+    const nextClose = html.indexOf("</div>", cursor);
+    if (nextClose === -1) break;
+    if (nextOpen !== -1 && nextOpen < nextClose) {
+      const charAfter = html[nextOpen + 4] || "";
+      if (charAfter === ">" || charAfter === " " || charAfter === "\n" || charAfter === "	" || charAfter === "/") {
+        depth += 1;
+      }
+      cursor = nextOpen + 4;
+    } else {
+      depth -= 1;
+      cursor = nextClose + 6;
+      if (depth === 0) {
+        return `${html.slice(0, startIdx)}${marker}${bodyHtml}</div>${html.slice(cursor)}`;
+      }
+    }
+  }
+  return html.replace(/<div id="root">[\s\S]*?<\/div>/, `${marker}${bodyHtml}</div>`);
+}
+function renderRelatedServicesSsrHtml(service, services, serviceIdToSlug, currentSlug, limit = 4) {
+  const rawResult = getRelatedServices(service, services, {
+    limit,
+    currentSlug,
+    serviceIdToSlug
+  });
+  const validEntries = rawResult.items.map((item) => ({
+    item,
+    slug: (serviceIdToSlug.get(item.id) || "").trim().toLowerCase()
+  })).filter((entry) => Boolean(entry.slug) && !entry.slug.includes("?") && !entry.slug.includes("#"));
+  if (validEntries.length === 0) {
+    return {
+      html: "",
+      jsonLdItems: [],
+      result: { ...rawResult, items: [] }
+    };
+  }
+  const finalResult = validEntries.length === rawResult.items.length ? rawResult : { ...rawResult, items: validEntries.map((e) => e.item) };
+  const heading = buildRelatedHeading(finalResult);
+  const jsonLdItems = validEntries.map(({ item, slug }) => ({
+    name: buildRelatedAnchorText(item),
+    slug
+  }));
+  const listItemsHtml = validEntries.map(({ item, slug }) => {
+    const anchorText = buildRelatedAnchorText(item);
+    const hasPriceInfo = item.price > 0 || item.priceType === "ON_INSPECTION" || item.priceType === "CONTACT_FOR_PRICE";
+    const priceText = hasPriceInfo ? formatNprPrice(item.price, item.priceType) : "";
+    const estTime = item.estimatedTime ? String(item.estimatedTime).trim() : "";
+    const metaParts = [priceText, estTime].filter(Boolean);
+    return `<li style="margin:0 0 10px 0;">
+            <a href="/services/${escapeHtml2(slug)}" style="color:#0f172a; font-weight:700; text-decoration:underline;">${escapeHtml2(anchorText)}</a>${metaParts.length > 0 ? `<span style="color:#475569; font-size:13px;"> &mdash; ${escapeHtml2(metaParts.join(" \xB7 "))}</span>` : ""}
+          </li>`;
+  }).join("\n          ");
+  const html = `
+        <section aria-labelledby="related-repairs-heading" style="background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:24px; margin-bottom:24px;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; margin-bottom:14px;">
+            <h2 id="related-repairs-heading" style="font-size:20px; font-weight:800; color:#0f172a; margin:0;">${escapeHtml2(heading.title)}</h2>
+            <a href="${escapeHtml2(heading.viewAllHref)}" style="font-size:13px; font-weight:700; color:#334155; text-decoration:underline;">${escapeHtml2(heading.viewAllLabel)} &rarr;</a>
+          </div>
+          <ul style="list-style:disc; padding-left:20px; margin:0; color:#334155; font-size:14px; line-height:1.5;">
+          ${listItemsHtml}
+          </ul>
+        </section>`;
+  return { html, jsonLdItems, result: finalResult };
+}
 function injectSeoIntoTemplate(template, options) {
   const {
     title,
@@ -28982,11 +31344,7 @@ function injectSeoIntoTemplate(template, options) {
   html = html.replace(/<meta name="twitter:[^>]*>/gi, "");
   html = html.replace("</head>", `    ${metaString}
   </head>`);
-  if (html.includes('<div id="root"></div>')) {
-    html = html.replace('<div id="root"></div>', `<div id="root">${bodyHtml}</div>`);
-  } else if (html.includes('<div id="root">')) {
-    html = html.replace(/<div id="root">[\s\S]*?<\/div>/, `<div id="root">${bodyHtml}</div>`);
-  }
+  html = replaceRootContainer(html, bodyHtml);
   return html;
 }
 var STATIC_PAGE_FILES = {
@@ -29333,7 +31691,7 @@ router15.get("/services/:slug", async (req, res) => {
   const reqSlug = (req.params.slug || "").trim().toLowerCase();
   try {
     const services = await getAuthoritativeActiveServices();
-    const { slugToService } = buildSlugMap(services);
+    const { slugToService, serviceIdToSlug } = buildSlugMap(services);
     const resolution = resolveServiceSlug(reqSlug, slugToService);
     if (resolution.type === "REDIRECT" && (resolution.targetUrl || resolution.targetSlug)) {
       const destination = resolution.targetUrl || `/services/${resolution.targetSlug}`;
@@ -29381,7 +31739,14 @@ router15.get("/services/:slug", async (req, res) => {
     const directAnswer = getServiceDirectAnswer(service);
     const faqs = getServiceFaqs(service);
     const faqSubtitle = getServiceFaqSubtitle(service);
-    const pageJsonLd = getServicePageJsonLd(service, reqSlug);
+    const { html: relatedHtml, jsonLdItems: relatedJsonLdItems } = renderRelatedServicesSsrHtml(
+      service,
+      services,
+      serviceIdToSlug,
+      reqSlug,
+      4
+    );
+    const pageJsonLd = getServicePageJsonLd(service, reqSlug, relatedJsonLdItems);
     const priceDisplay = formatNprPrice(service.price, service.priceType);
     const fullDeviceName = `${service.brand} ${service.model}${service.variant ? ` ${service.variant}` : ""}`.trim();
     let faqHtml = "";
@@ -29438,7 +31803,7 @@ router15.get("/services/:slug", async (req, res) => {
             <p style="margin:0 0 6px 0;"><strong>Laboratory Location:</strong> ${escapeHtml2(BUSINESS_ADDRESS.streetAddress)}, ${escapeHtml2(BUSINESS_ADDRESS.addressLocality)}, Nepal.</p>
             <p style="margin:0;"><strong>Hotline Call:</strong> <a href="tel:${BUSINESS_PHONE}" style="color:#059669; font-weight:700;">${BUSINESS_PHONE}</a> | <strong>Landline:</strong> ${BUSINESS_LANDLINE}</p>
           </div>
-        </article>
+        </article>${relatedHtml}
       </main>
     `;
     const html = injectSeoIntoTemplate(template, {
@@ -29736,6 +32101,9 @@ router15.get("/shop/:slug", async (req, res) => {
 var seo_default = router15;
 
 // api/_server/routes/shop.ts
+onRepairPricesChanged(() => {
+  notifyShopSeoChanged();
+});
 var router16 = Router16();
 var SHOP_ACCESS_ROLES2 = ["SUPER_ADMIN", "ADMIN", "RECEPTIONIST"];
 var SHOP_ADMIN_ROLES2 = ["SUPER_ADMIN", "ADMIN"];
@@ -30037,12 +32405,35 @@ async function handleGetPublicShopConfig(req, res) {
     });
   }
 }
+async function handleGetPublicHomepageShowcase(req, res) {
+  try {
+    const { value: showcase, status: cacheStatus } = await serverCache.getOrSet(
+      "shop-public:homepage-showcase",
+      { namespace: "shop-public", ttlMs: 3e4, staleTtlMs: 12e4 },
+      () => getPublicHomepageProductShowcase()
+    );
+    return sendJsonWithEtag(req, res, showcase, {
+      cacheControl: PUBLIC_SHOP_CACHE_CONTROL,
+      cacheStatus
+    });
+  } catch (err) {
+    const status = err?.status === 503 ? 503 : 500;
+    console.error("[PUBLIC HOMEPAGE SHOWCASE ERROR]", {
+      status,
+      message: err?.message || "Unknown error"
+    });
+    return res.status(status).json({
+      error: status === 503 ? "Homepage product showcase database is temporarily unavailable." : "Failed to retrieve homepage product showcase."
+    });
+  }
+}
 publicShopRouter.get("/config", handleGetPublicShopConfig);
 publicShopRouter.get("/products", handleGetPublicProducts);
 publicShopRouter.get("/products/:idOrSlug", handleGetPublicProductByIdOrSlug);
 publicShopRouter.get("/categories", handleGetPublicCategories);
 publicShopRouter.get("/banners", handleGetPublicBanners);
 publicShopRouter.get("/catalog", handleGetPublicCatalog);
+publicShopRouter.get("/homepage-showcase", handleGetPublicHomepageShowcase);
 publicShopRouter.post("/enquiries/track", handleTrackPublicEnquiry);
 router16.get("/public/config", handleGetPublicShopConfig);
 router16.get("/public/products", handleGetPublicProducts);
@@ -30050,6 +32441,7 @@ router16.get("/public/products/:idOrSlug", handleGetPublicProductByIdOrSlug);
 router16.get("/public/categories", handleGetPublicCategories);
 router16.get("/public/banners", handleGetPublicBanners);
 router16.get("/public/catalog", handleGetPublicCatalog);
+router16.get("/public/homepage-showcase", handleGetPublicHomepageShowcase);
 router16.post("/public/enquiries/track", handleTrackPublicEnquiry);
 router16.get(
   "/capabilities",
@@ -30843,6 +33235,502 @@ router16.put(
       });
     } catch (err) {
       return res.status(500).json({ error: err?.message || "Failed to update homepage sections." });
+    }
+  }
+);
+router16.get(
+  "/homepage-showcase",
+  authenticate,
+  authorize(SHOP_ACCESS_ROLES2),
+  async (_req, res) => {
+    try {
+      const payload = await getHomepageShowcaseAdmin();
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to load Homepage Product Showcase." });
+    }
+  }
+);
+router16.get(
+  "/homepage-showcase/services",
+  authenticate,
+  authorize(SHOP_ACCESS_ROLES2),
+  async (req, res) => {
+    try {
+      const all = await getHomepageShowcaseServiceCatalog();
+      const statusFilter = req.query.status ? String(req.query.status).trim().toUpperCase() : "ALL";
+      const categoryFilter = req.query.category ? String(req.query.category).trim().toLowerCase() : "";
+      const brandFilter = req.query.brand ? String(req.query.brand).trim().toLowerCase() : "";
+      const search = req.query.search ? String(req.query.search).trim().toLowerCase() : "";
+      let filtered = all;
+      if (statusFilter === "ACTIVE" || statusFilter === "INACTIVE") {
+        filtered = filtered.filter((s) => s.status === statusFilter);
+      }
+      if (categoryFilter && categoryFilter !== "all") {
+        filtered = filtered.filter((s) => s.category.toLowerCase() === categoryFilter);
+      }
+      if (brandFilter && brandFilter !== "all") {
+        filtered = filtered.filter((s) => s.brand.toLowerCase() === brandFilter);
+      }
+      if (search) {
+        filtered = filtered.filter((s) => {
+          const hay = `${s.brand} ${s.model} ${s.category} ${s.serviceName} ${s.problem || ""}`.toLowerCase();
+          return hay.includes(search);
+        });
+      }
+      return res.json({ services: filtered, total: filtered.length });
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to load repair services for showcase." });
+    }
+  }
+);
+router16.post(
+  "/homepage-showcase/sections",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const result = await createHomepageShowcaseSection(req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SECTION_CREATED",
+        resource: "ShopSettings",
+        resourceId: result.sectionId,
+        details: `Created Homepage Showcase section "${req.body?.title || "Untitled"}"`
+      });
+      return res.status(201).json(result);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to create showcase section." });
+    }
+  }
+);
+router16.patch(
+  "/homepage-showcase/sections/reorder",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds.map(String) : [];
+      if (orderedIds.length === 0) {
+        return res.status(400).json({ error: "orderedIds array is required." });
+      }
+      const payload = await reorderHomepageShowcaseSections(orderedIds, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SECTIONS_REORDERED",
+        resource: "ShopSettings",
+        resourceId: "homepage-product-showcase",
+        details: `Reordered ${orderedIds.length} Homepage Showcase section(s)`
+      });
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to reorder showcase sections." });
+    }
+  }
+);
+router16.put(
+  "/homepage-showcase/sections/:sectionId",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const payload = await updateHomepageShowcaseSection(
+        req.params.sectionId,
+        req.body || {},
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SECTION_UPDATED",
+        resource: "ShopSettings",
+        resourceId: req.params.sectionId,
+        details: `Updated Homepage Showcase section (${req.params.sectionId})`
+      });
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to update showcase section." });
+    }
+  }
+);
+router16.post(
+  "/homepage-showcase/sections/:sectionId/duplicate",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const result = await duplicateHomepageShowcaseSection(req.params.sectionId, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SECTION_DUPLICATED",
+        resource: "ShopSettings",
+        resourceId: result.sectionId,
+        details: `Duplicated Homepage Showcase section (${req.params.sectionId} -> ${result.sectionId})`
+      });
+      return res.status(201).json(result);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to duplicate showcase section." });
+    }
+  }
+);
+router16.delete(
+  "/homepage-showcase/sections/:sectionId",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const payload = await deleteHomepageShowcaseSection(req.params.sectionId, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SECTION_DELETED",
+        resource: "ShopSettings",
+        resourceId: req.params.sectionId,
+        details: `Deleted Homepage Showcase section (${req.params.sectionId}) without touching source records`
+      });
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to delete showcase section." });
+    }
+  }
+);
+router16.post(
+  "/homepage-showcase/sections/:sectionId/items",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const result = await addItemsToHomepageShowcaseSection(
+        req.params.sectionId,
+        req.body || {},
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SECTION_ITEM_ADDED",
+        resource: "ShopSettings",
+        resourceId: req.params.sectionId,
+        details: `Added ${result.addedCount} item(s) to Homepage Showcase section (${req.params.sectionId})`
+      });
+      return res.status(201).json(result.payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to add item(s) to section." });
+    }
+  }
+);
+router16.patch(
+  "/homepage-showcase/sections/:sectionId/items/reorder",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds.map(String) : [];
+      if (orderedIds.length === 0) {
+        return res.status(400).json({ error: "orderedIds array is required." });
+      }
+      const payload = await reorderItemsInHomepageShowcaseSection(
+        req.params.sectionId,
+        orderedIds,
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SECTION_ITEMS_REORDERED",
+        resource: "ShopSettings",
+        resourceId: req.params.sectionId,
+        details: `Reordered ${orderedIds.length} item(s) in section (${req.params.sectionId})`
+      });
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to reorder section items." });
+    }
+  }
+);
+router16.put(
+  "/homepage-showcase/sections/:sectionId/items/:itemId",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const payload = await updateItemInHomepageShowcaseSection(
+        req.params.sectionId,
+        req.params.itemId,
+        req.body || {},
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SECTION_ITEM_UPDATED",
+        resource: "ShopSettings",
+        resourceId: req.params.itemId,
+        details: `Updated item (${req.params.itemId}) in section (${req.params.sectionId})`
+      });
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to update section item." });
+    }
+  }
+);
+router16.patch(
+  "/homepage-showcase/sections/:sectionId/items/:itemId/status",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const isActive = req.body?.isActive !== void 0 ? Boolean(req.body.isActive) : void 0;
+      const payload = await toggleItemStatusInHomepageShowcaseSection(
+        req.params.sectionId,
+        req.params.itemId,
+        isActive,
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SECTION_ITEM_STATUS",
+        resource: "ShopSettings",
+        resourceId: req.params.itemId,
+        details: `Toggled item (${req.params.itemId}) status in section (${req.params.sectionId})`
+      });
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to update item status." });
+    }
+  }
+);
+router16.delete(
+  "/homepage-showcase/sections/:sectionId/items/:itemId",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const payload = await deleteItemFromHomepageShowcaseSection(
+        req.params.sectionId,
+        req.params.itemId,
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SECTION_ITEM_REMOVED",
+        resource: "ShopSettings",
+        resourceId: req.params.itemId,
+        details: `Removed item (${req.params.itemId}) from section (${req.params.sectionId})`
+      });
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to remove item from section." });
+    }
+  }
+);
+router16.post(
+  "/homepage-showcase/static-slots",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const result = await createHomepageStaticSlot(req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_STATIC_SLOT_CREATED",
+        resource: "ShopSettings",
+        resourceId: result.slotId,
+        details: `Created Homepage Static Image Slot "${req.body?.name || "Untitled"}"`
+      });
+      return res.status(201).json(result);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to create static image slot." });
+    }
+  }
+);
+router16.patch(
+  "/homepage-showcase/static-slots/reorder",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds.map(String) : [];
+      if (orderedIds.length === 0) {
+        return res.status(400).json({ error: "orderedIds array is required." });
+      }
+      const payload = await reorderHomepageStaticSlots(orderedIds, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_STATIC_SLOTS_REORDERED",
+        resource: "ShopSettings",
+        resourceId: "homepage-product-showcase",
+        details: `Reordered ${orderedIds.length} Homepage Static Image Slot(s)`
+      });
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to reorder static image slots." });
+    }
+  }
+);
+router16.put(
+  "/homepage-showcase/static-slots/:slotId",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const payload = await updateHomepageStaticSlot(req.params.slotId, req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_STATIC_SLOT_UPDATED",
+        resource: "ShopSettings",
+        resourceId: req.params.slotId,
+        details: `Updated Homepage Static Image Slot (${req.params.slotId})`
+      });
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to update static image slot." });
+    }
+  }
+);
+router16.delete(
+  "/homepage-showcase/static-slots/:slotId",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const payload = await deleteHomepageStaticSlot(req.params.slotId, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_STATIC_SLOT_DELETED",
+        resource: "ShopSettings",
+        resourceId: req.params.slotId,
+        details: `Deleted Homepage Static Image Slot (${req.params.slotId}) without deleting shared media`
+      });
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to delete static image slot." });
+    }
+  }
+);
+router16.put(
+  "/homepage-showcase/settings",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const payload = await updateHomepageShowcaseConfig(req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SHOWCASE_SETTINGS_UPDATED",
+        resource: "ShopSettings",
+        resourceId: "homepage-product-showcase",
+        details: `Updated Homepage Product Showcase config (visible=${payload.config.enabled}, maxItems=${payload.config.maxItems})`
+      });
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to update Homepage Showcase settings." });
+    }
+  }
+);
+router16.post(
+  "/homepage-showcase/items",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const result = await addHomepageShowcaseItems(req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SHOWCASE_ITEM_ADDED",
+        resource: "ShopSettings",
+        resourceId: "homepage-product-showcase",
+        details: `Added ${result.addedCount} item(s) to Homepage Product Showcase`
+      });
+      return res.status(201).json(result.payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to add Homepage Showcase item." });
+    }
+  }
+);
+router16.patch(
+  "/homepage-showcase/items/reorder",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds.map(String) : [];
+      if (orderedIds.length === 0) {
+        return res.status(400).json({ error: "orderedIds array is required." });
+      }
+      const payload = await reorderHomepageShowcaseItems(orderedIds, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SHOWCASE_REORDERED",
+        resource: "ShopSettings",
+        resourceId: "homepage-product-showcase",
+        details: `Reordered ${orderedIds.length} Homepage Product Showcase item(s)`
+      });
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to reorder Homepage Showcase items." });
+    }
+  }
+);
+router16.put(
+  "/homepage-showcase/items/:id",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const payload = await updateHomepageShowcaseItem(req.params.id, req.body || {}, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SHOWCASE_ITEM_UPDATED",
+        resource: "ShopSettings",
+        resourceId: req.params.id,
+        details: `Updated Homepage Product Showcase item (${req.params.id})`
+      });
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to update Homepage Showcase item." });
+    }
+  }
+);
+router16.patch(
+  "/homepage-showcase/items/:id/status",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const isActive = req.body?.isActive !== void 0 ? Boolean(req.body.isActive) : void 0;
+      const payload = await toggleHomepageShowcaseItemStatus(
+        req.params.id,
+        isActive,
+        req.user || {}
+      );
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SHOWCASE_ITEM_STATUS",
+        resource: "ShopSettings",
+        resourceId: req.params.id,
+        details: `Toggled Homepage Product Showcase item (${req.params.id}) status`
+      });
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to update item status." });
+    }
+  }
+);
+router16.delete(
+  "/homepage-showcase/items/:id",
+  authenticate,
+  authorize(SHOP_ADMIN_ROLES2),
+  async (req, res) => {
+    try {
+      const payload = await deleteHomepageShowcaseItem(req.params.id, req.user || {});
+      await logAuditFromRequest(req, {
+        action: "SHOP_HOMEPAGE_SHOWCASE_ITEM_REMOVED",
+        resource: "ShopSettings",
+        resourceId: req.params.id,
+        details: `Removed item (${req.params.id}) from Homepage Product Showcase`
+      });
+      return res.json(payload);
+    } catch (err) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err?.message || "Failed to remove Homepage Showcase item." });
     }
   }
 );

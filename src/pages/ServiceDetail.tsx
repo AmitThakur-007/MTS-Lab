@@ -43,6 +43,13 @@ import {
   slugToHumanTitle,
   resolveServiceSlug,
 } from '@/lib/seo';
+import {
+  getRelatedServices,
+  buildRelatedHeading,
+  buildRelatedAnchorText,
+  normalizeServiceMeta,
+  PART_TYPE_LABELS,
+} from '@/lib/relatedServices';
 import { useServiceCache } from '@/store/serviceCache';
 import { toast } from 'sonner';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -139,13 +146,29 @@ export default function ServiceDetail() {
 
   const service = resolution?.type === 'ACTIVE' ? resolution.service : undefined;
 
-  // Find related services (same brand or model)
-  const relatedServices = useMemo(() => {
-    if (!service) return [];
-    return services
-      .filter((s) => s.id !== service.id && (s.brand === service.brand || s.category === service.category))
-      .slice(0, 4);
-  }, [services, service]);
+  // Deterministic, cross-brand-safe related services recommendation
+  const relatedRecommendation = useMemo(() => {
+    if (!service) return null;
+    const rawResult = getRelatedServices(service, services, {
+      limit: 4,
+      currentSlug: slug,
+      serviceIdToSlug,
+    });
+    const validItems = rawResult.items.filter((rel) => {
+      const relSlug = serviceIdToSlug.get(rel.id);
+      return Boolean(relSlug && relSlug.trim());
+    });
+    if (validItems.length === 0) return null;
+    const result = validItems.length === rawResult.items.length
+      ? rawResult
+      : { ...rawResult, items: validItems };
+    const heading = buildRelatedHeading(result);
+    const jsonLdItems = validItems.map((rel) => ({
+      name: buildRelatedAnchorText(rel),
+      slug: serviceIdToSlug.get(rel.id) as string,
+    }));
+    return { result, heading, jsonLdItems };
+  }, [services, service, slug, serviceIdToSlug]);
 
   const handleShare = () => {
     if (typeof window === 'undefined') return;
@@ -328,7 +351,11 @@ export default function ServiceDetail() {
 
   const faqs = getServiceFaqs(service);
   const directAnswer = getServiceDirectAnswer(service);
-  const pageJsonLd = getServicePageJsonLd(service, slug);
+  const pageJsonLd = getServicePageJsonLd(
+    service,
+    slug,
+    relatedRecommendation?.jsonLdItems
+  );
   const priceDisplay = formatNprPrice(service.price, service.priceType);
 
   return (
@@ -664,41 +691,77 @@ export default function ServiceDetail() {
         </div>
 
         {/* Related Services */}
-        {relatedServices.length > 0 && (
-          <section className="space-y-4 pt-2">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base sm:text-lg font-bold text-slate-950 dark:text-white">Related Repairs for {service.brand}</h2>
-              <Link to="/services" className="text-xs font-bold text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white transition-colors">
-                View All Services &rarr;
+        {relatedRecommendation && relatedRecommendation.result.items.length > 0 && (
+          <section aria-labelledby="related-repairs-heading" className="space-y-4 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <h2
+                id="related-repairs-heading"
+                className="min-w-0 text-base sm:text-lg font-bold text-slate-950 dark:text-white"
+              >
+                {relatedRecommendation.heading.title}
+              </h2>
+              <Link
+                to={relatedRecommendation.heading.viewAllHref}
+                className="shrink-0 text-xs font-bold text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white transition-colors rounded-md px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:focus-visible:ring-indigo-400"
+              >
+                {relatedRecommendation.heading.viewAllLabel} &rarr;
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {relatedServices.map((rel) => {
+            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 list-none p-0 m-0">
+              {relatedRecommendation.result.items.map((rel) => {
                 const relSlug = serviceIdToSlug.get(rel.id);
+                if (!relSlug) return null;
+                const relMeta = normalizeServiceMeta(rel);
+                const partLabel = PART_TYPE_LABELS[relMeta.partType];
+                const hasPriceInfo =
+                  rel.price > 0 ||
+                  rel.priceType === 'ON_INSPECTION' ||
+                  rel.priceType === 'CONTACT_FOR_PRICE';
+                const modelLabel = relMeta.displayModel || rel.model;
+                const estTime = rel.estimatedTime ? String(rel.estimatedTime).trim() : '';
+
                 return (
-                  <Link
-                    key={rel.id}
-                    to={relSlug ? `/services/${relSlug}` : '/services'}
-                    className="block p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-xs transition-all group"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
-                        <span>{rel.brand}</span>
-                        <span>{rel.category}</span>
+                  <li key={rel.id} className="min-w-0">
+                    <Link
+                      to={`/services/${relSlug}`}
+                      className="flex h-full min-w-0 flex-col justify-between p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-xs transition-all group break-words focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:focus-visible:ring-indigo-400"
+                    >
+                      <div className="space-y-2 min-w-0">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400 font-semibold min-w-0">
+                          <span className="truncate">{relMeta.displayBrand}</span>
+                          <span className="shrink-0">{partLabel}</span>
+                        </div>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-2 break-words">
+                          {rel.serviceName}
+                        </h3>
+                        {modelLabel && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 break-words">
+                            {modelLabel}
+                          </p>
+                        )}
                       </div>
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-1">
-                        {rel.serviceName}
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">{rel.model}</p>
-                      <div className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 pt-2">
-                        {formatNprPrice(rel.price, rel.priceType)}
-                      </div>
-                    </div>
-                  </Link>
+
+                      {(hasPriceInfo || estTime) && (
+                        <div className="pt-3 mt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                          {hasPriceInfo && (
+                            <div className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400">
+                              {formatNprPrice(rel.price, rel.priceType)}
+                            </div>
+                          )}
+                          {estTime && (
+                            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 inline-flex items-center gap-1">
+                              <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              <span>{estTime}</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </Link>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </section>
         )}
       </main>
