@@ -122,17 +122,26 @@ test('Theme Controller Audit — Complete Regression Suite', async (t) => {
 
   await t.test('5. Card overflow fixes, responsive auto-fit grid, copy cleanup & dark black sidebar', () => {
     const ctrlSrc = read('src/pages/dashboard/ThemeController.tsx');
-    // Container-safe grid (adapts to expanded/collapsed sidebar and 320px-2560px)
+    // Exact responsive breakpoints: 1 col phone, 2 col tablet, 4 col desktop (4x2)
     assert.match(
       ctrlSrc,
-      /grid-cols-\[repeat\(auto-fit,minmax\(min\(100%,260px\),1fr\)\)\]/,
-      'Uses container-safe auto-fit grid'
+      /grid-cols-1 sm:grid-cols-2 xl:grid-cols-4/,
+      'Uses 1/2/4-column responsive theme grid'
     );
+    // Zero fake skeleton bars in settled theme cards
+    assert.doesNotMatch(ctrlSrc, /animate-pulse/, 'Zero skeleton pulse animations in ThemeController');
+    assert.doesNotMatch(ctrlSrc, /w-3\/5 rounded-sm|w-2\/5 rounded-sm/, 'Zero fake horizontal skeleton bars inside theme cards');
+    // Grounded enterprise primary buttons (no soft purple mts-btn-primary in ThemeController)
+    assert.doesNotMatch(ctrlSrc, /mts-btn-primary/, 'Replaces soft purple Apply buttons with high-contrast enterprise buttons');
+    // Realistic preview frame with simulated polarity badge
+    assert.match(ctrlSrc, /Simulated .* Frame/, 'Frames contrasting preview polarity clearly');
+    // Tabular numerals for metrics and dates
+    assert.match(ctrlSrc, /tabular-nums/, 'Uses tabular-nums for clean metric and timestamp alignment');
     // Overflow & wrapping safety
     assert.match(ctrlSrc, /min-w-0 max-w-full/, 'Cards enforce min-w-0 and max-w-full');
     assert.match(ctrlSrc, /flex flex-wrap items-center gap-1\.5/, 'Status row wraps safely without bleeding');
-    assert.match(ctrlSrc, /min-h-\[44px\]/, 'Interactive buttons provide >= 44px mobile touch targets');
-    assert.match(ctrlSrc, /min-\[2560px\]:/, 'Provides large TV viewport readability scaling');
+    assert.match(ctrlSrc, /min-h-\[40px\]/, 'Interactive buttons provide accessible mobile touch targets');
+    assert.match(ctrlSrc, /2xl:max-w-\[1440px\]/, 'Centers container cleanly on large/TV displays');
     // Clean dialog & icon discipline
     assert.doesNotMatch(ctrlSrc, /\bconfirm\s*\(/, 'No native window.confirm() calls');
     assert.match(ctrlSrc, /DestructiveConfirmDialog/, 'Uses DestructiveConfirmDialog for Reset');
@@ -157,6 +166,6 @@ test('Theme Controller Audit — Complete Regression Suite', async (t) => {
 
     // Skeleton matches auto-fit grid
     const skelHtml = renderToStaticMarkup(React.createElement(ThemeControllerSkeleton));
-    assert.match(skelHtml, /auto-fit,minmax\(min\(100%,260px\),1fr\)/, 'ThemeControllerSkeleton matches auto-fit grid');
+    assert.match(skelHtml, /grid-cols-1 sm:grid-cols-2 xl:grid-cols-4/, 'ThemeControllerSkeleton matches 1/2/4-col responsive grid');
   });
 });

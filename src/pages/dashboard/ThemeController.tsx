@@ -45,12 +45,14 @@ interface ThemeDefinition {
   id: ThemeId;
   name: string;
   category: 'standard' | 'festival';
+  polarity: 'light' | 'dark';
   description: string;
   colorPreview: {
     bg: string;
     sidebar: string;
     card: string;
     text: string;
+    muted: string;
     accent: string;
     border: string;
   };
@@ -62,41 +64,47 @@ const THEME_CATALOG: ThemeDefinition[] = [
     id: 'neutral-default',
     name: 'Neutral Default',
     category: 'standard',
+    polarity: 'light',
     description: 'Balanced slate surfaces with crisp borders.',
     colorPreview: {
       bg: '#F3F3F6',
       sidebar: '#FFFFFF',
       card: '#FFFFFF',
       text: '#181820',
-      accent: '#5645C0',
-      border: '#E2E2EA',
+      muted: '#5A5A6C',
+      accent: '#3F3F46',
+      border: '#D4D4DC',
     },
   },
   {
     id: 'light',
     name: 'Light Mode',
     category: 'standard',
+    polarity: 'light',
     description: 'Bright high-contrast daytime workstation.',
     colorPreview: {
       bg: '#F8FAFC',
       sidebar: '#FFFFFF',
       card: '#FFFFFF',
       text: '#0F172A',
-      accent: '#5645C0',
-      border: '#E2E8F0',
+      muted: '#475569',
+      accent: '#0F172A',
+      border: '#CBD5E1',
     },
   },
   {
     id: 'dark',
     name: 'Dark Mode',
     category: 'standard',
+    polarity: 'dark',
     description: 'Charcoal slate surfaces with low glare.',
     colorPreview: {
       bg: '#111116',
       sidebar: '#191920',
       card: '#191920',
       text: '#ECECF2',
-      accent: '#9A8DF2',
+      muted: '#A2A2B4',
+      accent: '#64748B',
       border: '#2C2C38',
     },
   },
@@ -104,75 +112,85 @@ const THEME_CATALOG: ThemeDefinition[] = [
     id: 'night',
     name: 'Night Mode',
     category: 'standard',
+    polarity: 'dark',
     description: 'Deep midnight contrast for dim rooms.',
     colorPreview: {
       bg: '#05070C',
       sidebar: '#070A11',
       card: '#0E131F',
       text: '#F3F5F8',
-      accent: '#8B5CF6',
-      border: 'rgba(255, 255, 255, 0.10)',
+      muted: '#9AA3B2',
+      accent: '#475569',
+      border: '#263044',
     },
   },
   {
     id: 'dashain',
     name: 'Dashain Festival',
     category: 'festival',
+    polarity: 'light',
     description: 'Warm cream surfaces with jamara accents.',
     colorPreview: {
       bg: '#FCF6EE',
       sidebar: '#FCF6EE',
       card: '#FFFFFF',
       text: '#1C1917',
+      muted: '#57534E',
       accent: '#991B1B',
-      border: '#EBD9C3',
+      border: '#E5CFB3',
     },
-    artwork: <JamaraArtwork className="w-9 h-9" />,
+    artwork: <JamaraArtwork className="w-7 h-7" />,
   },
   {
     id: 'tihar',
     name: 'Tihar Festival',
     category: 'festival',
+    polarity: 'dark',
     description: 'Deep night tones with clay diyo gold.',
     colorPreview: {
       bg: '#0B0F17',
       sidebar: '#0F1622',
       card: '#131B26',
       text: '#F8FAFC',
-      accent: '#F59E0B',
+      muted: '#CBD5E1',
+      accent: '#D97706',
       border: '#334155',
     },
-    artwork: <DiyoArtwork className="w-9 h-9" />,
+    artwork: <DiyoArtwork className="w-7 h-7" />,
   },
   {
     id: 'holi',
     name: 'Holi Festival',
     category: 'festival',
+    polarity: 'light',
     description: 'Soft light surfaces with gulal accents.',
     colorPreview: {
       bg: '#FDF6FA',
       sidebar: '#FDF6FA',
       card: '#FFFFFF',
       text: '#1C1917',
+      muted: '#57534E',
       accent: '#BE185D',
-      border: '#F2E1EA',
+      border: '#EAD3E0',
     },
-    artwork: <GulalArtwork className="w-9 h-9" />,
+    artwork: <GulalArtwork className="w-7 h-7" />,
   },
   {
     id: 'nepali-new-year',
     name: 'Nepali New Year',
     category: 'festival',
+    polarity: 'light',
     description: 'Fresh spring ivory with emerald accents.',
     colorPreview: {
       bg: '#F7FAF5',
       sidebar: '#F7FAF5',
       card: '#FFFFFF',
       text: '#1C1917',
+      muted: '#57534E',
       accent: '#047857',
-      border: '#E2E8DF',
+      border: '#D6E2D1',
     },
-    artwork: <NewYearArtwork className="w-9 h-9" />,
+    artwork: <NewYearArtwork className="w-7 h-7" />,
   },
 ];
 
@@ -230,12 +248,12 @@ function formatScheduleWindow(start?: string, end?: string): string {
 function getThemeIcon(id: ThemeId) {
   switch (id) {
     case 'light':
-      return <Sun className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />;
+      return <Sun className="w-4 h-4 shrink-0" strokeWidth={1.75} />;
     case 'dark':
     case 'night':
-      return <Moon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />;
+      return <Moon className="w-4 h-4 shrink-0" strokeWidth={1.75} />;
     default:
-      return <Palette className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />;
+      return <Palette className="w-4 h-4 shrink-0" strokeWidth={1.75} />;
   }
 }
 
@@ -388,11 +406,22 @@ export default function ThemeController() {
   const previewMeta = previewTheme ? THEME_CATALOG.find((t) => t.id === previewTheme) : undefined;
   const sandboxMeta = previewMeta || effectiveMeta;
   const isDarkAppearance = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
+  const isSimulatedContrastFrame =
+    (sandboxMeta.polarity === 'light' && isDarkAppearance) ||
+    (sandboxMeta.polarity === 'dark' && !isDarkAppearance);
+  const sandboxSidebarColor =
+    sidebarSurface === 'black' && sandboxMeta.polarity === 'dark'
+      ? '#000000'
+      : sandboxMeta.colorPreview.sidebar;
   const scheduleStatusText = globalTheme.isScheduledActive
     ? `Active: ${scheduledMeta?.name || globalTheme.schedule?.themeId}`
     : globalTheme.schedule?.enabled
       ? `Upcoming: ${scheduledMeta?.name || globalTheme.schedule?.themeId}`
       : 'Off';
+
+  // High-contrast grounded enterprise primary button style (replaces soft purple/periwinkle fills)
+  const enterprisePrimaryBtnClass =
+    'bg-[var(--text-primary)] text-[var(--surface-primary)] hover:opacity-90 border border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--text-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-primary)]';
 
   if (!hasHydrated || isThemeLoading) {
     return <ThemeControllerSkeleton />;
@@ -416,27 +445,27 @@ export default function ThemeController() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl 2xl:max-w-[1600px] min-[2560px]:max-w-[2000px] mx-auto pb-12 w-full min-w-0 overflow-x-clip">
+    <div className="space-y-5 sm:space-y-6 max-w-7xl 2xl:max-w-[1440px] mx-auto pb-12 w-full min-w-0 overflow-x-clip">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[var(--line)] min-w-0">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-default)] min-w-0">
         <div className="flex items-start gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--ink-2)] flex items-center justify-center shrink-0">
-            <Palette className="w-5 h-5" strokeWidth={1.75} />
+          <div className="w-10 h-10 rounded-lg bg-[var(--surface-primary)] border border-[var(--border-default)] text-[var(--text-primary)] flex items-center justify-center shrink-0">
+            <Palette className="w-[18px] h-[18px]" strokeWidth={1.75} />
           </div>
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 space-y-0.5">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <h1 className="text-xl sm:text-2xl min-[2560px]:text-3xl font-bold tracking-tight text-[var(--ink)]">
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
                 Theme Controller
               </h1>
               <Badge
                 variant="outline"
-                className="shrink-0 bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line-strong)] text-xs font-medium px-2 py-0.5 rounded-md inline-flex items-center gap-1"
+                className="shrink-0 bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--border-default)] text-[11px] font-medium px-2 py-0.5 rounded-md inline-flex items-center gap-1"
               >
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
                 Super Admin
               </Badge>
             </div>
-            <p className="text-sm min-[2560px]:text-base text-[var(--ink-2)] leading-snug">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-snug">
               Manage workspace appearance, festival schedules, and sidebar contrast.
             </p>
           </div>
@@ -450,10 +479,11 @@ export default function ThemeController() {
             size="sm"
             onClick={handleRefresh}
             disabled={isRefreshing || isThemeSaving}
-            className="mts-btn-secondary min-h-[44px] sm:min-h-[38px] px-3.5 text-xs sm:text-sm font-medium rounded-lg cursor-pointer"
+            aria-label="Refresh theme status"
+            className="min-h-[40px] sm:min-h-[36px] px-3 text-xs font-medium rounded-lg border-[var(--border-default)] bg-[var(--surface-primary)] text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] cursor-pointer"
           >
-            <RefreshCw className={cn('w-4 h-4 mr-1.5 shrink-0', isRefreshing && 'animate-spin')} strokeWidth={1.75} />
-            Refresh
+            <RefreshCw className={cn('w-3.5 h-3.5 sm:mr-1.5 shrink-0', isRefreshing && 'animate-spin')} strokeWidth={1.75} />
+            <span className="hidden sm:inline">Refresh</span>
           </Button>
 
           <Button
@@ -462,10 +492,11 @@ export default function ThemeController() {
             size="sm"
             onClick={() => setResetDialogOpen(true)}
             disabled={isThemeSaving}
-            className="min-h-[44px] sm:min-h-[38px] px-3.5 text-xs sm:text-sm font-medium rounded-lg border-[var(--line-strong)] text-[var(--bad)] hover:bg-[var(--bad-soft)] bg-[var(--surface)] cursor-pointer"
+            aria-label="Reset theme to Neutral Default"
+            className="min-h-[40px] sm:min-h-[36px] px-3 text-xs font-medium rounded-lg border-[var(--border-default)] text-[var(--bad)] hover:bg-[var(--bad-soft)] bg-[var(--surface-primary)] cursor-pointer"
           >
-            <RotateCcw className="w-4 h-4 mr-1.5 shrink-0" strokeWidth={1.75} />
-            Reset
+            <RotateCcw className="w-3.5 h-3.5 sm:mr-1.5 shrink-0" strokeWidth={1.75} />
+            <span className="hidden sm:inline">Reset</span>
           </Button>
 
           {previewTheme && (
@@ -475,9 +506,9 @@ export default function ThemeController() {
               size="sm"
               onClick={cancelPreview}
               disabled={isThemeSaving}
-              className="min-h-[44px] sm:min-h-[38px] px-3.5 text-xs sm:text-sm font-medium rounded-lg border-[var(--line-strong)] text-[var(--ink)] bg-[var(--surface)] hover:bg-[var(--raised)] cursor-pointer"
+              className="min-h-[40px] sm:min-h-[36px] px-3 text-xs font-medium rounded-lg border-[var(--border-default)] text-[var(--text-primary)] bg-[var(--surface-primary)] hover:bg-[var(--surface-secondary)] cursor-pointer"
             >
-              <X className="w-4 h-4 mr-1.5 shrink-0" strokeWidth={1.75} />
+              <X className="w-3.5 h-3.5 mr-1.5 shrink-0" strokeWidth={1.75} />
               Exit Preview
             </Button>
           )}
@@ -488,12 +519,15 @@ export default function ThemeController() {
               size="sm"
               onClick={() => handleApplyTheme(globalTheme.activeTheme)}
               disabled={isThemeSaving}
-              className="mts-btn-primary min-h-[44px] sm:min-h-[38px] px-4 text-xs sm:text-sm font-medium rounded-lg cursor-pointer"
+              className={cn(
+                enterprisePrimaryBtnClass,
+                'min-h-[40px] sm:min-h-[36px] px-3.5 text-xs font-medium rounded-lg cursor-pointer'
+              )}
             >
               {isThemeSaving ? (
-                <Loader2 className="w-4 h-4 mr-1.5 animate-spin shrink-0" />
+                <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin shrink-0" />
               ) : (
-                <Save className="w-4 h-4 mr-1.5 shrink-0" strokeWidth={1.75} />
+                <Save className="w-3.5 h-3.5 mr-1.5 shrink-0" strokeWidth={1.75} />
               )}
               Save Settings
             </Button>
@@ -506,16 +540,16 @@ export default function ThemeController() {
         <div
           role="status"
           aria-live="polite"
-          className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--brand)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0"
+          className="p-3.5 sm:p-4 rounded-xl bg-[var(--surface-primary)] border border-[var(--text-primary)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0"
         >
           <div className="flex items-start gap-2.5 min-w-0">
-            <Eye className="w-4 h-4 text-[var(--brand)] shrink-0 mt-0.5" strokeWidth={1.75} />
+            <Eye className="w-4 h-4 text-[var(--text-primary)] shrink-0 mt-0.5" strokeWidth={1.75} />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-[var(--ink)]">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
                 Previewing {previewMeta.name}
               </p>
-              <p className="text-xs text-[var(--ink-2)] mt-0.5">
-                Visible only in this tab. Active theme remains {activeBaseMeta.name}.
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Visible only in this tab. Saved global theme remains {activeBaseMeta.name}.
               </p>
             </div>
           </div>
@@ -526,7 +560,7 @@ export default function ThemeController() {
               size="sm"
               onClick={cancelPreview}
               disabled={isThemeSaving}
-              className="min-h-[44px] sm:min-h-[36px] text-xs font-medium rounded-lg border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--raised)] cursor-pointer"
+              className="min-h-[40px] sm:min-h-[34px] text-xs font-medium rounded-lg border-[var(--border-default)] bg-[var(--surface-primary)] text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] cursor-pointer"
             >
               Exit Preview
             </Button>
@@ -535,7 +569,10 @@ export default function ThemeController() {
               size="sm"
               onClick={() => handleApplyTheme(previewMeta.id)}
               disabled={isThemeSaving}
-              className="mts-btn-primary min-h-[44px] sm:min-h-[36px] text-xs font-medium rounded-lg cursor-pointer"
+              className={cn(
+                enterprisePrimaryBtnClass,
+                'min-h-[40px] sm:min-h-[34px] text-xs font-medium rounded-lg cursor-pointer'
+              )}
             >
               {isThemeSaving && pendingTheme === previewMeta.id && (
                 <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin shrink-0" />
@@ -546,76 +583,76 @@ export default function ThemeController() {
         </div>
       )}
 
-      {/* Status Summary Strip */}
-      <Card className="mts-surface-card rounded-xl border border-[var(--line)] bg-[var(--surface)]">
-        <CardContent className="p-4 sm:p-5">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-0 divide-y md:divide-y-0 md:divide-x divide-[var(--line)] min-w-0">
+      {/* Summary Strip — responsive 1 / 2 / 3 layout */}
+      <Card className="rounded-xl border border-[var(--border-default)] bg-[var(--surface-primary)] shadow-[var(--shadow)] min-w-0">
+        <CardContent className="p-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-w-0">
             {/* Active Theme */}
-            <div className="md:pr-5 min-w-0 space-y-1">
-              <span className="text-xs font-medium text-[var(--ink-2)] block">
+            <div className="p-4 sm:p-5 min-w-0 space-y-1.5 border-b sm:border-r lg:border-b-0 border-[var(--border-default)]">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-secondary)] block">
                 Active Theme
               </span>
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <span
-                  className="w-3.5 h-3.5 rounded-full border border-[var(--line-strong)] shrink-0"
+                  className="w-3 h-3 rounded-full border border-[var(--border-strong)] shrink-0"
                   style={{ backgroundColor: activeBaseMeta.colorPreview.accent }}
                   aria-hidden="true"
                 />
-                <span className="text-base min-[2560px]:text-lg font-semibold text-[var(--ink)] break-words">
+                <span className="text-sm sm:text-base font-semibold text-[var(--text-primary)] break-words">
                   {activeBaseMeta.name}
                 </span>
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ok)] bg-[var(--ok-soft)] px-2 py-0.5 rounded-md shrink-0">
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ok)] bg-[var(--ok-soft)] px-2 py-0.5 rounded-md shrink-0">
+                  <CheckCircle2 className="w-3 h-3 shrink-0" strokeWidth={2} />
                   Active
                 </span>
               </div>
               {globalTheme.isScheduledActive && (
                 <p className="text-xs text-[var(--warn)]">
-                  Overridden right now by {scheduledMeta?.name || 'scheduled theme'}.
+                  Overridden now by {scheduledMeta?.name || 'scheduled theme'}.
                 </p>
               )}
             </div>
 
             {/* Schedule */}
-            <div className="pt-4 md:pt-0 md:px-5 min-w-0 space-y-1">
-              <span className="text-xs font-medium text-[var(--ink-2)] block">
+            <div className="p-4 sm:p-5 min-w-0 space-y-1.5 border-b lg:border-b-0 lg:border-r border-[var(--border-default)]">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-secondary)] block">
                 Schedule
               </span>
               <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <Calendar className="w-4 h-4 text-[var(--ink-2)] shrink-0" strokeWidth={1.75} />
+                <Calendar className="w-4 h-4 text-[var(--text-secondary)] shrink-0" strokeWidth={1.75} />
                 <span
                   className={cn(
-                    'text-sm min-[2560px]:text-base font-semibold break-words',
+                    'text-sm sm:text-base font-semibold break-words tabular-nums',
                     globalTheme.isScheduledActive
                       ? 'text-[var(--ok)]'
                       : globalTheme.schedule?.enabled
                         ? 'text-[var(--warn)]'
-                        : 'text-[var(--ink)]'
+                        : 'text-[var(--text-primary)]'
                   )}
                 >
                   {scheduleStatusText}
                 </span>
               </div>
               {globalTheme.schedule?.enabled && formatScheduleWindow(globalTheme.schedule.startDate, globalTheme.schedule.endDate) && (
-                <p className="text-xs text-[var(--ink-2)] break-words">
+                <p className="text-xs text-[var(--text-secondary)] tabular-nums break-words">
                   {formatScheduleWindow(globalTheme.schedule.startDate, globalTheme.schedule.endDate)}
                 </p>
               )}
             </div>
 
             {/* Updated */}
-            <div className="pt-4 md:pt-0 md:pl-5 min-w-0 space-y-1">
-              <span className="text-xs font-medium text-[var(--ink-2)] block">
+            <div className="p-4 sm:p-5 min-w-0 space-y-1.5 sm:col-span-2 lg:col-span-1">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-secondary)] block">
                 Updated
               </span>
               <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <Clock className="w-4 h-4 text-[var(--ink-2)] shrink-0" strokeWidth={1.75} />
-                <span className="text-sm min-[2560px]:text-base font-semibold text-[var(--ink)] break-words">
+                <Clock className="w-4 h-4 text-[var(--text-secondary)] shrink-0" strokeWidth={1.75} />
+                <span className="text-sm sm:text-base font-semibold text-[var(--text-primary)] tabular-nums break-words">
                   {formatUpdatedTimestamp(globalTheme.updatedAt)}
                 </span>
               </div>
               {globalTheme.updatedByName && (
-                <p className="text-xs text-[var(--ink-2)] break-words">
+                <p className="text-xs text-[var(--text-secondary)] break-words">
                   By {globalTheme.updatedByName}
                 </p>
               )}
@@ -624,41 +661,41 @@ export default function ThemeController() {
         </CardContent>
       </Card>
 
-      {/* Theme Selection Grid — container-safe auto-fit tracks */}
+      {/* Theme Selection Grid — 1 col mobile / 2 col tablet / 4 col desktop (4x2) */}
       <section aria-labelledby="themes-heading" className="space-y-4 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 min-w-0">
           <div className="min-w-0">
             <h2
               id="themes-heading"
-              className="text-base sm:text-lg min-[2560px]:text-xl font-semibold text-[var(--ink)]"
+              className="text-base font-semibold text-[var(--text-primary)] tabular-nums"
             >
               Themes ({THEME_CATALOG.length})
             </h2>
-            <p className="text-xs sm:text-sm text-[var(--ink-2)] mt-0.5">
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               Preview locally in this tab or apply globally to all workspaces.
             </p>
           </div>
 
           {/* Dark Mode Pure Black Sidebar Surface Control */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <span className="text-xs font-medium text-[var(--ink-2)] inline-flex items-center gap-1.5">
+            <span className="text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5">
               <PanelLeft className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
               Sidebar
             </span>
             <div
               role="group"
               aria-label="Dark mode sidebar surface"
-              className="inline-flex rounded-lg border border-[var(--line-strong)] bg-[var(--raised)] p-0.5"
+              className="inline-flex rounded-lg border border-[var(--border-default)] bg-[var(--surface-secondary)] p-0.5"
             >
               <button
                 type="button"
                 onClick={() => setSidebarSurface('default')}
                 aria-pressed={sidebarSurface === 'default'}
                 className={cn(
-                  'min-h-[38px] sm:min-h-[30px] px-2.5 text-xs font-medium rounded-md transition-colors cursor-pointer',
+                  'min-h-[36px] sm:min-h-[30px] px-2.5 text-xs font-medium rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--text-primary)]',
                   sidebarSurface === 'default'
-                    ? 'bg-[var(--surface)] text-[var(--ink)] border border-[var(--line)]'
-                    : 'text-[var(--ink-2)] hover:text-[var(--ink)] border border-transparent'
+                    ? 'bg-[var(--surface-primary)] text-[var(--text-primary)] border border-[var(--border-default)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
                 )}
               >
                 Default
@@ -668,26 +705,26 @@ export default function ThemeController() {
                 onClick={() => setSidebarSurface('black')}
                 aria-pressed={sidebarSurface === 'black'}
                 className={cn(
-                  'min-h-[38px] sm:min-h-[30px] px-2.5 text-xs font-medium rounded-md transition-colors cursor-pointer inline-flex items-center gap-1.5',
+                  'min-h-[36px] sm:min-h-[30px] px-2.5 text-xs font-medium rounded-md transition-colors cursor-pointer inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--text-primary)]',
                   sidebarSurface === 'black'
                     ? 'bg-[#000000] text-[#FFFFFF] border border-[#2C2C38]'
-                    : 'text-[var(--ink-2)] hover:text-[var(--ink)] border border-transparent'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
                 )}
               >
                 <span
-                  className="w-2.5 h-2.5 rounded-full bg-[#000000] border border-[#42424F] shrink-0"
+                  className="w-2.5 h-2.5 rounded-full bg-[#000000] border border-[#52525B] shrink-0"
                   aria-hidden="true"
                 />
                 Black
               </button>
             </div>
             {!isDarkAppearance && sidebarSurface === 'black' && (
-              <span className="text-xs text-[var(--ink-2)]">Applies in dark modes</span>
+              <span className="text-[11px] text-[var(--text-secondary)]">Dark modes only</span>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4 items-stretch min-w-0">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch min-w-0">
           {THEME_CATALOG.map((theme) => {
             const isActiveBase = globalTheme.activeTheme === theme.id;
             const isScheduledOverride =
@@ -695,117 +732,113 @@ export default function ThemeController() {
             const isPreviewing = previewTheme === theme.id;
             const isPendingThis = isThemeSaving && pendingTheme === theme.id;
             const isApplyDisabled = isThemeSaving || (isActiveBase && !hasFormChanges);
+            const sidebarSwatch =
+              sidebarSurface === 'black' && theme.polarity === 'dark'
+                ? '#000000'
+                : theme.colorPreview.sidebar;
 
             return (
               <article
                 key={theme.id}
                 data-theme-card={theme.id}
                 className={cn(
-                  'flex flex-col h-full min-w-0 max-w-full rounded-xl border bg-[var(--surface)] transition-colors',
+                  'flex flex-col h-full min-w-0 max-w-full rounded-xl border bg-[var(--surface-primary)] shadow-[var(--shadow)] transition-colors',
                   isActiveBase
                     ? 'border-[var(--ok)]'
                     : isPreviewing
-                      ? 'border-[var(--brand)]'
-                      : 'border-[var(--line)] hover:border-[var(--line-strong)]'
+                      ? 'border-[var(--text-primary)]'
+                      : 'border-[var(--border-default)] hover:border-[var(--border-strong)]'
                 )}
               >
-                {/* Miniature Surface Preview Header */}
+                {/* Clean 4px Top Accent Bar (Zero fake skeleton bars) */}
                 <div
-                  className="p-3 rounded-t-[11px] border-b flex items-center gap-2 min-w-0 overflow-hidden"
-                  style={{
-                    backgroundColor: theme.colorPreview.bg,
-                    borderColor: theme.colorPreview.border,
-                  }}
-                >
-                  <div
-                    className="w-5 h-10 rounded-md border shrink-0"
-                    style={{
-                      backgroundColor:
-                        sidebarSurface === 'black' &&
-                        (theme.id === 'dark' || theme.id === 'night' || theme.id === 'tihar')
-                          ? '#000000'
-                          : theme.colorPreview.sidebar,
-                      borderColor: theme.colorPreview.border,
-                    }}
-                    aria-hidden="true"
-                  />
-                  <div
-                    className="flex-1 min-w-0 h-10 rounded-md border px-2.5 flex items-center justify-between gap-2"
-                    style={{
-                      backgroundColor: theme.colorPreview.card,
-                      borderColor: theme.colorPreview.border,
-                    }}
-                  >
-                    <div className="min-w-0 space-y-1.5 flex-1">
-                      <div
-                        className="h-2 w-3/5 rounded-sm opacity-85"
-                        style={{ backgroundColor: theme.colorPreview.text }}
-                      />
-                      <div
-                        className="h-1.5 w-2/5 rounded-sm opacity-35"
-                        style={{ backgroundColor: theme.colorPreview.text }}
-                      />
-                    </div>
-                    <span
-                      className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/10"
-                      style={{ backgroundColor: theme.colorPreview.accent }}
-                      aria-hidden="true"
-                    />
-                  </div>
-                </div>
+                  className="h-1.5 w-full rounded-t-[11px]"
+                  style={{ backgroundColor: theme.colorPreview.accent }}
+                  aria-hidden="true"
+                />
 
                 {/* Card Body */}
                 <div className="p-4 flex-1 flex flex-col gap-3 min-w-0">
+                  {/* Compact Mode & Real Color Swatch Strip */}
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-default)] min-w-0">
+                    <span className="text-[11px] font-medium text-[var(--text-secondary)] uppercase tracking-wide truncate">
+                      {theme.category === 'festival' ? 'Festival' : 'Standard'} · {theme.polarity === 'dark' ? 'Dark' : 'Light'}
+                    </span>
+                    <div
+                      className="flex items-center gap-1 shrink-0"
+                      aria-label={`${theme.name} color swatches`}
+                    >
+                      <span
+                        className="w-3 h-3 rounded-full border border-[var(--border-strong)]"
+                        style={{ backgroundColor: theme.colorPreview.bg }}
+                        title="Background"
+                      />
+                      <span
+                        className="w-3 h-3 rounded-full border border-[var(--border-strong)]"
+                        style={{ backgroundColor: sidebarSwatch }}
+                        title={sidebarSurface === 'black' && theme.polarity === 'dark' ? 'Sidebar (Black #000000)' : 'Sidebar'}
+                      />
+                      <span
+                        className="w-3 h-3 rounded-full border border-[var(--border-strong)]"
+                        style={{ backgroundColor: theme.colorPreview.accent }}
+                        title="Accent"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Icon / Artwork + Title + Description */}
                   <div className="flex items-start gap-3 min-w-0">
                     {theme.artwork ? (
-                      <div className="w-10 h-10 rounded-lg border border-[var(--line)] bg-[var(--raised)] flex items-center justify-center shrink-0 overflow-hidden">
+                      <div className="w-9 h-9 rounded-lg border border-[var(--border-default)] bg-[var(--surface-secondary)] flex items-center justify-center shrink-0 overflow-hidden">
                         {theme.artwork}
                       </div>
                     ) : (
-                      <div className="w-10 h-10 rounded-lg border border-[var(--line)] bg-[var(--raised)] text-[var(--ink-2)] flex items-center justify-center shrink-0">
+                      <div
+                        className="w-9 h-9 rounded-lg border flex items-center justify-center shrink-0"
+                        style={{
+                          backgroundColor: theme.colorPreview.bg,
+                          borderColor: theme.colorPreview.border,
+                          color: theme.colorPreview.text,
+                        }}
+                      >
                         {getThemeIcon(theme.id)}
                       </div>
                     )}
 
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      <h3 className="text-sm sm:text-[15px] min-[2560px]:text-lg font-semibold text-[var(--ink)] leading-snug break-words">
+                      <h3 className="text-sm font-semibold text-[var(--text-primary)] leading-snug break-words">
                         {theme.name}
                       </h3>
-                      <p className="text-xs min-[2560px]:text-sm text-[var(--ink-2)] leading-snug break-words">
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed break-words">
                         {theme.description}
                       </p>
                     </div>
                   </div>
 
-                  {/* Status Row (wraps cleanly, zero overlap or card bleed) */}
-                  <div className="flex flex-wrap items-center gap-1.5 min-h-[24px] min-w-0">
+                  {/* Status Pill Row */}
+                  <div className="flex flex-wrap items-center gap-1.5 min-h-[22px] min-w-0">
                     {isActiveBase && (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ok)] bg-[var(--ok-soft)] px-2 py-0.5 rounded-md shrink-0">
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ok)] bg-[var(--ok-soft)] px-2 py-0.5 rounded-md shrink-0">
+                        <CheckCircle2 className="w-3 h-3 shrink-0" strokeWidth={2} />
                         Active
                       </span>
                     )}
                     {isScheduledOverride && (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--warn)] bg-[var(--warn-soft)] px-2 py-0.5 rounded-md shrink-0">
-                        <CalendarCheck2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--warn)] bg-[var(--warn-soft)] px-2 py-0.5 rounded-md shrink-0">
+                        <CalendarCheck2 className="w-3 h-3 shrink-0" strokeWidth={2} />
                         Scheduled
                       </span>
                     )}
                     {isPreviewing && (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--brand)] bg-[var(--brand-soft)] px-2 py-0.5 rounded-md shrink-0">
-                        <Eye className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium bg-[var(--text-primary)] text-[var(--surface-primary)] px-2 py-0.5 rounded-md shrink-0">
+                        <Eye className="w-3 h-3 shrink-0" strokeWidth={2} />
                         Previewing
-                      </span>
-                    )}
-                    {!isActiveBase && !isScheduledOverride && !isPreviewing && (
-                      <span className="text-xs text-[var(--ink-2)]">
-                        {theme.category === 'festival' ? 'Festival' : 'Standard'}
                       </span>
                     )}
                   </div>
 
-                  {/* Actions Footer (uniformly aligned across every card row) */}
-                  <div className="mt-auto pt-3 border-t border-[var(--line)] flex flex-wrap items-center gap-2 min-w-0">
+                  {/* Uniformly Aligned Action Footer */}
+                  <div className="mt-auto pt-3 border-t border-[var(--border-default)] flex items-center gap-2 min-w-0">
                     <Button
                       type="button"
                       size="sm"
@@ -813,10 +846,10 @@ export default function ThemeController() {
                       disabled={isApplyDisabled}
                       aria-busy={isPendingThis}
                       className={cn(
-                        'flex-1 min-w-[96px] min-h-[44px] sm:min-h-[36px] text-xs font-medium rounded-lg cursor-pointer',
+                        'flex-1 min-w-0 min-h-[40px] sm:min-h-[34px] text-xs font-medium rounded-lg cursor-pointer transition-colors',
                         isActiveBase && !hasFormChanges
-                          ? 'bg-[var(--raised)] text-[var(--ink-2)] border border-[var(--line)] hover:bg-[var(--raised)]'
-                          : 'mts-btn-primary'
+                          ? 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border border-[var(--border-default)] hover:bg-[var(--surface-secondary)] disabled:opacity-100'
+                          : enterprisePrimaryBtnClass
                       )}
                     >
                       {isPendingThis ? (
@@ -826,7 +859,7 @@ export default function ThemeController() {
                         </>
                       ) : isActiveBase && !hasFormChanges ? (
                         <>
-                          <CheckCircle2 className="w-3.5 h-3.5 mr-1.5 shrink-0" strokeWidth={1.75} />
+                          <CheckCircle2 className="w-3.5 h-3.5 mr-1.5 text-[var(--ok)] shrink-0" strokeWidth={2} />
                           Applied
                         </>
                       ) : (
@@ -842,10 +875,10 @@ export default function ThemeController() {
                       disabled={isThemeSaving}
                       aria-pressed={isPreviewing}
                       className={cn(
-                        'flex-1 min-w-[96px] min-h-[44px] sm:min-h-[36px] text-xs font-medium rounded-lg border-[var(--line-strong)] cursor-pointer',
+                        'flex-1 min-w-0 min-h-[40px] sm:min-h-[34px] text-xs font-medium rounded-lg border-[var(--border-default)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--text-primary)]',
                         isPreviewing
-                          ? 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]'
-                          : 'bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--raised)]'
+                          ? 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--text-primary)]'
+                          : 'bg-[var(--surface-primary)] text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]'
                       )}
                     >
                       {isPreviewing ? (
@@ -868,24 +901,36 @@ export default function ThemeController() {
         </div>
       </section>
 
-      {/* Preview Surface Sample */}
-      <Card className="mts-surface-card rounded-xl border border-[var(--line)] bg-[var(--surface)] min-w-0">
-        <CardHeader className="p-4 sm:p-5 border-b border-[var(--line)]">
+      {/* Live Preview Metrics Frame — realistically bordered when simulating contrasting mode */}
+      <Card className="rounded-xl border border-[var(--border-default)] bg-[var(--surface-primary)] shadow-[var(--shadow)] min-w-0">
+        <CardHeader className="p-4 sm:p-5 border-b border-[var(--border-default)]">
           <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
             <div className="min-w-0">
-              <CardTitle className="text-sm sm:text-base font-semibold text-[var(--ink)]">
+              <CardTitle className="text-sm sm:text-base font-semibold text-[var(--text-primary)]">
                 Preview: {sandboxMeta.name}
               </CardTitle>
-              <CardDescription className="text-xs sm:text-sm text-[var(--ink-2)] mt-0.5">
-                {previewMeta ? 'Temporary preview of selected palette.' : 'Current workspace palette.'}
+              <CardDescription className="text-xs text-[var(--text-secondary)] mt-0.5">
+                {previewMeta
+                  ? 'Local tab preview of the selected theme palette.'
+                  : 'Live rendering of the active workspace theme.'}
               </CardDescription>
             </div>
-            <Badge
-              variant="outline"
-              className="shrink-0 text-xs font-medium border-[var(--line-strong)] bg-[var(--raised)] text-[var(--ink-2)] rounded-md"
-            >
-              {previewMeta ? 'Preview Only' : 'Current Theme'}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {isSimulatedContrastFrame && (
+                <Badge
+                  variant="outline"
+                  className="text-[11px] font-medium border-[var(--border-default)] bg-[var(--surface-secondary)] text-[var(--text-secondary)] rounded-md"
+                >
+                  Simulated {sandboxMeta.polarity === 'dark' ? 'Dark' : 'Light'} Frame
+                </Badge>
+              )}
+              <Badge
+                variant="outline"
+                className="text-[11px] font-medium border-[var(--border-default)] bg-[var(--surface-secondary)] text-[var(--text-primary)] rounded-md"
+              >
+                {previewMeta ? 'Preview Only' : 'Current Theme'}
+              </Badge>
+            </div>
           </div>
         </CardHeader>
 
@@ -894,62 +939,123 @@ export default function ThemeController() {
             <FestivalDecorations forcedTheme={sandboxMeta.id} customGreeting={customGreeting} />
           )}
 
+          {/* Framed Browser / Workspace Preview Viewport */}
           <div
-            className="rounded-xl border p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 min-w-0"
+            className="rounded-xl border overflow-hidden min-w-0"
             style={{
               backgroundColor: sandboxMeta.colorPreview.bg,
               borderColor: sandboxMeta.colorPreview.border,
               color: sandboxMeta.colorPreview.text,
             }}
           >
-            {[
-              { label: 'Queue', value: '42 Units' },
-              { label: 'Completed', value: '18 Today' },
-              { label: 'Pending', value: '6 Urgent' },
-            ].map((sample) => (
+            {/* Preview Window Chrome */}
+            <div
+              className="px-3.5 py-2 border-b flex items-center justify-between gap-2 min-w-0"
+              style={{
+                backgroundColor: sandboxSidebarColor,
+                borderColor: sandboxMeta.colorPreview.border,
+                color: sandboxMeta.polarity === 'dark' ? '#E2E8F0' : '#334155',
+              }}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-1 shrink-0" aria-hidden="true">
+                  <span className="w-2 h-2 rounded-full bg-current opacity-25" />
+                  <span className="w-2 h-2 rounded-full bg-current opacity-25" />
+                  <span className="w-2 h-2 rounded-full bg-current opacity-25" />
+                </div>
+                <span className="text-[11px] font-medium truncate">
+                  MTS Lab · {sandboxMeta.name}
+                  {sidebarSurface === 'black' && sandboxMeta.polarity === 'dark' ? ' · Sidebar Black' : ''}
+                </span>
+              </div>
+              <span
+                className="text-[10px] font-medium uppercase tracking-wide shrink-0 opacity-75"
+              >
+                {sandboxMeta.polarity === 'dark' ? 'Dark' : 'Light'}
+              </span>
+            </div>
+
+            {/* Simulated Workspace Metrics */}
+            <div className="p-3.5 sm:p-4 flex gap-3 min-w-0">
+              {/* Compact Sidebar Swatch Rail */}
               <div
-                key={sample.label}
-                className="p-3.5 rounded-lg border min-w-0"
+                className="hidden sm:flex w-10 shrink-0 rounded-lg border flex-col items-center py-2.5 gap-2"
                 style={{
-                  backgroundColor: sandboxMeta.colorPreview.card,
+                  backgroundColor: sandboxSidebarColor,
                   borderColor: sandboxMeta.colorPreview.border,
                 }}
+                aria-hidden="true"
               >
-                <span className="text-xs font-medium opacity-75 block">{sample.label}</span>
-                <p className="text-lg font-semibold mt-1">{sample.value}</p>
+                <span
+                  className="w-4 h-4 rounded-md"
+                  style={{ backgroundColor: sandboxMeta.colorPreview.accent }}
+                />
+                <span className="w-2.5 h-2.5 rounded-full bg-current opacity-25" />
+                <span className="w-2.5 h-2.5 rounded-full bg-current opacity-25" />
               </div>
-            ))}
+
+              {/* Queue / Completed / Pending Live Metrics */}
+              <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  { label: 'Queue', value: '42 Units' },
+                  { label: 'Completed', value: '18 Today' },
+                  { label: 'Pending', value: '6 Urgent' },
+                ].map((sample) => (
+                  <div
+                    key={sample.label}
+                    className="p-3.5 rounded-lg border min-w-0"
+                    style={{
+                      backgroundColor: sandboxMeta.colorPreview.card,
+                      borderColor: sandboxMeta.colorPreview.border,
+                    }}
+                  >
+                    <span
+                      className="text-xs font-medium block"
+                      style={{ color: sandboxMeta.colorPreview.muted }}
+                    >
+                      {sample.label}
+                    </span>
+                    <p
+                      className="text-lg font-semibold mt-1 tabular-nums"
+                      style={{ color: sandboxMeta.colorPreview.text }}
+                    >
+                      {sample.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Festival Greeting & Scheduler */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 min-w-0">
+      {/* Festival Greeting & Scheduler — identical card rhythm & tokens */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 min-w-0">
         {/* Greeting Message */}
-        <Card className="mts-surface-card rounded-xl border border-[var(--line)] bg-[var(--surface)] min-w-0">
-          <CardHeader className="p-4 sm:p-5 border-b border-[var(--line)]">
-            <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2 text-[var(--ink)]">
-              <Calendar className="w-4 h-4 text-[var(--ink-2)] shrink-0" strokeWidth={1.75} />
+        <Card className="rounded-xl border border-[var(--border-default)] bg-[var(--surface-primary)] shadow-[var(--shadow)] min-w-0 flex flex-col">
+          <CardHeader className="p-4 sm:p-5 border-b border-[var(--border-default)]">
+            <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2 text-[var(--text-primary)]">
+              <Calendar className="w-4 h-4 text-[var(--text-secondary)] shrink-0" strokeWidth={1.75} />
               Festival Greeting
             </CardTitle>
-            <CardDescription className="text-xs sm:text-sm text-[var(--ink-2)] mt-0.5">
-              Header message shown during festival themes.
+            <CardDescription className="text-xs text-[var(--text-secondary)] mt-0.5">
+              Header message shown during active festival themes.
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-4 sm:p-5 space-y-3 min-w-0">
+          <CardContent className="p-4 sm:p-5 space-y-3 flex-1 min-w-0">
             <div className="space-y-1.5">
-              <Label htmlFor="festival-greeting-input" className="text-xs font-medium text-[var(--ink)]">
+              <Label htmlFor="festival-greeting-input" className="text-xs font-medium text-[var(--text-primary)]">
                 Greeting Text
               </Label>
               <Input
                 id="festival-greeting-input"
                 value={customGreeting}
                 onChange={(e) => setCustomGreeting(e.target.value)}
-                placeholder="Happy Dashain"
-                className="mts-input-surface text-sm h-11 sm:h-10 rounded-lg"
+                placeholder="Serving with Excellence & Precision at MTS Lab Kathmandu"
+                className="mts-input-surface text-sm h-10 rounded-lg border-[var(--border-default)] bg-[var(--surface-primary)] text-[var(--text-primary)]"
               />
             </div>
-            <p className="text-xs text-[var(--ink-2)] flex items-start gap-1.5">
+            <p className="text-xs text-[var(--text-secondary)] flex items-start gap-1.5">
               <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" strokeWidth={1.75} />
               <span>Leave blank to use the default festival greeting.</span>
             </p>
@@ -957,31 +1063,31 @@ export default function ThemeController() {
         </Card>
 
         {/* Festival Scheduler */}
-        <Card className="mts-surface-card rounded-xl border border-[var(--line)] bg-[var(--surface)] min-w-0">
-          <CardHeader className="p-4 sm:p-5 border-b border-[var(--line)]">
+        <Card className="rounded-xl border border-[var(--border-default)] bg-[var(--surface-primary)] shadow-[var(--shadow)] min-w-0 flex flex-col">
+          <CardHeader className="p-4 sm:p-5 border-b border-[var(--border-default)]">
             <div className="flex flex-wrap items-start justify-between gap-3 min-w-0">
               <div className="min-w-0">
-                <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2 text-[var(--ink)]">
-                  <CalendarCheck2 className="w-4 h-4 text-[var(--ink-2)] shrink-0" strokeWidth={1.75} />
+                <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2 text-[var(--text-primary)]">
+                  <CalendarCheck2 className="w-4 h-4 text-[var(--text-secondary)] shrink-0" strokeWidth={1.75} />
                   Schedule
                 </CardTitle>
-                <CardDescription className="text-xs sm:text-sm text-[var(--ink-2)] mt-0.5">
+                <CardDescription className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Automate a festival theme in Asia/Kathmandu time.
                 </CardDescription>
               </div>
-              <label className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[32px] px-2 cursor-pointer shrink-0">
+              <label className="inline-flex items-center gap-2 min-h-[36px] sm:min-h-[30px] px-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--surface-secondary)] cursor-pointer shrink-0">
                 <input
                   type="checkbox"
                   checked={scheduleEnabled}
                   onChange={(e) => setScheduleEnabled(e.target.checked)}
-                  className="w-4 h-4 rounded accent-[var(--brand-fill)] cursor-pointer"
+                  className="w-4 h-4 rounded accent-[var(--text-primary)] cursor-pointer"
                 />
-                <span className="text-xs font-medium text-[var(--ink)]">Enabled</span>
+                <span className="text-xs font-medium text-[var(--text-primary)]">Enabled</span>
               </label>
             </div>
           </CardHeader>
 
-          <CardContent className="p-4 sm:p-5 space-y-3 min-w-0">
+          <CardContent className="p-4 sm:p-5 space-y-3 flex-1 min-w-0">
             {scheduleEnabled ? (
               <>
                 {globalTheme.isScheduledActive && (
@@ -994,14 +1100,14 @@ export default function ThemeController() {
                 )}
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="schedule-theme-select" className="text-xs font-medium text-[var(--ink)]">
+                  <Label htmlFor="schedule-theme-select" className="text-xs font-medium text-[var(--text-primary)]">
                     Festival Theme
                   </Label>
                   <select
                     id="schedule-theme-select"
                     value={scheduleThemeId}
                     onChange={(e) => setScheduleThemeId(e.target.value as ThemeId)}
-                    className="mts-input-surface w-full text-sm h-11 sm:h-10 px-3 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)]"
+                    className="mts-input-surface w-full text-sm h-10 px-3 rounded-lg border border-[var(--border-default)] bg-[var(--surface-primary)] text-[var(--text-primary)]"
                   >
                     <option value="dashain">Dashain Festival</option>
                     <option value="tihar">Tihar Festival</option>
@@ -1012,7 +1118,7 @@ export default function ThemeController() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
                   <div className="space-y-1.5 min-w-0">
-                    <Label htmlFor="schedule-start-input" className="text-xs font-medium text-[var(--ink)]">
+                    <Label htmlFor="schedule-start-input" className="text-xs font-medium text-[var(--text-primary)]">
                       Start Date (NPT)
                     </Label>
                     <Input
@@ -1020,12 +1126,12 @@ export default function ThemeController() {
                       type="date"
                       value={extractDateInputValue(scheduleStart)}
                       onChange={(e) => setScheduleStart(toKathmanduStartIso(e.target.value))}
-                      className="mts-input-surface text-sm h-11 sm:h-10 rounded-lg font-mono"
+                      className="mts-input-surface text-sm h-10 rounded-lg font-mono tabular-nums border-[var(--border-default)] bg-[var(--surface-primary)] text-[var(--text-primary)]"
                     />
                   </div>
 
                   <div className="space-y-1.5 min-w-0">
-                    <Label htmlFor="schedule-end-input" className="text-xs font-medium text-[var(--ink)]">
+                    <Label htmlFor="schedule-end-input" className="text-xs font-medium text-[var(--text-primary)]">
                       End Date (NPT)
                     </Label>
                     <Input
@@ -1033,20 +1139,20 @@ export default function ThemeController() {
                       type="date"
                       value={extractDateInputValue(scheduleEnd)}
                       onChange={(e) => setScheduleEnd(toKathmanduEndIso(e.target.value))}
-                      className="mts-input-surface text-sm h-11 sm:h-10 rounded-lg font-mono"
+                      className="mts-input-surface text-sm h-10 rounded-lg font-mono tabular-nums border-[var(--border-default)] bg-[var(--surface-primary)] text-[var(--text-primary)]"
                     />
                   </div>
                 </div>
 
-                <p className="text-xs text-[var(--ink-2)]">
+                <p className="text-xs text-[var(--text-secondary)]">
                   Reverts to {activeBaseMeta.name} automatically after the window ends.
                 </p>
               </>
             ) : (
-              <div className="p-4 rounded-lg bg-[var(--raised)] border border-[var(--line)] text-center">
-                <Clock className="w-5 h-5 mx-auto mb-1.5 text-[var(--ink-2)]" strokeWidth={1.75} />
-                <p className="text-xs font-medium text-[var(--ink)]">Schedule Off</p>
-                <p className="text-xs text-[var(--ink-2)] mt-0.5">
+              <div className="p-4 rounded-lg bg-[var(--surface-secondary)] border border-[var(--border-default)] text-center h-full flex flex-col items-center justify-center">
+                <Clock className="w-5 h-5 mb-1.5 text-[var(--text-secondary)]" strokeWidth={1.75} />
+                <p className="text-xs font-medium text-[var(--text-primary)]">Schedule Off</p>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Manual theme stays active until changed.
                 </p>
               </div>
