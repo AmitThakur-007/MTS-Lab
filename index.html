@@ -12,6 +12,7 @@
           var festivalThemes = ['dashain', 'tihar', 'holi', 'nepali-new-year'];
           var storedGlobal = localStorage.getItem('mtslab-global-theme');
           var storedPref = localStorage.getItem('mtslab-theme-preference') || 'global';
+          var storedSidebarSurface = localStorage.getItem('mtslab-sidebar-surface');
           var themeToApply = 'neutral-default';
 
           if (storedGlobal) {
@@ -41,6 +42,7 @@
           }
 
           var root = document.documentElement;
+          if (storedSidebarSurface === 'black') { root.setAttribute('data-sidebar-surface', 'black'); } else { root.removeAttribute('data-sidebar-surface'); }
           root.classList.remove(
             'dark',
             'theme-light',

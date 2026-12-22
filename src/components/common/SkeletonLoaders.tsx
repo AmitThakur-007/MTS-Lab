@@ -2174,7 +2174,7 @@ export function ThemeControllerSkeleton() {
           <Skeleton className="h-5 w-52 bg-slate-300 dark:bg-slate-700 motion-reduce:animate-none" />
           <Skeleton className="h-3.5 w-96 max-w-full bg-slate-200 dark:bg-slate-800 motion-reduce:animate-none" />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
           {Array.from({ length: 8 }).map((_, idx) => (
             <div
               key={idx}

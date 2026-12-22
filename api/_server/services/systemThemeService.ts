@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { broadcastServerChange } from './realtimeSync';
+import { serverCache } from './serverCache';
 import { supabaseAdmin } from '../config/supabase';
 import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
 
@@ -75,7 +76,7 @@ const DEFAULT_CONFIG: SystemThemeConfig = {
   isScheduledActive: false,
   festivalModeEnabled: false,
   activeFestival: 'dashain',
-  updatedAt: new Date().toISOString(),
+  updatedAt: '',
   updatedBy: null,
   updatedByName: null,
 };
@@ -148,23 +149,49 @@ function readFromFile(): Partial<SystemThemeConfig> | null {
 }
 
 /**
+ * Parses an ISO or date-only string using Asia/Kathmandu (+05:45) when no explicit
+ * timezone offset is present, preventing UTC drift on cloud containers.
+ */
+export function parseKathmanduTimestamp(value?: string | null): number {
+  if (!value) return NaN;
+  const trimmed = String(value).trim();
+  if (!trimmed) return NaN;
+
+  // Date-only (YYYY-MM-DD): treat as start of day in Asia/Kathmandu (+05:45)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return new Date(`${trimmed}T00:00:00+05:45`).getTime();
+  }
+
+  // Already carries explicit timezone designator (Z or +/-HH:MM or +/-HHMM)
+  if (/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(trimmed)) {
+    return new Date(trimmed).getTime();
+  }
+
+  // Naive datetime (e.g. 2026-10-15T00:00:00 or 2026-10-15T23:59:59): anchor to Asia/Kathmandu
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/.test(trimmed)) {
+    return new Date(`${trimmed.replace(' ', 'T')}+05:45`).getTime();
+  }
+
+  return new Date(trimmed).getTime();
+}
+
+/**
  * Checks if a schedule interval is currently active using Asia/Kathmandu authoritative time.
  * Interval rule: Start-inclusive [start, end) End-exclusive.
  */
-export function isScheduleActiveNow(schedule?: FestivalSchedule): boolean {
+export function isScheduleActiveNow(schedule?: FestivalSchedule, nowMs: number = Date.now()): boolean {
   if (!schedule || !schedule.enabled || !schedule.startDate || !schedule.endDate) {
     return false;
   }
 
   try {
-    const start = new Date(schedule.startDate).getTime();
-    const end = new Date(schedule.endDate).getTime();
+    const start = parseKathmanduTimestamp(schedule.startDate);
+    const end = parseKathmanduTimestamp(schedule.endDate);
     if (isNaN(start) || isNaN(end) || start >= end) {
       return false;
     }
 
-    const now = Date.now();
-    return now >= start && now < end;
+    return nowMs >= start && nowMs < end;
   } catch {
     return false;
   }
@@ -210,7 +237,7 @@ function normalizeThemeConfig(parsed: any): SystemThemeConfig {
     isScheduledActive,
     festivalModeEnabled: isFestival,
     activeFestival: (isFestival ? effectiveTheme : 'dashain') as any,
-    updatedAt: parsed.updatedAt || new Date().toISOString(),
+    updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
     updatedBy: parsed.updatedBy || null,
     updatedByName: parsed.updatedByName || null,
   };
@@ -303,10 +330,12 @@ async function persistThemeToDedicatedTable(config: SystemThemeConfig): Promise<
       { onConflict: 'id' }
     );
     if (error) {
-      console.warn('[SYSTEM THEME CONFIG DB UPSERT WARN]', error.message);
+      console.error('[SYSTEM THEME CONFIG DB UPSERT ERROR]', error.message);
+      throw new Error(`Database persistence failed: ${error.message}`);
     }
-  } catch (err) {
-    console.warn('[SYSTEM THEME CONFIG DB UPSERT ERROR]', err);
+  } catch (err: any) {
+    console.error('[SYSTEM THEME CONFIG DB UPSERT ERROR]', err?.message || err);
+    throw err;
   }
 }
 
@@ -347,7 +376,7 @@ export async function getSystemThemeConfigAsync(): Promise<SystemThemeConfig> {
   if (supabaseTheme) {
     cachedConfig = supabaseTheme;
     persistToFile(cachedConfig);
-    return cachedConfig;
+    return getSystemThemeConfig();
   }
 
   if (cachedConfig && cachedConfig.activeTheme !== 'neutral-default') {
@@ -425,6 +454,7 @@ export async function updateSystemThemeConfig(
   await persistThemeToDedicatedTable(updated);
   persistToFile(updated);
   cachedConfig = updated;
+  serverCache.invalidateNamespace('system-theme');
 
   // Realtime broadcast to all clients via Supabase Realtime channel
   try {

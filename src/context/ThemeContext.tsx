@@ -1,19 +1,21 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { api } from '@/services/api';
 import { useRealtimeSync } from '@/services/realtime';
 import { toast } from 'sonner';
 
-export type ThemeId = 
-  | 'light' 
-  | 'dark' 
-  | 'night' 
-  | 'neutral-default' 
-  | 'dashain' 
-  | 'tihar' 
-  | 'holi' 
+export type ThemeId =
+  | 'light'
+  | 'dark'
+  | 'night'
+  | 'neutral-default'
+  | 'dashain'
+  | 'tihar'
+  | 'holi'
   | 'nepali-new-year';
 
 export type ThemePreference = ThemeId | 'system' | 'global';
+
+export type SidebarSurface = 'default' | 'black';
 
 export type FestivalType = 'dashain' | 'tihar' | 'holi' | 'nepali-new-year';
 
@@ -40,22 +42,24 @@ export interface GlobalThemeConfig {
 }
 
 // ActiveTheme for backward compatibility with existing components
-export type ActiveTheme = 
-  | 'light' 
-  | 'dark' 
-  | 'night' 
-  | 'neutral-default' 
-  | 'dashain' 
-  | 'tihar' 
-  | 'holi' 
+export type ActiveTheme =
+  | 'light'
+  | 'dark'
+  | 'night'
+  | 'neutral-default'
+  | 'dashain'
+  | 'tihar'
+  | 'holi'
   | 'nepali-new-year'
-  | 'festival-holi' 
-  | 'festival-dashain' 
-  | 'festival-tihar' 
+  | 'festival-holi'
+  | 'festival-dashain'
+  | 'festival-tihar'
   | 'festival-nepali-new-year';
 
 interface ThemeContextType {
   userPreference: ThemePreference;
+  sidebarSurface: SidebarSurface;
+  setSidebarSurface: (surface: SidebarSurface) => void;
   globalTheme: GlobalThemeConfig;
   effectiveTheme: ThemeId;
   isFestivalEnforced: boolean;
@@ -67,18 +71,20 @@ interface ThemeContextType {
   setPreviewFestival: (f: FestivalType | null) => void;
   setUserPreference: (preference: ThemePreference) => void;
   applyGlobalTheme: (
-    themeId: ThemeId, 
-    options?: { 
-      festivalGreeting?: string; 
-      customMessage?: string; 
-      schedule?: FestivalSchedule 
+    themeId: ThemeId,
+    options?: {
+      festivalGreeting?: string;
+      customMessage?: string;
+      schedule?: FestivalSchedule;
     }
   ) => Promise<boolean>;
   resetToDefault: () => Promise<boolean>;
   cancelPreview: () => void;
   setGlobalFestival: (updates: Partial<GlobalThemeConfig>) => Promise<boolean>;
-  refreshGlobalTheme: () => Promise<void>;
+  refreshGlobalTheme: () => Promise<GlobalThemeConfig | null>;
   isThemeLoading: boolean;
+  isThemeSaving: boolean;
+  pendingTheme: ThemeId | null;
   themeError: string | null;
 }
 
@@ -96,13 +102,14 @@ const DEFAULT_GLOBAL_THEME: GlobalThemeConfig = {
   isScheduledActive: false,
   festivalModeEnabled: false,
   activeFestival: 'dashain',
-  updatedAt: new Date().toISOString(),
+  updatedAt: '',
   updatedBy: null,
   updatedByName: null,
 };
 
 export const MTSLAB_GLOBAL_THEME_STORAGE_KEY = 'mtslab-global-theme';
 export const MTSLAB_THEME_PREFERENCE_STORAGE_KEY = 'mtslab-theme-preference';
+export const MTSLAB_SIDEBAR_SURFACE_STORAGE_KEY = 'mtslab-sidebar-surface';
 
 export const VALID_THEME_IDS: readonly ThemeId[] = [
   'light',
@@ -122,6 +129,48 @@ export const FESTIVAL_THEME_IDS: readonly ThemeId[] = [
   'nepali-new-year',
 ] as const;
 
+function normalizeClientSchedule(raw: any): FestivalSchedule {
+  const themeId: ThemeId = raw?.themeId && VALID_THEME_IDS.includes(raw.themeId)
+    ? raw.themeId
+    : 'dashain';
+  return {
+    enabled: Boolean(raw?.enabled),
+    themeId,
+    startDate: typeof raw?.startDate === 'string' ? raw.startDate : '',
+    endDate: typeof raw?.endDate === 'string' ? raw.endDate : '',
+  };
+}
+
+function normalizeClientThemeConfig(data: any): GlobalThemeConfig {
+  const activeTheme: ThemeId = (data?.activeTheme && VALID_THEME_IDS.includes(data.activeTheme))
+    ? data.activeTheme
+    : ((data?.festivalModeEnabled && data?.activeFestival && VALID_THEME_IDS.includes(data.activeFestival))
+      ? data.activeFestival
+      : 'neutral-default');
+  const effectiveTheme: ThemeId = (data?.effectiveTheme && VALID_THEME_IDS.includes(data.effectiveTheme))
+    ? data.effectiveTheme
+    : activeTheme;
+  const isFestival = FESTIVAL_THEME_IDS.includes(effectiveTheme);
+
+  return {
+    activeTheme,
+    effectiveTheme,
+    festivalGreeting: typeof data?.festivalGreeting === 'string' && data.festivalGreeting.trim()
+      ? data.festivalGreeting
+      : DEFAULT_GLOBAL_THEME.festivalGreeting,
+    customMessage: typeof data?.customMessage === 'string' && data.customMessage.trim()
+      ? data.customMessage
+      : DEFAULT_GLOBAL_THEME.customMessage,
+    schedule: normalizeClientSchedule(data?.schedule),
+    isScheduledActive: Boolean(data?.isScheduledActive),
+    festivalModeEnabled: isFestival,
+    activeFestival: (isFestival ? effectiveTheme : 'dashain') as FestivalType,
+    updatedAt: typeof data?.updatedAt === 'string' ? data.updatedAt : '',
+    updatedBy: typeof data?.updatedBy === 'string' ? data.updatedBy : null,
+    updatedByName: typeof data?.updatedByName === 'string' ? data.updatedByName : null,
+  };
+}
+
 function hasCachedGlobalTheme(): boolean {
   if (typeof window === 'undefined') return false;
   try {
@@ -138,27 +187,7 @@ function getCachedGlobalTheme(): GlobalThemeConfig {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
-        const activeTheme: ThemeId = parsed.activeTheme && VALID_THEME_IDS.includes(parsed.activeTheme)
-          ? parsed.activeTheme
-          : 'neutral-default';
-        const effectiveTheme: ThemeId = parsed.effectiveTheme && VALID_THEME_IDS.includes(parsed.effectiveTheme)
-          ? parsed.effectiveTheme
-          : activeTheme;
-        const isFestival = FESTIVAL_THEME_IDS.includes(effectiveTheme);
-
-        return {
-          activeTheme,
-          effectiveTheme,
-          festivalGreeting: parsed.festivalGreeting || DEFAULT_GLOBAL_THEME.festivalGreeting,
-          customMessage: parsed.customMessage || DEFAULT_GLOBAL_THEME.customMessage,
-          schedule: parsed.schedule || DEFAULT_GLOBAL_THEME.schedule,
-          isScheduledActive: Boolean(parsed.isScheduledActive),
-          festivalModeEnabled: isFestival,
-          activeFestival: (isFestival ? effectiveTheme : 'dashain') as FestivalType,
-          updatedAt: parsed.updatedAt || new Date().toISOString(),
-          updatedBy: parsed.updatedBy || null,
-          updatedByName: parsed.updatedByName || null,
-        };
+        return normalizeClientThemeConfig(parsed);
       }
     }
   } catch (e) {
@@ -167,9 +196,27 @@ function getCachedGlobalTheme(): GlobalThemeConfig {
   return DEFAULT_GLOBAL_THEME;
 }
 
+function persistGlobalThemeCache(config: GlobalThemeConfig): void {
+  try {
+    localStorage.setItem(MTSLAB_GLOBAL_THEME_STORAGE_KEY, JSON.stringify(config));
+  } catch (_) {}
+}
+
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const isMountedRef = useRef(true);
+  const refreshSeqRef = useRef(0);
+  const mutationVersionRef = useRef(0);
+  const isMutatingRef = useRef(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   // 1. User's personal preference (stored locally per browser/profile)
   const [userPreference, setUserPreferenceState] = useState<ThemePreference>(() => {
     if (typeof window === 'undefined') return 'global';
@@ -183,6 +230,34 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (_) {}
     return 'global';
   });
+
+  // Optional pure black sidebar surface preference (dark modes only)
+  const [sidebarSurface, setSidebarSurfaceState] = useState<SidebarSurface>(() => {
+    if (typeof window === 'undefined') return 'default';
+    try {
+      const saved = localStorage.getItem(MTSLAB_SIDEBAR_SURFACE_STORAGE_KEY);
+      if (saved === 'black' || saved === 'default') return saved;
+    } catch (_) {}
+    return 'default';
+  });
+
+  const setSidebarSurface = useCallback((surface: SidebarSurface) => {
+    const next: SidebarSurface = surface === 'black' ? 'black' : 'default';
+    setSidebarSurfaceState(next);
+    try {
+      localStorage.setItem(MTSLAB_SIDEBAR_SURFACE_STORAGE_KEY, next);
+    } catch (_) {}
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    if (sidebarSurface === 'black') {
+      root.setAttribute('data-sidebar-surface', 'black');
+    } else {
+      root.removeAttribute('data-sidebar-surface');
+    }
+  }, [sidebarSurface]);
 
   // Real-time Operating System Color-Scheme Tracking for System Preference
   const [systemIsDark, setSystemIsDark] = useState<boolean>(() => {
@@ -200,58 +275,58 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => mediaQuery.removeEventListener('change', handleSystemChange);
   }, []);
 
-  // 2. Authoritative Global Theme Configuration from server, pre-hydrated synchronously from localStorage cache to prevent flash of light mode
+  // 2. Authoritative Global Theme Configuration from server, pre-hydrated from localStorage to prevent FOUC
   const [globalTheme, setGlobalTheme] = useState<GlobalThemeConfig>(() => getCachedGlobalTheme());
   const [isThemeLoading, setIsThemeLoading] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return !hasCachedGlobalTheme();
   });
+  const [isThemeSaving, setIsThemeSaving] = useState(false);
+  const [pendingTheme, setPendingTheme] = useState<ThemeId | null>(null);
   const [themeError, setThemeError] = useState<string | null>(null);
 
-  // 3. Super Admin local preview state (does NOT persist or change other sessions until published)
+  // 3. Super Admin local preview state (NEVER persists, NEVER mutates globalTheme or updatedAt)
   const [previewTheme, setPreviewTheme] = useState<ThemeId | null>(null);
 
-  // Fetch authoritative global theme config from server
-  const refreshGlobalTheme = useCallback(async () => {
+  // Fetch authoritative global theme config from server (always bypasses 15s client GET cache)
+  const refreshGlobalTheme = useCallback(async (): Promise<GlobalThemeConfig | null> => {
+    const requestSeq = ++refreshSeqRef.current;
+    const observedMutationVersion = mutationVersionRef.current;
     try {
-      const data = await api.get('/public/system-theme');
+      const data = await api.get('/public/system-theme', { forceFresh: true });
+      // Drop stale response if a newer refresh started or a mutation succeeded while in flight
+      if (
+        !isMountedRef.current ||
+        requestSeq !== refreshSeqRef.current ||
+        observedMutationVersion !== mutationVersionRef.current
+      ) {
+        return null;
+      }
       if (data && typeof data === 'object') {
-        const activeTheme: ThemeId = (data.activeTheme && VALID_THEME_IDS.includes(data.activeTheme))
-          ? data.activeTheme
-          : ((data.festivalModeEnabled && data.activeFestival && VALID_THEME_IDS.includes(data.activeFestival)) ? data.activeFestival : 'neutral-default');
-        const effectiveTheme: ThemeId = (data.effectiveTheme && VALID_THEME_IDS.includes(data.effectiveTheme))
-          ? data.effectiveTheme
-          : activeTheme;
-        const isFestival = FESTIVAL_THEME_IDS.includes(effectiveTheme);
-
-        const newConfig: GlobalThemeConfig = {
-          activeTheme,
-          effectiveTheme,
-          festivalGreeting: data.festivalGreeting || DEFAULT_GLOBAL_THEME.festivalGreeting,
-          customMessage: data.customMessage || DEFAULT_GLOBAL_THEME.customMessage,
-          schedule: data.schedule || DEFAULT_GLOBAL_THEME.schedule,
-          isScheduledActive: Boolean(data.isScheduledActive),
-          festivalModeEnabled: isFestival,
-          activeFestival: (isFestival ? effectiveTheme : 'dashain') as FestivalType,
-          updatedAt: data.updatedAt || new Date().toISOString(),
-          updatedBy: data.updatedBy || null,
-          updatedByName: data.updatedByName || null,
-        };
-
+        const newConfig = normalizeClientThemeConfig(data);
         setGlobalTheme(newConfig);
         setThemeError(null);
-        try {
-          localStorage.setItem(MTSLAB_GLOBAL_THEME_STORAGE_KEY, JSON.stringify(newConfig));
-        } catch (_) {}
+        persistGlobalThemeCache(newConfig);
+        return newConfig;
       }
+      return null;
     } catch (err: any) {
-      // Fallback gracefully if offline or server restarting; preserve local festival cache without reverting to light mode
+      if (
+        !isMountedRef.current ||
+        requestSeq !== refreshSeqRef.current ||
+        observedMutationVersion !== mutationVersionRef.current
+      ) {
+        return null;
+      }
       console.warn('[THEME HYDRATION NOTICE] Server unreachable; maintaining persisted local theme:', err);
       if (!hasCachedGlobalTheme()) {
         setThemeError(err?.message || 'Unable to load system theme configuration.');
       }
+      return null;
     } finally {
-      setIsThemeLoading(false);
+      if (isMountedRef.current && requestSeq === refreshSeqRef.current) {
+        setIsThemeLoading(false);
+      }
     }
   }, []);
 
@@ -261,6 +336,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // Periodic safety check every 45s on visible tabs to keep staff workstations synchronized
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      if (isMutatingRef.current) return;
       refreshGlobalTheme();
     }, 45000);
     return () => clearInterval(interval);
@@ -268,6 +344,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Real-time synchronization: when Super Admin updates theme, all connected clients update immediately
   useRealtimeSync(['system_theme', 'systemtheme', 'appsetting'], () => {
+    if (isMutatingRef.current) return;
     refreshGlobalTheme();
   });
 
@@ -303,7 +380,6 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
 
-    // Remove all previous theme classes
     root.classList.remove(
       'dark',
       'theme-light',
@@ -346,7 +422,6 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         root.classList.add('theme-festival', 'theme-festival-dashain');
         break;
       case 'tihar':
-        // Tihar is a night-sky festival with glowing golden lamps
         root.classList.add('dark', 'theme-festival', 'theme-festival-tihar');
         break;
       case 'holi':
@@ -364,7 +439,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // User preference setter with persistent storage
   const setUserPreference = useCallback((preference: ThemePreference) => {
     if (isFestivalEnforced && preference !== 'global') {
-      toast.info('Festival Mode is currently active globally. Personal overrides resume when the festival period concludes.');
+      toast.info('Festival theme is active globally. Personal preferences resume when it ends.');
       return;
     }
     setUserPreferenceState(preference);
@@ -373,7 +448,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (_) {}
   }, [isFestivalEnforced]);
 
-  // Super Admin action to apply and publish global theme configuration
+  // Super Admin action: persist theme strictly from authoritative server response (no premature optimistic write)
   const applyGlobalTheme = useCallback(async (
     themeId: ThemeId,
     options?: {
@@ -383,90 +458,111 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   ): Promise<boolean> => {
     if (!VALID_THEME_IDS.includes(themeId)) {
-      toast.error(`Invalid theme identifier '${themeId}'.`);
+      toast.error(`Invalid theme '${themeId}'.`);
       return false;
     }
 
-    const previousConfig = globalTheme;
-    const isFestival = FESTIVAL_THEME_IDS.includes(themeId);
-    const optimisticConfig: GlobalThemeConfig = {
-      activeTheme: themeId,
-      effectiveTheme: themeId,
-      festivalGreeting: options?.festivalGreeting || (isFestival ? DEFAULT_GLOBAL_THEME.festivalGreeting : 'Serving with Excellence & Precision at MTS Lab Kathmandu'),
-      customMessage: options?.customMessage || globalTheme.customMessage,
-      schedule: options?.schedule || globalTheme.schedule,
-      isScheduledActive: false,
-      festivalModeEnabled: isFestival,
-      activeFestival: (isFestival ? themeId : 'dashain') as FestivalType,
-      updatedAt: new Date().toISOString(),
-      updatedBy: globalTheme.updatedBy,
-      updatedByName: globalTheme.updatedByName,
-    };
+    if (isMutatingRef.current) {
+      return false;
+    }
 
-    // Optimistically update UI & localStorage cache immediately
-    setGlobalTheme(optimisticConfig);
-    try {
-      localStorage.setItem(MTSLAB_GLOBAL_THEME_STORAGE_KEY, JSON.stringify(optimisticConfig));
-    } catch (_) {}
+    isMutatingRef.current = true;
+    if (isMountedRef.current) {
+      setIsThemeSaving(true);
+      setPendingTheme(themeId);
+    }
 
     try {
-      const payload: any = {
+      const payload: Record<string, any> = {
         activeTheme: themeId,
-        festivalGreeting: options?.festivalGreeting,
-        customMessage: options?.customMessage,
-        schedule: options?.schedule,
       };
+      if (options?.festivalGreeting !== undefined) {
+        payload.festivalGreeting = options.festivalGreeting;
+      }
+      if (options?.customMessage !== undefined) {
+        payload.customMessage = options.customMessage;
+      }
+      if (options?.schedule !== undefined) {
+        payload.schedule = options.schedule;
+      }
 
       const res: any = await api.post('/admin/system-theme', payload);
       if (res && res.themeConfig) {
-        setGlobalTheme(res.themeConfig);
-        try {
-          localStorage.setItem(MTSLAB_GLOBAL_THEME_STORAGE_KEY, JSON.stringify(res.themeConfig));
-        } catch (_) {}
-        setPreviewTheme(null); // Clear preview upon global publish
-        toast.success(res.message || 'Global theme updated and broadcasted across all devices!');
+        const persisted = normalizeClientThemeConfig(res.themeConfig);
+        mutationVersionRef.current += 1;
+        refreshSeqRef.current += 1;
+        persistGlobalThemeCache(persisted);
+        if (isMountedRef.current) {
+          setGlobalTheme(persisted);
+          setThemeError(null);
+          setPreviewTheme(null);
+        }
+        toast.success(res.message || 'Global theme updated.');
         return true;
       }
       throw new Error(res?.error || 'Failed to update theme configuration.');
     } catch (err: any) {
-      // Revert optimistic update on failure to prevent false sense of persistence
       console.error('[APPLY GLOBAL THEME ERROR]', err);
-      setGlobalTheme(previousConfig);
-      try {
-        localStorage.setItem(MTSLAB_GLOBAL_THEME_STORAGE_KEY, JSON.stringify(previousConfig));
-      } catch (_) {}
-      toast.error(err?.message || 'Failed to apply global theme configuration.');
+      toast.error(err?.message || 'Failed to apply theme. Previous theme remains active.');
       return false;
-    }
-  }, [globalTheme]);
-
-  // Super Admin action to reset to default neutral theme
-  const resetToDefault = useCallback(async (): Promise<boolean> => {
-    try {
-      const res: any = await api.post('/admin/system-theme', {
-        activeTheme: 'neutral-default',
-        schedule: { enabled: false, themeId: 'dashain', startDate: '', endDate: '' },
-      });
-      if (res && res.themeConfig) {
-        setGlobalTheme(res.themeConfig);
-        try {
-          localStorage.setItem(MTSLAB_GLOBAL_THEME_STORAGE_KEY, JSON.stringify(res.themeConfig));
-        } catch (_) {}
-        setPreviewTheme(null);
-        toast.success('System theme successfully reset to Neutral Default!');
-        return true;
+    } finally {
+      isMutatingRef.current = false;
+      if (isMountedRef.current) {
+        setIsThemeSaving(false);
+        setPendingTheme(null);
       }
-      return false;
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to reset theme.');
-      return false;
     }
   }, []);
 
-  // Cancel local preview without affecting server state
+  // Super Admin action: reset to Neutral Default and disable festival schedule
+  const resetToDefault = useCallback(async (): Promise<boolean> => {
+    if (isMutatingRef.current) {
+      return false;
+    }
+
+    isMutatingRef.current = true;
+    if (isMountedRef.current) {
+      setIsThemeSaving(true);
+      setPendingTheme('neutral-default');
+    }
+
+    try {
+      const res: any = await api.post('/admin/system-theme', {
+        activeTheme: 'neutral-default',
+        festivalGreeting: DEFAULT_GLOBAL_THEME.festivalGreeting,
+        schedule: { enabled: false, themeId: 'dashain', startDate: '', endDate: '' },
+      });
+      if (res && res.themeConfig) {
+        const persisted = normalizeClientThemeConfig(res.themeConfig);
+        mutationVersionRef.current += 1;
+        refreshSeqRef.current += 1;
+        persistGlobalThemeCache(persisted);
+        if (isMountedRef.current) {
+          setGlobalTheme(persisted);
+          setThemeError(null);
+          setPreviewTheme(null);
+        }
+        toast.success('Theme reset to Neutral Default.');
+        return true;
+      }
+      throw new Error(res?.error || 'Failed to reset theme.');
+    } catch (err: any) {
+      console.error('[RESET GLOBAL THEME ERROR]', err);
+      toast.error(err?.message || 'Failed to reset theme.');
+      return false;
+    } finally {
+      isMutatingRef.current = false;
+      if (isMountedRef.current) {
+        setIsThemeSaving(false);
+        setPendingTheme(null);
+      }
+    }
+  }, []);
+
+  // Cancel local preview without affecting server state or updated timestamp
   const cancelPreview = useCallback(() => {
     setPreviewTheme(null);
-    toast.info('Preview discarded. Reverted to currently active global theme.');
+    toast.info('Preview exited.');
   }, []);
 
   // Legacy setGlobalFestival adapter
@@ -496,6 +592,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const contextValue = useMemo<ThemeContextType>(
     () => ({
       userPreference,
+      sidebarSurface,
+      setSidebarSurface,
       globalTheme,
       effectiveTheme,
       isFestivalEnforced,
@@ -511,10 +609,14 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setGlobalFestival,
       refreshGlobalTheme,
       isThemeLoading,
+      isThemeSaving,
+      pendingTheme,
       themeError,
     }),
     [
       userPreference,
+      sidebarSurface,
+      setSidebarSurface,
       globalTheme,
       effectiveTheme,
       isFestivalEnforced,
@@ -529,6 +631,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setGlobalFestival,
       refreshGlobalTheme,
       isThemeLoading,
+      isThemeSaving,
+      pendingTheme,
       themeError,
     ]
   );
@@ -549,4 +653,3 @@ export function useAppTheme() {
 }
 
 export const useTheme = useAppTheme;
-

@@ -80,3 +80,10 @@
   /* Elevation Shadow (zero shadow in dark mode; crisp 1px --line border separation) */
   --shadow: none;
 }
+
+/* Optional Pure Black Sidebar Surface (Dark / Night / Tihar modes only) */
+html.dark[data-sidebar-surface="black"],
+html[data-theme="dark"][data-sidebar-surface="black"] {
+  --sidebar-background: #000000;
+  --sidebar: #000000;
+}

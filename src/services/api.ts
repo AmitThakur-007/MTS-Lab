@@ -447,6 +447,10 @@ function autoInvalidateForMutation(endpoint: string) {
     invalidateMatchingCache('/slides-cms');
     invalidateMatchingCache('/admin/slides-cms');
     invalidateMatchingCache('/public/promotional-banners');
+  } else if (lower.includes('/system-theme')) {
+    invalidateMatchingCache('/system-theme');
+    invalidateMatchingCache('/public/system-theme');
+    invalidateMatchingCache('/admin/system-theme');
   } else if (lower.includes('/users') || lower.includes('/staff') || lower.includes('/admin')) {
     invalidateMatchingCache('/users');
     invalidateMatchingCache('/staff');

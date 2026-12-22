@@ -1,41 +1,44 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  Palette, 
-  Sun, 
-  Moon, 
-  Eye, 
-  RotateCcw, 
-  Save, 
-  X, 
-  Calendar, 
-  Clock, 
-  ShieldCheck, 
-  CheckCircle2, 
-  AlertCircle, 
+import {
+  Palette,
+  Sun,
+  Moon,
+  Eye,
+  EyeOff,
+  RotateCcw,
+  Save,
+  X,
+  Calendar,
+  CalendarCheck2,
+  Clock,
+  ShieldCheck,
+  CheckCircle2,
   RefreshCw,
-  Calendar as CalendarIcon,
+  Loader2,
   Info,
-  CalendarCheck2
+  AlertTriangle,
+  PanelLeft,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAppTheme, ThemeId, FestivalSchedule } from '@/context/ThemeContext';
 import { useAuthStore } from '@/store/authStore';
+import { normalizeRole } from '@/lib/roles';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { ThemeControllerSkeleton } from '@/components/common/SkeletonLoaders';
 import { ErrorState } from '@/components/common/ErrorState';
-import { Tooltip } from '@/components/ui/tooltip';
-import { 
-  JamaraArtwork, 
-  DiyoArtwork, 
-  GulalArtwork, 
-  NewYearArtwork, 
-  FestivalDecorations 
+import { DestructiveConfirmDialog } from '@/components/common/DestructiveConfirmDialog';
+import {
+  JamaraArtwork,
+  DiyoArtwork,
+  GulalArtwork,
+  NewYearArtwork,
+  FestivalDecorations,
 } from '@/components/theme/FestivalDecorations';
 
 interface ThemeDefinition {
@@ -43,10 +46,9 @@ interface ThemeDefinition {
   name: string;
   category: 'standard' | 'festival';
   description: string;
-  visualSummary: string;
-  badge: string;
   colorPreview: {
     bg: string;
+    sidebar: string;
     card: string;
     text: string;
     accent: string;
@@ -60,127 +62,182 @@ const THEME_CATALOG: ThemeDefinition[] = [
     id: 'neutral-default',
     name: 'Neutral Default',
     category: 'standard',
-    description: 'Clean slate neutral surface with high contrast typography and zero seasonal decorations. Standard corporate workbench.',
-    visualSummary: 'Cool Workspace Slate & Crisp White Surfaces',
-    badge: 'Standard Baseline',
+    description: 'Balanced slate surfaces with crisp borders.',
     colorPreview: {
-      bg: '#F4F6FA',
+      bg: '#F3F3F6',
+      sidebar: '#FFFFFF',
       card: '#FFFFFF',
-      text: '#0F172A',
-      accent: '#8B5CF6',
-      border: 'rgba(15, 23, 42, 0.08)',
+      text: '#181820',
+      accent: '#5645C0',
+      border: '#E2E2EA',
     },
   },
   {
     id: 'light',
     name: 'Light Mode',
     category: 'standard',
-    description: 'Bright surfaces with crisp neutral gray borders, high contrast dark text, and subtle shadows for daytime workstation use.',
-    visualSummary: 'High-Luminance Crisp Light',
-    badge: 'Daytime Workstation',
+    description: 'Bright high-contrast daytime workstation.',
     colorPreview: {
-      bg: '#FFFFFF',
-      card: '#F8FAFC',
+      bg: '#F8FAFC',
+      sidebar: '#FFFFFF',
+      card: '#FFFFFF',
       text: '#0F172A',
-      accent: '#8B5CF6',
-      border: 'rgba(15, 23, 42, 0.08)',
+      accent: '#5645C0',
+      border: '#E2E8F0',
     },
   },
   {
     id: 'dark',
     name: 'Dark Mode',
     category: 'standard',
-    description: 'Deep technical slate-charcoal surfaces with soft neutral text, electric indigo/violet accents, and subtle hairline borders.',
-    visualSummary: 'Technical Slate-Charcoal Dark',
-    badge: 'Standard Dark',
+    description: 'Charcoal slate surfaces with low glare.',
     colorPreview: {
-      bg: '#10131C',
-      card: '#161A26',
-      text: '#F3F5F8',
-      accent: '#8B5CF6',
-      border: 'rgba(255, 255, 255, 0.08)',
+      bg: '#111116',
+      sidebar: '#191920',
+      card: '#191920',
+      text: '#ECECF2',
+      accent: '#9A8DF2',
+      border: '#2C2C38',
     },
   },
   {
     id: 'night',
     name: 'Night Mode',
     category: 'standard',
-    description: 'Deep pitch-black / OLED surfaces with subdued hairline borders, ultra-low glare, and violet/sky indicators for dim repair labs.',
-    visualSummary: 'Deep Midnight OLED Black',
-    badge: 'Ultra Low Glare',
+    description: 'Deep midnight contrast for dim rooms.',
     colorPreview: {
-      bg: '#090C14',
+      bg: '#05070C',
+      sidebar: '#070A11',
       card: '#0E131F',
       text: '#F3F5F8',
       accent: '#8B5CF6',
-      border: 'rgba(255, 255, 255, 0.08)',
+      border: 'rgba(255, 255, 255, 0.10)',
     },
   },
   {
     id: 'dashain',
     name: 'Dashain Festival',
     category: 'festival',
-    description: 'Traditional Nepalese Dashain theme with sacred green Jamara sprouts, warm cream surfaces, and restrained gold accents.',
-    visualSummary: 'Sacred Jamara Green & Crimson',
-    badge: 'National Festival',
+    description: 'Warm cream surfaces with jamara accents.',
     colorPreview: {
-      bg: '#fcf9f4',
-      card: '#ffffff',
-      text: '#1c1917',
-      accent: '#991b1b',
-      border: '#ebd9c3',
+      bg: '#FCF6EE',
+      sidebar: '#FCF6EE',
+      card: '#FFFFFF',
+      text: '#1C1917',
+      accent: '#991B1B',
+      border: '#EBD9C3',
     },
-    artwork: <JamaraArtwork className="w-12 h-12" />,
+    artwork: <JamaraArtwork className="w-9 h-9" />,
   },
   {
     id: 'tihar',
     name: 'Tihar Festival',
     category: 'festival',
-    description: 'Traditional Tihar festival theme featuring hand-crafted clay diyos with luminous golden flames and sayapatri marigold petals.',
-    visualSummary: 'Clay Oil Lamps & Deepawali Gold',
-    badge: 'Festival of Lights',
+    description: 'Deep night tones with clay diyo gold.',
     colorPreview: {
-      bg: '#0b0f17',
-      card: '#131b26',
-      text: '#f8fafc',
-      accent: '#f59e0b',
+      bg: '#0B0F17',
+      sidebar: '#0F1622',
+      card: '#131B26',
+      text: '#F8FAFC',
+      accent: '#F59E0B',
       border: '#334155',
     },
-    artwork: <DiyoArtwork className="w-12 h-12" />,
+    artwork: <DiyoArtwork className="w-9 h-9" />,
   },
   {
     id: 'holi',
     name: 'Holi Festival',
     category: 'festival',
-    description: 'Joyful Nepalese festival of colors featuring authentic organic gulal powder bursts in magenta, yellow, cyan, and emerald green.',
-    visualSummary: 'Vibrant Organic Gulal Powders',
-    badge: 'Festival of Colors',
+    description: 'Soft light surfaces with gulal accents.',
     colorPreview: {
-      bg: '#fdfafb',
-      card: '#ffffff',
-      text: '#1c1917',
-      accent: '#be185d',
-      border: '#f2e1ea',
+      bg: '#FDF6FA',
+      sidebar: '#FDF6FA',
+      card: '#FFFFFF',
+      text: '#1C1917',
+      accent: '#BE185D',
+      border: '#F2E1EA',
     },
-    artwork: <GulalArtwork className="w-12 h-12" />,
+    artwork: <GulalArtwork className="w-9 h-9" />,
   },
   {
     id: 'nepali-new-year',
     name: 'Nepali New Year',
     category: 'festival',
-    description: 'Auspicious Nawa Barsha theme with sacred Toran garland arches, fresh spring emerald green, and gold prosperity accents.',
-    visualSummary: 'Auspicious Toran & Emerald Green',
-    badge: 'Nawa Barsha',
+    description: 'Fresh spring ivory with emerald accents.',
     colorPreview: {
-      bg: '#fcfbf7',
-      card: '#ffffff',
-      text: '#1c1917',
+      bg: '#F7FAF5',
+      sidebar: '#F7FAF5',
+      card: '#FFFFFF',
+      text: '#1C1917',
       accent: '#047857',
-      border: '#e2e8df',
+      border: '#E2E8DF',
     },
-    artwork: <NewYearArtwork className="w-12 h-12" />,
+    artwork: <NewYearArtwork className="w-9 h-9" />,
   },
 ];
+
+const FESTIVAL_IDS: readonly ThemeId[] = ['dashain', 'tihar', 'holi', 'nepali-new-year'];
+
+function extractDateInputValue(isoValue?: string): string {
+  if (!isoValue) return '';
+  const match = String(isoValue).match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : '';
+}
+
+function toKathmanduStartIso(dateOnly: string): string {
+  return dateOnly ? `${dateOnly}T00:00:00+05:45` : '';
+}
+
+function toKathmanduEndIso(dateOnly: string): string {
+  return dateOnly ? `${dateOnly}T23:59:59+05:45` : '';
+}
+
+function parseKathmanduMs(value?: string): number {
+  if (!value) return NaN;
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return new Date(`${trimmed}T00:00:00+05:45`).getTime();
+  }
+  if (/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(trimmed)) {
+    return new Date(trimmed).getTime();
+  }
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?$/.test(trimmed)) {
+    return new Date(`${trimmed.replace(' ', 'T')}+05:45`).getTime();
+  }
+  return new Date(trimmed).getTime();
+}
+
+function formatUpdatedTimestamp(isoValue?: string): string {
+  if (!isoValue) return 'Not updated yet';
+  const parsed = new Date(isoValue);
+  if (isNaN(parsed.getTime())) return 'Not updated yet';
+  return parsed.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function formatScheduleWindow(start?: string, end?: string): string {
+  const s = extractDateInputValue(start);
+  const e = extractDateInputValue(end);
+  if (!s || !e) return '';
+  return `${s} to ${e} (NPT)`;
+}
+
+function getThemeIcon(id: ThemeId) {
+  switch (id) {
+    case 'light':
+      return <Sun className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />;
+    case 'dark':
+    case 'night':
+      return <Moon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />;
+    default:
+      return <Palette className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />;
+  }
+}
 
 export default function ThemeController() {
   const { user, hasHydrated } = useAuthStore();
@@ -191,157 +248,165 @@ export default function ThemeController() {
     effectiveTheme,
     previewTheme,
     setPreviewTheme,
+    sidebarSurface,
+    setSidebarSurface,
     applyGlobalTheme,
     resetToDefault,
     cancelPreview,
     refreshGlobalTheme,
     isThemeLoading,
+    isThemeSaving,
+    pendingTheme,
     themeError,
   } = useAppTheme();
 
+  const isSuperAdmin = normalizeRole(user?.role) === 'SUPER_ADMIN';
+
   // Strict Super Admin Access Guard
   useEffect(() => {
-    if (user && user.role !== 'SUPER_ADMIN') {
-      toast.error('Access Denied. Theme Controller is strictly reserved for the authenticated Super Admin.');
+    if (hasHydrated && user && !isSuperAdmin) {
+      toast.error('Access denied. Only Super Admin can manage global themes.');
       navigate('/dashboard', { replace: true });
     }
-  }, [user, navigate]);
-
-  // Selected theme in the controller UI (either previewing or currently active)
-  const [selectedThemeId, setSelectedThemeId] = useState<ThemeId>(() => {
-    return previewTheme || globalTheme.effectiveTheme || globalTheme.activeTheme || 'neutral-default';
-  });
+  }, [hasHydrated, user, isSuperAdmin, navigate]);
 
   const [customGreeting, setCustomGreeting] = useState<string>(globalTheme.festivalGreeting || '');
-  const [isSaving, setIsSaving] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  // Festival schedule form state
   const [scheduleEnabled, setScheduleEnabled] = useState<boolean>(Boolean(globalTheme.schedule?.enabled));
   const [scheduleThemeId, setScheduleThemeId] = useState<ThemeId>(globalTheme.schedule?.themeId || 'dashain');
   const [scheduleStart, setScheduleStart] = useState<string>(globalTheme.schedule?.startDate || '');
   const [scheduleEnd, setScheduleEnd] = useState<string>(globalTheme.schedule?.endDate || '');
 
-  // Keep state synchronized with authoritative globalTheme updates from server
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
+
+  // Sync form controls strictly with authoritative server theme config when updated
   useEffect(() => {
-    if (!previewTheme) {
-      setSelectedThemeId(globalTheme.effectiveTheme || globalTheme.activeTheme || 'neutral-default');
-      setCustomGreeting(globalTheme.festivalGreeting || '');
-      setScheduleEnabled(Boolean(globalTheme.schedule?.enabled));
-      setScheduleThemeId(globalTheme.schedule?.themeId || 'dashain');
-      setScheduleStart(globalTheme.schedule?.startDate || '');
-      setScheduleEnd(globalTheme.schedule?.endDate || '');
-    }
-  }, [globalTheme, previewTheme]);
-
-  const hasUnsavedChanges = useMemo(() => {
-    const currentActive = globalTheme.effectiveTheme || globalTheme.activeTheme || 'neutral-default';
-    if (previewTheme !== null && previewTheme !== currentActive) return true;
-    if (selectedThemeId !== currentActive) return true;
-    if (customGreeting !== (globalTheme.festivalGreeting || '')) return true;
-    if (scheduleEnabled !== Boolean(globalTheme.schedule?.enabled)) return true;
-    if (scheduleEnabled) {
-      if (scheduleThemeId !== (globalTheme.schedule?.themeId || 'dashain')) return true;
-      if (scheduleStart !== (globalTheme.schedule?.startDate || '')) return true;
-      if (scheduleEnd !== (globalTheme.schedule?.endDate || '')) return true;
-    }
-    return false;
-  }, [selectedThemeId, customGreeting, scheduleEnabled, scheduleThemeId, scheduleStart, scheduleEnd, globalTheme, previewTheme]);
-
-  // Handle local preview
-  const handlePreview = (themeId: ThemeId) => {
-    setSelectedThemeId(themeId);
-    setPreviewTheme(themeId);
-    toast.info(`Local Preview Active: ${THEME_CATALOG.find(t => t.id === themeId)?.name}. Not saved to other sessions yet.`);
-  };
-
-  // Discard preview and changes
-  const handleCancel = () => {
-    cancelPreview();
-    setSelectedThemeId(globalTheme.activeTheme || 'neutral-default');
     setCustomGreeting(globalTheme.festivalGreeting || '');
     setScheduleEnabled(Boolean(globalTheme.schedule?.enabled));
     setScheduleThemeId(globalTheme.schedule?.themeId || 'dashain');
     setScheduleStart(globalTheme.schedule?.startDate || '');
     setScheduleEnd(globalTheme.schedule?.endDate || '');
-  };
+  }, [
+    globalTheme.festivalGreeting,
+    globalTheme.schedule?.enabled,
+    globalTheme.schedule?.themeId,
+    globalTheme.schedule?.startDate,
+    globalTheme.schedule?.endDate,
+  ]);
 
-  // Apply Theme globally to database and broadcast to all staff
-  const handleApply = async () => {
-    if (isSaving) return;
+  // Clear preview on unmount so leaving Theme Controller never strands an unapplied theme preview
+  useEffect(() => {
+    return () => {
+      setPreviewTheme(null);
+    };
+  }, [setPreviewTheme]);
 
+  const hasFormChanges = useMemo(() => {
+    if (customGreeting !== (globalTheme.festivalGreeting || '')) return true;
+    if (scheduleEnabled !== Boolean(globalTheme.schedule?.enabled)) return true;
     if (scheduleEnabled) {
-      if (!scheduleStart || !scheduleEnd) {
-        toast.error('Both Schedule Start and End dates are required when Festival Scheduling is enabled.');
-        return;
-      }
-      const s = new Date(scheduleStart).getTime();
-      const e = new Date(scheduleEnd).getTime();
-      if (isNaN(s) || isNaN(e) || s >= e) {
-        toast.error('Schedule Start date must be earlier than End date.');
-        return;
-      }
+      if (scheduleThemeId !== (globalTheme.schedule?.themeId || 'dashain')) return true;
+      if (extractDateInputValue(scheduleStart) !== extractDateInputValue(globalTheme.schedule?.startDate)) return true;
+      if (extractDateInputValue(scheduleEnd) !== extractDateInputValue(globalTheme.schedule?.endDate)) return true;
     }
+    return false;
+  }, [customGreeting, scheduleEnabled, scheduleThemeId, scheduleStart, scheduleEnd, globalTheme]);
 
-    setIsSaving(true);
-    try {
-      const schedulePayload: FestivalSchedule = {
-        enabled: scheduleEnabled,
-        themeId: scheduleThemeId,
-        startDate: scheduleStart,
-        endDate: scheduleEnd,
-      };
+  const validateScheduleForm = (): boolean => {
+    if (!scheduleEnabled) return true;
+    if (!extractDateInputValue(scheduleStart) || !extractDateInputValue(scheduleEnd)) {
+      toast.error('Select both start and end dates for the schedule.');
+      return false;
+    }
+    const startMs = parseKathmanduMs(scheduleStart);
+    const endMs = parseKathmanduMs(scheduleEnd);
+    if (isNaN(startMs) || isNaN(endMs) || startMs >= endMs) {
+      toast.error('Start date must be earlier than end date.');
+      return false;
+    }
+    return true;
+  };
 
-      const success = await applyGlobalTheme(selectedThemeId, {
-        festivalGreeting: customGreeting.trim(),
-        schedule: schedulePayload,
-      });
+  const buildSchedulePayload = (): FestivalSchedule => ({
+    enabled: scheduleEnabled,
+    themeId: scheduleThemeId,
+    startDate: scheduleEnabled ? toKathmanduStartIso(extractDateInputValue(scheduleStart)) : '',
+    endDate: scheduleEnabled ? toKathmanduEndIso(extractDateInputValue(scheduleEnd)) : '',
+  });
 
-      if (success) {
-        setPreviewTheme(null);
-      }
-    } finally {
-      setIsSaving(false);
+  // Preview ONLY toggles local preview state — never mutates activeTheme, updatedAt, or server
+  const handleTogglePreview = (themeId: ThemeId) => {
+    if (previewTheme === themeId) {
+      cancelPreview();
+      return;
+    }
+    setPreviewTheme(themeId);
+    const meta = THEME_CATALOG.find((t) => t.id === themeId);
+    if (meta) {
+      toast.info(`Previewing ${meta.name}. Changes are not saved.`);
     }
   };
 
-  // Reset to default
-  const handleReset = async () => {
-    if (confirm('Reset system theme to Neutral Default across all staff workspaces?')) {
-      setIsSaving(true);
-      try {
-        await resetToDefault();
-        setSelectedThemeId('neutral-default');
-        setScheduleEnabled(false);
-      } finally {
-        setIsSaving(false);
-      }
-    }
+  // Apply commits the specified themeId (plus current greeting/schedule edits) to the server
+  const handleApplyTheme = async (targetThemeId: ThemeId) => {
+    if (!isSuperAdmin || isThemeSaving) return;
+    if (!validateScheduleForm()) return;
+
+    await applyGlobalTheme(targetThemeId, {
+      festivalGreeting: customGreeting.trim(),
+      schedule: buildSchedulePayload(),
+    });
   };
 
-  // Refresh server config
+  // Reset restores Neutral Default on the server and clears preview
+  const handleConfirmReset = async () => {
+    if (!isSuperAdmin || isThemeSaving) return;
+    await resetToDefault();
+  };
+
+  // Refresh reloads authoritative state from server (bypasses 15s client cache)
   const handleRefresh = async () => {
+    if (isRefreshing) return;
     setIsRefreshing(true);
     try {
-      await refreshGlobalTheme();
-      toast.success('Configuration refreshed from authoritative backend.');
+      const updated = await refreshGlobalTheme();
+      if (updated) {
+        toast.success('Theme status refreshed.');
+      } else {
+        toast.error('Unable to refresh theme status.');
+      }
     } finally {
       setIsRefreshing(false);
     }
   };
 
-  const activeThemeMeta = THEME_CATALOG.find(t => t.id === globalTheme.activeTheme) || THEME_CATALOG[0];
-  const selectedThemeMeta = THEME_CATALOG.find(t => t.id === selectedThemeId) || activeThemeMeta;
+  const activeBaseMeta = THEME_CATALOG.find((t) => t.id === globalTheme.activeTheme) || THEME_CATALOG[0];
+  const scheduledMeta = globalTheme.schedule?.enabled
+    ? THEME_CATALOG.find((t) => t.id === globalTheme.schedule?.themeId)
+    : undefined;
+  const effectiveMeta = THEME_CATALOG.find((t) => t.id === globalTheme.effectiveTheme) || activeBaseMeta;
+  const previewMeta = previewTheme ? THEME_CATALOG.find((t) => t.id === previewTheme) : undefined;
+  const sandboxMeta = previewMeta || effectiveMeta;
+  const isDarkAppearance = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
+  const scheduleStatusText = globalTheme.isScheduledActive
+    ? `Active: ${scheduledMeta?.name || globalTheme.schedule?.themeId}`
+    : globalTheme.schedule?.enabled
+      ? `Upcoming: ${scheduledMeta?.name || globalTheme.schedule?.themeId}`
+      : 'Off';
 
   if (!hasHydrated || isThemeLoading) {
     return <ThemeControllerSkeleton />;
   }
 
-  if (themeError) {
+  if (!isSuperAdmin) {
+    return null;
+  }
+
+  if (themeError && !globalTheme.updatedAt && globalTheme.activeTheme === 'neutral-default') {
     return (
       <div className="max-w-4xl mx-auto py-8">
         <ErrorState
-          title="Unable to load theme configuration"
+          title="Unable to load theme settings"
           message={themeError}
           onRetry={handleRefresh}
           isRetrying={isRefreshing}
@@ -351,515 +416,655 @@ export default function ThemeController() {
   }
 
   return (
-    <div className="space-y-6 sm:space-y-8 select-none max-w-7xl mx-auto pb-12 w-full min-w-0 overflow-x-clip">
-      
-      {/* Header with Title and Global Actions */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[var(--line)]">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-[var(--raised)] border border-[var(--line)] text-[var(--ink-2)] flex items-center justify-center shrink-0">
-            <Palette className="w-6 h-6" />
+    <div className="space-y-6 max-w-7xl 2xl:max-w-[1600px] min-[2560px]:max-w-[2000px] mx-auto pb-12 w-full min-w-0 overflow-x-clip">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[var(--line)] min-w-0">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-11 h-11 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--ink-2)] flex items-center justify-center shrink-0">
+            <Palette className="w-5 h-5" strokeWidth={1.75} />
           </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[var(--ink)]">
-                Global Theme Controller
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <h1 className="text-xl sm:text-2xl min-[2560px]:text-3xl font-bold tracking-tight text-[var(--ink)]">
+                Theme Controller
               </h1>
-              <Badge variant="outline" className="bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--line)] text-[11px] font-bold uppercase tracking-wider">
-                <ShieldCheck className="w-3 h-3 mr-1" />
-                Super Admin Exclusive
+              <Badge
+                variant="outline"
+                className="shrink-0 bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line-strong)] text-xs font-medium px-2 py-0.5 rounded-md inline-flex items-center gap-1"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                Super Admin
               </Badge>
             </div>
-            <p className="text-xs sm:text-sm text-[var(--ink-2)] font-medium mt-0.5">
-              Authoritatively manage global appearance, authentic festival motifs, and multi-device styling across all user roles.
+            <p className="text-sm min-[2560px]:text-base text-[var(--ink-2)] leading-snug">
+              Manage workspace appearance, festival schedules, and sidebar contrast.
             </p>
           </div>
         </div>
 
-        {/* Action Controls */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <Tooltip content="Reload configuration from server" side="bottom">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              className="mts-btn-secondary text-xs font-bold rounded-xl cursor-pointer"
-            >
-              <RefreshCw className={cn("w-3.5 h-3.5 mr-1.5", isRefreshing && "animate-spin")} />
-              Refresh
-            </Button>
-          </Tooltip>
+        {/* Global Actions */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing || isThemeSaving}
+            className="mts-btn-secondary min-h-[44px] sm:min-h-[38px] px-3.5 text-xs sm:text-sm font-medium rounded-lg cursor-pointer"
+          >
+            <RefreshCw className={cn('w-4 h-4 mr-1.5 shrink-0', isRefreshing && 'animate-spin')} strokeWidth={1.75} />
+            Refresh
+          </Button>
 
-          <Tooltip content="Reset system to Neutral Default" side="bottom">
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={handleReset}
-              disabled={isSaving}
-              className="text-xs font-bold rounded-xl cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
-              Reset to Default
-            </Button>
-          </Tooltip>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setResetDialogOpen(true)}
+            disabled={isThemeSaving}
+            className="min-h-[44px] sm:min-h-[38px] px-3.5 text-xs sm:text-sm font-medium rounded-lg border-[var(--line-strong)] text-[var(--bad)] hover:bg-[var(--bad-soft)] bg-[var(--surface)] cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4 mr-1.5 shrink-0" strokeWidth={1.75} />
+            Reset
+          </Button>
 
           {previewTheme && (
             <Button
-              variant="ghost"
+              type="button"
+              variant="outline"
               size="sm"
-              onClick={handleCancel}
-              className="text-xs font-bold rounded-xl text-[var(--ink-2)] cursor-pointer"
+              onClick={cancelPreview}
+              disabled={isThemeSaving}
+              className="min-h-[44px] sm:min-h-[38px] px-3.5 text-xs sm:text-sm font-medium rounded-lg border-[var(--line-strong)] text-[var(--ink)] bg-[var(--surface)] hover:bg-[var(--raised)] cursor-pointer"
             >
-              <X className="w-3.5 h-3.5 mr-1.5" />
-              Discard Preview
+              <X className="w-4 h-4 mr-1.5 shrink-0" strokeWidth={1.75} />
+              Exit Preview
             </Button>
           )}
 
-          <Button
-            size="sm"
-            onClick={handleApply}
-            disabled={isSaving || !hasUnsavedChanges}
-            className="mts-btn-primary text-xs font-extrabold rounded-xl cursor-pointer"
-          >
-            <Save className="w-3.5 h-3.5 mr-1.5" />
-            {isSaving ? 'Publishing Globally...' : 'Apply Theme Globally'}
-          </Button>
+          {hasFormChanges && !previewTheme && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => handleApplyTheme(globalTheme.activeTheme)}
+              disabled={isThemeSaving}
+              className="mts-btn-primary min-h-[44px] sm:min-h-[38px] px-4 text-xs sm:text-sm font-medium rounded-lg cursor-pointer"
+            >
+              {isThemeSaving ? (
+                <Loader2 className="w-4 h-4 mr-1.5 animate-spin shrink-0" />
+              ) : (
+                <Save className="w-4 h-4 mr-1.5 shrink-0" strokeWidth={1.75} />
+              )}
+              Save Settings
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* Local Preview Notification Alert (if preview is active) */}
-      {previewTheme && (
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--brand-soft)] border border-[var(--line-strong)] text-[var(--ink)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Eye className="w-5 h-5 text-[var(--brand)] shrink-0" />
-            <div>
-              <p className="text-xs sm:text-sm font-extrabold">
-                Local Preview Active: <span className="uppercase">{THEME_CATALOG.find(t => t.id === previewTheme)?.name}</span>
+      {/* Preview Mode Notice (Strictly Local) */}
+      {previewMeta && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--brand)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <Eye className="w-4 h-4 text-[var(--brand)] shrink-0 mt-0.5" strokeWidth={1.75} />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[var(--ink)]">
+                Previewing {previewMeta.name}
               </p>
-              <p className="text-[11px] text-[var(--ink-2)] font-medium mt-0.5">
-                This appearance is only visible in your current session. Click &quot;Apply Theme Globally&quot; to push this theme to all staff devices.
+              <p className="text-xs text-[var(--ink-2)] mt-0.5">
+                Visible only in this tab. Active theme remains {activeBaseMeta.name}.
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Button
+              type="button"
               variant="outline"
               size="sm"
-              onClick={handleCancel}
-              className="text-xs font-bold rounded-xl h-8 cursor-pointer"
+              onClick={cancelPreview}
+              disabled={isThemeSaving}
+              className="min-h-[44px] sm:min-h-[36px] text-xs font-medium rounded-lg border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--raised)] cursor-pointer"
             >
-              Cancel Preview
+              Exit Preview
             </Button>
             <Button
+              type="button"
               size="sm"
-              onClick={handleApply}
-              disabled={isSaving}
-              className="text-xs font-bold rounded-xl h-8 bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] cursor-pointer"
+              onClick={() => handleApplyTheme(previewMeta.id)}
+              disabled={isThemeSaving}
+              className="mts-btn-primary min-h-[44px] sm:min-h-[36px] text-xs font-medium rounded-lg cursor-pointer"
             >
-              Publish Now
+              {isThemeSaving && pendingTheme === previewMeta.id && (
+                <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin shrink-0" />
+              )}
+              Apply
             </Button>
           </div>
         </div>
       )}
 
-      {/* Active Global Status Card */}
-      <Card className="mts-surface-card rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] bg-[var(--surface)] overflow-hidden">
-        <CardContent className="p-4 sm:p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 divide-y md:divide-y-0 md:divide-x divide-[var(--line)]">
-            
-            {/* Active Theme Summary */}
-            <div className="pr-0 md:pr-4">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)] block mb-1">
-                Currently Active Global Theme
+      {/* Status Summary Strip */}
+      <Card className="mts-surface-card rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+        <CardContent className="p-4 sm:p-5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-0 divide-y md:divide-y-0 md:divide-x divide-[var(--line)] min-w-0">
+            {/* Active Theme */}
+            <div className="md:pr-5 min-w-0 space-y-1">
+              <span className="text-xs font-medium text-[var(--ink-2)] block">
+                Active Theme
               </span>
-              <div className="flex items-center gap-2.5 mt-1">
-                <div 
-                  className="w-5 h-5 rounded-full border border-[var(--line-strong)] shrink-0"
-                  style={{ backgroundColor: activeThemeMeta.colorPreview.accent }}
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span
+                  className="w-3.5 h-3.5 rounded-full border border-[var(--line-strong)] shrink-0"
+                  style={{ backgroundColor: activeBaseMeta.colorPreview.accent }}
+                  aria-hidden="true"
                 />
-                <span className="text-base font-black text-[var(--ink)]">
-                  {activeThemeMeta.name}
+                <span className="text-base min-[2560px]:text-lg font-semibold text-[var(--ink)] break-words">
+                  {activeBaseMeta.name}
                 </span>
-                <Badge className="bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--line)] text-[11px] font-bold rounded-full">
-                  Live
-                </Badge>
-              </div>
-              <p className="text-xs text-[var(--ink-2)] font-medium mt-1">
-                {activeThemeMeta.visualSummary}
-              </p>
-            </div>
-
-            {/* Schedule Status */}
-            <div className="pt-3 md:pt-0 px-0 md:px-4">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)] block mb-1">
-                Asia/Kathmandu Festival Scheduler
-              </span>
-              <div className="flex items-center gap-2 mt-1">
-                <Calendar className="w-4 h-4 text-[var(--ink-2)]" />
-                <span className="text-sm font-bold text-[var(--ink)]">
-                  {globalTheme.isScheduledActive ? (
-                    <span className="text-[var(--ok)] font-extrabold flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Active Schedule Enforced
-                    </span>
-                  ) : globalTheme.schedule?.enabled ? (
-                    <span className="text-[var(--warn)] font-bold">
-                      Configured (Awaiting Start Date)
-                    </span>
-                  ) : (
-                    <span className="text-[var(--ink-2)] font-medium">No Schedule Active</span>
-                  )}
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ok)] bg-[var(--ok-soft)] px-2 py-0.5 rounded-md shrink-0">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                  Active
                 </span>
               </div>
-              {globalTheme.schedule?.enabled && globalTheme.schedule.startDate && (
-                <p className="text-[11px] text-[var(--ink-2)] font-mono mt-1 truncate">
-                  Window: {globalTheme.schedule.startDate} → {globalTheme.schedule.endDate}
+              {globalTheme.isScheduledActive && (
+                <p className="text-xs text-[var(--warn)]">
+                  Overridden right now by {scheduledMeta?.name || 'scheduled theme'}.
                 </p>
               )}
             </div>
 
-            {/* Last Authoritative Update Info */}
-            <div className="pt-3 md:pt-0 pl-0 md:pl-4">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)] block mb-1">
-                Configuration Governance
+            {/* Schedule */}
+            <div className="pt-4 md:pt-0 md:px-5 min-w-0 space-y-1">
+              <span className="text-xs font-medium text-[var(--ink-2)] block">
+                Schedule
               </span>
-              <p className="text-xs font-bold text-[var(--ink)] mt-1">
-                Author: {globalTheme.updatedByName || 'Super Admin'}
-              </p>
-              <p className="text-[11px] text-[var(--ink-2)] font-mono mt-0.5">
-                Updated: {globalTheme.updatedAt ? new Date(globalTheme.updatedAt).toLocaleString() : 'System Default'}
-              </p>
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <Calendar className="w-4 h-4 text-[var(--ink-2)] shrink-0" strokeWidth={1.75} />
+                <span
+                  className={cn(
+                    'text-sm min-[2560px]:text-base font-semibold break-words',
+                    globalTheme.isScheduledActive
+                      ? 'text-[var(--ok)]'
+                      : globalTheme.schedule?.enabled
+                        ? 'text-[var(--warn)]'
+                        : 'text-[var(--ink)]'
+                  )}
+                >
+                  {scheduleStatusText}
+                </span>
+              </div>
+              {globalTheme.schedule?.enabled && formatScheduleWindow(globalTheme.schedule.startDate, globalTheme.schedule.endDate) && (
+                <p className="text-xs text-[var(--ink-2)] break-words">
+                  {formatScheduleWindow(globalTheme.schedule.startDate, globalTheme.schedule.endDate)}
+                </p>
+              )}
             </div>
 
+            {/* Updated */}
+            <div className="pt-4 md:pt-0 md:pl-5 min-w-0 space-y-1">
+              <span className="text-xs font-medium text-[var(--ink-2)] block">
+                Updated
+              </span>
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <Clock className="w-4 h-4 text-[var(--ink-2)] shrink-0" strokeWidth={1.75} />
+                <span className="text-sm min-[2560px]:text-base font-semibold text-[var(--ink)] break-words">
+                  {formatUpdatedTimestamp(globalTheme.updatedAt)}
+                </span>
+              </div>
+              {globalTheme.updatedByName && (
+                <p className="text-xs text-[var(--ink-2)] break-words">
+                  By {globalTheme.updatedByName}
+                </p>
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* 8 Themes Selection Catalog */}
-      <div className="space-y-4">
-        <div>
-          <h2 className="text-base sm:text-lg font-black tracking-tight text-[var(--ink)] flex items-center gap-2">
-            <span>Select System Theme</span>
-            <span className="text-xs font-bold text-[var(--ink-2)]">({THEME_CATALOG.length} Available Themes)</span>
-          </h2>
-          <p className="text-xs text-[var(--ink-2)] font-medium mt-0.5">
-            Click any card to preview. Standard themes provide low-glare, professional styling. Festival themes incorporate culturally authentic decorations.
-          </p>
-        </div>
+      {/* Theme Selection Grid — container-safe auto-fit tracks */}
+      <section aria-labelledby="themes-heading" className="space-y-4 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 min-w-0">
+          <div className="min-w-0">
+            <h2
+              id="themes-heading"
+              className="text-base sm:text-lg min-[2560px]:text-xl font-semibold text-[var(--ink)]"
+            >
+              Themes ({THEME_CATALOG.length})
+            </h2>
+            <p className="text-xs sm:text-sm text-[var(--ink-2)] mt-0.5">
+              Preview locally in this tab or apply globally to all workspaces.
+            </p>
+          </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {THEME_CATALOG.map((theme) => {
-            const isCurrentlyActive = globalTheme.activeTheme === theme.id;
-            const isPreviewingThis = previewTheme === theme.id;
-            const isSelected = selectedThemeId === theme.id;
-
-            return (
-              <div
-                key={theme.id}
-                onClick={() => handlePreview(theme.id)}
+          {/* Dark Mode Pure Black Sidebar Surface Control */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <span className="text-xs font-medium text-[var(--ink-2)] inline-flex items-center gap-1.5">
+              <PanelLeft className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+              Sidebar
+            </span>
+            <div
+              role="group"
+              aria-label="Dark mode sidebar surface"
+              className="inline-flex rounded-lg border border-[var(--line-strong)] bg-[var(--raised)] p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => setSidebarSurface('default')}
+                aria-pressed={sidebarSurface === 'default'}
                 className={cn(
-                  "relative rounded-2xl p-4 sm:p-5 border transition-colors cursor-pointer flex flex-col justify-between group",
-                  isSelected
-                    ? "border-[var(--brand)] bg-[var(--brand-soft)]"
-                    : "mts-surface-card border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] hover:border-[var(--line-strong)]",
-                  isCurrentlyActive && !isSelected && "border-[var(--ok)]"
+                  'min-h-[38px] sm:min-h-[30px] px-2.5 text-xs font-medium rounded-md transition-colors cursor-pointer',
+                  sidebarSurface === 'default'
+                    ? 'bg-[var(--surface)] text-[var(--ink)] border border-[var(--line)]'
+                    : 'text-[var(--ink-2)] hover:text-[var(--ink)] border border-transparent'
                 )}
               >
-                {/* Top: Category Badge + Status Badges */}
-                <div>
-                  <div className="flex items-center justify-between gap-1.5 mb-3">
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "text-[11px] font-bold uppercase tracking-wider py-0 px-2 rounded-full",
-                        theme.category === 'festival'
-                          ? "bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--line)]"
-                          : "bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]"
-                      )}
-                    >
-                      {theme.badge}
-                    </Badge>
+                Default
+              </button>
+              <button
+                type="button"
+                onClick={() => setSidebarSurface('black')}
+                aria-pressed={sidebarSurface === 'black'}
+                className={cn(
+                  'min-h-[38px] sm:min-h-[30px] px-2.5 text-xs font-medium rounded-md transition-colors cursor-pointer inline-flex items-center gap-1.5',
+                  sidebarSurface === 'black'
+                    ? 'bg-[#000000] text-[#FFFFFF] border border-[#2C2C38]'
+                    : 'text-[var(--ink-2)] hover:text-[var(--ink)] border border-transparent'
+                )}
+              >
+                <span
+                  className="w-2.5 h-2.5 rounded-full bg-[#000000] border border-[#42424F] shrink-0"
+                  aria-hidden="true"
+                />
+                Black
+              </button>
+            </div>
+            {!isDarkAppearance && sidebarSurface === 'black' && (
+              <span className="text-xs text-[var(--ink-2)]">Applies in dark modes</span>
+            )}
+          </div>
+        </div>
 
-                    <div className="flex items-center gap-1">
-                      {isCurrentlyActive && (
-                        <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-[var(--ok)] bg-[var(--ok-soft)] border border-[var(--line)] px-2 py-0.5 rounded-full">
-                          <CheckCircle2 className="w-3 h-3" />
-                          Live
-                        </span>
-                      )}
-                      {isPreviewingThis && (
-                        <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-[var(--brand)] bg-[var(--brand-soft)] border border-[var(--line)] px-2 py-0.5 rounded-full">
-                          <Eye className="w-3 h-3" />
-                          Preview
-                        </span>
-                      )}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4 items-stretch min-w-0">
+          {THEME_CATALOG.map((theme) => {
+            const isActiveBase = globalTheme.activeTheme === theme.id;
+            const isScheduledOverride =
+              globalTheme.isScheduledActive && globalTheme.schedule?.themeId === theme.id;
+            const isPreviewing = previewTheme === theme.id;
+            const isPendingThis = isThemeSaving && pendingTheme === theme.id;
+            const isApplyDisabled = isThemeSaving || (isActiveBase && !hasFormChanges);
+
+            return (
+              <article
+                key={theme.id}
+                data-theme-card={theme.id}
+                className={cn(
+                  'flex flex-col h-full min-w-0 max-w-full rounded-xl border bg-[var(--surface)] transition-colors',
+                  isActiveBase
+                    ? 'border-[var(--ok)]'
+                    : isPreviewing
+                      ? 'border-[var(--brand)]'
+                      : 'border-[var(--line)] hover:border-[var(--line-strong)]'
+                )}
+              >
+                {/* Miniature Surface Preview Header */}
+                <div
+                  className="p-3 rounded-t-[11px] border-b flex items-center gap-2 min-w-0 overflow-hidden"
+                  style={{
+                    backgroundColor: theme.colorPreview.bg,
+                    borderColor: theme.colorPreview.border,
+                  }}
+                >
+                  <div
+                    className="w-5 h-10 rounded-md border shrink-0"
+                    style={{
+                      backgroundColor:
+                        sidebarSurface === 'black' &&
+                        (theme.id === 'dark' || theme.id === 'night' || theme.id === 'tihar')
+                          ? '#000000'
+                          : theme.colorPreview.sidebar,
+                      borderColor: theme.colorPreview.border,
+                    }}
+                    aria-hidden="true"
+                  />
+                  <div
+                    className="flex-1 min-w-0 h-10 rounded-md border px-2.5 flex items-center justify-between gap-2"
+                    style={{
+                      backgroundColor: theme.colorPreview.card,
+                      borderColor: theme.colorPreview.border,
+                    }}
+                  >
+                    <div className="min-w-0 space-y-1.5 flex-1">
+                      <div
+                        className="h-2 w-3/5 rounded-sm opacity-85"
+                        style={{ backgroundColor: theme.colorPreview.text }}
+                      />
+                      <div
+                        className="h-1.5 w-2/5 rounded-sm opacity-35"
+                        style={{ backgroundColor: theme.colorPreview.text }}
+                      />
                     </div>
+                    <span
+                      className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/10"
+                      style={{ backgroundColor: theme.colorPreview.accent }}
+                      aria-hidden="true"
+                    />
                   </div>
+                </div>
 
-                  {/* Artwork / Icon and Theme Name */}
-                  <div className="flex items-start gap-3 my-2">
+                {/* Card Body */}
+                <div className="p-4 flex-1 flex flex-col gap-3 min-w-0">
+                  <div className="flex items-start gap-3 min-w-0">
                     {theme.artwork ? (
-                      <div className="shrink-0">{theme.artwork}</div>
+                      <div className="w-10 h-10 rounded-lg border border-[var(--line)] bg-[var(--raised)] flex items-center justify-center shrink-0 overflow-hidden">
+                        {theme.artwork}
+                      </div>
                     ) : (
-                      <div 
-                        className="w-12 h-12 rounded-xl border flex items-center justify-center shrink-0"
-                        style={{ backgroundColor: theme.colorPreview.bg, borderColor: theme.colorPreview.border }}
-                      >
-                        {theme.id === 'light' ? (
-                          <Sun className="w-6 h-6 text-[var(--warn)]" />
-                        ) : theme.id === 'night' ? (
-                          <Moon className="w-6 h-6 text-[var(--info)]" />
-                        ) : theme.id === 'dark' ? (
-                          <Moon className="w-6 h-6 text-[var(--brand)]" />
-                        ) : (
-                          <Palette className="w-6 h-6 text-[var(--ink-2)]" />
-                        )}
+                      <div className="w-10 h-10 rounded-lg border border-[var(--line)] bg-[var(--raised)] text-[var(--ink-2)] flex items-center justify-center shrink-0">
+                        {getThemeIcon(theme.id)}
                       </div>
                     )}
 
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-black text-[var(--ink)] group-hover:text-[var(--brand)] transition-colors">
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <h3 className="text-sm sm:text-[15px] min-[2560px]:text-lg font-semibold text-[var(--ink)] leading-snug break-words">
                         {theme.name}
                       </h3>
-                      <p className="text-[11px] text-[var(--ink-2)] font-medium">
-                        {theme.visualSummary}
+                      <p className="text-xs min-[2560px]:text-sm text-[var(--ink-2)] leading-snug break-words">
+                        {theme.description}
                       </p>
                     </div>
                   </div>
 
-                  <p className="text-xs text-[var(--ink-2)] font-medium mt-2 line-clamp-3 leading-relaxed">
-                    {theme.description}
-                  </p>
-                </div>
-
-                {/* Bottom: Color Palette Swatches & Click To Preview */}
-                <div className="pt-4 mt-3 border-t border-[var(--line)] flex items-center justify-between">
-                  {/* Swatches */}
-                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                    <Tooltip content="Background" side="top">
-                      <span 
-                        className="w-4 h-4 rounded-full border border-[var(--line-strong)] inline-block" 
-                        style={{ backgroundColor: theme.colorPreview.bg }} 
-                      />
-                    </Tooltip>
-                    <Tooltip content="Card surface" side="top">
-                      <span 
-                        className="w-4 h-4 rounded-full border border-[var(--line-strong)] inline-block" 
-                        style={{ backgroundColor: theme.colorPreview.card }} 
-                      />
-                    </Tooltip>
-                    <Tooltip content="Accent" side="top">
-                      <span 
-                        className="w-4 h-4 rounded-full border border-[var(--line-strong)] inline-block" 
-                        style={{ backgroundColor: theme.colorPreview.accent }} 
-                      />
-                    </Tooltip>
-                    <Tooltip content="Typography" side="top">
-                      <span 
-                        className="w-4 h-4 rounded-full border border-[var(--line-strong)] inline-block" 
-                        style={{ backgroundColor: theme.colorPreview.text }} 
-                      />
-                    </Tooltip>
+                  {/* Status Row (wraps cleanly, zero overlap or card bleed) */}
+                  <div className="flex flex-wrap items-center gap-1.5 min-h-[24px] min-w-0">
+                    {isActiveBase && (
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ok)] bg-[var(--ok-soft)] px-2 py-0.5 rounded-md shrink-0">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                        Active
+                      </span>
+                    )}
+                    {isScheduledOverride && (
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--warn)] bg-[var(--warn-soft)] px-2 py-0.5 rounded-md shrink-0">
+                        <CalendarCheck2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                        Scheduled
+                      </span>
+                    )}
+                    {isPreviewing && (
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--brand)] bg-[var(--brand-soft)] px-2 py-0.5 rounded-md shrink-0">
+                        <Eye className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                        Previewing
+                      </span>
+                    )}
+                    {!isActiveBase && !isScheduledOverride && !isPreviewing && (
+                      <span className="text-xs text-[var(--ink-2)]">
+                        {theme.category === 'festival' ? 'Festival' : 'Standard'}
+                      </span>
+                    )}
                   </div>
 
-                  <span className="text-[11px] font-extrabold text-[var(--brand)] group-hover:underline flex items-center gap-1">
-                    <Eye className="w-3 h-3" />
-                    Preview
-                  </span>
+                  {/* Actions Footer (uniformly aligned across every card row) */}
+                  <div className="mt-auto pt-3 border-t border-[var(--line)] flex flex-wrap items-center gap-2 min-w-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => handleApplyTheme(theme.id)}
+                      disabled={isApplyDisabled}
+                      aria-busy={isPendingThis}
+                      className={cn(
+                        'flex-1 min-w-[96px] min-h-[44px] sm:min-h-[36px] text-xs font-medium rounded-lg cursor-pointer',
+                        isActiveBase && !hasFormChanges
+                          ? 'bg-[var(--raised)] text-[var(--ink-2)] border border-[var(--line)] hover:bg-[var(--raised)]'
+                          : 'mts-btn-primary'
+                      )}
+                    >
+                      {isPendingThis ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin shrink-0" />
+                          Applying
+                        </>
+                      ) : isActiveBase && !hasFormChanges ? (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5 mr-1.5 shrink-0" strokeWidth={1.75} />
+                          Applied
+                        </>
+                      ) : (
+                        'Apply'
+                      )}
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleTogglePreview(theme.id)}
+                      disabled={isThemeSaving}
+                      aria-pressed={isPreviewing}
+                      className={cn(
+                        'flex-1 min-w-[96px] min-h-[44px] sm:min-h-[36px] text-xs font-medium rounded-lg border-[var(--line-strong)] cursor-pointer',
+                        isPreviewing
+                          ? 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]'
+                          : 'bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--raised)]'
+                      )}
+                    >
+                      {isPreviewing ? (
+                        <>
+                          <EyeOff className="w-3.5 h-3.5 mr-1.5 shrink-0" strokeWidth={1.75} />
+                          Exit
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="w-3.5 h-3.5 mr-1.5 shrink-0" strokeWidth={1.75} />
+                          Preview
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* Selected Theme Live Preview Sandbox */}
-      <Card className="mts-surface-card rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] bg-[var(--surface)] overflow-hidden">
-        <CardHeader className="p-4 sm:p-6 border-b border-[var(--line)]">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-base font-black flex items-center gap-2 text-[var(--ink)]">
-                <Palette className="w-4 h-4 text-[var(--brand)]" />
-                Theme Preview Sandbox: {selectedThemeMeta.name}
+      {/* Preview Surface Sample */}
+      <Card className="mts-surface-card rounded-xl border border-[var(--line)] bg-[var(--surface)] min-w-0">
+        <CardHeader className="p-4 sm:p-5 border-b border-[var(--line)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
+            <div className="min-w-0">
+              <CardTitle className="text-sm sm:text-base font-semibold text-[var(--ink)]">
+                Preview: {sandboxMeta.name}
               </CardTitle>
-              <CardDescription className="text-xs mt-0.5 text-[var(--ink-2)]">
-                Displays real dashboard styling, authentic Nepalese artwork, and interface components as they appear when applied.
+              <CardDescription className="text-xs sm:text-sm text-[var(--ink-2)] mt-0.5">
+                {previewMeta ? 'Temporary preview of selected palette.' : 'Current workspace palette.'}
               </CardDescription>
             </div>
-            <Button
-              size="sm"
-              onClick={handleApply}
-              disabled={isSaving}
-              className="mts-btn-primary text-xs font-bold rounded-xl cursor-pointer"
+            <Badge
+              variant="outline"
+              className="shrink-0 text-xs font-medium border-[var(--line-strong)] bg-[var(--raised)] text-[var(--ink-2)] rounded-md"
             >
-              <Save className="w-3.5 h-3.5 mr-1" />
-              Apply {selectedThemeMeta.name}
-            </Button>
+              {previewMeta ? 'Preview Only' : 'Current Theme'}
+            </Badge>
           </div>
         </CardHeader>
 
-        <CardContent className="p-4 sm:p-6 space-y-4">
-          {/* Festival Decoration Banner if festival theme selected */}
-          {['dashain', 'tihar', 'holi', 'nepali-new-year'].includes(selectedThemeId) && (
-            <FestivalDecorations 
-              forcedTheme={selectedThemeId} 
-              customGreeting={customGreeting}
-            />
+        <CardContent className="p-4 sm:p-5 space-y-4 min-w-0">
+          {FESTIVAL_IDS.includes(sandboxMeta.id) && (
+            <FestivalDecorations forcedTheme={sandboxMeta.id} customGreeting={customGreeting} />
           )}
 
-          {/* Sample Mini UI Dashboard Components rendered in the preview */}
-          <div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--raised)] space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase text-[var(--ink-2)] tracking-wider">
-                Sample Live Components
-              </span>
-              <Badge variant="outline" className="text-[11px] font-bold">
-                {selectedThemeMeta.name} Active
-              </Badge>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] shadow-[var(--shadow)]">
-                <span className="text-[11px] font-bold text-[var(--ink-2)] uppercase">Repairs In Progress</span>
-                <p className="text-lg font-black text-[var(--ink)] mt-1">42 Units</p>
-                <span className="text-[11px] text-[var(--ok)] font-bold">Active Bench Queue</span>
+          <div
+            className="rounded-xl border p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 min-w-0"
+            style={{
+              backgroundColor: sandboxMeta.colorPreview.bg,
+              borderColor: sandboxMeta.colorPreview.border,
+              color: sandboxMeta.colorPreview.text,
+            }}
+          >
+            {[
+              { label: 'Queue', value: '42 Units' },
+              { label: 'Completed', value: '18 Today' },
+              { label: 'Pending', value: '6 Urgent' },
+            ].map((sample) => (
+              <div
+                key={sample.label}
+                className="p-3.5 rounded-lg border min-w-0"
+                style={{
+                  backgroundColor: sandboxMeta.colorPreview.card,
+                  borderColor: sandboxMeta.colorPreview.border,
+                }}
+              >
+                <span className="text-xs font-medium opacity-75 block">{sample.label}</span>
+                <p className="text-lg font-semibold mt-1">{sample.value}</p>
               </div>
-
-              <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] shadow-[var(--shadow)]">
-                <span className="text-[11px] font-bold text-[var(--ink-2)] uppercase">Laser Line Restorations</span>
-                <p className="text-lg font-black text-[var(--ink)] mt-1">18 Displays</p>
-                <span className="text-[11px] text-[var(--brand)] font-bold">Kathmandu Cleanroom</span>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] shadow-[var(--shadow)]">
-                <span className="text-[11px] font-bold text-[var(--ink-2)] uppercase">Today&apos;s Revenue</span>
-                <p className="text-lg font-black text-[var(--ink)] mt-1">NPR 84,500</p>
-                <span className="text-[11px] text-[var(--warn)] font-bold">Verified Payments</span>
-              </div>
-            </div>
+            ))}
           </div>
         </CardContent>
       </Card>
 
-      {/* Festival Greeting & Scheduling Settings */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
-        {/* Festival Custom Message Editor */}
-        <Card className="mts-surface-card rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] bg-[var(--surface)]">
+      {/* Festival Greeting & Scheduler */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 min-w-0">
+        {/* Greeting Message */}
+        <Card className="mts-surface-card rounded-xl border border-[var(--line)] bg-[var(--surface)] min-w-0">
           <CardHeader className="p-4 sm:p-5 border-b border-[var(--line)]">
-            <CardTitle className="text-sm font-black flex items-center gap-2 text-[var(--ink)]">
-              <CalendarIcon className="w-4 h-4 text-[var(--warn)]" />
-              Festival Banner Greeting Message
+            <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2 text-[var(--ink)]">
+              <Calendar className="w-4 h-4 text-[var(--ink-2)] shrink-0" strokeWidth={1.75} />
+              Festival Greeting
             </CardTitle>
-            <CardDescription className="text-xs text-[var(--ink-2)]">
-              Customize the formal Nepali &amp; English greeting displayed in the dashboard header when a festival theme is active.
+            <CardDescription className="text-xs sm:text-sm text-[var(--ink-2)] mt-0.5">
+              Header message shown during festival themes.
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-4 sm:p-5 space-y-3">
-            <div>
-              <Label className="text-xs font-bold text-[var(--ink)]">
-                Banner Headline Text
+          <CardContent className="p-4 sm:p-5 space-y-3 min-w-0">
+            <div className="space-y-1.5">
+              <Label htmlFor="festival-greeting-input" className="text-xs font-medium text-[var(--ink)]">
+                Greeting Text
               </Label>
               <Input
+                id="festival-greeting-input"
                 value={customGreeting}
                 onChange={(e) => setCustomGreeting(e.target.value)}
-                placeholder="e.g. बडा दशैंको हार्दिक मंगलमय शुभकामना | Happy Dashain"
-                className="mts-input-surface mt-1 text-xs h-10 rounded-xl"
+                placeholder="Happy Dashain"
+                className="mts-input-surface text-sm h-11 sm:h-10 rounded-lg"
               />
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] text-[var(--ink-2)]">
-              <Info className="w-3.5 h-3.5 shrink-0" />
-              <span>Leaves default celebratory greeting if empty. Displays respectfully without covering interactive tools.</span>
-            </div>
+            <p className="text-xs text-[var(--ink-2)] flex items-start gap-1.5">
+              <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" strokeWidth={1.75} />
+              <span>Leave blank to use the default festival greeting.</span>
+            </p>
           </CardContent>
         </Card>
 
-        {/* Optional Asia/Kathmandu Festival Scheduler */}
-        <Card className="mts-surface-card rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] bg-[var(--surface)]">
+        {/* Festival Scheduler */}
+        <Card className="mts-surface-card rounded-xl border border-[var(--line)] bg-[var(--surface)] min-w-0">
           <CardHeader className="p-4 sm:p-5 border-b border-[var(--line)]">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <CardTitle className="text-sm font-black flex items-center gap-2 text-[var(--ink)]">
-                  <CalendarCheck2 className="w-4 h-4 text-[var(--ok)]" />
-                  Festival Theme Scheduling
+            <div className="flex flex-wrap items-start justify-between gap-3 min-w-0">
+              <div className="min-w-0">
+                <CardTitle className="text-sm sm:text-base font-semibold flex items-center gap-2 text-[var(--ink)]">
+                  <CalendarCheck2 className="w-4 h-4 text-[var(--ink-2)] shrink-0" strokeWidth={1.75} />
+                  Schedule
                 </CardTitle>
-                <CardDescription className="text-xs text-[var(--ink-2)]">
-                  Automate festival theme activation for specific holiday windows in <code className="font-mono text-[11px] bg-[var(--raised)] px-1 py-0.5 rounded">Asia/Kathmandu</code>.
+                <CardDescription className="text-xs sm:text-sm text-[var(--ink-2)] mt-0.5">
+                  Automate a festival theme in Asia/Kathmandu time.
                 </CardDescription>
               </div>
-              <label className="flex items-center gap-2 cursor-pointer">
+              <label className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[32px] px-2 cursor-pointer shrink-0">
                 <input
                   type="checkbox"
                   checked={scheduleEnabled}
                   onChange={(e) => setScheduleEnabled(e.target.checked)}
-                  className="w-4 h-4 rounded cursor-pointer"
+                  className="w-4 h-4 rounded accent-[var(--brand-fill)] cursor-pointer"
                 />
-                <span className="text-xs font-bold text-[var(--ink)]">Enable</span>
+                <span className="text-xs font-medium text-[var(--ink)]">Enabled</span>
               </label>
             </div>
           </CardHeader>
 
-          <CardContent className="p-4 sm:p-5 space-y-3">
+          <CardContent className="p-4 sm:p-5 space-y-3 min-w-0">
             {scheduleEnabled ? (
               <>
-                <div>
-                  <Label className="text-xs font-bold text-[var(--ink)]">
-                    Scheduled Festival Theme
+                {globalTheme.isScheduledActive && (
+                  <div className="p-3 rounded-lg bg-[var(--warn-soft)] text-[var(--warn)] text-xs flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
+                    <span>
+                      Scheduled theme overrides manual selection until the end date.
+                    </span>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="schedule-theme-select" className="text-xs font-medium text-[var(--ink)]">
+                    Festival Theme
                   </Label>
                   <select
+                    id="schedule-theme-select"
                     value={scheduleThemeId}
                     onChange={(e) => setScheduleThemeId(e.target.value as ThemeId)}
-                    className="mts-input-surface mt-1 w-full text-xs h-10 px-3 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)]"
+                    className="mts-input-surface w-full text-sm h-11 sm:h-10 px-3 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)]"
                   >
-                    <option value="dashain">Dashain Festival (Jamara)</option>
-                    <option value="tihar">Tihar Festival (Clay Diyo)</option>
-                    <option value="holi">Holi Festival (Gulal)</option>
-                    <option value="nepali-new-year">Nepali New Year (Toran)</option>
+                    <option value="dashain">Dashain Festival</option>
+                    <option value="tihar">Tihar Festival</option>
+                    <option value="holi">Holi Festival</option>
+                    <option value="nepali-new-year">Nepali New Year</option>
                   </select>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <Label className="text-[11px] font-bold text-[var(--ink)]">
-                      Start Date (Asia/Kathmandu)
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                  <div className="space-y-1.5 min-w-0">
+                    <Label htmlFor="schedule-start-input" className="text-xs font-medium text-[var(--ink)]">
+                      Start Date (NPT)
                     </Label>
                     <Input
+                      id="schedule-start-input"
                       type="date"
-                      value={scheduleStart ? scheduleStart.split('T')[0] : ''}
-                      onChange={(e) => setScheduleStart(e.target.value ? `${e.target.value}T00:00:00` : '')}
-                      className="mts-input-surface mt-1 text-xs h-9 rounded-xl font-mono"
+                      value={extractDateInputValue(scheduleStart)}
+                      onChange={(e) => setScheduleStart(toKathmanduStartIso(e.target.value))}
+                      className="mts-input-surface text-sm h-11 sm:h-10 rounded-lg font-mono"
                     />
                   </div>
 
-                  <div>
-                    <Label className="text-[11px] font-bold text-[var(--ink)]">
-                      End Date (Asia/Kathmandu)
+                  <div className="space-y-1.5 min-w-0">
+                    <Label htmlFor="schedule-end-input" className="text-xs font-medium text-[var(--ink)]">
+                      End Date (NPT)
                     </Label>
                     <Input
+                      id="schedule-end-input"
                       type="date"
-                      value={scheduleEnd ? scheduleEnd.split('T')[0] : ''}
-                      onChange={(e) => setScheduleEnd(e.target.value ? `${e.target.value}T23:59:59` : '')}
-                      className="mts-input-surface mt-1 text-xs h-9 rounded-xl font-mono"
+                      value={extractDateInputValue(scheduleEnd)}
+                      onChange={(e) => setScheduleEnd(toKathmanduEndIso(e.target.value))}
+                      className="mts-input-surface text-sm h-11 sm:h-10 rounded-lg font-mono"
                     />
                   </div>
                 </div>
 
-                <p className="text-[11px] text-[var(--ink-2)]">
-                  During this window, the scheduled festival theme takes authoritative precedence. Once expired, the system safely reverts to the standard theme.
+                <p className="text-xs text-[var(--ink-2)]">
+                  Reverts to {activeBaseMeta.name} automatically after the window ends.
                 </p>
               </>
             ) : (
-              <div className="mts-surface-secondary p-4 rounded-xl bg-[var(--raised)] border border-[var(--line)] text-center text-[var(--ink-2)]">
-                <Clock className="w-6 h-6 mx-auto mb-1 opacity-60" />
-                <p className="text-xs font-bold text-[var(--ink)]">Schedule Disabled</p>
-                <p className="text-[11px] text-[var(--ink-2)] mt-0.5">The manually applied theme will remain active indefinitely.</p>
+              <div className="p-4 rounded-lg bg-[var(--raised)] border border-[var(--line)] text-center">
+                <Clock className="w-5 h-5 mx-auto mb-1.5 text-[var(--ink-2)]" strokeWidth={1.75} />
+                <p className="text-xs font-medium text-[var(--ink)]">Schedule Off</p>
+                <p className="text-xs text-[var(--ink-2)] mt-0.5">
+                  Manual theme stays active until changed.
+                </p>
               </div>
             )}
           </CardContent>
         </Card>
-
       </div>
 
+      {/* Reset Confirmation Dialog */}
+      <DestructiveConfirmDialog
+        open={resetDialogOpen}
+        onOpenChange={setResetDialogOpen}
+        title="Reset to Neutral Default?"
+        description="This sets the global theme to Neutral Default, disables any festival schedule, and clears any local preview."
+        confirmButtonText="Reset"
+        destructiveActionLabel="Reset Theme"
+        onConfirm={handleConfirmReset}
+      />
     </div>
   );
 }

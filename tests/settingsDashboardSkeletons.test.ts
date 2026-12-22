@@ -65,7 +65,7 @@ test('MTS LAB Settings Dashboard — Role-Aware Skeletons, Dark Mode, Error Reco
 
     const themeCtrlHtml = renderToStaticMarkup(React.createElement(ThemeControllerSkeleton));
     assert.match(themeCtrlHtml, /aria-label="Loading global theme controller"/);
-    assert.match(themeCtrlHtml, /lg:grid-cols-4/, 'ThemeControllerSkeleton matches 4-col theme catalog layout');
+    assert.match(themeCtrlHtml, /auto-fit,minmax\(min\(100%,260px\),1fr\)/, 'ThemeControllerSkeleton uses container-safe auto-fit grid');
 
     for (const tab of SETTINGS_TABS) {
       const fullShellHtml = renderToStaticMarkup(

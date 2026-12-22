@@ -11,7 +11,7 @@ import { authenticate, AuthRequest } from '../middleware/auth';
 import { authorize } from '../middleware/rbac';
 import { logAudit } from '../services/auditService';
 import { sendEmail } from '../services/emailService';
-import { getSystemThemeConfig, getSystemThemeConfigAsync, updateSystemThemeConfig } from '../services/systemThemeService';
+import { getSystemThemeConfig, getSystemThemeConfigAsync, updateSystemThemeConfig, parseKathmanduTimestamp } from '../services/systemThemeService';
 import { 
   deleteSingleLogRecord, 
   bulkDeleteLogRecords, 
@@ -828,6 +828,7 @@ router.post(
 
 // 8. GET /api/admin/system-theme
 router.get('/system-theme', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (_req: AuthRequest, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   try {
     const config = await getSystemThemeConfigAsync();
     return res.json(config);
@@ -888,8 +889,8 @@ router.post('/system-theme', authenticate, authorize(['SUPER_ADMIN']), async (re
           error: 'Both startDate and endDate are required when festival scheduling is enabled.' 
         });
       }
-      const startMs = new Date(schedule.startDate).getTime();
-      const endMs = new Date(schedule.endDate).getTime();
+      const startMs = parseKathmanduTimestamp(schedule.startDate);
+      const endMs = parseKathmanduTimestamp(schedule.endDate);
       if (isNaN(startMs) || isNaN(endMs) || startMs >= endMs) {
         return res.status(400).json({ 
           error: 'Invalid schedule timeframe. Start date must be earlier than end date.' 
@@ -913,6 +914,8 @@ router.post('/system-theme', authenticate, authorize(['SUPER_ADMIN']), async (re
       }
     );
 
+    serverCache.invalidateNamespace('system-theme');
+
     // Audit log with valid foreign key constraint
     const validUserId = (req.user?.id && typeof req.user.id === 'string' && req.user.id.length === 36)
       ? req.user.id
@@ -921,14 +924,19 @@ router.post('/system-theme', authenticate, authorize(['SUPER_ADMIN']), async (re
     await logAudit({
       userId: validUserId,
       userEmail: req.user?.email || 'superadmin@mtslab.com',
+      userName: req.user?.name || null,
+      userRole: req.user?.role || null,
       action: 'SUPERADMIN_THEME_UPDATE',
       resource: 'SystemTheme',
       details: {
         activeTheme: updated.activeTheme,
         effectiveTheme: updated.effectiveTheme,
         festivalGreeting: updated.festivalGreeting,
+        customMessage: updated.customMessage,
         isScheduledActive: updated.isScheduledActive,
         schedule: updated.schedule,
+        updatedBy: updated.updatedBy,
+        updatedByName: updated.updatedByName,
       },
     });
 
@@ -945,6 +953,7 @@ router.post('/system-theme', authenticate, authorize(['SUPER_ADMIN']), async (re
 
     const label = themeNameMap[updated.effectiveTheme] || updated.effectiveTheme;
 
+    res.setHeader('Cache-Control', 'no-store');
     return res.json({
       success: true,
       message: `Global theme '${label}' successfully applied across all staff workspaces & public pages!`,
