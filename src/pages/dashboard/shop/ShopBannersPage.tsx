@@ -413,7 +413,7 @@ export default function ShopBannersPage() {
   const tabletTableClass = cn('hidden md:block', isCollapsed ? 'lg:hidden' : 'xl:hidden');
 
   return (
-    <div className="space-y-5 min-w-0">
+    <div className="space-y-5 min-w-0 w-full max-w-full overflow-x-hidden">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
@@ -968,336 +968,354 @@ export default function ShopBannersPage() {
           </div>
 
           {/* Tablet Compact Table */}
-          <div className={cn(tabletTableClass, 'rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] overflow-hidden shadow-xs')} data-testid="shop-banners-tablet-table">
-            <table className="w-full table-fixed text-left border-collapse">
-              <colgroup>
-                <col className="w-[44%]" />
-                <col className="w-[22%]" />
-                <col className="w-[14%]" />
-                <col className="w-[20%]" />
-              </colgroup>
-              <thead>
-                <tr className="border-b border-[var(--border-default)] bg-[var(--surface-secondary)] text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">
-                  <th className="py-3 px-3">BANNER PREVIEW &amp; COPY</th>
-                  <th className="py-3 px-2">PLACEMENT</th>
-                  <th className="py-3 px-2">STATE</th>
-                  <th className="py-3 px-3 text-right">ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)] text-xs">
-                {filteredBanners.map((banner) => {
-                  const sched = getBannerScheduleBadge(banner);
-                  const isDraftPending = Boolean(banner.hasUnpublishedChanges || banner.publishState === 'DRAFT');
-                  return (
-                    <tr key={banner.id} className="hover:bg-[var(--surface-hover)] transition-colors">
-                      <td className="py-3 px-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <BannerThumbnail
-                            src={banner.desktopImageUrl}
-                            alt={banner.title}
-                            className="w-20 h-11 rounded-lg object-cover border border-[var(--border-default)] shrink-0 bg-zinc-900"
-                          />
-                          <div className="min-w-0">
-                            <p className="font-bold text-[var(--text-primary)] truncate">{banner.title}</p>
-                            <p className="text-[11px] text-[var(--text-muted)] truncate">
-                              {banner.subtitle || banner.ctaText || 'No subtitle'}
-                            </p>
+          <div className={cn(tabletTableClass, 'rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] overflow-hidden shadow-xs w-full min-w-0')} data-testid="shop-banners-tablet-table">
+            <div className="w-full overflow-x-auto">
+              <table className="w-full min-w-[680px] table-fixed text-left border-collapse">
+                <colgroup>
+                  <col className="w-auto" />
+                  <col className="w-[152px]" />
+                  <col className="w-[112px]" />
+                  <col className="w-[160px]" />
+                </colgroup>
+                <thead>
+                  <tr className="border-b border-[var(--border-default)] bg-[var(--surface-secondary)] text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">
+                    <th className="py-3 px-3">BANNER PREVIEW &amp; COPY</th>
+                    <th className="py-3 px-2">PLACEMENT</th>
+                    <th className="py-3 px-2">STATE</th>
+                    <th className="py-3 px-2.5 text-right whitespace-nowrap shrink-0 sticky right-0 z-10 bg-[var(--surface-secondary)] border-l border-[var(--border-subtle)]">ACTIONS</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)] text-xs">
+                  {filteredBanners.map((banner) => {
+                    const sched = getBannerScheduleBadge(banner);
+                    const isDraftPending = Boolean(banner.hasUnpublishedChanges || banner.publishState === 'DRAFT');
+                    return (
+                      <tr key={banner.id} className="group hover:bg-[var(--surface-hover)] transition-colors">
+                        <td className="py-3 px-3 min-w-0">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <BannerThumbnail
+                              src={banner.desktopImageUrl}
+                              alt={banner.title}
+                              className="w-20 h-11 rounded-lg object-cover border border-[var(--border-default)] shrink-0 bg-zinc-900"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="font-bold text-[var(--text-primary)] truncate">{banner.title}</p>
+                              <p className="text-[11px] text-[var(--text-muted)] truncate">
+                                {banner.subtitle || banner.ctaText || 'No subtitle'}
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-2">
-                        <span className="font-semibold text-[var(--text-secondary)] block truncate">
-                          {SHOP_BANNER_PLACEMENT_LABELS[banner.placement]}
-                        </span>
-                        {banner.categoryName && (
-                          <span className="text-[11px] text-[var(--text-muted)] block truncate">
-                            {banner.categoryName}
+                        </td>
+                        <td className="py-3 px-2 min-w-0">
+                          <span className="font-semibold text-[var(--text-secondary)] block truncate">
+                            {SHOP_BANNER_PLACEMENT_LABELS[banner.placement]}
                           </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-2">
-                        <div className="flex flex-col items-start gap-1">
-                          <Badge variant="outline" className={cn('text-[10px] font-bold rounded-md px-2 py-0.5', sched.tone)}>
-                            {sched.label}
-                          </Badge>
-                          {isDraftPending && (
-                            <Badge className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/40 text-[9px] px-1.5 py-0">
-                              Draft Pending
-                            </Badge>
+                          {banner.categoryName && (
+                            <span className="text-[11px] text-[var(--text-muted)] block truncate">
+                              {banner.categoryName}
+                            </span>
                           )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-3 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 rounded-lg cursor-pointer"
-                            onClick={() => {
-                              setPreviewBanner(banner);
-                              setPreviewDevice('tablet');
-                            }}
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </Button>
-                          {capabilities.canManageBanners && (
-                            <>
-                              {isDraftPending && (
+                        </td>
+                        <td className="py-3 px-2">
+                          <div className="flex flex-col items-start gap-1">
+                            <Badge variant="outline" className={cn('text-[10px] font-bold rounded-md px-2 py-0.5 whitespace-nowrap', sched.tone)}>
+                              {sched.label}
+                            </Badge>
+                            {isDraftPending && (
+                              <Badge className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/40 text-[9px] px-1.5 py-0 whitespace-nowrap">
+                                Draft Pending
+                              </Badge>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-2.5 text-right whitespace-nowrap shrink-0 sticky right-0 z-10 bg-[var(--surface-primary)] group-hover:bg-[var(--surface-hover)] border-l border-[var(--border-subtle)] transition-colors">
+                          <div className="inline-flex items-center justify-end gap-0.5">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Preview ${banner.title}`}
+                              title="Preview banner"
+                              className="h-8 w-8 shrink-0 rounded-lg cursor-pointer"
+                              onClick={() => {
+                                setPreviewBanner(banner);
+                                setPreviewDevice('tablet');
+                              }}
+                            >
+                              <Eye className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            </Button>
+                            {capabilities.canManageBanners && (
+                              <>
+                                {isDraftPending && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Publish ${banner.title}`}
+                                    title="Publish live"
+                                    className="h-8 w-8 shrink-0 rounded-lg text-indigo-600 cursor-pointer"
+                                    onClick={() => handlePublishSingle(banner)}
+                                  >
+                                    <Send className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                  </Button>
+                                )}
                                 <Button
                                   type="button"
                                   variant="ghost"
                                   size="icon"
-                                  title="Publish live"
-                                  className="h-8 w-8 rounded-lg text-indigo-600 cursor-pointer"
-                                  onClick={() => handlePublishSingle(banner)}
+                                  aria-label={`Edit ${banner.title}`}
+                                  title="Edit banner"
+                                  className="h-8 w-8 shrink-0 rounded-lg cursor-pointer"
+                                  onClick={() => {
+                                    setEditingBanner(banner);
+                                    setIsFormOpen(true);
+                                  }}
                                 >
-                                  <Send className="w-3.5 h-3.5" />
+                                  <Edit className="w-3.5 h-3.5" strokeWidth={1.75} />
                                 </Button>
-                              )}
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 rounded-lg cursor-pointer"
-                                onClick={() => {
-                                  setEditingBanner(banner);
-                                  setIsFormOpen(true);
-                                }}
-                              >
-                                <Edit className="w-3.5 h-3.5" />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 rounded-lg text-rose-500 cursor-pointer"
-                                onClick={() => setDeleteTarget(banner)}
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Delete ${banner.title}`}
+                                  title="Delete banner"
+                                  className="h-8 w-8 shrink-0 rounded-lg text-rose-500 hover:text-rose-600 cursor-pointer"
+                                  onClick={() => setDeleteTarget(banner)}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           {/* Desktop Table */}
-          <div className={cn(desktopTableClass, 'rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] overflow-hidden shadow-xs')} data-testid="shop-banners-desktop-table">
-            <table className="w-full table-fixed text-left border-collapse">
-              <colgroup>
-                <col className="w-[18%]" />
-                <col className="w-[21%]" />
-                <col className="w-[17%]" />
-                <col className="w-[13%]" />
-                <col className="w-[9%]" />
-                <col className="w-[10%]" />
-                <col className="w-[12%]" />
-              </colgroup>
-              <thead>
-                <tr className="border-b border-[var(--border-default)] bg-[var(--surface-secondary)] text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">
-                  <th className="py-3 px-3">PREVIEW</th>
-                  <th className="py-3 px-3">TITLE &amp; CTA</th>
-                  <th className="py-3 px-3">PLACEMENT</th>
-                  <th className="py-3 px-3">SCHEDULE</th>
-                  <th className="py-3 px-2 text-center">ORDER</th>
-                  <th className="py-3 px-2">STATE</th>
-                  <th className="py-3 px-3 text-right">ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)] text-xs">
-                {filteredBanners.map((banner) => {
-                  const sched = getBannerScheduleBadge(banner);
-                  const fullIndex = banners.findIndex((b) => b.id === banner.id);
-                  const isDraftPending = Boolean(banner.hasUnpublishedChanges || banner.publishState === 'DRAFT');
-                  return (
-                    <tr
-                      key={banner.id}
-                      draggable={capabilities.canManageBanners && !reordering}
-                      onDragStart={() => setDraggedBannerId(banner.id)}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={() => handleDropReorder(banner.id)}
-                      className={cn(
-                        'hover:bg-[var(--surface-hover)] transition-colors',
-                        draggedBannerId === banner.id && 'opacity-50'
-                      )}
-                    >
-                      <td className="py-3 px-3">
-                        <div className="flex items-center gap-1.5">
-                          <BannerThumbnail
-                            src={banner.desktopImageUrl}
-                            alt={banner.title}
-                            className="w-24 h-12 rounded-lg object-cover border border-[var(--border-default)] bg-zinc-900 shrink-0"
-                          />
-                          {banner.tabletImageUrl && (
-                            <span
-                              title="Dedicated tablet image configured"
-                              className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 shrink-0"
-                            >
-                              <Tablet className="w-3 h-3" />
-                            </span>
-                          )}
-                          {banner.mobileImageUrl && (
-                            <span
-                              title="Dedicated mobile image configured"
-                              className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-cyan-50 dark:bg-cyan-950/50 text-cyan-600 dark:text-cyan-400 border border-cyan-200 dark:border-cyan-800 shrink-0"
-                            >
-                              <Smartphone className="w-3 h-3" />
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-3 min-w-0">
-                        <p className="font-bold text-[var(--text-primary)] truncate">{banner.title}</p>
-                        <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
-                          {banner.subtitle || 'No subtitle'}
-                          {banner.ctaUrl ? ` · CTA: ${banner.ctaUrl}` : ''}
-                        </p>
-                      </td>
-                      <td className="py-3 px-3 min-w-0">
-                        <span className="font-semibold text-[var(--text-secondary)] block truncate">
-                          {SHOP_BANNER_PLACEMENT_LABELS[banner.placement]}
-                        </span>
-                        <span className="text-[11px] text-[var(--text-muted)] block truncate mt-0.5">
-                          Target: {banner.targetDevice || 'all'}
-                          {banner.categoryName ? ` · ${banner.categoryName}` : ''}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-[11px] text-[var(--text-muted)]">
-                        {banner.startsAt || banner.endsAt ? (
-                          <div className="space-y-0.5">
-                            <p className="truncate">From: {banner.startsAt ? format(new Date(banner.startsAt), 'dd MMM yy HH:mm') : 'Now'}</p>
-                            <p className="truncate">Until: {banner.endsAt ? format(new Date(banner.endsAt), 'dd MMM yy HH:mm') : 'Always'}</p>
-                          </div>
-                        ) : (
-                          <span>Always active when enabled</span>
+          <div className={cn(desktopTableClass, 'rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] overflow-hidden shadow-xs w-full min-w-0')} data-testid="shop-banners-desktop-table">
+            <div className="w-full overflow-x-auto">
+              <table className="w-full min-w-[940px] table-fixed text-left border-collapse">
+                <colgroup>
+                  <col className="w-[138px]" />
+                  <col className="w-auto" />
+                  <col className="w-[144px]" />
+                  <col className="w-[128px]" />
+                  <col className="w-[76px]" />
+                  <col className="w-[96px]" />
+                  <col className="w-[196px]" />
+                </colgroup>
+                <thead>
+                  <tr className="border-b border-[var(--border-default)] bg-[var(--surface-secondary)] text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">
+                    <th className="py-3 px-2.5">PREVIEW</th>
+                    <th className="py-3 px-2.5">TITLE &amp; CTA</th>
+                    <th className="py-3 px-2.5">PLACEMENT</th>
+                    <th className="py-3 px-2.5">SCHEDULE</th>
+                    <th className="py-3 px-2 text-center">ORDER</th>
+                    <th className="py-3 px-2">STATE</th>
+                    <th className="py-3 px-2.5 text-right whitespace-nowrap shrink-0 sticky right-0 z-10 bg-[var(--surface-secondary)] border-l border-[var(--border-subtle)]">ACTIONS</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)] text-xs">
+                  {filteredBanners.map((banner) => {
+                    const sched = getBannerScheduleBadge(banner);
+                    const fullIndex = banners.findIndex((b) => b.id === banner.id);
+                    const isDraftPending = Boolean(banner.hasUnpublishedChanges || banner.publishState === 'DRAFT');
+                    return (
+                      <tr
+                        key={banner.id}
+                        draggable={capabilities.canManageBanners && !reordering}
+                        onDragStart={() => setDraggedBannerId(banner.id)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => handleDropReorder(banner.id)}
+                        className={cn(
+                          'group hover:bg-[var(--surface-hover)] transition-colors',
+                          draggedBannerId === banner.id && 'opacity-50'
                         )}
-                      </td>
-                      <td className="py-3 px-2 text-center">
-                        <div className="inline-flex items-center gap-0.5">
-                          {capabilities.canManageBanners && (
-                            <button
-                              type="button"
-                              aria-label={`Move ${banner.title} up`}
-                              disabled={fullIndex <= 0 || reordering}
-                              onClick={() => handleMoveOrder(fullIndex, -1)}
-                              className="p-1 rounded hover:bg-[var(--surface-secondary)] disabled:opacity-30 cursor-pointer"
-                            >
-                              <ArrowUp className="w-3 h-3" />
-                            </button>
-                          )}
-                          <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums px-1">
-                            {banner.displayOrder}
+                      >
+                        <td className="py-3 px-2.5">
+                          <div className="flex items-center gap-1">
+                            <BannerThumbnail
+                              src={banner.desktopImageUrl}
+                              alt={banner.title}
+                              className="w-20 h-11 rounded-lg object-cover border border-[var(--border-default)] bg-zinc-900 shrink-0"
+                            />
+                            <div className="flex flex-col gap-1 shrink-0">
+                              {banner.tabletImageUrl && (
+                                <span
+                                  title="Dedicated tablet image configured"
+                                  className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 shrink-0"
+                                >
+                                  <Tablet className="w-3 h-3" strokeWidth={1.75} />
+                                </span>
+                              )}
+                              {banner.mobileImageUrl && (
+                                <span
+                                  title="Dedicated mobile image configured"
+                                  className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-cyan-50 dark:bg-cyan-950/50 text-cyan-600 dark:text-cyan-400 border border-cyan-200 dark:border-cyan-800 shrink-0"
+                                >
+                                  <Smartphone className="w-3 h-3" strokeWidth={1.75} />
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-2.5 min-w-0">
+                          <p className="font-bold text-[var(--text-primary)] truncate">{banner.title}</p>
+                          <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                            {banner.subtitle || 'No subtitle'}
+                            {banner.ctaUrl ? ` · CTA: ${banner.ctaUrl}` : ''}
+                          </p>
+                        </td>
+                        <td className="py-3 px-2.5 min-w-0">
+                          <span className="font-semibold text-[var(--text-secondary)] block truncate">
+                            {SHOP_BANNER_PLACEMENT_LABELS[banner.placement]}
                           </span>
-                          {capabilities.canManageBanners && (
-                            <button
-                              type="button"
-                              aria-label={`Move ${banner.title} down`}
-                              disabled={fullIndex >= banners.length - 1 || reordering}
-                              onClick={() => handleMoveOrder(fullIndex, 1)}
-                              className="p-1 rounded hover:bg-[var(--surface-secondary)] disabled:opacity-30 cursor-pointer"
-                            >
-                              <ArrowDown className="w-3 h-3" />
-                            </button>
+                          <span className="text-[11px] text-[var(--text-muted)] block truncate mt-0.5">
+                            Target: {banner.targetDevice || 'all'}
+                            {banner.categoryName ? ` · ${banner.categoryName}` : ''}
+                          </span>
+                        </td>
+                        <td className="py-3 px-2.5 min-w-0 text-[11px] text-[var(--text-muted)]">
+                          {banner.startsAt || banner.endsAt ? (
+                            <div className="space-y-0.5 min-w-0">
+                              <p className="truncate">From: {banner.startsAt ? format(new Date(banner.startsAt), 'dd MMM yy HH:mm') : 'Now'}</p>
+                              <p className="truncate">Until: {banner.endsAt ? format(new Date(banner.endsAt), 'dd MMM yy HH:mm') : 'Always'}</p>
+                            </div>
+                          ) : (
+                            <span className="block truncate">Always active when enabled</span>
                           )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-2">
-                        <div className="flex flex-col items-start gap-1">
-                          <Badge variant="outline" className={cn('text-[10px] font-bold rounded-md px-2 py-0.5', sched.tone)}>
-                            {sched.label}
-                          </Badge>
-                          {isDraftPending && (
-                            <Badge className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/40 text-[9px] px-1.5 py-0">
-                              Draft Pending
+                        </td>
+                        <td className="py-3 px-1.5 text-center">
+                          <div className="inline-flex items-center gap-0.5">
+                            {capabilities.canManageBanners && (
+                              <button
+                                type="button"
+                                aria-label={`Move ${banner.title} up`}
+                                disabled={fullIndex <= 0 || reordering}
+                                onClick={() => handleMoveOrder(fullIndex, -1)}
+                                className="p-1 rounded hover:bg-[var(--surface-secondary)] disabled:opacity-30 cursor-pointer"
+                              >
+                                <ArrowUp className="w-3 h-3" strokeWidth={1.75} />
+                              </button>
+                            )}
+                            <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums px-0.5">
+                              {banner.displayOrder}
+                            </span>
+                            {capabilities.canManageBanners && (
+                              <button
+                                type="button"
+                                aria-label={`Move ${banner.title} down`}
+                                disabled={fullIndex >= banners.length - 1 || reordering}
+                                onClick={() => handleMoveOrder(fullIndex, 1)}
+                                className="p-1 rounded hover:bg-[var(--surface-secondary)] disabled:opacity-30 cursor-pointer"
+                              >
+                                <ArrowDown className="w-3 h-3" strokeWidth={1.75} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-2">
+                          <div className="flex flex-col items-start gap-1">
+                            <Badge variant="outline" className={cn('text-[10px] font-bold rounded-md px-2 py-0.5 whitespace-nowrap', sched.tone)}>
+                              {sched.label}
                             </Badge>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-3 text-right">
-                        <div className="inline-flex items-center gap-0.5">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            title="Preview Banner"
-                            className="h-8 w-8 rounded-lg cursor-pointer"
-                            onClick={() => {
-                              setPreviewBanner(banner);
-                              setPreviewDevice('desktop');
-                            }}
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </Button>
-                          {capabilities.canManageBanners && (
-                            <>
-                              {isDraftPending && (
+                            {isDraftPending && (
+                              <Badge className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/40 text-[9px] px-1.5 py-0 whitespace-nowrap">
+                                Draft Pending
+                              </Badge>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-2.5 text-right whitespace-nowrap shrink-0 sticky right-0 z-10 bg-[var(--surface-primary)] group-hover:bg-[var(--surface-hover)] border-l border-[var(--border-subtle)] transition-colors">
+                          <div className="inline-flex items-center justify-end gap-0.5">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Preview ${banner.title}`}
+                              title="Preview banner"
+                              className="h-8 w-8 shrink-0 rounded-lg cursor-pointer"
+                              onClick={() => {
+                                setPreviewBanner(banner);
+                                setPreviewDevice('desktop');
+                              }}
+                            >
+                              <Eye className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            </Button>
+                            {capabilities.canManageBanners && (
+                              <>
+                                {isDraftPending && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Publish ${banner.title}`}
+                                    title="Publish changes live"
+                                    disabled={publishingId === banner.id}
+                                    className="h-8 w-8 shrink-0 rounded-lg text-indigo-600 cursor-pointer"
+                                    onClick={() => handlePublishSingle(banner)}
+                                  >
+                                    {publishingId === banner.id ? (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                                    ) : (
+                                      <Send className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                    )}
+                                  </Button>
+                                )}
                                 <Button
                                   type="button"
                                   variant="ghost"
                                   size="icon"
-                                  title="Publish changes live"
-                                  disabled={publishingId === banner.id}
-                                  className="h-8 w-8 rounded-lg text-indigo-600 cursor-pointer"
-                                  onClick={() => handlePublishSingle(banner)}
-                                >
-                                  {publishingId === banner.id ? (
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                  ) : (
-                                    <Send className="w-3.5 h-3.5" />
+                                  aria-label={banner.status === 'ACTIVE' ? `Deactivate ${banner.title}` : `Activate ${banner.title}`}
+                                  title={banner.status === 'ACTIVE' ? 'Deactivate banner' : 'Activate banner'}
+                                  className={cn(
+                                    'h-8 w-8 shrink-0 rounded-lg cursor-pointer',
+                                    banner.status === 'ACTIVE' ? 'text-emerald-600' : 'text-[var(--text-muted)]'
                                   )}
+                                  onClick={() => handleToggleStatus(banner)}
+                                >
+                                  <Power className="w-3.5 h-3.5" strokeWidth={1.75} />
                                 </Button>
-                              )}
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                title={banner.status === 'ACTIVE' ? 'Deactivate banner' : 'Activate banner'}
-                                className={cn(
-                                  'h-8 w-8 rounded-lg cursor-pointer',
-                                  banner.status === 'ACTIVE' ? 'text-emerald-600' : 'text-[var(--text-muted)]'
-                                )}
-                                onClick={() => handleToggleStatus(banner)}
-                              >
-                                <Power className="w-3.5 h-3.5" />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                title="Edit banner"
-                                className="h-8 w-8 rounded-lg cursor-pointer"
-                                onClick={() => {
-                                  setEditingBanner(banner);
-                                  setIsFormOpen(true);
-                                }}
-                              >
-                                <Edit className="w-3.5 h-3.5" />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                title="Delete banner"
-                                className="h-8 w-8 rounded-lg text-rose-500 hover:text-rose-600 cursor-pointer"
-                                onClick={() => setDeleteTarget(banner)}
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Edit ${banner.title}`}
+                                  title="Edit banner"
+                                  className="h-8 w-8 shrink-0 rounded-lg cursor-pointer"
+                                  onClick={() => {
+                                    setEditingBanner(banner);
+                                    setIsFormOpen(true);
+                                  }}
+                                >
+                                  <Edit className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Delete ${banner.title}`}
+                                  title="Delete banner"
+                                  className="h-8 w-8 shrink-0 rounded-lg text-rose-500 hover:text-rose-600 cursor-pointer"
+                                  onClick={() => setDeleteTarget(banner)}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </>
       )}
