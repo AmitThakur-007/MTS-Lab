@@ -29,7 +29,7 @@ export default function Login() {
   const { effectiveTheme } = useAppTheme();
   const prefersReducedMotion = useReducedMotion();
 
-  const [stage, setStage] = useState<'CREDENTIALS' | '2FA'>('CREDENTIALS');
+  const [stage, setStage] = useState<'CREDENTIALS' | '2FA' | 'DEVICE_EMAIL' | 'DEVICE_PENDING'>('CREDENTIALS');
   const [identity, setIdentity] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -52,6 +52,10 @@ export default function Login() {
   const [canResend, setCanResend] = useState(false);
   const [resending, setResending] = useState(false);
   const [otpExpirySeconds, setOtpExpirySeconds] = useState(300); // 5 minutes expiration
+
+  // Device approval state
+  const [deviceApprovalTicket, setDeviceApprovalTicket] = useState('');
+  const [devicePendingMessage, setDevicePendingMessage] = useState('');
 
   const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const navigate = useNavigate();
@@ -113,10 +117,10 @@ export default function Login() {
     }
   }, [searchParams, navigate]);
 
-  // 2FA countdown
+  // 2FA & Device Approval countdown
   useEffect(() => {
     let timer: NodeJS.Timeout;
-    if (stage === '2FA' && resendCooldown > 0) {
+    if ((stage === '2FA' || stage === 'DEVICE_EMAIL') && resendCooldown > 0) {
       timer = setInterval(() => {
         setResendCooldown((prev) => {
           if (prev <= 1) {
@@ -130,10 +134,10 @@ export default function Login() {
     return () => clearInterval(timer);
   }, [stage, resendCooldown]);
 
-  // 5-minute countdown for OTP Expiration
+  // Countdown for OTP Expiration
   useEffect(() => {
     let timer: NodeJS.Timeout;
-    if (stage === '2FA' && otpExpirySeconds > 0) {
+    if ((stage === '2FA' || stage === 'DEVICE_EMAIL') && otpExpirySeconds > 0) {
       timer = setInterval(() => {
         setOtpExpirySeconds((prev) => Math.max(0, prev - 1));
       }, 1000);
@@ -191,13 +195,33 @@ export default function Login() {
         setEmailMasked(res.emailMasked || 'your registered email');
         setStage('2FA');
         setOtpDigits(['', '', '', '', '', '']);
-        setOtpExpirySeconds(300); // 5 minutes expiration
+        setOtpExpirySeconds(600);
         setResendCooldown(60);
         setCanResend(false);
         toast.info('Verification code sent to your email.');
         setTimeout(() => {
           otpInputRefs.current[0]?.focus();
         }, 150);
+      } else if (res?.requiresDeviceApproval) {
+        if (res.deviceApprovalMethod === 'EMAIL_CODE' && res.deviceApprovalTicket) {
+          setDeviceApprovalTicket(res.deviceApprovalTicket);
+          setEmailMasked(res.emailMasked || 'your registered email');
+          setStage('DEVICE_EMAIL');
+          setOtpDigits(['', '', '', '', '', '']);
+          setOtpExpirySeconds(600);
+          setResendCooldown(60);
+          setCanResend(false);
+          toast.info(res.message || 'Device approval code sent to your email.');
+          setTimeout(() => {
+            otpInputRefs.current[0]?.focus();
+          }, 150);
+        } else {
+          setDevicePendingMessage(
+            res.message || 'This device is pending administrator approval. A request has been added to the approval queue.'
+          );
+          setStage('DEVICE_PENDING');
+          toast.info('Device awaiting administrator approval.');
+        }
       } else if (res?.token && res?.user) {
         setAuth(res.user, res.token, res.refreshToken);
         toast.success(`Welcome back, ${res.user.name}!`);
@@ -323,13 +347,34 @@ export default function Login() {
     setLoading(true);
     try {
       const device = getDeviceDetails();
-      const res: any = await api.post('/auth/2fa/verify', {
-        mfaTicket,
-        code,
-        device
-      });
+      const isDeviceApproval = stage === 'DEVICE_EMAIL';
+      const endpoint = isDeviceApproval ? '/auth/device-approval/verify' : '/auth/2fa/verify';
+      const payload = isDeviceApproval
+        ? { deviceApprovalTicket, code, device }
+        : { mfaTicket, code, device };
+      const res: any = await api.post(endpoint, payload);
 
-      if (res?.success && res?.token && res?.user) {
+      if (res?.requiresDeviceApproval) {
+        if (res.deviceApprovalMethod === 'EMAIL_CODE' && res.deviceApprovalTicket) {
+          setDeviceApprovalTicket(res.deviceApprovalTicket);
+          setEmailMasked(res.emailMasked || emailMasked || 'your registered email');
+          setStage('DEVICE_EMAIL');
+          setOtpDigits(['', '', '', '', '', '']);
+          setOtpExpirySeconds(600);
+          setResendCooldown(60);
+          setCanResend(false);
+          toast.info(res.message || 'Device approval code sent to your email.');
+          setTimeout(() => {
+            otpInputRefs.current[0]?.focus();
+          }, 150);
+        } else {
+          setDevicePendingMessage(
+            res.message || 'This device is pending administrator approval. A request has been added to the approval queue.'
+          );
+          setStage('DEVICE_PENDING');
+          toast.info('Device awaiting administrator approval.');
+        }
+      } else if (res?.success && res?.token && res?.user) {
         setAuth(res.user, res.token, res.refreshToken);
         toast.success(`Welcome back, ${res.user.name}!`);
         navigate('/dashboard');
@@ -348,11 +393,14 @@ export default function Login() {
     if (!canResend || resending) return;
     setResending(true);
     try {
-      const res: any = await api.post('/auth/2fa/resend', { mfaTicket });
+      const isDeviceApproval = stage === 'DEVICE_EMAIL';
+      const res: any = isDeviceApproval
+        ? await api.post('/auth/device-approval/resend', { deviceApprovalTicket })
+        : await api.post('/auth/2fa/resend', { mfaTicket });
       toast.success(res?.message || 'A new verification code has been sent to your email.');
       setResendCooldown(60);
       setCanResend(false);
-      setOtpExpirySeconds(300);
+      setOtpExpirySeconds(600);
       setOtpDigits(['', '', '', '', '', '']);
       otpInputRefs.current[0]?.focus();
     } catch (err: any) {
@@ -631,9 +679,44 @@ export default function Login() {
                     </CardFooter>
                   </form>
                 </motion.div>
+              ) : stage === 'DEVICE_PENDING' ? (
+                <motion.div
+                  key="stage-device-pending"
+                  initial={prefersReducedMotion ? false : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                  transition={{ duration: transitionDuration }}
+                >
+                  <CardHeader className="px-6 sm:px-8 pt-8 pb-4 text-center space-y-2.5">
+                    <div
+                      className="mx-auto w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 flex items-center justify-center mb-1"
+                      aria-hidden="true"
+                    >
+                      <Clock className="h-5 w-5" strokeWidth={1.75} />
+                    </div>
+                    <CardTitle className="text-2xl font-bold text-slate-950 dark:text-slate-50 tracking-tight">
+                      Device Pending Approval
+                    </CardTitle>
+                    <CardDescription className="text-sm text-slate-600 dark:text-slate-400 max-w-[330px] mx-auto leading-relaxed">
+                      {devicePendingMessage || 'This device is awaiting administrator approval before you can sign in.'}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardFooter className="px-6 sm:px-8 pb-8 pt-2 flex flex-col gap-3 bg-transparent">
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setStage('CREDENTIALS');
+                        setAuthError(null);
+                      }}
+                      className="w-full h-11 rounded-lg bg-slate-950 hover:bg-slate-800 text-white dark:bg-cyan-500 dark:hover:bg-cyan-400 dark:text-[#0B0F19] font-semibold text-sm transition-colors cursor-pointer"
+                    >
+                      Back to Sign In
+                    </Button>
+                  </CardFooter>
+                </motion.div>
               ) : (
                 <motion.div
-                  key="stage-2fa"
+                  key={stage === 'DEVICE_EMAIL' ? 'stage-device-email' : 'stage-2fa'}
                   initial={prefersReducedMotion ? false : { opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={prefersReducedMotion ? undefined : { opacity: 0 }}
@@ -647,10 +730,12 @@ export default function Login() {
                       <ShieldCheck className="h-5 w-5" strokeWidth={1.75} />
                     </div>
                     <CardTitle className="text-2xl font-bold text-slate-950 dark:text-slate-50 tracking-tight">
-                      Two-Factor Authentication
+                      {stage === 'DEVICE_EMAIL' ? 'Approve New Device' : 'Two-Factor Authentication'}
                     </CardTitle>
                     <CardDescription className="text-sm text-slate-600 dark:text-slate-400 max-w-[330px] mx-auto leading-relaxed">
-                      Enter the 6-digit verification code sent to:
+                      {stage === 'DEVICE_EMAIL'
+                        ? 'Enter the one-time device approval code sent to:'
+                        : 'Enter the 6-digit verification code sent to:'}
                       <span className="block font-semibold text-slate-950 dark:text-white mt-1 font-mono text-[13px] break-all">
                         {emailMasked}
                       </span>
@@ -743,7 +828,7 @@ export default function Login() {
                             <span>Authenticating...</span>
                           </span>
                         ) : (
-                          'Verify Code & Sign In'
+                          stage === 'DEVICE_EMAIL' ? 'Approve Device & Sign In' : 'Verify Code & Sign In'
                         )}
                       </Button>
                     </CardFooter>

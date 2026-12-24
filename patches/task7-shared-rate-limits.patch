@@ -1,0 +1,2420 @@
+diff --git a/api/_server/routes/auth.ts b/api/_server/routes/auth.ts
+index 3e0d8b0..6d4d674 100644
+--- a/api/_server/routes/auth.ts
++++ b/api/_server/routes/auth.ts
+@@ -2,7 +2,6 @@ import { Router, Request, Response } from 'express';
+ import bcrypt from 'bcryptjs';
+ import jwt from 'jsonwebtoken';
+ import crypto from 'crypto';
+-import net from 'node:net';
+ import { v4 as uuidv4 } from 'uuid';
+ import { waitUntil } from '@vercel/functions';
+ import { supabaseAdmin, supabasePublic, config } from '../config/supabase';
+@@ -12,8 +11,9 @@ import { sendEmail } from '../services/emailService';
+ import { broadcastServerChange } from '../services/realtimeSync';
+ 
+ import {
+-  checkRateLimit,
++  checkSharedRateLimit,
+   escapeHtml,
++  extractTrustedClientIp,
+   isSafeHttpOrUploadUrl,
+   isValidUuid,
+   sanitizePostgrestLikeTerm,
+@@ -62,29 +62,22 @@ function hashRefreshToken(rawToken: string): string {
+ }
+ 
+ export function getClientIp(req: Request): string {
+-  const normalize = (raw: string): string => {
+-    const trimmed = raw.trim();
+-    return trimmed.toLowerCase().startsWith('::ffff:') ? trimmed.slice(7) : trimmed;
+-  };
+-  const isValidIp = (candidate: string): boolean => net.isIP(candidate) !== 0;
+-
+-  if (process.env.VERCEL === '1') {
+-    const vercelForwarded = req.headers?.['x-vercel-forwarded-for'];
+-    const rawVercel = Array.isArray(vercelForwarded) ? vercelForwarded[0] : vercelForwarded;
+-    if (typeof rawVercel === 'string' && rawVercel.trim()) {
+-      const edgeIp = normalize(rawVercel.split(',')[0] || '');
+-      if (isValidIp(edgeIp)) return edgeIp;
+-    }
+-    const realIpHeader = req.headers?.['x-real-ip'];
+-    const rawRealIp = Array.isArray(realIpHeader) ? realIpHeader[0] : realIpHeader;
+-    if (typeof rawRealIp === 'string' && rawRealIp.trim()) {
+-      const edgeRealIp = normalize(rawRealIp);
+-      if (isValidIp(edgeRealIp)) return edgeRealIp;
+-    }
+-  }
++  return extractTrustedClientIp(req);
++}
+ 
+-  const fallback = normalize(String(req.ip || req.socket?.remoteAddress || ''));
+-  return fallback || 'unknown';
++async function checkRateLimitShared(
++  bucket: string,
++  key: string,
++  maxRequests: number,
++  windowMs: number
++) {
++  return checkSharedRateLimit({
++    bucket,
++    key,
++    maxRequests,
++    windowMs,
++    policy: 'fail_closed',
++  });
+ }
+ 
+ function getCookieBaseOptions(path = '/api', req?: Request) {
+@@ -552,7 +545,14 @@ async function evaluateOrQueueAuthenticatedDevice(params: {
+ router.post('/login', async (req: Request, res: Response) => {
+   try {
+     const clientIp = getClientIp(req);
+-    const ipLimit = checkRateLimit('login-ip', clientIp, 30, 15 * 60 * 1000);
++    const ipLimit = await checkRateLimitShared('login-ip', clientIp, 30, 15 * 60 * 1000);
++    if (ipLimit.storeUnavailable) {
++      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds || 30));
++      return res.status(503).json({
++        error: 'ServiceUnavailable',
++        message: "We couldn't complete your sign-in right now. Please try again later or contact your administrator.",
++      });
++    }
+     if (!ipLimit.allowed) {
+       res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+       return res.status(429).json({
+@@ -1096,7 +1096,11 @@ router.post('/login', async (req: Request, res: Response) => {
+ router.post('/2fa/verify', async (req: Request, res: Response) => {
+   try {
+     const clientIp = getClientIp(req);
+-    const ipLimit = checkRateLimit('2fa-verify', clientIp, 20, 15 * 60 * 1000);
++    const ipLimit = await checkRateLimitShared('2fa-verify', clientIp, 20, 15 * 60 * 1000);
++    if (ipLimit.storeUnavailable) {
++      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds || 30));
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
+     if (!ipLimit.allowed) {
+       res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+       return res.status(429).json({ error: 'Too many 2FA verification attempts. Please wait and try again.' });
+@@ -1318,7 +1322,11 @@ router.post('/2fa/verify', async (req: Request, res: Response) => {
+ router.post('/2fa/resend', async (req: Request, res: Response) => {
+   try {
+     const clientIp = getClientIp(req);
+-    const ipLimit = checkRateLimit('2fa-resend', clientIp, 10, 15 * 60 * 1000);
++    const ipLimit = await checkRateLimitShared('2fa-resend', clientIp, 10, 15 * 60 * 1000);
++    if (ipLimit.storeUnavailable) {
++      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds || 30));
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
+     if (!ipLimit.allowed) {
+       res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+       return res.status(429).json({ error: 'Too many resend attempts. Please wait and try again.' });
+@@ -1419,7 +1427,11 @@ router.post('/2fa/resend', async (req: Request, res: Response) => {
+ router.post('/device-approval/verify', async (req: Request, res: Response) => {
+   try {
+     const clientIp = getClientIp(req);
+-    const ipLimit = checkRateLimit('device-approval-verify', clientIp, 15, 15 * 60 * 1000);
++    const ipLimit = await checkRateLimitShared('device-approval-verify', clientIp, 15, 15 * 60 * 1000);
++    if (ipLimit.storeUnavailable) {
++      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds || 30));
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
+     if (!ipLimit.allowed) {
+       res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+       return res.status(429).json({ error: 'Too many verification attempts. Please wait and try again.' });
+@@ -1624,7 +1636,11 @@ router.post('/device-approval/verify', async (req: Request, res: Response) => {
+ router.post('/device-approval/resend', async (req: Request, res: Response) => {
+   try {
+     const clientIp = getClientIp(req);
+-    const ipLimit = checkRateLimit('device-approval-resend', clientIp, 10, 15 * 60 * 1000);
++    const ipLimit = await checkRateLimitShared('device-approval-resend', clientIp, 10, 15 * 60 * 1000);
++    if (ipLimit.storeUnavailable) {
++      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds || 30));
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
+     if (!ipLimit.allowed) {
+       res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+       return res.status(429).json({ error: 'Too many resend attempts. Please wait and try again.' });
+@@ -2004,7 +2020,11 @@ router.patch('/profile', authenticate, async (req: AuthRequest, res: Response) =
+ // 6c. POST /api/auth/password-change/request — Verify current password & send OTP
+ router.post('/password-change/request', authenticate, async (req: AuthRequest, res: Response) => {
+   try {
+-    const rateCheck = checkRateLimit('pwd-change-req', req.user!.id, 5, 15 * 60 * 1000);
++    const rateCheck = await checkRateLimitShared('pwd-change-req', req.user!.id, 5, 15 * 60 * 1000);
++    if (rateCheck.storeUnavailable) {
++      res.setHeader('Retry-After', String(rateCheck.retryAfterSeconds || 30));
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
+     if (!rateCheck.allowed) {
+       res.setHeader('Retry-After', String(rateCheck.retryAfterSeconds));
+       return res.status(429).json({ error: 'Too many password change requests. Please try again later.' });
+@@ -2407,7 +2427,11 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
+ 
+   try {
+     const clientIp = getClientIp(req);
+-    const ipLimit = checkRateLimit('forgot-password-ip', clientIp, 15, 15 * 60 * 1000);
++    const ipLimit = await checkRateLimitShared('forgot-password-ip', clientIp, 15, 15 * 60 * 1000);
++    if (ipLimit.storeUnavailable) {
++      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds || 30));
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
+     if (!ipLimit.allowed) {
+       res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+       return res.status(429).json({ error: 'Please wait a moment before requesting another recovery code.' });
+@@ -2451,7 +2475,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
+         action: 'PASSWORD_RESET_ATTEMPT_UNREGISTERED',
+         resource: 'Auth',
+         status: 'DENIED',
+-        ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
++        ipAddress: clientIp,
+         userAgent: req.headers['user-agent'] || null,
+         details: {
+           reason: 'Email not registered in staff management database',
+@@ -2473,7 +2497,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
+         action: 'PASSWORD_RESET_ATTEMPT_NON_STAFF',
+         resource: 'Auth',
+         status: 'DENIED',
+-        ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
++        ipAddress: clientIp,
+         userAgent: req.headers['user-agent'] || null,
+         details: {
+           reason: 'Non-staff account attempted staff password recovery',
+@@ -2500,7 +2524,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
+         action: 'PASSWORD_RESET_ATTEMPT_INACTIVE_STAFF',
+         resource: 'Auth',
+         status: 'DENIED',
+-        ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
++        ipAddress: clientIp,
+         userAgent: req.headers['user-agent'] || null,
+         details: {
+           reason: 'Staff account inactive, disabled, or pending',
+@@ -2532,7 +2556,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
+           action: 'OTP_REQUEST_COOLDOWN',
+           resource: 'Auth',
+           status: 'DENIED',
+-          ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
++          ipAddress: clientIp,
+           userAgent: req.headers['user-agent'] || null,
+           details: { purpose: 'PASSWORD_RESET', elapsedMs },
+         });
+@@ -2560,7 +2584,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
+         action: 'OTP_REQUEST_RATE_LIMITED',
+         resource: 'Auth',
+         status: 'DENIED',
+-        ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
++        ipAddress: clientIp,
+         userAgent: req.headers['user-agent'] || null,
+         details: { purpose: 'PASSWORD_RESET', reason: resetIssueState?.reason },
+       });
+@@ -2598,7 +2622,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
+ 
+     // Dispatch recovery email AFTER scheduling it with Vercel waitUntil so the HTTP
+     // response never waits on SMTP latency (eliminates email-delivery timing oracle).
+-    const requestIp = req.ip || (req.headers['x-forwarded-for'] as string) || null;
++    const requestIp = clientIp;
+     const requestUserAgent = req.headers['user-agent'] || null;
+     const emailDispatchTask = (async () => {
+       const emailResult = await sendEmail({
+@@ -2687,7 +2711,11 @@ router.post('/verify-otp', async (req: Request, res: Response) => {
+ 
+   try {
+     const clientIp = getClientIp(req);
+-    const ipLimit = checkRateLimit('verify-otp-ip', clientIp, 20, 15 * 60 * 1000);
++    const ipLimit = await checkRateLimitShared('verify-otp-ip', clientIp, 20, 15 * 60 * 1000);
++    if (ipLimit.storeUnavailable) {
++      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds || 30));
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
+     if (!ipLimit.allowed) {
+       res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+       return res.status(429).json({ error: 'Too many verification attempts. Please try again shortly.' });
+@@ -2831,7 +2859,11 @@ router.post('/verify-otp', async (req: Request, res: Response) => {
+ router.post('/reset-password', async (req: Request, res: Response) => {
+   try {
+     const clientIp = getClientIp(req);
+-    const ipLimit = checkRateLimit('reset-password-ip', clientIp, 15, 15 * 60 * 1000);
++    const ipLimit = await checkRateLimitShared('reset-password-ip', clientIp, 15, 15 * 60 * 1000);
++    if (ipLimit.storeUnavailable) {
++      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds || 30));
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
+     if (!ipLimit.allowed) {
+       res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+       return res.status(429).json({ error: 'Too many password reset attempts. Please try again later.' });
+@@ -2995,7 +3027,11 @@ router.post('/reset-password', async (req: Request, res: Response) => {
+ router.post('/verify-email-status', async (req: Request, res: Response) => {
+   try {
+     const clientIp = getClientIp(req);
+-    const ipLimit = checkRateLimit('verify-email-status', clientIp, 20, 15 * 60 * 1000);
++    const ipLimit = await checkRateLimitShared('verify-email-status', clientIp, 20, 15 * 60 * 1000);
++    if (ipLimit.storeUnavailable) {
++      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds || 30));
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
+     if (!ipLimit.allowed) {
+       res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+       return res.status(429).json({ error: 'Too many requests. Please wait a moment.' });
+@@ -3078,12 +3114,21 @@ router.post('/verify-email-status', async (req: Request, res: Response) => {
+ 
+ // 11. POST /api/auth/resend-verification
+ router.post('/resend-verification', async (req: Request, res: Response) => {
+-  const clientIp = getClientIp(req);
+-  const ipLimit = checkRateLimit('resend-verif', clientIp, 10, 15 * 60 * 1000);
+-  if (!ipLimit.allowed) {
+-    return res.status(429).json({ error: 'Please wait before requesting another verification email.' });
++  try {
++    const clientIp = getClientIp(req);
++    const ipLimit = await checkRateLimitShared('resend-verif', clientIp, 10, 15 * 60 * 1000);
++    if (ipLimit.storeUnavailable) {
++      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds || 30));
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
++    if (!ipLimit.allowed) {
++      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
++      return res.status(429).json({ error: 'Please wait before requesting another verification email.' });
++    }
++    return res.json({ success: true, message: 'If the account requires verification, instructions will be sent to your email.' });
++  } catch (err: any) {
++    return res.status(500).json({ error: 'Failed to process verification email request.' });
+   }
+-  return res.json({ success: true, message: 'If the account requires verification, instructions will be sent to your email.' });
+ });
+ 
+ // 12. GET /api/auth/activity
+@@ -3236,7 +3281,7 @@ router.post('/logout-all', authenticate, async (req: AuthRequest, res: Response)
+         action: 'LOGOUT',
+         resource: 'Auth',
+         status: 'SUCCESS',
+-        ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
++        ipAddress: getClientIp(req),
+         userAgent: (req.headers['user-agent'] as string) || null,
+         details: { message: 'User terminated sessions on all devices' },
+       });
+diff --git a/api/_server/routes/public.ts b/api/_server/routes/public.ts
+index edc1efb..0c8fb7b 100644
+--- a/api/_server/routes/public.ts
++++ b/api/_server/routes/public.ts
+@@ -14,6 +14,7 @@ import { serverCache, sendJsonWithEtag } from '../services/serverCache';
+ import { recordWebVital } from '../services/telemetryService';
+ import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
+ import { getLeadershipPhotoOverrides } from '../services/leadershipPhotoStorage';
++import { checkSharedRateLimit, extractTrustedClientIp } from '../utils/securityHelpers';
+ import fs from 'fs';
+ 
+ import path from 'path';
+@@ -80,7 +81,7 @@ const handlePublicTrack = async (req: Request, res: Response) => {
+     query: req.query as Record<string, any>,
+     body: req.body,
+     headers: req.headers,
+-    clientIp: req.ip || req.socket?.remoteAddress,
++    clientIp: extractTrustedClientIp(req),
+     supabase: supabaseAdmin,
+   });
+ 
+@@ -103,43 +104,38 @@ router.get('/public/track', handlePublicTrack);
+ router.post('/public/track', handlePublicTrack);
+ 
+ // 1.5 Public Contact Inquiries (POST /api/contact, /api/public/contact)
+-interface InquiryRateRecord {
+-  timestamps: number[];
+-  lastHash?: string;
+-  lastSubmitTime?: number;
+-}
+-const inquiryRateMap = new Map<string, InquiryRateRecord>();
+ const INQUIRY_MAX_PER_WINDOW = 5;
+ const INQUIRY_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+ const INQUIRY_DUPLICATE_WINDOW_MS = 60 * 1000; // 60 seconds
+ 
+-function checkInquiryRateLimit(ip: string, phone: string, messageHash: string): { allowed: boolean; reason?: string; isDuplicate?: boolean } {
+-  const now = Date.now();
++async function checkInquiryRateLimit(
++  ip: string,
++  phone: string,
++  messageHash: string
++): Promise<{ allowed: boolean; reason?: string; isDuplicate?: boolean; retryAfterSeconds?: number }> {
+   const key = `${ip}_${phone}`;
+-  const record = inquiryRateMap.get(key) || { timestamps: [] };
+-
+-  // Filter out timestamps older than window
+-  record.timestamps = record.timestamps.filter(ts => now - ts < INQUIRY_WINDOW_MS);
++  const res = await checkSharedRateLimit({
++    bucket: 'contact-inquiry',
++    key,
++    maxRequests: INQUIRY_MAX_PER_WINDOW,
++    windowMs: INQUIRY_WINDOW_MS,
++    dupHash: messageHash,
++    dupWindowMs: INQUIRY_DUPLICATE_WINDOW_MS,
++    policy: 'degraded_memory',
++  });
+ 
+-  // Check duplicate submission within 60 seconds
+-  if (record.lastHash === messageHash && record.lastSubmitTime && (now - record.lastSubmitTime < INQUIRY_DUPLICATE_WINDOW_MS)) {
+-    return { allowed: false, isDuplicate: true };
++  if (res.allowed) {
++    return { allowed: true };
+   }
+-
+-  // Check frequency limit
+-  if (record.timestamps.length >= INQUIRY_MAX_PER_WINDOW) {
+-    return { 
+-      allowed: false, 
+-      reason: 'Too many inquiries submitted from your connection. Please contact our reception desk directly via phone (+977 9869276668) or WhatsApp.' 
+-    };
++  if (res.isDuplicate) {
++    return { allowed: false, isDuplicate: true, retryAfterSeconds: res.retryAfterSeconds };
+   }
+-
+-  // Allow and record
+-  record.timestamps.push(now);
+-  record.lastHash = messageHash;
+-  record.lastSubmitTime = now;
+-  inquiryRateMap.set(key, record);
+-  return { allowed: true };
++  return {
++    allowed: false,
++    retryAfterSeconds: res.retryAfterSeconds,
++    reason:
++      'Too many inquiries submitted from your connection. Please contact our reception desk directly via phone (+977 9869276668) or WhatsApp.',
++  };
+ }
+ 
+ function escapeHtml(str: string): string {
+@@ -221,9 +217,9 @@ const handlePublicContact = async (req: Request, res: Response) => {
+     const cleanMessage = message.trim().slice(0, 3000);
+ 
+     // 3. Spam and Rate Limiting
+-    const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || 'unknown';
++    const clientIp = extractTrustedClientIp(req);
+     const messageHash = crypto.createHash('md5').update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest('hex');
+-    const rateCheck = checkInquiryRateLimit(clientIp, cleanPhone, messageHash);
++    const rateCheck = await checkInquiryRateLimit(clientIp, cleanPhone, messageHash);
+ 
+     if (!rateCheck.allowed) {
+       if (rateCheck.isDuplicate) {
+@@ -240,6 +236,9 @@ const handlePublicContact = async (req: Request, res: Response) => {
+           }
+         });
+       }
++      if (rateCheck.retryAfterSeconds) {
++        res.setHeader('Retry-After', String(rateCheck.retryAfterSeconds));
++      }
+       return res.status(429).json({ error: rateCheck.reason || 'Too many submissions. Please wait before submitting again.' });
+     }
+ 
+@@ -594,28 +593,25 @@ router.get('/system-theme', handleGetSystemTheme);
+ router.get('/public/system-theme', handleGetSystemTheme);
+ 
+ // POST /api/public/vitals — Zero-PII Real-User Web Vitals Telemetry Ingestion
+-const vitalsRateMap = new Map<string, { count: number; resetAt: number }>();
++const VITALS_MAX_PER_WINDOW = 60;
++const VITALS_WINDOW_MS = 60_000;
+ 
+-const handlePostWebVitals = (req: Request, res: Response) => {
++const handlePostWebVitals = async (req: Request, res: Response) => {
+   try {
+-    const ip =
+-      ((req.headers['x-forwarded-for'] as string) || req.ip || 'unknown')
+-        .split(',')[0]
+-        .trim()
+-        .slice(0, 64);
+-    const now = Date.now();
+-    const bucket = vitalsRateMap.get(ip);
+-    if (!bucket || now > bucket.resetAt) {
+-      vitalsRateMap.set(ip, { count: 1, resetAt: now + 60_000 });
+-      if (vitalsRateMap.size > 2000) {
+-        for (const [k, v] of vitalsRateMap.entries()) {
+-          if (now > v.resetAt) vitalsRateMap.delete(k);
+-        }
++    const ip = extractTrustedClientIp(req);
++    const rate = await checkSharedRateLimit({
++      bucket: 'public-vitals',
++      key: ip,
++      maxRequests: VITALS_MAX_PER_WINDOW,
++      windowMs: VITALS_WINDOW_MS,
++      policy: 'degraded_memory',
++    });
++
++    if (!rate.allowed) {
++      if (rate.retryAfterSeconds) {
++        res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+       }
+-    } else if (bucket.count >= 60) {
+       return res.status(429).json({ accepted: 0 });
+-    } else {
+-      bucket.count += 1;
+     }
+ 
+     const body = req.body;
+diff --git a/api/_server/routes/shop.ts b/api/_server/routes/shop.ts
+index d4d2d5f..7c72586 100644
+--- a/api/_server/routes/shop.ts
++++ b/api/_server/routes/shop.ts
+@@ -9,6 +9,7 @@ import { logAuditFromRequest } from '../services/auditService';
+ import { isCloudinaryConfigured, uploadToCloudinary } from '../services/cloudinaryService';
+ import { serverCache, sendJsonWithEtag } from '../services/serverCache';
+ import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
++import { checkSharedRateLimit, extractTrustedClientIp } from '../utils/securityHelpers';
+ import {
+   addHomepageShowcaseItems,
+   addItemsToHomepageShowcaseSection,
+@@ -177,32 +178,25 @@ function saveShopImageLocally(buffer: Buffer, mimeType: string) {
+ 
+ export const publicShopRouter = Router();
+ 
+-// Lightweight sliding-window IP limiter for public WhatsApp enquiry initiation tracking
++// Shared sliding-window IP limiter for public WhatsApp enquiry initiation tracking
+ const enquiryTrackWindowMs = 10 * 60 * 1000;
+ const enquiryTrackMaxPerWindow = 40;
+-const enquiryTrackBuckets = new Map<string, { count: number; resetAt: number }>();
+-
+-function checkEnquiryTrackRateLimit(req: Request): boolean {
+-  const rawIp =
+-    (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+-    req.ip ||
+-    'unknown';
+-  const now = Date.now();
+-  const entry = enquiryTrackBuckets.get(rawIp);
+-  if (!entry || now > entry.resetAt) {
+-    enquiryTrackBuckets.set(rawIp, { count: 1, resetAt: now + enquiryTrackWindowMs });
+-    if (enquiryTrackBuckets.size > 2000) {
+-      for (const [k, v] of enquiryTrackBuckets.entries()) {
+-        if (now > v.resetAt) enquiryTrackBuckets.delete(k);
+-      }
+-    }
+-    return true;
+-  }
+-  if (entry.count >= enquiryTrackMaxPerWindow) {
+-    return false;
+-  }
+-  entry.count += 1;
+-  return true;
++
++async function checkEnquiryTrackRateLimit(
++  req: Request
++): Promise<{ allowed: boolean; retryAfterSeconds?: number }> {
++  const clientIp = extractTrustedClientIp(req);
++  const res = await checkSharedRateLimit({
++    bucket: 'shop-enquiry-track',
++    key: clientIp,
++    maxRequests: enquiryTrackMaxPerWindow,
++    windowMs: enquiryTrackWindowMs,
++    policy: 'degraded_memory',
++  });
++  return {
++    allowed: res.allowed,
++    retryAfterSeconds: res.retryAfterSeconds,
++  };
+ }
+ 
+ const PUBLIC_SHOP_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
+@@ -408,7 +402,11 @@ async function handleGetPublicCatalog(req: Request, res: Response) {
+ 
+ async function handleTrackPublicEnquiry(req: Request, res: Response) {
+   try {
+-    if (!checkEnquiryTrackRateLimit(req)) {
++    const rate = await checkEnquiryTrackRateLimit(req);
++    if (!rate.allowed) {
++      if (rate.retryAfterSeconds) {
++        res.setHeader('Retry-After', String(rate.retryAfterSeconds));
++      }
+       return res.status(429).json({ error: 'Too many enquiry tracking requests. Please try again shortly.' });
+     }
+     const created = await createShopEnquiryInitiation({
+diff --git a/api/_server/services/publicTrackingService.ts b/api/_server/services/publicTrackingService.ts
+index e26dd31..2cee685 100644
+--- a/api/_server/services/publicTrackingService.ts
++++ b/api/_server/services/publicTrackingService.ts
+@@ -1,6 +1,11 @@
+ import { SupabaseClient } from '@supabase/supabase-js';
+ import { filterPubliclyTrackableRepairs } from './trackingExpiration';
+ import { normalizeDeviceBrand } from '../../../src/lib/deviceBrands';
++import {
++  checkSharedRateLimit,
++  extractTrustedClientIp,
++  resetRateLimitBuckets,
++} from '../utils/securityHelpers';
+ 
+ export const NEPAL_TIMEZONE = 'Asia/Kathmandu';
+ 
+@@ -22,80 +27,78 @@ export const TRACKING_ERROR_MESSAGES = {
+   METHOD_NOT_ALLOWED: 'Method not allowed.',
+ } as const;
+ 
+-// Bounded sliding-window rate limiter to protect against brute-force enumeration
+-interface RateBucket {
+-  timestamps: number[];
+-}
+ const IP_WINDOW_MS = 60 * 1000; // 1 minute
+ const IP_MAX_REQUESTS = 25;
+ const PAIR_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
+ const PAIR_MAX_FAILURES = 10;
+-const MAX_RATE_ENTRIES = 2000;
+-
+-const ipBuckets = new Map<string, RateBucket>();
+-const pairFailureBuckets = new Map<string, RateBucket>();
+-
+-function pruneBucketMap(map: Map<string, RateBucket>, windowMs: number, now: number) {
+-  if (map.size <= MAX_RATE_ENTRIES) return;
+-  for (const [k, v] of map.entries()) {
+-    const recent = v.timestamps.filter((t) => now - t < windowMs);
+-    if (recent.length === 0) {
+-      map.delete(k);
+-    } else {
+-      v.timestamps = recent;
+-    }
+-    if (map.size <= MAX_RATE_ENTRIES * 0.75) break;
+-  }
+-}
+ 
+ export function clearTrackingRateLimitsForTests() {
+-  ipBuckets.clear();
+-  pairFailureBuckets.clear();
++  resetRateLimitBuckets('track-');
+ }
+ 
+ export function extractClientIp(headers?: Record<string, string | string[] | undefined>, fallbackIp?: string): string {
+-  const xff = headers?.['x-forwarded-for'];
+-  const firstForwarded = Array.isArray(xff) ? xff[0] : typeof xff === 'string' ? xff.split(',')[0] : '';
+-  const xri = headers?.['x-real-ip'];
+-  const realIp = Array.isArray(xri) ? xri[0] : typeof xri === 'string' ? xri : '';
+-  return (firstForwarded || realIp || fallbackIp || 'unknown').trim().slice(0, 64);
++  return extractTrustedClientIp({ headers }, fallbackIp);
+ }
+ 
+-function checkRateLimit(ip: string, repairKey: string, now = Date.now()): { allowed: boolean; retryAfterSec?: number } {
+-  pruneBucketMap(ipBuckets, IP_WINDOW_MS, now);
+-  pruneBucketMap(pairFailureBuckets, PAIR_WINDOW_MS, now);
+-
+-  const ipBucket = ipBuckets.get(ip) || { timestamps: [] };
+-  ipBucket.timestamps = ipBucket.timestamps.filter((t) => now - t < IP_WINDOW_MS);
+-  if (ipBucket.timestamps.length >= IP_MAX_REQUESTS) {
+-    const oldest = ipBucket.timestamps[0];
+-    const retryAfterSec = Math.max(1, Math.ceil((IP_WINDOW_MS - (now - oldest)) / 1000));
+-    ipBuckets.set(ip, ipBucket);
+-    return { allowed: false, retryAfterSec };
++async function checkTrackingRateLimit(
++  supabase: SupabaseClient,
++  ip: string,
++  repairKey: string,
++  nowMs = Date.now()
++): Promise<{ allowed: boolean; retryAfterSec?: number }> {
++  const pairKey = `${ip}:${repairKey.toUpperCase()}`;
++
++  // Check pair-failure blocklist first (check-only, does not increment on valid checks)
++  const pairCheck = await checkSharedRateLimit({
++    bucket: 'track-pair-failure',
++    key: pairKey,
++    maxRequests: PAIR_MAX_FAILURES,
++    windowMs: PAIR_WINDOW_MS,
++    policy: 'degraded_memory',
++    checkOnly: true,
++    nowMs,
++    supabaseClient: supabase,
++  });
++
++  if (!pairCheck.allowed) {
++    return { allowed: false, retryAfterSec: Math.max(1, pairCheck.retryAfterSeconds || 1) };
+   }
+ 
+-  const pairKey = `${ip}:${repairKey.toUpperCase()}`;
+-  const pairBucket = pairFailureBuckets.get(pairKey);
+-  if (pairBucket) {
+-    pairBucket.timestamps = pairBucket.timestamps.filter((t) => now - t < PAIR_WINDOW_MS);
+-    if (pairBucket.timestamps.length >= PAIR_MAX_FAILURES) {
+-      const oldest = pairBucket.timestamps[0];
+-      const retryAfterSec = Math.max(1, Math.ceil((PAIR_WINDOW_MS - (now - oldest)) / 1000));
+-      return { allowed: false, retryAfterSec };
+-    }
++  const ipCheck = await checkSharedRateLimit({
++    bucket: 'track-ip',
++    key: ip,
++    maxRequests: IP_MAX_REQUESTS,
++    windowMs: IP_WINDOW_MS,
++    policy: 'degraded_memory',
++    checkOnly: false,
++    nowMs,
++    supabaseClient: supabase,
++  });
++
++  if (!ipCheck.allowed) {
++    return { allowed: false, retryAfterSec: Math.max(1, ipCheck.retryAfterSeconds || 1) };
+   }
+ 
+-  ipBucket.timestamps.push(now);
+-  ipBuckets.set(ip, ipBucket);
+   return { allowed: true };
+ }
+ 
+-function recordFailedAttempt(ip: string, repairKey: string, now = Date.now()) {
++async function recordFailedAttempt(
++  supabase: SupabaseClient,
++  ip: string,
++  repairKey: string,
++  nowMs = Date.now()
++): Promise<void> {
+   const pairKey = `${ip}:${repairKey.toUpperCase()}`;
+-  const pairBucket = pairFailureBuckets.get(pairKey) || { timestamps: [] };
+-  pairBucket.timestamps = pairBucket.timestamps.filter((t) => now - t < PAIR_WINDOW_MS);
+-  pairBucket.timestamps.push(now);
+-  pairFailureBuckets.set(pairKey, pairBucket);
++  await checkSharedRateLimit({
++    bucket: 'track-pair-failure',
++    key: pairKey,
++    maxRequests: PAIR_MAX_FAILURES,
++    windowMs: PAIR_WINDOW_MS,
++    policy: 'degraded_memory',
++    checkOnly: false,
++    nowMs,
++    supabaseClient: supabase,
++  });
+ }
+ 
+ export function normalizeRepairNumberInput(raw?: unknown): string {
+@@ -636,7 +639,8 @@ export async function executePublicRepairTracking(params: ExecuteTrackingParams)
+     // 2. Rate limiting & brute-force protection
+     const ip = extractClientIp(params.headers, params.clientIp);
+     const now = params.now || new Date();
+-    const rate = checkRateLimit(ip, cleanRepairNumber, now.getTime());
++    const { supabase } = params;
++    const rate = await checkTrackingRateLimit(supabase, ip, cleanRepairNumber, now.getTime());
+     if (!rate.allowed) {
+       return {
+         statusCode: 429,
+@@ -650,7 +654,6 @@ export async function executePublicRepairTracking(params: ExecuteTrackingParams)
+       };
+     }
+ 
+-    const { supabase } = params;
+     const escapedExact = escapePostgrestLikeLiteral(cleanRepairNumber);
+ 
+     // 3. Safe parameterized Repair lookup (exact match prioritized first)
+@@ -704,7 +707,7 @@ export async function executePublicRepairTracking(params: ExecuteTrackingParams)
+     }
+ 
+     if (candidates.length === 0) {
+-      recordFailedAttempt(ip, cleanRepairNumber, now.getTime());
++      await recordFailedAttempt(supabase, ip, cleanRepairNumber, now.getTime());
+       return {
+         statusCode: 404,
+         body: {
+@@ -770,7 +773,7 @@ export async function executePublicRepairTracking(params: ExecuteTrackingParams)
+     }
+ 
+     if (allVerifiedMatches.length === 0) {
+-      recordFailedAttempt(ip, cleanRepairNumber, now.getTime());
++      await recordFailedAttempt(supabase, ip, cleanRepairNumber, now.getTime());
+       return {
+         statusCode: 404,
+         body: {
+diff --git a/api/_server/utils/securityHelpers.ts b/api/_server/utils/securityHelpers.ts
+index 0a6fac3..8b73611 100644
+--- a/api/_server/utils/securityHelpers.ts
++++ b/api/_server/utils/securityHelpers.ts
+@@ -1,8 +1,12 @@
++import net from 'node:net';
+ import {
+   isSafeHttpOrUploadUrl as sharedIsSafeHttpOrUploadUrl,
+   sanitizeSafeMediaUrl as sharedSanitizeSafeMediaUrl,
+   sanitizeSafeCtaUrl as sharedSanitizeSafeCtaUrl,
+ } from '../../../src/lib/urlValidation';
++import { supabaseAdmin } from '../config/supabase';
++import { canUseDevSessionFallback } from '../services/sessionSecurity';
++import { isServerlessRuntime } from './localSnapshot';
+ 
+ export const SAFE_UPLOAD_MIME_EXTENSIONS: Record<string, string> = {
+   'image/jpeg': '.jpg',
+@@ -55,35 +59,172 @@ export function sanitizeSafeCtaUrl(raw: unknown): string | null {
+ 
+ interface RateLimitBucketEntry {
+   timestamps: number[];
++  lastMeta?: string;
++  lastMetaAtMs?: number;
++}
++
++export interface InMemoryRateLimitOptions {
++  checkOnly?: boolean;
++  nowMs?: number;
++  dupHash?: string;
++  dupWindowMs?: number;
++}
++
++export interface SharedRateLimitOptions {
++  bucket: string;
++  key: string;
++  maxRequests: number;
++  windowMs: number;
++  /**
++   * - 'fail_closed': Auth, login, OTP, and code/password recovery endpoints.
++   *   Never falls back to unlimited on outage -> signals storeUnavailable so callers return 503.
++   * - 'degraded_memory': Public endpoints (/contact, /vitals, /track, /shop/enquiries).
++   *   Falls back to bounded per-instance in-memory rate limits so public traffic is not globally blocked.
++   */
++  policy: 'fail_closed' | 'degraded_memory';
++  checkOnly?: boolean;
++  dupHash?: string;
++  dupWindowMs?: number;
++  nowMs?: number;
++  supabaseClient?: { rpc?: (...args: any[]) => any } | null;
++}
++
++export interface SharedRateLimitResult {
++  allowed: boolean;
++  retryAfterSeconds: number;
++  remaining: number;
++  isDuplicate: boolean;
++  storeUnavailable: boolean;
++  source: 'postgres' | 'memory_fallback' | 'dev_fallback' | 'store_unavailable';
+ }
+ 
+ const rateLimitStore = new Map<string, RateLimitBucketEntry>();
++let lastPublicDegradedWarnAt = 0;
++let devRateLimitFallbackWarned = false;
++
++function normalizeIpCandidate(raw: unknown): string {
++  const cleaned = String(raw || '').trim().replace(/%[^%]+$/, '');
++  return cleaned.toLowerCase().startsWith('::ffff:') ? cleaned.slice(7) : cleaned;
++}
++
++/**
++ * Extracts the authoritative client IP without trusting spoofable forwarding headers.
++ * Only trusts validated x-vercel-forwarded-for / x-real-ip headers when running on Vercel
++ * (VERCEL=1); outside Vercel, relies strictly on req.ip / socket.remoteAddress / fallbackIp.
++ */
++export function extractTrustedClientIp(
++  req?: {
++    headers?: Record<string, string | string[] | undefined>;
++    ip?: string;
++    socket?: { remoteAddress?: string };
++  } | null,
++  fallbackIp?: string
++): string {
++  const trustProxy = process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true';
++
++  if (process.env.VERCEL === '1') {
++    const vercelForwarded = req?.headers?.['x-vercel-forwarded-for'];
++    const rawVercel = Array.isArray(vercelForwarded) ? vercelForwarded[0] : vercelForwarded;
++    if (typeof rawVercel === 'string' && rawVercel.trim()) {
++      const edgeIp = normalizeIpCandidate(rawVercel.split(',')[0] || '');
++      if (net.isIP(edgeIp) !== 0) return edgeIp.slice(0, 64);
++    }
++    const realIpHeader = req?.headers?.['x-real-ip'];
++    const rawRealIp = Array.isArray(realIpHeader) ? realIpHeader[0] : realIpHeader;
++    if (typeof rawRealIp === 'string' && rawRealIp.trim()) {
++      const edgeRealIp = normalizeIpCandidate(rawRealIp);
++      if (net.isIP(edgeRealIp) !== 0) return edgeRealIp.slice(0, 64);
++    }
++  }
++
++  // Outside Vercel (unless TRUST_PROXY=1 is explicitly enabled), Express `trust proxy = 1`
++  // populates `req.ip` from client-controlled `X-Forwarded-For`. Reject any `req.ip`
++  // derived from `X-Forwarded-For` and fall back to the underlying socket remoteAddress.
++  let safeReqIp = req?.ip;
++  if (safeReqIp && process.env.VERCEL !== '1' && !trustProxy) {
++    const rawXff = req?.headers?.['x-forwarded-for'];
++    const xffList = (Array.isArray(rawXff) ? rawXff.join(',') : String(rawXff || ''))
++      .split(',')
++      .map((s) => normalizeIpCandidate(s))
++      .filter(Boolean);
++    const normReqIp = normalizeIpCandidate(safeReqIp);
++    if (xffList.includes(normReqIp) && req?.socket?.remoteAddress) {
++      safeReqIp = undefined;
++    }
++  }
++
++  for (const candidate of [safeReqIp, req?.socket?.remoteAddress, fallbackIp]) {
++    if (typeof candidate === 'string' && candidate.trim()) {
++      const normalized = normalizeIpCandidate(candidate);
++      if (net.isIP(normalized) !== 0) return normalized.slice(0, 64);
++    }
++  }
++
++  return 'unknown';
++}
+ 
+ export function checkRateLimit(
+   bucket: string,
+   key: string,
+   maxRequests: number,
+-  windowMs: number
+-): { allowed: boolean; retryAfterSeconds: number; remaining: number } {
+-  const now = Date.now();
++  windowMs: number,
++  options?: InMemoryRateLimitOptions
++): { allowed: boolean; retryAfterSeconds: number; remaining: number; isDuplicate?: boolean } {
++  const now = typeof options?.nowMs === 'number' && Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
++  const safeMax = Math.max(1, Number(maxRequests) || 1);
++  const safeWindowMs = Math.max(1000, Number(windowMs) || 60_000);
+   const compositeKey = `${bucket}:${key || 'anonymous'}`;
+-  const cutoff = now - windowMs;
++  const cutoff = now - safeWindowMs;
+   const existing = rateLimitStore.get(compositeKey);
+   const recent = existing ? existing.timestamps.filter((ts) => ts > cutoff) : [];
+ 
+-  if (recent.length >= maxRequests) {
++  const dupHash = options?.dupHash ? String(options.dupHash).trim().slice(0, 128) : '';
++  const dupWindowMs = Math.max(0, Number(options?.dupWindowMs) || 0);
++  if (
++    dupHash &&
++    dupWindowMs > 0 &&
++    existing?.lastMeta === dupHash &&
++    typeof existing.lastMetaAtMs === 'number' &&
++    now - existing.lastMetaAtMs < dupWindowMs
++  ) {
++    const retryAfterSeconds = Math.max(1, Math.ceil((existing.lastMetaAtMs + dupWindowMs - now) / 1000));
++    return {
++      allowed: false,
++      retryAfterSeconds,
++      remaining: Math.max(0, safeMax - recent.length),
++      isDuplicate: true,
++    };
++  }
++
++  if (recent.length >= safeMax) {
+     const oldest = recent[0] || now;
+-    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+-    rateLimitStore.set(compositeKey, { timestamps: recent });
+-    return { allowed: false, retryAfterSeconds, remaining: 0 };
++    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + safeWindowMs - now) / 1000));
++    if (existing) {
++      rateLimitStore.set(compositeKey, { ...existing, timestamps: recent });
++    }
++    return { allowed: false, retryAfterSeconds, remaining: 0, isDuplicate: false };
++  }
++
++  if (options?.checkOnly) {
++    return {
++      allowed: true,
++      retryAfterSeconds: 0,
++      remaining: Math.max(0, safeMax - recent.length),
++      isDuplicate: false,
++    };
+   }
+ 
+   recent.push(now);
+-  rateLimitStore.set(compositeKey, { timestamps: recent });
++  rateLimitStore.set(compositeKey, {
++    timestamps: recent,
++    lastMeta: dupHash || existing?.lastMeta,
++    lastMetaAtMs: dupHash ? now : existing?.lastMetaAtMs,
++  });
+ 
+   if (rateLimitStore.size > 5000) {
+     for (const [k, entry] of rateLimitStore.entries()) {
+-      if (entry.timestamps.every((ts) => ts <= cutoff)) {
++      const metaExpired = !entry.lastMetaAtMs || now - entry.lastMetaAtMs > 120_000;
++      if (entry.timestamps.every((ts) => ts <= cutoff) && metaExpired) {
+         rateLimitStore.delete(k);
+       }
+     }
+@@ -92,17 +233,156 @@ export function checkRateLimit(
+   return {
+     allowed: true,
+     retryAfterSeconds: 0,
+-    remaining: Math.max(0, maxRequests - recent.length),
++    remaining: Math.max(0, safeMax - recent.length),
++    isDuplicate: false,
++  };
++}
++
++function isMissingRateLimitRpcError(err: unknown): boolean {
++  if (!err || typeof err !== 'object') return false;
++  const rec = err as Record<string, unknown>;
++  const code = String(rec.code || '').toUpperCase();
++  const msg = String(rec.message || rec.details || '').toLowerCase();
++  return (
++    code === 'PGRST202' ||
++    code === '42883' ||
++    code === '42501' ||
++    msg.includes('could not find the function') ||
++    (msg.includes('function') && msg.includes('does not exist')) ||
++    msg.includes('permission denied for function')
++  );
++}
++
++function formatSafeRateLimitError(err: unknown): { code: string; message: string } {
++  if (!err || typeof err !== 'object') {
++    return { code: 'UNKNOWN', message: String(err || 'Unknown rate limit store error').slice(0, 200) };
++  }
++  const rec = err as Record<string, unknown>;
++  return {
++    code: String(rec.code || 'UNKNOWN').slice(0, 40),
++    message: String(rec.message || 'Shared rate limit store error').slice(0, 240),
++  };
++}
++
++export async function checkSharedRateLimit(options: SharedRateLimitOptions): Promise<SharedRateLimitResult> {
++  const bucket = String(options.bucket || 'default').trim().slice(0, 120) || 'default';
++  const key = String(options.key || 'anonymous').trim().slice(0, 256) || 'anonymous';
++  const maxRequests = Math.max(1, Number(options.maxRequests) || 1);
++  const windowMs = Math.max(1000, Number(options.windowMs) || 60_000);
++  const checkOnly = Boolean(options.checkOnly);
++  const dupHash = options.dupHash ? String(options.dupHash).trim().slice(0, 128) : undefined;
++  const dupWindowMs = Math.max(0, Number(options.dupWindowMs) || 0);
++  const client = options.supabaseClient === undefined ? supabaseAdmin : options.supabaseClient;
++
++  let rpcFailure: unknown = null;
++
++  if (client && typeof client.rpc === 'function') {
++    try {
++      const { data, error } = await client.rpc('consume_shared_rate_limit', {
++        p_bucket: bucket,
++        p_key: key,
++        p_max_requests: maxRequests,
++        p_window_ms: windowMs,
++        p_check_only: checkOnly,
++        p_dup_hash: dupHash || null,
++        p_dup_window_ms: dupWindowMs,
++      });
++
++      if (!error && data) {
++        const row = Array.isArray(data) ? data[0] : data;
++        if (row && typeof row.allowed === 'boolean') {
++          return {
++            allowed: row.allowed,
++            retryAfterSeconds: Math.max(0, Number(row.retry_after_seconds) || 0),
++            remaining: Math.max(0, Number(row.remaining) || 0),
++            isDuplicate: Boolean(row.is_duplicate),
++            storeUnavailable: false,
++            source: 'postgres',
++          };
++        }
++        rpcFailure = { code: 'INVALID_RESPONSE', message: 'Empty or invalid response from consume_shared_rate_limit' };
++      } else {
++        rpcFailure = error || { code: 'EMPTY_RESPONSE', message: 'No data returned from consume_shared_rate_limit' };
++      }
++    } catch (ex) {
++      rpcFailure = ex;
++    }
++  } else {
++    rpcFailure = { code: 'NO_RPC_CLIENT', message: 'Supabase RPC client unavailable' };
++  }
++
++  // Strict / auth / OTP / recovery policy:
++  // Only allow local in-memory fallback in non-production dev WITHOUT a service role key
++  // when the migration RPC is not yet installed (PGRST202 / 42883 / 42501).
++  // In production, Vercel/serverless, or on any DB/network outage, FAIL CLOSED (never unlimited).
++  if (options.policy === 'fail_closed') {
++    if (!isServerlessRuntime() && canUseDevSessionFallback() && isMissingRateLimitRpcError(rpcFailure)) {
++      if (!devRateLimitFallbackWarned) {
++        devRateLimitFallbackWarned = true;
++        console.warn('[DEV RATE LIMIT FALLBACK]', { bucket, ...formatSafeRateLimitError(rpcFailure) });
++      }
++      const mem = checkRateLimit(bucket, key, maxRequests, windowMs, {
++        checkOnly,
++        nowMs: options.nowMs,
++        dupHash,
++        dupWindowMs,
++      });
++      return {
++        allowed: mem.allowed,
++        retryAfterSeconds: mem.retryAfterSeconds,
++        remaining: mem.remaining,
++        isDuplicate: Boolean(mem.isDuplicate),
++        storeUnavailable: false,
++        source: 'dev_fallback',
++      };
++    }
++
++    console.error('[SHARED RATE LIMIT ERROR]', { bucket, ...formatSafeRateLimitError(rpcFailure) });
++    return {
++      allowed: false,
++      retryAfterSeconds: 30,
++      remaining: 0,
++      isDuplicate: false,
++      storeUnavailable: true,
++      source: 'store_unavailable',
++    };
++  }
++
++  // Public degraded policy: keep public endpoints operational with bounded per-instance caps
++  // when the shared PostgreSQL rate-limit store is unreachable.
++  const now = Date.now();
++  if (now - lastPublicDegradedWarnAt >= 60_000) {
++    lastPublicDegradedWarnAt = now;
++    console.warn('[PUBLIC RATE LIMIT DEGRADED FALLBACK]', {
++      bucket,
++      ...formatSafeRateLimitError(rpcFailure),
++    });
++  }
++  const mem = checkRateLimit(bucket, key, maxRequests, windowMs, {
++    checkOnly,
++    nowMs: options.nowMs,
++    dupHash,
++    dupWindowMs,
++  });
++  return {
++    allowed: mem.allowed,
++    retryAfterSeconds: mem.retryAfterSeconds,
++    remaining: mem.remaining,
++    isDuplicate: Boolean(mem.isDuplicate),
++    storeUnavailable: false,
++    source: 'memory_fallback',
+   };
+ }
+ 
+ export function resetRateLimitBuckets(prefix?: string): void {
++  devRateLimitFallbackWarned = false;
++  lastPublicDegradedWarnAt = 0;
+   if (!prefix) {
+     rateLimitStore.clear();
+     return;
+   }
+   for (const key of rateLimitStore.keys()) {
+-    if (key.startsWith(`${prefix}:`)) {
++    if (key.startsWith(`${prefix}:`) || key.startsWith(prefix)) {
+       rateLimitStore.delete(key);
+     }
+   }
+diff --git a/api/track.ts b/api/track.ts
+index 29b7e66..9a79342 100644
+--- a/api/track.ts
++++ b/api/track.ts
+@@ -1,3 +1,4 @@
++import net from 'node:net';
+ import { createClient, SupabaseClient } from '@supabase/supabase-js';
+ 
+ /**
+@@ -285,7 +286,7 @@ function normalizeDeviceBrand(rawBrand?: string | null): string {
+   return cleaned;
+ }
+ 
+-// --- Sliding-Window Rate Limiter ---
++// --- Shared Atomic PostgreSQL Rate Limiter (with bounded per-instance degraded fallback) ---
+ interface RateBucket {
+   timestamps: number[];
+ }
+@@ -297,6 +298,7 @@ const MAX_RATE_ENTRIES = 2000;
+ 
+ const ipBuckets = new Map<string, RateBucket>();
+ const pairFailureBuckets = new Map<string, RateBucket>();
++let lastDegradedWarnAt = 0;
+ 
+ function pruneBucketMap(map: Map<string, RateBucket>, windowMs: number, now: number) {
+   if (map.size <= MAX_RATE_ENTRIES) return;
+@@ -308,49 +310,155 @@ function pruneBucketMap(map: Map<string, RateBucket>, windowMs: number, now: num
+   }
+ }
+ 
++function normalizeIpCandidate(raw: unknown): string {
++  const cleaned = String(raw || '').trim().replace(/%[^%]+$/, '');
++  return cleaned.toLowerCase().startsWith('::ffff:') ? cleaned.slice(7) : cleaned;
++}
++
+ function extractClientIp(headers?: Record<string, string | string[] | undefined>, fallbackIp?: string): string {
+-  const xff = headers?.['x-forwarded-for'];
+-  const firstForwarded = Array.isArray(xff) ? xff[0] : typeof xff === 'string' ? xff.split(',')[0] : '';
+-  const xri = headers?.['x-real-ip'];
+-  const realIp = Array.isArray(xri) ? xri[0] : typeof xri === 'string' ? xri : '';
+-  return (firstForwarded || realIp || fallbackIp || 'unknown').trim().slice(0, 64);
++  if (process.env.VERCEL === '1') {
++    const vff = headers?.['x-vercel-forwarded-for'];
++    const rawVff = Array.isArray(vff) ? vff[0] : vff;
++    if (typeof rawVff === 'string' && rawVff.trim()) {
++      const edgeIp = normalizeIpCandidate(rawVff.split(',')[0] || '');
++      if (net.isIP(edgeIp) !== 0) return edgeIp.slice(0, 64);
++    }
++    const xri = headers?.['x-real-ip'];
++    const rawRealIp = Array.isArray(xri) ? xri[0] : xri;
++    if (typeof rawRealIp === 'string' && rawRealIp.trim()) {
++      const edgeRealIp = normalizeIpCandidate(rawRealIp);
++      if (net.isIP(edgeRealIp) !== 0) return edgeRealIp.slice(0, 64);
++    }
++  }
++
++  if (fallbackIp && typeof fallbackIp === 'string' && fallbackIp.trim()) {
++    const normalized = normalizeIpCandidate(fallbackIp);
++    if (net.isIP(normalized) !== 0) return normalized.slice(0, 64);
++  }
++
++  return 'unknown';
+ }
+ 
+-function checkRateLimit(ip: string, repairKey: string, now = Date.now()): { allowed: boolean; retryAfterSec?: number } {
+-  pruneBucketMap(ipBuckets, IP_WINDOW_MS, now);
+-  pruneBucketMap(pairFailureBuckets, PAIR_WINDOW_MS, now);
++function warnDegradedFallback(bucket: string, err: unknown) {
++  const now = Date.now();
++  if (now - lastDegradedWarnAt < 60_000) return;
++  lastDegradedWarnAt = now;
++  const code = err && typeof err === 'object' ? String((err as any).code || 'UNKNOWN').slice(0, 40) : 'UNKNOWN';
++  const message =
++    err && typeof err === 'object' ? String((err as any).message || 'RPC unavailable').slice(0, 200) : String(err || 'RPC unavailable').slice(0, 200);
++  console.warn('[TRACK PUBLIC RATE LIMIT DEGRADED FALLBACK]', { bucket, code, message });
++}
+ 
+-  const ipBucket = ipBuckets.get(ip) || { timestamps: [] };
+-  ipBucket.timestamps = ipBucket.timestamps.filter((t) => now - t < IP_WINDOW_MS);
+-  if (ipBucket.timestamps.length >= IP_MAX_REQUESTS) {
+-    const oldest = ipBucket.timestamps[0];
+-    const retryAfterSec = Math.max(1, Math.ceil((IP_WINDOW_MS - (now - oldest)) / 1000));
+-    ipBuckets.set(ip, ipBucket);
++function checkLocalRateLimitFallback(
++  map: Map<string, RateBucket>,
++  key: string,
++  maxRequests: number,
++  windowMs: number,
++  checkOnly: boolean,
++  now = Date.now()
++): { allowed: boolean; retryAfterSec?: number } {
++  pruneBucketMap(map, windowMs, now);
++  const bucket = map.get(key) || { timestamps: [] };
++  bucket.timestamps = bucket.timestamps.filter((t) => now - t < windowMs);
++  if (bucket.timestamps.length >= maxRequests) {
++    const oldest = bucket.timestamps[0] || now;
++    const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000));
++    map.set(key, bucket);
+     return { allowed: false, retryAfterSec };
+   }
++  if (!checkOnly) {
++    bucket.timestamps.push(now);
++    map.set(key, bucket);
++  }
++  return { allowed: true };
++}
++
++async function consumeTrackRateLimitRpc(
++  supabase: SupabaseClient,
++  bucket: string,
++  key: string,
++  maxRequests: number,
++  windowMs: number,
++  checkOnly: boolean,
++  fallbackMap: Map<string, RateBucket>,
++  nowMs: number
++): Promise<{ allowed: boolean; retryAfterSec?: number }> {
++  try {
++    const { data, error } = await (supabase as any).rpc('consume_shared_rate_limit', {
++      p_bucket: bucket,
++      p_key: key,
++      p_max_requests: maxRequests,
++      p_window_ms: windowMs,
++      p_check_only: checkOnly,
++      p_dup_hash: null,
++      p_dup_window_ms: 0,
++    });
++    if (!error && data) {
++      const row = Array.isArray(data) ? data[0] : data;
++      if (row && typeof row.allowed === 'boolean') {
++        return {
++          allowed: row.allowed,
++          retryAfterSec: row.allowed ? undefined : Math.max(1, Number(row.retry_after_seconds) || 1),
++        };
++      }
++    }
++    warnDegradedFallback(bucket, error || 'Invalid consume_shared_rate_limit response');
++  } catch (ex) {
++    warnDegradedFallback(bucket, ex);
++  }
++  return checkLocalRateLimitFallback(fallbackMap, key, maxRequests, windowMs, checkOnly, nowMs);
++}
+ 
++async function checkRateLimit(
++  supabase: SupabaseClient,
++  ip: string,
++  repairKey: string,
++  now = Date.now()
++): Promise<{ allowed: boolean; retryAfterSec?: number }> {
+   const pairKey = `${ip}:${repairKey.toUpperCase()}`;
+-  const pairBucket = pairFailureBuckets.get(pairKey);
+-  if (pairBucket) {
+-    pairBucket.timestamps = pairBucket.timestamps.filter((t) => now - t < PAIR_WINDOW_MS);
+-    if (pairBucket.timestamps.length >= PAIR_MAX_FAILURES) {
+-      const oldest = pairBucket.timestamps[0];
+-      const retryAfterSec = Math.max(1, Math.ceil((PAIR_WINDOW_MS - (now - oldest)) / 1000));
+-      return { allowed: false, retryAfterSec };
+-    }
++  const pairCheck = await consumeTrackRateLimitRpc(
++    supabase,
++    'track-pair-failure',
++    pairKey,
++    PAIR_MAX_FAILURES,
++    PAIR_WINDOW_MS,
++    true,
++    pairFailureBuckets,
++    now
++  );
++  if (!pairCheck.allowed) {
++    return pairCheck;
+   }
+ 
+-  ipBucket.timestamps.push(now);
+-  ipBuckets.set(ip, ipBucket);
+-  return { allowed: true };
++  return consumeTrackRateLimitRpc(
++    supabase,
++    'track-ip',
++    ip,
++    IP_MAX_REQUESTS,
++    IP_WINDOW_MS,
++    false,
++    ipBuckets,
++    now
++  );
+ }
+ 
+-function recordFailedAttempt(ip: string, repairKey: string, now = Date.now()) {
++async function recordFailedAttempt(
++  supabase: SupabaseClient,
++  ip: string,
++  repairKey: string,
++  now = Date.now()
++): Promise<void> {
+   const pairKey = `${ip}:${repairKey.toUpperCase()}`;
+-  const pairBucket = pairFailureBuckets.get(pairKey) || { timestamps: [] };
+-  pairBucket.timestamps = pairBucket.timestamps.filter((t) => now - t < PAIR_WINDOW_MS);
+-  pairBucket.timestamps.push(now);
+-  pairFailureBuckets.set(pairKey, pairBucket);
++  await consumeTrackRateLimitRpc(
++    supabase,
++    'track-pair-failure',
++    pairKey,
++    PAIR_MAX_FAILURES,
++    PAIR_WINDOW_MS,
++    false,
++    pairFailureBuckets,
++    now
++  );
+ }
+ 
+ // --- Timezone & Delivery Expiration Utilities ---
+@@ -917,9 +1025,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
+       });
+     }
+ 
+-    const ip = extractClientIp(req.headers, req.ip || req.socket?.remoteAddress);
++    const ip = extractClientIp(req.headers, req.socket?.remoteAddress || req.ip);
+     const now = new Date();
+-    const rate = checkRateLimit(ip, cleanRepairNumber, now.getTime());
++    const rate = await checkRateLimit(supabase, ip, cleanRepairNumber, now.getTime());
+     if (!rate.allowed) {
+       if (rate.retryAfterSec) {
+         res.setHeader('Retry-After', String(rate.retryAfterSec));
+@@ -976,7 +1084,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
+     }
+ 
+     if (candidates.length === 0) {
+-      recordFailedAttempt(ip, cleanRepairNumber, now.getTime());
++      await recordFailedAttempt(supabase, ip, cleanRepairNumber, now.getTime());
+       return res.status(404).json({
+         success: false,
+         code: 'REPAIR_NOT_FOUND',
+@@ -1035,7 +1143,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
+     }
+ 
+     if (allVerifiedMatches.length === 0) {
+-      recordFailedAttempt(ip, cleanRepairNumber, now.getTime());
++      await recordFailedAttempt(supabase, ip, cleanRepairNumber, now.getTime());
+       return res.status(404).json({
+         success: false,
+         code: 'REPAIR_NOT_FOUND',
+diff --git a/supabase/migrations/20261224_task7_shared_rate_limits.sql b/supabase/migrations/20261224_task7_shared_rate_limits.sql
+new file mode 100644
+index 0000000..5d894b6
+--- /dev/null
++++ b/supabase/migrations/20261224_task7_shared_rate_limits.sql
+@@ -0,0 +1,211 @@
++-- Task 7: Shared Atomic PostgreSQL Rate Limit Store (service_role only)
++-- Additive, idempotent migration. Apply BEFORE deploying updated API code.
++-- Untested against live PostgreSQL in this environment (no local psql available).
++--
++-- Features:
++--   1. Exact sliding-window hit timestamps stored in public."SharedRateLimit".
++--   2. Per-(bucket, key) pg_advisory_xact_lock serializes concurrent bursts
++--      across all serverless instances so parallel requests cannot race past limits.
++--   3. Supports check-only inspection (for pair failure rate limits) and
++--      short-window duplicate payload suppression (for /api/contact).
++--   4. Opportunistic bounded cleanup on hot calls plus batch cleanup RPC
++--      cleanup_expired_shared_rate_limits().
++--   5. RLS enabled and all table/function privileges restricted strictly to service_role.
++
++BEGIN;
++
++CREATE TABLE IF NOT EXISTS public."SharedRateLimit" (
++  "bucket" TEXT NOT NULL,
++  "key" TEXT NOT NULL,
++  "hits" BIGINT[] NOT NULL DEFAULT '{}'::BIGINT[],
++  "lastMeta" TEXT NULL,
++  "lastMetaAtMs" BIGINT NULL,
++  "expiresAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
++  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
++  PRIMARY KEY ("bucket", "key")
++);
++
++CREATE INDEX IF NOT EXISTS "SharedRateLimit_expiresAt_idx"
++  ON public."SharedRateLimit" ("expiresAt");
++
++ALTER TABLE public."SharedRateLimit" ENABLE ROW LEVEL SECURITY;
++
++REVOKE ALL ON TABLE public."SharedRateLimit" FROM PUBLIC, anon, authenticated;
++GRANT ALL ON TABLE public."SharedRateLimit" TO service_role;
++
++CREATE OR REPLACE FUNCTION public.consume_shared_rate_limit(
++  p_bucket TEXT,
++  p_key TEXT,
++  p_max_requests INTEGER,
++  p_window_ms INTEGER,
++  p_check_only BOOLEAN DEFAULT FALSE,
++  p_dup_hash TEXT DEFAULT NULL,
++  p_dup_window_ms INTEGER DEFAULT 0
++)
++RETURNS TABLE (
++  allowed BOOLEAN,
++  retry_after_seconds INTEGER,
++  remaining INTEGER,
++  is_duplicate BOOLEAN
++)
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++AS $$
++DECLARE
++  v_bucket TEXT := LEFT(COALESCE(NULLIF(BTRIM(p_bucket), ''), 'default'), 120);
++  v_key TEXT := LEFT(COALESCE(NULLIF(BTRIM(p_key), ''), 'anonymous'), 256);
++  v_max INTEGER := GREATEST(1, COALESCE(p_max_requests, 1));
++  v_win_ms INTEGER := GREATEST(1000, COALESCE(p_window_ms, 60000));
++  v_dup_win_ms INTEGER := GREATEST(0, COALESCE(p_dup_window_ms, 0));
++  v_check_only BOOLEAN := COALESCE(p_check_only, FALSE);
++  v_dup_hash TEXT := NULLIF(LEFT(BTRIM(COALESCE(p_dup_hash, '')), 128), '');
++  v_now TIMESTAMPTZ := clock_timestamp();
++  v_now_ms BIGINT := (EXTRACT(EPOCH FROM v_now) * 1000)::BIGINT;
++  v_cutoff_ms BIGINT := v_now_ms - v_win_ms::BIGINT;
++  v_row public."SharedRateLimit"%ROWTYPE;
++  v_existing_found BOOLEAN := FALSE;
++  v_recent BIGINT[] := '{}'::BIGINT[];
++  v_count INTEGER := 0;
++  v_oldest BIGINT;
++  v_retry INTEGER := 0;
++  v_ttl_ms BIGINT;
++  v_expires TIMESTAMPTZ;
++BEGIN
++  -- Serialize concurrent first-hit inserts and sliding-window updates for this (bucket, key)
++  PERFORM pg_advisory_xact_lock(hashtextextended('shared_rate_limit:' || v_bucket || ':' || v_key, 0));
++
++  -- Opportunistically prune a small batch of expired entries to prevent unbounded growth
++  DELETE FROM public."SharedRateLimit"
++   WHERE ctid IN (
++     SELECT ctid
++       FROM public."SharedRateLimit"
++      WHERE "expiresAt" <= v_now
++      LIMIT 50
++   );
++
++  SELECT *
++    INTO v_row
++    FROM public."SharedRateLimit"
++   WHERE "bucket" = v_bucket
++     AND "key" = v_key
++   FOR UPDATE;
++
++  v_existing_found := FOUND;
++
++  IF v_existing_found AND v_row."hits" IS NOT NULL THEN
++    SELECT COALESCE(ARRAY_AGG(h ORDER BY h ASC), '{}'::BIGINT[])
++      INTO v_recent
++      FROM UNNEST(v_row."hits") AS h
++     WHERE h > v_cutoff_ms;
++  END IF;
++
++  v_count := COALESCE(array_length(v_recent, 1), 0);
++
++  -- Optional duplicate payload suppression within v_dup_win_ms (e.g. /api/contact 60s guard)
++  IF v_dup_hash IS NOT NULL
++     AND v_dup_win_ms > 0
++     AND v_existing_found
++     AND v_row."lastMeta" = v_dup_hash
++     AND v_row."lastMetaAtMs" IS NOT NULL
++     AND (v_now_ms - v_row."lastMetaAtMs") < v_dup_win_ms::BIGINT THEN
++    v_retry := GREATEST(
++      1,
++      CEIL(((v_row."lastMetaAtMs" + v_dup_win_ms::BIGINT) - v_now_ms)::DOUBLE PRECISION / 1000.0)::INTEGER
++    );
++    RETURN QUERY SELECT FALSE, v_retry, GREATEST(0, v_max - v_count), TRUE;
++    RETURN;
++  END IF;
++
++  IF v_count >= v_max THEN
++    v_oldest := v_recent[1];
++    v_retry := GREATEST(
++      1,
++      CEIL(((v_oldest + v_win_ms::BIGINT) - v_now_ms)::DOUBLE PRECISION / 1000.0)::INTEGER
++    );
++    IF v_existing_found THEN
++      UPDATE public."SharedRateLimit"
++         SET "hits" = v_recent,
++             "updatedAt" = v_now
++       WHERE "bucket" = v_bucket
++         AND "key" = v_key;
++    END IF;
++    RETURN QUERY SELECT FALSE, v_retry, 0, FALSE;
++    RETURN;
++  END IF;
++
++  IF v_check_only THEN
++    RETURN QUERY SELECT TRUE, 0, GREATEST(0, v_max - v_count), FALSE;
++    RETURN;
++  END IF;
++
++  v_recent := array_append(v_recent, v_now_ms);
++  v_count := COALESCE(array_length(v_recent, 1), 0);
++  v_ttl_ms := GREATEST(v_win_ms, v_dup_win_ms)::BIGINT + 60000;
++  v_expires := v_now + make_interval(secs => CEIL(v_ttl_ms::DOUBLE PRECISION / 1000.0)::INTEGER);
++
++  INSERT INTO public."SharedRateLimit" (
++    "bucket",
++    "key",
++    "hits",
++    "lastMeta",
++    "lastMetaAtMs",
++    "expiresAt",
++    "updatedAt"
++  )
++  VALUES (
++    v_bucket,
++    v_key,
++    v_recent,
++    COALESCE(v_dup_hash, CASE WHEN v_existing_found THEN v_row."lastMeta" ELSE NULL END),
++    CASE
++      WHEN v_dup_hash IS NOT NULL THEN v_now_ms
++      WHEN v_existing_found THEN v_row."lastMetaAtMs"
++      ELSE NULL
++    END,
++    v_expires,
++    v_now
++  )
++  ON CONFLICT ("bucket", "key") DO UPDATE
++     SET "hits" = EXCLUDED."hits",
++         "lastMeta" = EXCLUDED."lastMeta",
++         "lastMetaAtMs" = EXCLUDED."lastMetaAtMs",
++         "expiresAt" = GREATEST(public."SharedRateLimit"."expiresAt", EXCLUDED."expiresAt"),
++         "updatedAt" = EXCLUDED."updatedAt";
++
++  RETURN QUERY SELECT TRUE, 0, GREATEST(0, v_max - v_count), FALSE;
++END;
++$$;
++
++CREATE OR REPLACE FUNCTION public.cleanup_expired_shared_rate_limits(
++  p_batch_limit INTEGER DEFAULT 5000
++)
++RETURNS INTEGER
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++AS $$
++DECLARE
++  v_limit INTEGER := LEAST(50000, GREATEST(1, COALESCE(p_batch_limit, 5000)));
++  v_now TIMESTAMPTZ := clock_timestamp();
++  v_deleted INTEGER := 0;
++BEGIN
++  DELETE FROM public."SharedRateLimit"
++   WHERE ctid IN (
++     SELECT ctid
++       FROM public."SharedRateLimit"
++      WHERE "expiresAt" <= v_now
++      LIMIT v_limit
++   );
++  GET DIAGNOSTICS v_deleted = ROW_COUNT;
++  RETURN v_deleted;
++END;
++$$;
++
++REVOKE ALL ON FUNCTION public.consume_shared_rate_limit(TEXT, TEXT, INTEGER, INTEGER, BOOLEAN, TEXT, INTEGER) FROM PUBLIC, anon, authenticated;
++GRANT EXECUTE ON FUNCTION public.consume_shared_rate_limit(TEXT, TEXT, INTEGER, INTEGER, BOOLEAN, TEXT, INTEGER) TO service_role;
++
++REVOKE ALL ON FUNCTION public.cleanup_expired_shared_rate_limits(INTEGER) FROM PUBLIC, anon, authenticated;
++GRANT EXECUTE ON FUNCTION public.cleanup_expired_shared_rate_limits(INTEGER) TO service_role;
++
++COMMIT;
+diff --git a/supabase/migrations/ROLLBACK_20261224_task7_shared_rate_limits.sql b/supabase/migrations/ROLLBACK_20261224_task7_shared_rate_limits.sql
+new file mode 100644
+index 0000000..7712344
+--- /dev/null
++++ b/supabase/migrations/ROLLBACK_20261224_task7_shared_rate_limits.sql
+@@ -0,0 +1,9 @@
++-- Rollback for Task 7: Remove SharedRateLimit table and atomic rate-limit RPCs
++
++BEGIN;
++
++DROP FUNCTION IF EXISTS public.cleanup_expired_shared_rate_limits(INTEGER);
++DROP FUNCTION IF EXISTS public.consume_shared_rate_limit(TEXT, TEXT, INTEGER, INTEGER, BOOLEAN, TEXT, INTEGER);
++DROP TABLE IF EXISTS public."SharedRateLimit";
++
++COMMIT;
+diff --git a/tests/helpers/phase1MockRpc.ts b/tests/helpers/phase1MockRpc.ts
+index ee37f96..13cf3a5 100644
+--- a/tests/helpers/phase1MockRpc.ts
++++ b/tests/helpers/phase1MockRpc.ts
+@@ -1,4 +1,5 @@
+ import { v4 as uuidv4 } from 'uuid';
++import { checkRateLimit } from '../../api/_server/utils/securityHelpers';
+ 
+ export interface LoginReservation {
+   id: string;
+@@ -337,6 +338,31 @@ export function createMockRpc(state: MockRpcState) {
+       return { data: [{ outcome: 'OK', otp_id: otp.id, user_id: otp.userId, email: otp.email, attempt_number: otp.attempts, user_failed_attempts: 0, retry_after_seconds: 0 }], error: null };
+     }
+ 
++    if (fnName === 'consume_shared_rate_limit') {
++      const res = checkRateLimit(
++        String(args.p_bucket || 'default'),
++        String(args.p_key || 'anonymous'),
++        Number(args.p_max_requests) || 1,
++        Number(args.p_window_ms) || 60_000,
++        {
++          checkOnly: Boolean(args.p_check_only),
++          dupHash: args.p_dup_hash ? String(args.p_dup_hash) : undefined,
++          dupWindowMs: Number(args.p_dup_window_ms) || 0,
++        }
++      );
++      return {
++        data: [
++          {
++            allowed: res.allowed,
++            retry_after_seconds: res.retryAfterSeconds,
++            remaining: res.remaining,
++            is_duplicate: Boolean(res.isDuplicate),
++          },
++        ],
++        error: null,
++      };
++    }
++
+     return { data: null, error: { message: `Unknown mock RPC: ${fnName}` } };
+   };
+ }
+diff --git a/tests/loginLockoutFallback.test.ts b/tests/loginLockoutFallback.test.ts
+index 6853d85..d8be825 100644
+--- a/tests/loginLockoutFallback.test.ts
++++ b/tests/loginLockoutFallback.test.ts
+@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
+ import { v4 as uuidv4 } from 'uuid';
+ import { createApp } from '../api/_server/app';
+ import { supabaseAdmin } from '../api/_server/config/supabase';
+-import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
++import { checkRateLimit, resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
+ import {
+   canUseDevLockoutFallback,
+   devClearLoginLockoutForUser,
+@@ -208,7 +208,21 @@ test('POST /api/auth/login returns 503 fail-closed on PGRST202 in Vercel/product
+     return chain;
+   };
+ 
+-  (supabaseAdmin as any).rpc = async () => ({ data: null, error: rpcError });
++  (supabaseAdmin as any).rpc = async (fnName: string, args: Record<string, any> = {}) => {
++    if (fnName === 'consume_shared_rate_limit') {
++      const rl = checkRateLimit(
++        String(args.p_bucket || 'default'),
++        String(args.p_key || 'anonymous'),
++        Number(args.p_max_requests) || 1,
++        Number(args.p_window_ms) || 60_000
++      );
++      return {
++        data: [{ allowed: rl.allowed, retry_after_seconds: rl.retryAfterSeconds, remaining: rl.remaining, is_duplicate: false }],
++        error: null,
++      };
++    }
++    return { data: null, error: rpcError };
++  };
+ 
+   const app = createApp();
+   const server = http.createServer(app);
+@@ -415,7 +429,19 @@ test('ApprovedDevice RLS insert error fails closed without bypassing device appr
+     return chain;
+   };
+ 
+-  (supabaseAdmin as any).rpc = async (fnName: string) => {
++  (supabaseAdmin as any).rpc = async (fnName: string, args: Record<string, any> = {}) => {
++    if (fnName === 'consume_shared_rate_limit') {
++      const rl = checkRateLimit(
++        String(args.p_bucket || 'default'),
++        String(args.p_key || 'anonymous'),
++        Number(args.p_max_requests) || 1,
++        Number(args.p_window_ms) || 60_000
++      );
++      return {
++        data: [{ allowed: rl.allowed, retry_after_seconds: rl.retryAfterSeconds, remaining: rl.remaining, is_duplicate: false }],
++        error: null,
++      };
++    }
+     if (fnName === 'reserve_login_attempt') {
+       return { data: [{ allowed: true, failed_attempts: 0, account_failed_attempts: 0 }], error: null };
+     }
+diff --git a/tests/supabaseApiKeyFormats.test.ts b/tests/supabaseApiKeyFormats.test.ts
+index aa764ab..7a632ef 100644
+--- a/tests/supabaseApiKeyFormats.test.ts
++++ b/tests/supabaseApiKeyFormats.test.ts
+@@ -272,9 +272,11 @@ test('/api/track accepts sb_secret_ via apikey header only (no Bearer) and rejec
+   const okParsed = JSON.parse(okTrack.stdout.trim().split('\n').pop() || '{}');
+   assert.equal(okParsed.code, 404);
+   assert.equal(okParsed.bodyCode, 'REPAIR_NOT_FOUND');
+-  assert.equal(okParsed.seen.length, 2);
+-  assert.equal(okParsed.seen[0].apikey, FAKE_SB_SECRET);
+-  assert.equal(okParsed.seen[0].auth, null, 'sb_secret_ must NEVER be sent as Authorization: Bearer');
++  assert.ok(okParsed.seen.length >= 2, `Expected at least 2 Supabase requests, got ${okParsed.seen.length}`);
++  for (const call of okParsed.seen) {
++    assert.equal(call.apikey, FAKE_SB_SECRET);
++    assert.equal(call.auth, null, 'sb_secret_ must NEVER be sent as Authorization: Bearer');
++  }
+ 
+   // Legacy service_role JWT also works
+   const legacyTrack = runTrack({
+diff --git a/tests/task7SharedRateLimits.test.ts b/tests/task7SharedRateLimits.test.ts
+new file mode 100644
+index 0000000..9a04a23
+--- /dev/null
++++ b/tests/task7SharedRateLimits.test.ts
+@@ -0,0 +1,756 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import http from 'node:http';
++import path from 'node:path';
++import { createApp } from '../api/_server/app';
++import { supabaseAdmin } from '../api/_server/config/supabase';
++import {
++  extractTrustedClientIp,
++  resetRateLimitBuckets,
++} from '../api/_server/utils/securityHelpers';
++import {
++  clearTrackingRateLimitsForTests,
++  executePublicRepairTracking,
++} from '../api/_server/services/publicTrackingService';
++import trackServerlessHandler from '../api/track';
++
++const projectRoot = process.cwd();
++
++/**
++ * Simulates PostgreSQL consume_shared_rate_limit with per-(bucket, key) async serialization
++ * matching pg_advisory_xact_lock + FOR UPDATE so parallel bursts across multiple app instances
++ * are strictly serialized.
++ */
++function createSharedPostgresRateLimitMock() {
++  interface PgRow {
++    hits: number[];
++    lastMeta: string | null;
++    lastMetaAtMs: number | null;
++    expiresAtMs: number;
++  }
++
++  const rows = new Map<string, PgRow>();
++  const keyLocks = new Map<string, Promise<void>>();
++  let failWithError: any = null;
++  let nowOverrideMs: number | null = null;
++
++  const withKeyLock = async <T>(lockKey: string, fn: () => Promise<T>): Promise<T> => {
++    const prev = keyLocks.get(lockKey) || Promise.resolve();
++    let release!: () => void;
++    const gate = new Promise<void>((resolve) => {
++      release = resolve;
++    });
++    const tail = prev.then(() => gate);
++    keyLocks.set(lockKey, tail);
++    await prev;
++    try {
++      return await fn();
++    } finally {
++      release();
++      if (keyLocks.get(lockKey) === tail) {
++        keyLocks.delete(lockKey);
++      }
++    }
++  };
++
++  const rpc = async (fnName: string, args: Record<string, any> = {}) => {
++    if (fnName !== 'consume_shared_rate_limit') {
++      return { data: null, error: { code: 'PGRST202', message: `Unknown mock RPC: ${fnName}` } };
++    }
++    if (failWithError) {
++      return { data: null, error: failWithError };
++    }
++
++    const bucket = String(args.p_bucket || 'default').trim().slice(0, 120) || 'default';
++    const key = String(args.p_key || 'anonymous').trim().slice(0, 256) || 'anonymous';
++    const maxRequests = Math.max(1, Number(args.p_max_requests) || 1);
++    const windowMs = Math.max(1000, Number(args.p_window_ms) || 60_000);
++    const checkOnly = Boolean(args.p_check_only);
++    const dupHash = args.p_dup_hash ? String(args.p_dup_hash).trim().slice(0, 128) : null;
++    const dupWindowMs = Math.max(0, Number(args.p_dup_window_ms) || 0);
++    const composite = `${bucket}::${key}`;
++
++    return withKeyLock(composite, async () => {
++      // Small yield to expose race bugs if callers aren't atomic
++      await new Promise((r) => setTimeout(r, 2));
++
++      const nowMs = nowOverrideMs ?? Date.now();
++      for (const [k, r] of rows.entries()) {
++        if (r.expiresAtMs <= nowMs) rows.delete(k);
++      }
++
++      const existing = rows.get(composite);
++      const cutoff = nowMs - windowMs;
++      const recent = existing ? existing.hits.filter((h) => h > cutoff) : [];
++
++      if (
++        dupHash &&
++        dupWindowMs > 0 &&
++        existing?.lastMeta === dupHash &&
++        existing.lastMetaAtMs !== null &&
++        nowMs - existing.lastMetaAtMs < dupWindowMs
++      ) {
++        const retry = Math.max(1, Math.ceil((existing.lastMetaAtMs + dupWindowMs - nowMs) / 1000));
++        return {
++          data: [{ allowed: false, retry_after_seconds: retry, remaining: Math.max(0, maxRequests - recent.length), is_duplicate: true }],
++          error: null,
++        };
++      }
++
++      if (recent.length >= maxRequests) {
++        const oldest = recent[0] || nowMs;
++        const retry = Math.max(1, Math.ceil((oldest + windowMs - nowMs) / 1000));
++        if (existing) {
++          existing.hits = recent;
++        }
++        return {
++          data: [{ allowed: false, retry_after_seconds: retry, remaining: 0, is_duplicate: false }],
++          error: null,
++        };
++      }
++
++      if (checkOnly) {
++        return {
++          data: [{ allowed: true, retry_after_seconds: 0, remaining: Math.max(0, maxRequests - recent.length), is_duplicate: false }],
++          error: null,
++        };
++      }
++
++      recent.push(nowMs);
++      rows.set(composite, {
++        hits: recent,
++        lastMeta: dupHash ?? existing?.lastMeta ?? null,
++        lastMetaAtMs: dupHash ? nowMs : existing?.lastMetaAtMs ?? null,
++        expiresAtMs: Math.max(existing?.expiresAtMs || 0, nowMs + Math.max(windowMs, dupWindowMs) + 60_000),
++      });
++
++      return {
++        data: [{ allowed: true, retry_after_seconds: 0, remaining: Math.max(0, maxRequests - recent.length), is_duplicate: false }],
++        error: null,
++      };
++    });
++  };
++
++  return {
++    rpc,
++    rows,
++    setError: (err: any) => {
++      failWithError = err;
++    },
++    setNow: (ms: number | null) => {
++      nowOverrideMs = ms;
++    },
++    clear: () => rows.clear(),
++  };
++}
++
++function createMinimalSupabaseFromMock() {
++  return (_table: string) => {
++    const chain: any = {
++      select: () => chain,
++      insert: async () => ({ data: [], error: null }),
++      update: () => chain,
++      delete: () => chain,
++      eq: () => chain,
++      neq: () => chain,
++      ilike: () => chain,
++      is: () => chain,
++      gte: () => chain,
++      gt: () => chain,
++      in: () => chain,
++      or: () => chain,
++      order: () => chain,
++      limit: () => chain,
++      maybeSingle: async () => ({ data: null, error: null }),
++      single: async () => ({ data: null, error: { code: 'PGRST116' } }),
++      then: (resolve: any, reject: any) => Promise.resolve({ data: [], error: null }).then(resolve, reject),
++    };
++    return chain;
++  };
++}
++
++test('Task 7 SQL migration & rollback enforce service_role-only RLS, advisory locks, and expired row cleanup', () => {
++  const sql = fs.readFileSync(
++    path.join(projectRoot, 'supabase/migrations/20261224_task7_shared_rate_limits.sql'),
++    'utf-8'
++  );
++  const rollback = fs.readFileSync(
++    path.join(projectRoot, 'supabase/migrations/ROLLBACK_20261224_task7_shared_rate_limits.sql'),
++    'utf-8'
++  );
++
++  assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS public."SharedRateLimit"'));
++  assert.ok(sql.includes('CREATE INDEX IF NOT EXISTS "SharedRateLimit_expiresAt_idx"'));
++  assert.ok(sql.includes('ALTER TABLE public."SharedRateLimit" ENABLE ROW LEVEL SECURITY;'));
++  assert.ok(sql.includes('REVOKE ALL ON TABLE public."SharedRateLimit" FROM PUBLIC, anon, authenticated;'));
++  assert.ok(sql.includes('GRANT ALL ON TABLE public."SharedRateLimit" TO service_role;'));
++
++  const secDefCount = (sql.match(/SECURITY DEFINER/g) || []).length;
++  const searchPathCount = (sql.match(/SET search_path = public, pg_temp/g) || []).length;
++  assert.equal(secDefCount, 2, 'Expected 2 SECURITY DEFINER functions');
++  assert.equal(searchPathCount, 2, 'Every SECURITY DEFINER function must set search_path = public, pg_temp');
++  assert.ok(sql.includes("pg_advisory_xact_lock(hashtextextended('shared_rate_limit:'"));
++
++  for (const sig of [
++    'public.consume_shared_rate_limit(TEXT, TEXT, INTEGER, INTEGER, BOOLEAN, TEXT, INTEGER)',
++    'public.cleanup_expired_shared_rate_limits(INTEGER)',
++  ]) {
++    assert.ok(sql.includes(`REVOKE ALL ON FUNCTION ${sig} FROM PUBLIC, anon, authenticated;`));
++    assert.ok(sql.includes(`GRANT EXECUTE ON FUNCTION ${sig} TO service_role;`));
++    assert.ok(rollback.includes(`DROP FUNCTION IF EXISTS ${sig};`));
++  }
++  assert.ok(rollback.includes('DROP TABLE IF EXISTS public."SharedRateLimit";'));
++});
++
++test('Task 7 source audit: rate limiters migrated away from local Maps & api/track.ts has zero relative imports', () => {
++  const publicSrc = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/public.ts'), 'utf-8');
++  const shopSrc = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/shop.ts'), 'utf-8');
++  const authSrc = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
++  const trackSrc = fs.readFileSync(path.join(projectRoot, 'api/track.ts'), 'utf-8');
++
++  assert.ok(!publicSrc.includes('inquiryRateMap'), 'public.ts must not keep in-memory inquiryRateMap');
++  assert.ok(!publicSrc.includes('vitalsRateMap'), 'public.ts must not keep in-memory vitalsRateMap');
++  assert.ok(!shopSrc.includes('enquiryTrackBuckets'), 'shop.ts must not keep in-memory enquiryTrackBuckets');
++  assert.ok(publicSrc.includes('extractTrustedClientIp'));
++  assert.ok(shopSrc.includes('extractTrustedClientIp'));
++  assert.ok(authSrc.includes('extractTrustedClientIp'));
++  assert.ok(trackSrc.includes("rpc('consume_shared_rate_limit'"));
++  assert.doesNotMatch(trackSrc, /from\s+['"]\.\.?\//, 'api/track.ts must have zero relative imports');
++});
++
++test('Task 7 client IP extraction ignores spoofed X-Forwarded-For / X-Real-IP headers outside Vercel and validates Vercel headers', async () => {
++  const prevVercel = process.env.VERCEL;
++  const prevTrustProxy = process.env.TRUST_PROXY;
++
++  try {
++    delete process.env.VERCEL;
++    delete process.env.TRUST_PROXY;
++
++    // Even when Express trust-proxy populates req.ip from x-forwarded-for, extractTrustedClientIp uses socket IP
++    assert.equal(
++      extractTrustedClientIp({
++        headers: {
++          'x-forwarded-for': '198.51.100.77, 10.0.0.1',
++          'x-real-ip': '198.51.100.88',
++          'x-vercel-forwarded-for': '198.51.100.99',
++        },
++        ip: '198.51.100.77',
++        socket: { remoteAddress: '::ffff:127.0.0.1' },
++      }),
++      '127.0.0.1'
++    );
++
++    // Invalid / injected garbage headers fail safely to 'unknown' when no socket IP exists
++    assert.equal(
++      extractTrustedClientIp({
++        headers: {
++          'x-vercel-forwarded-for': 'not-an-ip;drop table',
++          'x-forwarded-for': '9.9.9.9',
++        },
++      }),
++      'unknown'
++    );
++
++    // On Vercel (VERCEL=1), only validated x-vercel-forwarded-for or x-real-ip are trusted
++    process.env.VERCEL = '1';
++    assert.equal(
++      extractTrustedClientIp({
++        headers: {
++          'x-vercel-forwarded-for': '203.0.113.44, 10.0.0.1',
++          'x-forwarded-for': '1.1.1.1',
++        },
++        socket: { remoteAddress: '10.0.0.2' },
++      }),
++      '203.0.113.44'
++    );
++
++    // api/track.ts standalone handler also ignores x-forwarded-for spoofing outside Vercel
++    delete process.env.VERCEL;
++    const pgMock = createSharedPostgresRateLimitMock();
++    const calls: any[] = [];
++    const resMock = () => {
++      const headers: Record<string, string> = {};
++      return {
++        statusCode: 200,
++        headers,
++        body: null as any,
++        setHeader(k: string, v: string) {
++          headers[k] = v;
++          return this;
++        },
++        status(code: number) {
++          this.statusCode = code;
++          return this;
++        },
++        json(payload: any) {
++          this.body = payload;
++          calls.push({ statusCode: this.statusCode, headers: { ...headers }, body: payload });
++        },
++        end() {},
++      };
++    };
++
++    const prevRpc = (supabaseAdmin as any).rpc;
++    const prevFrom = supabaseAdmin.from;
++    try {
++      // Directly invoke executePublicRepairTracking with conflicting x-forwarded-for headers -> same real socket IP
++      clearTrackingRateLimitsForTests();
++      const trackingMockSupa = {
++        rpc: pgMock.rpc,
++        from: createMinimalSupabaseFromMock(),
++      } as any;
++      for (let i = 0; i < 25; i++) {
++        const out = await executePublicRepairTracking({
++          method: 'GET',
++          query: { repairNumber: `MTS-2026-100${i}`, phone: '9841234567' },
++          headers: { 'x-forwarded-for': `198.51.100.${i + 1}`, 'x-real-ip': `203.0.113.${i + 1}` },
++          clientIp: '192.0.2.50',
++          supabase: trackingMockSupa,
++        });
++        assert.equal(out.statusCode, 404);
++      }
++      const blocked = await executePublicRepairTracking({
++        method: 'GET',
++        query: { repairNumber: 'MTS-2026-9999', phone: '9841234567' },
++        headers: { 'x-forwarded-for': '198.51.100.250' },
++        clientIp: '192.0.2.50',
++        supabase: trackingMockSupa,
++      });
++      assert.equal(blocked.statusCode, 429);
++      assert.ok(Number(blocked.headers?.['Retry-After']) >= 1);
++
++      // Verify api/track.ts serverless handler ignores spoofed X-Forwarded-For when VERCEL is unset
++      // Intercept Supabase HTTP requests via globalThis.fetch so offline DNS retries do not stall the 60s window
++      const origFetch = globalThis.fetch;
++      let trackSupabaseMode: 'pg' | 'rpc_down' = 'pg';
++      try {
++        globalThis.fetch = (async (input: any, init?: any) => {
++          const url = String(typeof input === 'string' ? input : input?.url || '');
++          if (url.includes('.supabase.co/')) {
++            if (url.includes('/rest/v1/rpc/consume_shared_rate_limit')) {
++              if (trackSupabaseMode === 'rpc_down') {
++                return new Response(JSON.stringify({ code: '08006', message: 'connection failure' }), {
++                  status: 500,
++                  headers: { 'Content-Type': 'application/json' },
++                });
++              }
++              const args = init?.body ? JSON.parse(String(init.body)) : {};
++              const rpcRes = await pgMock.rpc('consume_shared_rate_limit', args);
++              return new Response(JSON.stringify(rpcRes.data), {
++                status: 200,
++                headers: { 'Content-Type': 'application/json' },
++              });
++            }
++            return new Response(JSON.stringify([]), {
++              status: 200,
++              headers: { 'Content-Type': 'application/json' },
++            });
++          }
++          return origFetch(input, init);
++        }) as typeof fetch;
++
++        pgMock.clear();
++        for (let i = 0; i < 25; i++) {
++          await trackServerlessHandler(
++            {
++              method: 'GET',
++              query: { repairNumber: `MTS-2026-7${i.toString().padStart(3, '0')}`, phone: '9841234567' },
++              headers: { 'x-forwarded-for': `198.51.101.${i + 1}`, 'x-real-ip': `203.0.113.${i + 1}` },
++              socket: { remoteAddress: '192.0.2.77' },
++            } as any,
++            resMock() as any
++          );
++        }
++        await trackServerlessHandler(
++          {
++            method: 'GET',
++            query: { repairNumber: 'MTS-2026-7999', phone: '9841234567' },
++            headers: { 'x-forwarded-for': '198.51.101.254' },
++            socket: { remoteAddress: '192.0.2.77' },
++          } as any,
++          resMock() as any
++        );
++        const lastTrackCall = calls[calls.length - 1];
++        assert.equal(lastTrackCall.statusCode, 429, 'Spoofed x-forwarded-for must not bypass api/track.ts shared rate limit');
++        assert.ok(Number(lastTrackCall.headers['Retry-After']) >= 1);
++
++        // Also verify api/track.ts falls back cleanly to bounded per-instance caps if PG RPC returns 500
++        trackSupabaseMode = 'rpc_down';
++        calls.length = 0;
++        for (let i = 0; i < 25; i++) {
++          await trackServerlessHandler(
++            {
++              method: 'GET',
++              query: { repairNumber: `MTS-2026-8${i.toString().padStart(3, '0')}`, phone: '9841234567' },
++              headers: {},
++              socket: { remoteAddress: '192.0.2.88' },
++            } as any,
++            resMock() as any
++          );
++        }
++        assert.ok(calls.every((c) => c.statusCode === 404), 'Public track stays operational during PG store outage');
++        await trackServerlessHandler(
++          {
++            method: 'GET',
++            query: { repairNumber: 'MTS-2026-8999', phone: '9841234567' },
++            headers: {},
++            socket: { remoteAddress: '192.0.2.88' },
++          } as any,
++          resMock() as any
++        );
++        const fallbackOver = calls[calls.length - 1];
++        assert.equal(fallbackOver.statusCode, 429, 'Degraded fallback still bounds burst traffic on api/track.ts');
++      } finally {
++        globalThis.fetch = origFetch;
++      }
++    } finally {
++      (supabaseAdmin as any).rpc = prevRpc;
++      (supabaseAdmin as any).from = prevFrom;
++    }
++  } finally {
++    if (prevVercel === undefined) delete process.env.VERCEL;
++    else process.env.VERCEL = prevVercel;
++    if (prevTrustProxy === undefined) delete process.env.TRUST_PROXY;
++    else process.env.TRUST_PROXY = prevTrustProxy;
++  }
++});
++
++test('Task 7 shared PG store enforces exact parallel limits across multiple instances (auth, contact, vitals, enquiries, tracking)', async () => {
++  const pgMock = createSharedPostgresRateLimitMock();
++  const origRpc = (supabaseAdmin as any).rpc;
++  const origFrom = supabaseAdmin.from;
++  const prevVercel = process.env.VERCEL;
++  const prevTrustProxy = process.env.TRUST_PROXY;
++
++  (supabaseAdmin as any).rpc = pgMock.rpc;
++  (supabaseAdmin as any).from = createMinimalSupabaseFromMock();
++
++  const appA = createApp();
++  const appB = createApp();
++  const serverA = http.createServer(appA);
++  const serverB = http.createServer(appB);
++  await Promise.all([
++    new Promise<void>((r) => serverA.listen(0, '127.0.0.1', r)),
++    new Promise<void>((r) => serverB.listen(0, '127.0.0.1', r)),
++  ]);
++  const urlA = `http://127.0.0.1:${(serverA.address() as any).port}`;
++  const urlB = `http://127.0.0.1:${(serverB.address() as any).port}`;
++
++  try {
++    delete process.env.VERCEL;
++    delete process.env.TRUST_PROXY;
++    resetRateLimitBuckets();
++    pgMock.clear();
++
++    // 1. Parallel burst across Instance A & Instance B for POST /api/auth/login (30 / 15m IP cap)
++    // Also send rotating spoofed X-Forwarded-For headers — must still share single 127.0.0.1 bucket!
++    const loginBurst = await Promise.all(
++      Array.from({ length: 40 }, (_, i) => {
++        const baseUrl = i % 2 === 0 ? urlA : urlB;
++        return fetch(`${baseUrl}/api/auth/login`, {
++          method: 'POST',
++          headers: {
++            'Content-Type': 'application/json',
++            Origin: baseUrl,
++            'X-Requested-With': 'XMLHttpRequest',
++            'X-Forwarded-For': `198.51.100.${i + 1}`,
++          },
++          body: JSON.stringify({}),
++        });
++      })
++    );
++    const login400 = loginBurst.filter((r) => r.status === 400);
++    const login429 = loginBurst.filter((r) => r.status === 429);
++    assert.equal(login400.length, 30, 'Exactly 30 requests across Instance A + B allowed before IP cap');
++    assert.equal(login429.length, 10, 'Remaining 10 parallel requests blocked with 429');
++    for (const r of login429) {
++      assert.ok(Number(r.headers.get('retry-after')) >= 1, '429 login response must include Retry-After');
++    }
++
++    // 2. Parallel burst on OTP verification route (POST /api/auth/verify-otp, 20 / 15m IP cap)
++    pgMock.clear();
++    const otpBurst = await Promise.all(
++      Array.from({ length: 26 }, (_, i) => {
++        const baseUrl = i % 2 === 0 ? urlA : urlB;
++        return fetch(`${baseUrl}/api/auth/verify-otp`, {
++          method: 'POST',
++          headers: {
++            'Content-Type': 'application/json',
++            Origin: baseUrl,
++            'X-Requested-With': 'XMLHttpRequest',
++          },
++          body: JSON.stringify({}),
++        });
++      })
++    );
++    assert.equal(otpBurst.filter((r) => r.status === 400).length, 20);
++    const otp429 = otpBurst.filter((r) => r.status === 429);
++    assert.equal(otp429.length, 6);
++    assert.ok(Number(otp429[0].headers.get('retry-after')) >= 1);
++
++    // 3. Shared /api/auth/resend-verification (10 / 15m + Retry-After header)
++    pgMock.clear();
++    const resendBurst = await Promise.all(
++      Array.from({ length: 14 }, (_, i) => {
++        const baseUrl = i % 2 === 0 ? urlA : urlB;
++        return fetch(`${baseUrl}/api/auth/resend-verification`, {
++          method: 'POST',
++          headers: { 'Content-Type': 'application/json', Origin: baseUrl, 'X-Requested-With': 'XMLHttpRequest' },
++          body: JSON.stringify({}),
++        });
++      })
++    );
++    assert.equal(resendBurst.filter((r) => r.status === 200).length, 10);
++    const resend429 = resendBurst.filter((r) => r.status === 429);
++    assert.equal(resend429.length, 4);
++    assert.ok(Number(resend429[0].headers.get('retry-after')) >= 1);
++
++    // 4. Shared /api/public/vitals (60 / 60s across parallel bursts on Instance A + B)
++    pgMock.clear();
++    const vitalsBurst = await Promise.all(
++      Array.from({ length: 70 }, (_, i) => {
++        const baseUrl = i % 2 === 0 ? urlA : urlB;
++        return fetch(`${baseUrl}/api/public/vitals`, {
++          method: 'POST',
++          headers: { 'Content-Type': 'application/json', Origin: baseUrl, 'X-Requested-With': 'XMLHttpRequest' },
++          body: JSON.stringify({ name: 'LCP', value: 1200 }),
++        });
++      })
++    );
++    assert.equal(vitalsBurst.filter((r) => r.status === 202).length, 60);
++    const vitals429 = vitalsBurst.filter((r) => r.status === 429);
++    assert.equal(vitals429.length, 10);
++    assert.ok(Number(vitals429[0].headers.get('retry-after')) >= 1);
++
++    // 5. Shared /api/public/shop/enquiries/track (40 / 10m across parallel bursts on Instance A + B)
++    pgMock.clear();
++    const enquiryBurst = await Promise.all(
++      Array.from({ length: 48 }, (_, i) => {
++        const baseUrl = i % 2 === 0 ? urlA : urlB;
++        return fetch(`${baseUrl}/api/public/shop/enquiries/track`, {
++          method: 'POST',
++          headers: { 'Content-Type': 'application/json', Origin: baseUrl, 'X-Requested-With': 'XMLHttpRequest' },
++          body: JSON.stringify({
++            productId: 'prod-1',
++            productTitle: 'Battery Pack',
++            source: 'PRODUCT_PAGE',
++          }),
++        });
++      })
++    );
++    assert.equal(enquiryBurst.filter((r) => r.status === 201).length, 40);
++    const enq429 = enquiryBurst.filter((r) => r.status === 429);
++    assert.equal(enq429.length, 8);
++    assert.ok(Number(enq429[0].headers.get('retry-after')) >= 1);
++
++    // 6. Shared /api/public/contact: 60s duplicate suppression + 5 / 10m cap across instances
++    pgMock.clear();
++    const prevResendKey = process.env.RESEND_API_KEY;
++    const origFetchInBurst = globalThis.fetch;
++    process.env.RESEND_API_KEY = 're_test_offline_stub';
++    globalThis.fetch = (async (input: any, init?: any) => {
++      const url = String(typeof input === 'string' ? input : input?.url || '');
++      if (url.includes('api.resend.com')) {
++        return new Response(JSON.stringify({ id: 'email_stub_1' }), {
++          status: 200,
++          headers: { 'Content-Type': 'application/json' },
++        });
++      }
++      return origFetchInBurst(input, init);
++    }) as typeof fetch;
++
++    try {
++      const sendContact = (baseUrl: string, msg: string) =>
++        fetch(`${baseUrl}/api/public/contact`, {
++          method: 'POST',
++          headers: { 'Content-Type': 'application/json', Origin: baseUrl, 'X-Requested-With': 'XMLHttpRequest' },
++          body: JSON.stringify({
++            name: 'Test Customer',
++            phone: '9841234567',
++            subject: 'Screen Repair',
++            message: msg,
++          }),
++        });
++
++      const firstContact = await sendContact(urlA, 'Initial inquiry message about screen.');
++      assert.equal(firstContact.status, 200);
++      const dupContact = await sendContact(urlB, 'Initial inquiry message about screen.');
++      assert.equal(dupContact.status, 200);
++      const dupJson = (await dupContact.json()) as any;
++      assert.match(dupJson.message, /already been received/i);
++
++      for (let i = 2; i <= 5; i++) {
++        const r = await sendContact(i % 2 === 0 ? urlA : urlB, `Unique inquiry message number ${i} here.`);
++        assert.equal(r.status, 200);
++      }
++      const overContact = await sendContact(urlB, 'Sixth distinct inquiry message should throttle.');
++      assert.equal(overContact.status, 429);
++      assert.ok(Number(overContact.headers.get('retry-after')) >= 1);
++    } finally {
++      globalThis.fetch = origFetchInBurst;
++      if (prevResendKey === undefined) delete process.env.RESEND_API_KEY;
++      else process.env.RESEND_API_KEY = prevResendKey;
++    }
++
++    // 7. Shared /api/public/track: parallel 30 requests -> 25 allowed (404), 5 rate-limited (429)
++    //    AND pair-failure block (10 failures on same repairNumber from IP -> 11th blocked with 429)
++    pgMock.clear();
++    const trackBurst = await Promise.all(
++      Array.from({ length: 30 }, (_, i) => {
++        const baseUrl = i % 2 === 0 ? urlA : urlB;
++        return fetch(`${baseUrl}/api/public/track?repairNumber=MTS-2026-99${i}&phone=9841234567`);
++      })
++    );
++    assert.equal(trackBurst.filter((r) => r.status === 404).length, 25);
++    const track429 = trackBurst.filter((r) => r.status === 429);
++    assert.equal(track429.length, 5);
++    assert.ok(Number(track429[0].headers.get('retry-after')) >= 1);
++
++    // Pair-failure cap with VERCEL=1 using distinct IPs on fresh bucket to prove pair cap independent of IP 25/min cap
++    pgMock.clear();
++    process.env.VERCEL = '1';
++    for (let i = 0; i < 10; i++) {
++      const r = await fetch(`${i % 2 === 0 ? urlA : urlB}/api/public/track?repairNumber=MTS-2026-PAIR&phone=9841234567`, {
++        headers: { 'x-vercel-forwarded-for': '203.0.113.88' },
++      });
++      assert.equal(r.status, 404);
++    }
++    const pairBlocked = await fetch(`${urlB}/api/public/track?repairNumber=MTS-2026-PAIR&phone=9841234567`, {
++      headers: { 'x-vercel-forwarded-for': '203.0.113.88' },
++    });
++    assert.equal(pairBlocked.status, 429);
++    assert.ok(Number(pairBlocked.headers.get('retry-after')) >= 1);
++  } finally {
++    (supabaseAdmin as any).rpc = origRpc;
++    (supabaseAdmin as any).from = origFrom;
++    if (prevVercel === undefined) delete process.env.VERCEL;
++    else process.env.VERCEL = prevVercel;
++    if (prevTrustProxy === undefined) delete process.env.TRUST_PROXY;
++    else process.env.TRUST_PROXY = prevTrustProxy;
++    resetRateLimitBuckets();
++    await Promise.all([
++      new Promise<void>((r) => {
++        if (typeof serverA.closeAllConnections === 'function') serverA.closeAllConnections();
++        serverA.close(() => r());
++      }),
++      new Promise<void>((r) => {
++        if (typeof serverB.closeAllConnections === 'function') serverB.closeAllConnections();
++        serverB.close(() => r());
++      }),
++    ]);
++  }
++});
++
++test('Task 7 outage behavior: login & code checks fail closed (503, never unlimited); public routes stay operational with bounded fallback', async () => {
++  const pgMock = createSharedPostgresRateLimitMock();
++  pgMock.setError({ code: '08006', message: 'connection failure' });
++
++  const origRpc = (supabaseAdmin as any).rpc;
++  const origFrom = supabaseAdmin.from;
++  const origConsoleError = console.error;
++  const origConsoleWarn = console.warn;
++  const prevVercel = process.env.VERCEL;
++
++  (supabaseAdmin as any).rpc = pgMock.rpc;
++  (supabaseAdmin as any).from = createMinimalSupabaseFromMock();
++  console.error = () => {};
++  console.warn = () => {};
++
++  const app = createApp();
++  const server = http.createServer(app);
++  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
++  const baseUrl = `http://127.0.0.1:${(server.address() as any).port}`;
++
++  try {
++    resetRateLimitBuckets();
++
++    // 1. Auth / code-check endpoints MUST fail closed 503 with Retry-After (never become unlimited!)
++    const strictEndpoints: Array<{ path: string; body: Record<string, any> }> = [
++      { path: '/api/auth/login', body: { email: 'a@b.com', password: 'x', deviceIdentifier: 'd1' } },
++      { path: '/api/auth/2fa/verify', body: { mfaTicket: '11111111-1111-4111-8111-111111111111', code: '123456' } },
++      { path: '/api/auth/2fa/resend', body: { mfaTicket: '11111111-1111-4111-8111-111111111111' } },
++      { path: '/api/auth/device-approval/verify', body: { deviceApprovalTicket: '11111111-1111-4111-8111-111111111111', code: '123456' } },
++      { path: '/api/auth/device-approval/resend', body: { deviceApprovalTicket: '11111111-1111-4111-8111-111111111111' } },
++      { path: '/api/auth/forgot-password', body: { email: 'staff@mtslab.test' } },
++      { path: '/api/auth/verify-otp', body: { code: '123456', email: 'staff@mtslab.test' } },
++      { path: '/api/auth/reset-password', body: { resetToken: 'tok', newPassword: 'Password#123' } },
++      { path: '/api/auth/verify-email-status', body: { email: 'staff@mtslab.test' } },
++      { path: '/api/auth/resend-verification', body: {} },
++    ];
++
++    for (const ep of strictEndpoints) {
++      const res = await fetch(`${baseUrl}${ep.path}`, {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json', Origin: baseUrl, 'X-Requested-With': 'XMLHttpRequest' },
++        body: JSON.stringify(ep.body),
++      });
++      assert.equal(res.status, 503, `${ep.path} must fail closed 503 when shared rate limit store is down`);
++      assert.ok(Number(res.headers.get('retry-after')) >= 1, `${ep.path} must include Retry-After on 503`);
++    }
++
++    // Even under missing-RPC (PGRST202) in Vercel/serverless, login & code checks fail closed 503
++    process.env.VERCEL = '1';
++    pgMock.setError({ code: 'PGRST202', message: 'function not found' });
++    const vercelLogin = await fetch(`${baseUrl}/api/auth/login`, {
++      method: 'POST',
++      headers: { 'Content-Type': 'application/json', Origin: baseUrl, 'X-Requested-With': 'XMLHttpRequest' },
++      body: JSON.stringify({ email: 'a@b.com', password: 'x', deviceIdentifier: 'd1' }),
++    });
++    assert.equal(vercelLogin.status, 503);
++    delete process.env.VERCEL;
++
++    // 2. Public pages & public write/telemetry endpoints MUST NOT fail globally on rate-limit store outage;
++    //    they continue operating with bounded per-instance caps!
++    pgMock.setError({ code: '08006', message: 'connection failure' });
++    const slidesRes = await fetch(`${baseUrl}/api/public/slides`);
++    assert.equal(slidesRes.status, 200, 'Public slides page must remain operational');
++
++    const themeRes = await fetch(`${baseUrl}/api/public/system-theme`);
++    assert.equal(themeRes.status, 200, 'Public system theme must remain operational');
++
++    // /api/public/vitals degrades cleanly to bounded in-memory (allows up to 60, blocks 61st with 429)
++    for (let i = 0; i < 60; i++) {
++      const r = await fetch(`${baseUrl}/api/public/vitals`, {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json', Origin: baseUrl, 'X-Requested-With': 'XMLHttpRequest' },
++        body: JSON.stringify({ name: 'CLS', value: 0.01 }),
++      });
++      assert.equal(r.status, 202);
++    }
++    const overVitals = await fetch(`${baseUrl}/api/public/vitals`, {
++      method: 'POST',
++      headers: { 'Content-Type': 'application/json', Origin: baseUrl, 'X-Requested-With': 'XMLHttpRequest' },
++      body: JSON.stringify({ name: 'CLS', value: 0.01 }),
++    });
++    assert.equal(overVitals.status, 429, 'Degraded fallback must still bound public burst traffic');
++
++    // /api/public/shop/enquiries/track continues working cleanly up to 40, blocks 41st with 429
++    for (let i = 0; i < 40; i++) {
++      const r = await fetch(`${baseUrl}/api/public/shop/enquiries/track`, {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json', Origin: baseUrl, 'X-Requested-With': 'XMLHttpRequest' },
++        body: JSON.stringify({ productId: 'p1', productTitle: 'Cable', source: 'SHOP' }),
++      });
++      assert.equal(r.status, 201);
++    }
++    const overEnq = await fetch(`${baseUrl}/api/public/shop/enquiries/track`, {
++      method: 'POST',
++      headers: { 'Content-Type': 'application/json', Origin: baseUrl, 'X-Requested-With': 'XMLHttpRequest' },
++      body: JSON.stringify({ productId: 'p1', productTitle: 'Cable', source: 'SHOP' }),
++    });
++    assert.equal(overEnq.status, 429);
++  } finally {
++    console.error = origConsoleError;
++    console.warn = origConsoleWarn;
++    (supabaseAdmin as any).rpc = origRpc;
++    (supabaseAdmin as any).from = origFrom;
++    if (prevVercel === undefined) delete process.env.VERCEL;
++    else process.env.VERCEL = prevVercel;
++    resetRateLimitBuckets();
++    await new Promise<void>((r) => {
++      if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
++      server.close(() => r());
++    });
++  }
++});

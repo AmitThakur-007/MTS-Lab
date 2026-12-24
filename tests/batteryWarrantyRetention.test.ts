@@ -35,13 +35,24 @@ test('Scenario 1: Deleting a single repair detaches repairId to null without del
     'BatteryWarranty.repair relation must configure onDelete: SetNull'
   );
 
-  // Verify repair deletion endpoint in api/_server/routes/repairs.ts detaches repairId
+  // Verify repair deletion endpoint in api/_server/routes/repairs.ts routes through delete_repairs_locked,
+  // which atomically detaches BatteryWarranty.repairId to NULL inside the locked PostgreSQL transaction.
   const repairsRoutePath = path.join(projectRoot, 'api/_server/routes/repairs.ts');
   const repairsContent = fs.readFileSync(repairsRoutePath, 'utf-8');
+  const task6Sql = fs.readFileSync(
+    path.join(projectRoot, 'supabase/migrations/20261223_task6_payment_race.sql'),
+    'utf-8'
+  );
 
-  assert.ok(
-    repairsContent.includes("update({ repairId: null, updatedAt: new Date().toISOString() })"),
-    'DELETE /api/repairs/:id must detach repairId to null prior to deleting repair record'
+  assert.match(
+    repairsContent,
+    /router\.delete\('\/:id'[\s\S]*?rpc\('delete_repairs_locked',\s*\{\s*p_repair_ids:\s*\[id\]/,
+    'DELETE /api/repairs/:id must delete via delete_repairs_locked'
+  );
+  assert.match(
+    task6Sql,
+    /UPDATE public\."BatteryWarranty"\s+SET "repairId" = NULL,\s*"updatedAt" = NOW\(\)\s+WHERE "repairId" = ANY\(v_ids\);/,
+    'delete_repairs_locked must detach repairId to NULL prior to deleting repair records'
   );
   // Verify syncBatteryWarrantyFromRepair never deletes warranty on false hasBatteryWarranty
   assert.ok(
@@ -69,9 +80,19 @@ test('Scenario 3: Bulk-deleting repairs detaches repairId across all batch items
   const repairsRoutePath = path.join(projectRoot, 'api/_server/routes/repairs.ts');
   const repairsContent = fs.readFileSync(repairsRoutePath, 'utf-8');
 
-  assert.ok(
-    repairsContent.includes(".in('repairId', ids)"),
-    'POST /api/repairs/bulk-delete must detach repairId for all targeted repairs prior to deletion'
+  const task6Sql = fs.readFileSync(
+    path.join(projectRoot, 'supabase/migrations/20261223_task6_payment_race.sql'),
+    'utf-8'
+  );
+  assert.match(
+    repairsContent,
+    /router\.post\('\/bulk-delete'[\s\S]*?rpc\('delete_repairs_locked',\s*\{\s*p_repair_ids:\s*ids/,
+    'POST /api/repairs/bulk-delete must delete via delete_repairs_locked'
+  );
+  assert.match(
+    task6Sql,
+    /UPDATE public\."BatteryWarranty"\s+SET "repairId" = NULL,\s*"updatedAt" = NOW\(\)\s+WHERE "repairId" = ANY\(v_ids\);/,
+    'delete_repairs_locked must detach repairId for all targeted repairs prior to deletion'
   );
 });
 

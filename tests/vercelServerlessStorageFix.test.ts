@@ -332,13 +332,27 @@ test('Vercel Preview & Production: promotional banners, shop config, and shop ca
     deletedAt: null,
   };
 
+  const deviceIdentifier = 'dev-vercel-storage-admin';
   const createScenarioDbMock = () => createSupabaseMock({
     User: [adminUser],
+    ApprovedDevice: [
+      {
+        id: '33333333-3333-4333-8333-333333333333',
+        userId: adminUser.id,
+        deviceIdentifier,
+        deviceName: 'Mock Vercel Admin Workstation',
+        deviceType: 'DESKTOP',
+        status: 'APPROVED',
+        lastUsedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ],
     Session: [
       {
         id: adminSessionId,
         userId: adminUser.id,
-        deviceIdentifier: null,
+        deviceIdentifier,
         isRevoked: false,
         revokedAt: null,
         expiresAt: new Date(Date.now() + 3600_000).toISOString(),
@@ -560,6 +574,7 @@ test('Vercel Preview & Production: promotional banners, shop config, and shop ca
           method: 'POST',
           headers: {
             Authorization: `Bearer ${token}`,
+            'x-device-identifier': deviceIdentifier,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({

@@ -25,9 +25,15 @@ function isPlaceholderConfigValue(val: string): boolean {
   );
 }
 
+const NEW_PUBLISHABLE_KEY_RE = /^sb_publishable_[A-Za-z0-9_-]{20,}$/;
+const SECRET_KEY_PREFIX = ['sb', 'secret', ''].join('_');
+const JWT_SEGMENT_RE = /^[A-Za-z0-9_-]+$/;
+
 function decodeJwtRole(token: string): string | null {
+  if (!token || token.startsWith('sb_')) return null;
   const parts = token.split('.');
   if (parts.length !== 3) return null;
+  if (!parts.every((p) => p.length > 0 && JWT_SEGMENT_RE.test(p))) return null;
   try {
     const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
     const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
@@ -90,15 +96,21 @@ export function resolvePublicSupabaseConfig(envOverride?: PublicSupabaseEnv): Pu
     throw new Error(MISSING_PUBLIC_CONFIG_ERROR);
   }
 
-  if (!rawAnonKey || isPlaceholderConfigValue(rawAnonKey) || rawAnonKey.length < 20) {
+  if (!rawAnonKey || isPlaceholderConfigValue(rawAnonKey)) {
     throw new Error(MISSING_PUBLIC_CONFIG_ERROR);
   }
 
   const jwtRole = decodeJwtRole(rawAnonKey);
-  if (jwtRole === ['service', 'role'].join('_')) {
+  if (rawAnonKey.startsWith(SECRET_KEY_PREFIX) || jwtRole === ['service', 'role'].join('_')) {
     throw new Error(
       'Invalid public Supabase configuration: privileged server keys must never be exposed in VITE_SUPABASE_ANON_KEY.'
     );
+  }
+
+  const isValidPublishable = NEW_PUBLISHABLE_KEY_RE.test(rawAnonKey);
+  const isValidLegacyAnon = rawAnonKey.length > 50 && jwtRole === 'anon';
+  if (!isValidPublishable && !isValidLegacyAnon) {
+    throw new Error(MISSING_PUBLIC_CONFIG_ERROR);
   }
 
   return {
@@ -110,6 +122,18 @@ export function resolvePublicSupabaseConfig(envOverride?: PublicSupabaseEnv): Pu
 let supabaseInstance: SupabaseClient | null = null;
 let supabaseInstanceSignature: string | null = null;
 
+function stripOpaqueKeyFromBearer(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  if (init?.headers) {
+    const headers = new Headers(init.headers);
+    const auth = headers.get('authorization');
+    if (auth && /^Bearer\s+sb_(?:publishable|secret)_/i.test(auth.trim())) {
+      headers.delete('authorization');
+      return fetch(input, { ...init, headers });
+    }
+  }
+  return fetch(input, init);
+}
+
 export function getSupabaseClient(): SupabaseClient {
   const { supabaseUrl, supabaseAnonKey } = resolvePublicSupabaseConfig();
   const signature = `${supabaseUrl}::${supabaseAnonKey}`;
@@ -120,6 +144,9 @@ export function getSupabaseClient(): SupabaseClient {
         persistSession: typeof window !== 'undefined',
         autoRefreshToken: true,
         detectSessionInUrl: true,
+      },
+      global: {
+        fetch: stripOpaqueKeyFromBearer,
       },
       realtime: {
         params: {

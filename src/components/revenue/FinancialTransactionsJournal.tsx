@@ -243,8 +243,8 @@ export const FinancialTransactionsJournal: React.FC = () => {
                       <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 break-words">{tx.customerName}</div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm tabular-nums whitespace-nowrap">
-                        +{formatNPR(tx.amount)}
+                      <div className={`font-mono font-black text-sm tabular-nums whitespace-nowrap ${tx.amount < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                        {tx.amount < 0 ? formatNPR(tx.amount) : `+${formatNPR(tx.amount)}`}
                       </div>
                       <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
                         {tx.nepalDate || tx.date?.slice(0, 10)}
@@ -257,7 +257,14 @@ export const FinancialTransactionsJournal: React.FC = () => {
                       <Badge className="h-auto min-h-5 bg-slate-900 dark:bg-slate-800 text-white font-bold text-[10px] uppercase border-none px-2 py-0.5 shadow-none">
                         {tx.method}
                       </Badge>
-                      <Badge variant="outline" className="h-auto bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 text-[9px] font-bold px-1.5 py-0">
+                      <Badge
+                        variant="outline"
+                        className={`h-auto text-[9px] font-bold px-1.5 py-0 ${
+                          tx.type === 'PAYMENT_ADJUSTMENT'
+                            ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                            : 'bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
                         {tx.type}
                       </Badge>
                     </div>
@@ -313,7 +320,14 @@ export const FinancialTransactionsJournal: React.FC = () => {
                         <Tooltip content={tx.description} side="top" maxWidth="320px">
                           <p className="text-slate-800 dark:text-slate-200 font-medium truncate">{tx.description}</p>
                         </Tooltip>
-                        <Badge variant="outline" className="h-auto bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 text-[9px] font-bold px-1.5 py-0 mt-0.5">
+                        <Badge
+                          variant="outline"
+                          className={`h-auto text-[9px] font-bold px-1.5 py-0 mt-0.5 ${
+                            tx.type === 'PAYMENT_ADJUSTMENT'
+                              ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                              : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
                           {tx.type}
                         </Badge>
                       </td>
@@ -327,8 +341,8 @@ export const FinancialTransactionsJournal: React.FC = () => {
                           <span className="block truncate">{tx.reference || '—'}</span>
                         </Tooltip>
                       </td>
-                      <td className={`${isCollapsed ? 'px-3.5 xl:px-5' : 'px-2.5 xl:px-4'} py-3.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm whitespace-nowrap tabular-nums`}>
-                        +{formatNPR(tx.amount)}
+                      <td className={`${isCollapsed ? 'px-3.5 xl:px-5' : 'px-2.5 xl:px-4'} py-3.5 text-right font-mono font-black text-sm whitespace-nowrap tabular-nums ${tx.amount < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                        {tx.amount < 0 ? formatNPR(tx.amount) : `+${formatNPR(tx.amount)}`}
                       </td>
                     </tr>
                   ))}

@@ -1,6 +1,11 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { filterPubliclyTrackableRepairs } from './trackingExpiration';
 import { normalizeDeviceBrand } from '../../../src/lib/deviceBrands';
+import {
+  checkSharedRateLimit,
+  extractTrustedClientIp,
+  resetRateLimitBuckets,
+} from '../utils/securityHelpers';
 
 export const NEPAL_TIMEZONE = 'Asia/Kathmandu';
 
@@ -22,80 +27,78 @@ export const TRACKING_ERROR_MESSAGES = {
   METHOD_NOT_ALLOWED: 'Method not allowed.',
 } as const;
 
-// Bounded sliding-window rate limiter to protect against brute-force enumeration
-interface RateBucket {
-  timestamps: number[];
-}
 const IP_WINDOW_MS = 60 * 1000; // 1 minute
 const IP_MAX_REQUESTS = 25;
 const PAIR_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
 const PAIR_MAX_FAILURES = 10;
-const MAX_RATE_ENTRIES = 2000;
-
-const ipBuckets = new Map<string, RateBucket>();
-const pairFailureBuckets = new Map<string, RateBucket>();
-
-function pruneBucketMap(map: Map<string, RateBucket>, windowMs: number, now: number) {
-  if (map.size <= MAX_RATE_ENTRIES) return;
-  for (const [k, v] of map.entries()) {
-    const recent = v.timestamps.filter((t) => now - t < windowMs);
-    if (recent.length === 0) {
-      map.delete(k);
-    } else {
-      v.timestamps = recent;
-    }
-    if (map.size <= MAX_RATE_ENTRIES * 0.75) break;
-  }
-}
 
 export function clearTrackingRateLimitsForTests() {
-  ipBuckets.clear();
-  pairFailureBuckets.clear();
+  resetRateLimitBuckets('track-');
 }
 
 export function extractClientIp(headers?: Record<string, string | string[] | undefined>, fallbackIp?: string): string {
-  const xff = headers?.['x-forwarded-for'];
-  const firstForwarded = Array.isArray(xff) ? xff[0] : typeof xff === 'string' ? xff.split(',')[0] : '';
-  const xri = headers?.['x-real-ip'];
-  const realIp = Array.isArray(xri) ? xri[0] : typeof xri === 'string' ? xri : '';
-  return (firstForwarded || realIp || fallbackIp || 'unknown').trim().slice(0, 64);
+  return extractTrustedClientIp({ headers }, fallbackIp);
 }
 
-function checkRateLimit(ip: string, repairKey: string, now = Date.now()): { allowed: boolean; retryAfterSec?: number } {
-  pruneBucketMap(ipBuckets, IP_WINDOW_MS, now);
-  pruneBucketMap(pairFailureBuckets, PAIR_WINDOW_MS, now);
-
-  const ipBucket = ipBuckets.get(ip) || { timestamps: [] };
-  ipBucket.timestamps = ipBucket.timestamps.filter((t) => now - t < IP_WINDOW_MS);
-  if (ipBucket.timestamps.length >= IP_MAX_REQUESTS) {
-    const oldest = ipBucket.timestamps[0];
-    const retryAfterSec = Math.max(1, Math.ceil((IP_WINDOW_MS - (now - oldest)) / 1000));
-    ipBuckets.set(ip, ipBucket);
-    return { allowed: false, retryAfterSec };
-  }
-
+async function checkTrackingRateLimit(
+  supabase: SupabaseClient,
+  ip: string,
+  repairKey: string,
+  nowMs = Date.now()
+): Promise<{ allowed: boolean; retryAfterSec?: number }> {
   const pairKey = `${ip}:${repairKey.toUpperCase()}`;
-  const pairBucket = pairFailureBuckets.get(pairKey);
-  if (pairBucket) {
-    pairBucket.timestamps = pairBucket.timestamps.filter((t) => now - t < PAIR_WINDOW_MS);
-    if (pairBucket.timestamps.length >= PAIR_MAX_FAILURES) {
-      const oldest = pairBucket.timestamps[0];
-      const retryAfterSec = Math.max(1, Math.ceil((PAIR_WINDOW_MS - (now - oldest)) / 1000));
-      return { allowed: false, retryAfterSec };
-    }
+
+  // Check pair-failure blocklist first (check-only, does not increment on valid checks)
+  const pairCheck = await checkSharedRateLimit({
+    bucket: 'track-pair-failure',
+    key: pairKey,
+    maxRequests: PAIR_MAX_FAILURES,
+    windowMs: PAIR_WINDOW_MS,
+    policy: 'degraded_memory',
+    checkOnly: true,
+    nowMs,
+    supabaseClient: supabase,
+  });
+
+  if (!pairCheck.allowed) {
+    return { allowed: false, retryAfterSec: Math.max(1, pairCheck.retryAfterSeconds || 1) };
   }
 
-  ipBucket.timestamps.push(now);
-  ipBuckets.set(ip, ipBucket);
+  const ipCheck = await checkSharedRateLimit({
+    bucket: 'track-ip',
+    key: ip,
+    maxRequests: IP_MAX_REQUESTS,
+    windowMs: IP_WINDOW_MS,
+    policy: 'degraded_memory',
+    checkOnly: false,
+    nowMs,
+    supabaseClient: supabase,
+  });
+
+  if (!ipCheck.allowed) {
+    return { allowed: false, retryAfterSec: Math.max(1, ipCheck.retryAfterSeconds || 1) };
+  }
+
   return { allowed: true };
 }
 
-function recordFailedAttempt(ip: string, repairKey: string, now = Date.now()) {
+async function recordFailedAttempt(
+  supabase: SupabaseClient,
+  ip: string,
+  repairKey: string,
+  nowMs = Date.now()
+): Promise<void> {
   const pairKey = `${ip}:${repairKey.toUpperCase()}`;
-  const pairBucket = pairFailureBuckets.get(pairKey) || { timestamps: [] };
-  pairBucket.timestamps = pairBucket.timestamps.filter((t) => now - t < PAIR_WINDOW_MS);
-  pairBucket.timestamps.push(now);
-  pairFailureBuckets.set(pairKey, pairBucket);
+  await checkSharedRateLimit({
+    bucket: 'track-pair-failure',
+    key: pairKey,
+    maxRequests: PAIR_MAX_FAILURES,
+    windowMs: PAIR_WINDOW_MS,
+    policy: 'degraded_memory',
+    checkOnly: false,
+    nowMs,
+    supabaseClient: supabase,
+  });
 }
 
 export function normalizeRepairNumberInput(raw?: unknown): string {
@@ -636,7 +639,8 @@ export async function executePublicRepairTracking(params: ExecuteTrackingParams)
     // 2. Rate limiting & brute-force protection
     const ip = extractClientIp(params.headers, params.clientIp);
     const now = params.now || new Date();
-    const rate = checkRateLimit(ip, cleanRepairNumber, now.getTime());
+    const { supabase } = params;
+    const rate = await checkTrackingRateLimit(supabase, ip, cleanRepairNumber, now.getTime());
     if (!rate.allowed) {
       return {
         statusCode: 429,
@@ -650,7 +654,6 @@ export async function executePublicRepairTracking(params: ExecuteTrackingParams)
       };
     }
 
-    const { supabase } = params;
     const escapedExact = escapePostgrestLikeLiteral(cleanRepairNumber);
 
     // 3. Safe parameterized Repair lookup (exact match prioritized first)
@@ -704,7 +707,7 @@ export async function executePublicRepairTracking(params: ExecuteTrackingParams)
     }
 
     if (candidates.length === 0) {
-      recordFailedAttempt(ip, cleanRepairNumber, now.getTime());
+      await recordFailedAttempt(supabase, ip, cleanRepairNumber, now.getTime());
       return {
         statusCode: 404,
         body: {
@@ -770,7 +773,7 @@ export async function executePublicRepairTracking(params: ExecuteTrackingParams)
     }
 
     if (allVerifiedMatches.length === 0) {
-      recordFailedAttempt(ip, cleanRepairNumber, now.getTime());
+      await recordFailedAttempt(supabase, ip, cleanRepairNumber, now.getTime());
       return {
         statusCode: 404,
         body: {

@@ -6,6 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { createApp } from '../api/_server/app';
 import { config, supabaseAdmin } from '../api/_server/config/supabase';
 import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
+import { seedApprovedDevice } from './helpers/phase1MockRpc';
 
 function createTableQuery(rowsMap: Map<string, any>) {
   let filters: Array<(r: any) => boolean> = [];
@@ -157,6 +158,7 @@ function seedUserWithToken(
   opts: { id: string; email: string; name: string; role: string }
 ): string {
   const nowIso = new Date().toISOString();
+  const deviceIdentifier = `dev-${opts.id}`;
   tables.User.set(opts.id, {
     id: opts.id,
     email: opts.email,
@@ -172,11 +174,13 @@ function seedUserWithToken(
     updatedAt: nowIso,
   });
 
+  seedApprovedDevice(tables.ApprovedDevice, opts.id, deviceIdentifier);
+
   const sessionId = uuidv4();
   const sessionRow = {
     id: sessionId,
     userId: opts.id,
-    deviceIdentifier: null,
+    deviceIdentifier,
     isRevoked: false,
     revokedAt: null,
     expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
@@ -196,6 +200,14 @@ function seedUserWithToken(
     config.jwtSecret,
     { expiresIn: '2h' }
   );
+}
+
+function authHeaders(token: string, userId: string): Record<string, string> {
+  return {
+    Authorization: `Bearer ${token}`,
+    'x-device-identifier': `dev-${userId}`,
+    'Content-Type': 'application/json',
+  };
 }
 
 function seedPendingAttendance(
@@ -266,7 +278,7 @@ test('VULN-010: Attendance approval enforces dual control, NPT window, status al
       await withMockedNptWindow(t, 'INSIDE_WINDOW', async () => {
         const mgrApproveSelf = await fetch(`${baseUrl}/api/attendance/pending-requests/${mgrPendingId}/approve`, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${managerToken}`, 'Content-Type': 'application/json' },
+          headers: authHeaders(managerToken, managerId),
           body: JSON.stringify({ status: 'PRESENT' }),
         });
         assert.equal(mgrApproveSelf.status, 403);
@@ -274,7 +286,7 @@ test('VULN-010: Attendance approval enforces dual control, NPT window, status al
 
         const mgrRejectSelf = await fetch(`${baseUrl}/api/attendance/pending-requests/${mgrPendingId}/reject`, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${managerToken}`, 'Content-Type': 'application/json' },
+          headers: authHeaders(managerToken, managerId),
           body: JSON.stringify({ reason: 'Testing self-reject' }),
         });
         assert.equal(mgrRejectSelf.status, 403);
@@ -283,7 +295,7 @@ test('VULN-010: Attendance approval enforces dual control, NPT window, status al
 
       const adminApproveSelf = await fetch(`${baseUrl}/api/attendance/pending-requests/${admPendingId}/approve`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+        headers: authHeaders(adminToken, adminId),
         body: JSON.stringify({ status: 'PRESENT' }),
       });
       assert.equal(adminApproveSelf.status, 403);
@@ -291,7 +303,7 @@ test('VULN-010: Attendance approval enforces dual control, NPT window, status al
 
       const adminBypassViaMark = await fetch(`${baseUrl}/api/attendance/mark`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+        headers: authHeaders(adminToken, adminId),
         body: JSON.stringify({ userId: adminId, date: '2026-12-16', status: 'PRESENT' }),
       });
       assert.equal(adminBypassViaMark.status, 403);
@@ -299,7 +311,7 @@ test('VULN-010: Attendance approval enforces dual control, NPT window, status al
 
       const adminBypassViaPatch = await fetch(`${baseUrl}/api/attendance/${admPendingId}`, {
         method: 'PATCH',
-        headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+        headers: authHeaders(adminToken, adminId),
         body: JSON.stringify({ status: 'PRESENT' }),
       });
       assert.equal(adminBypassViaPatch.status, 403);
@@ -343,7 +355,7 @@ test('VULN-010: Attendance approval enforces dual control, NPT window, status al
       await withMockedNptWindow(t, 'OUTSIDE_WINDOW', async () => {
         const mgrOutsideApprove = await fetch(`${baseUrl}/api/attendance/pending-requests/${pendingForWindowTest}/approve`, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${managerToken}`, 'Content-Type': 'application/json' },
+          headers: authHeaders(managerToken, managerId),
           body: JSON.stringify({ status: 'PRESENT' }),
         });
         assert.equal(mgrOutsideApprove.status, 403);
@@ -351,7 +363,7 @@ test('VULN-010: Attendance approval enforces dual control, NPT window, status al
 
         const mgrOutsideReject = await fetch(`${baseUrl}/api/attendance/pending-requests/${pendingForWindowTest}/reject`, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${managerToken}`, 'Content-Type': 'application/json' },
+          headers: authHeaders(managerToken, managerId),
           body: JSON.stringify({ reason: 'Outside hours' }),
         });
         assert.equal(mgrOutsideReject.status, 403);
@@ -360,7 +372,7 @@ test('VULN-010: Attendance approval enforces dual control, NPT window, status al
         // ADMIN can approve anytime (24/7 override)
         const adminOverrideApprove = await fetch(`${baseUrl}/api/attendance/pending-requests/${pendingForAdminOverride}/approve`, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+          headers: authHeaders(adminToken, adminId),
           body: JSON.stringify({ status: 'LATE', notes: 'Admin verified late arrival' }),
         });
         assert.equal(adminOverrideApprove.status, 200);
@@ -373,7 +385,7 @@ test('VULN-010: Attendance approval enforces dual control, NPT window, status al
       await withMockedNptWindow(t, 'INSIDE_WINDOW', async () => {
         const mgrInsideApprove = await fetch(`${baseUrl}/api/attendance/pending-requests/${pendingForWindowTest}/approve`, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${managerToken}`, 'Content-Type': 'application/json' },
+          headers: authHeaders(managerToken, managerId),
           body: JSON.stringify({ status: 'PRESENT', notes: 'Approved within NPT window' }),
         });
         assert.equal(mgrInsideApprove.status, 200);
@@ -409,7 +421,7 @@ test('VULN-010: Attendance approval enforces dual control, NPT window, status al
       for (const badStatus of ['PENDING', 'REJECTED', 'ADMIN_OVERRIDE', '']) {
         const res = await fetch(`${baseUrl}/api/attendance/pending-requests/${pendingId}/approve`, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${superToken}`, 'Content-Type': 'application/json' },
+          headers: authHeaders(superToken, superAdminId),
           body: JSON.stringify({ status: badStatus }),
         });
         assert.equal(res.status, 400, `Status "${badStatus}" must be rejected with 400`);
@@ -419,7 +431,7 @@ test('VULN-010: Attendance approval enforces dual control, NPT window, status al
       // Still PENDING, now reject cleanly
       const rejectRes = await fetch(`${baseUrl}/api/attendance/pending-requests/${pendingId}/reject`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${superToken}`, 'Content-Type': 'application/json' },
+        headers: authHeaders(superToken, superAdminId),
         body: JSON.stringify({ reason: 'No shift scheduled' }),
       });
       assert.equal(rejectRes.status, 200);
@@ -431,7 +443,7 @@ test('VULN-010: Attendance approval enforces dual control, NPT window, status al
       // Already REJECTED -> re-approve and re-reject must both fail with 409 Conflict
       const reApprove = await fetch(`${baseUrl}/api/attendance/pending-requests/${pendingId}/approve`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${superToken}`, 'Content-Type': 'application/json' },
+        headers: authHeaders(superToken, superAdminId),
         body: JSON.stringify({ status: 'PRESENT' }),
       });
       assert.equal(reApprove.status, 409);
@@ -439,7 +451,7 @@ test('VULN-010: Attendance approval enforces dual control, NPT window, status al
 
       const reReject = await fetch(`${baseUrl}/api/attendance/pending-requests/${pendingId}/reject`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${superToken}`, 'Content-Type': 'application/json' },
+        headers: authHeaders(superToken, superAdminId),
         body: JSON.stringify({ reason: 'Duplicate reject' }),
       });
       assert.equal(reReject.status, 409);
@@ -477,12 +489,12 @@ test('VULN-010: Attendance approval enforces dual control, NPT window, status al
       const [resApprove, resReject] = await Promise.all([
         fetch(`${baseUrl}/api/attendance/pending-requests/${raceId}/approve`, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+          headers: authHeaders(adminToken, adminId),
           body: JSON.stringify({ status: 'HALF_DAY', notes: 'First concurrent winner' }),
         }),
         fetch(`${baseUrl}/api/attendance/pending-requests/${raceId}/reject`, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${superToken}`, 'Content-Type': 'application/json' },
+          headers: authHeaders(superToken, superId),
           body: JSON.stringify({ reason: 'Concurrent loser' }),
         }),
       ]);

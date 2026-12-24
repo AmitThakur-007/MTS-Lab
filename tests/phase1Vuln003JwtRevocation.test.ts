@@ -8,6 +8,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { createApp } from '../api/_server/app';
 import { config, supabaseAdmin } from '../api/_server/config/supabase';
 import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
+import { createMockRpc, seedApprovedDevice } from './helpers/phase1MockRpc';
 
 function createTableQuery(rowsMap: Map<string, any>) {
   let filters: Array<(r: any) => boolean> = [];
@@ -153,6 +154,7 @@ async function withMockedAuthEnv(
   };
 
   const origFrom = supabaseAdmin.from.bind(supabaseAdmin);
+  const origRpc = (supabaseAdmin as any).rpc?.bind(supabaseAdmin);
   const origCreateTransport = nodemailer.createTransport;
   const origEnv = {
     SMTP_HOST: process.env.SMTP_HOST,
@@ -191,11 +193,13 @@ async function withMockedAuthEnv(
     }
     return origFrom(table);
   };
+  (supabaseAdmin as any).rpc = createMockRpc({ otps: db.otps });
 
   try {
     await fn(db);
   } finally {
     (supabaseAdmin as any).from = origFrom;
+    (supabaseAdmin as any).rpc = origRpc;
     (nodemailer as any).createTransport = origCreateTransport;
     process.env.SMTP_HOST = origEnv.SMTP_HOST;
     process.env.SMTP_USER = origEnv.SMTP_USER;
@@ -228,6 +232,7 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
           tokenVersion: 1,
           deletedAt: null,
         });
+        seedApprovedDevice(db.approvedDevices, userId, 'dev-a');
 
         const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
           method: 'POST',
@@ -260,7 +265,7 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
         // Refresh rotation keeps sid and invalidates old refresh token
         const refreshRes = await fetch(`${baseUrl}/api/auth/refresh`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-device-identifier': 'dev-a' },
           body: JSON.stringify({ refreshToken: body.refreshToken }),
         });
         assert.equal(refreshRes.status, 200);
@@ -271,7 +276,7 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
 
         const replayRefreshRes = await fetch(`${baseUrl}/api/auth/refresh`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-device-identifier': 'dev-a' },
           body: JSON.stringify({ refreshToken: body.refreshToken }),
         });
         assert.equal(replayRefreshRes.status, 401);
@@ -293,6 +298,9 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
           tokenVersion: 1,
           deletedAt: null,
         });
+        seedApprovedDevice(db.approvedDevices, userId, 'dev-1');
+        seedApprovedDevice(db.approvedDevices, userId, 'dev-2');
+        seedApprovedDevice(db.approvedDevices, userId, 'dev-3');
 
         const login1 = await fetch(`${baseUrl}/api/auth/login`, {
           method: 'POST',
@@ -311,15 +319,15 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
         // Logout session 1 -> session 1 token fails immediately (zero local-memory cache grace window), session 2 stays valid
         const logout1 = await fetch(`${baseUrl}/api/auth/logout`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s1.token}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s1.token}`, 'x-device-identifier': 'dev-1' },
           body: JSON.stringify({ refreshToken: s1.refreshToken }),
         });
         assert.equal(logout1.status, 200);
 
-        const me1 = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s1.token}` } });
+        const me1 = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s1.token}`, 'x-device-identifier': 'dev-1' } });
         assert.equal(me1.status, 401, 'Logged-out session access token must fail immediately');
 
-        const me2 = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s2.token}` } });
+        const me2 = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s2.token}`, 'x-device-identifier': 'dev-2' } });
         assert.equal(me2.status, 200, 'Other device session must remain valid after single-session logout');
 
         // Login session 3 and call logout-all -> both s2 and s3 fail immediately
@@ -332,13 +340,13 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
 
         const logoutAllRes = await fetch(`${baseUrl}/api/auth/logout-all`, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${s3.token}` },
+          headers: { Authorization: `Bearer ${s3.token}`, 'x-device-identifier': 'dev-3' },
         });
         assert.equal(logoutAllRes.status, 200);
         assert.equal(db.users.get(userId).tokenVersion, 2);
 
-        const me2AfterAll = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s2.token}` } });
-        const me3AfterAll = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s3.token}` } });
+        const me2AfterAll = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s2.token}`, 'x-device-identifier': 'dev-2' } });
+        const me3AfterAll = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s3.token}`, 'x-device-identifier': 'dev-3' } });
         assert.equal(me2AfterAll.status, 401);
         assert.equal(me3AfterAll.status, 401);
       });
@@ -373,6 +381,8 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
           tokenVersion: 1,
           deletedAt: null,
         });
+        seedApprovedDevice(db.approvedDevices, adminId, 'adm');
+        seedApprovedDevice(db.approvedDevices, staffId, 'stf');
 
         const adminLogin = (await (
           await fetch(`${baseUrl}/api/auth/login`, {
@@ -393,49 +403,49 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
 
         // 1) Password change invalidates previous access token immediately
         const staff1 = await loginStaff('StaffOne#2026!');
-        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff1.token}` } })).status, 200);
+        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff1.token}`, 'x-device-identifier': 'stf' } })).status, 200);
 
         const reqPwd = await fetch(`${baseUrl}/api/auth/password-change/request`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staff1.token}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staff1.token}`, 'x-device-identifier': 'stf' },
           body: JSON.stringify({ currentPassword: 'StaffOne#2026!', newPassword: 'StaffTwo#2026!' }),
         });
         const { pwdTicket } = (await reqPwd.json()) as any;
         const confirmPwd = await fetch(`${baseUrl}/api/auth/password-change/confirm`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staff1.token}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staff1.token}`, 'x-device-identifier': 'stf' },
           body: JSON.stringify({ pwdTicket, code: db.capturedOtps.pop()! }),
         });
         assert.equal(confirmPwd.status, 200);
         assert.equal(
-          (await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff1.token}` } })).status,
+          (await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff1.token}`, 'x-device-identifier': 'stf' } })).status,
           401,
           'Previous token must fail immediately after password change'
         );
 
         // 2) Role change invalidates previous tokens immediately
         const staff2 = await loginStaff('StaffTwo#2026!');
-        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff2.token}` } })).status, 200);
+        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff2.token}`, 'x-device-identifier': 'stf' } })).status, 200);
 
         const roleRes = await fetch(`${baseUrl}/api/users/${staffId}`, {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}`, 'x-device-identifier': 'adm' },
           body: JSON.stringify({ role: 'LEAD_TECHNICIAN' }),
         });
         assert.equal(roleRes.status, 200);
         assert.equal(
-          (await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff2.token}` } })).status,
+          (await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff2.token}`, 'x-device-identifier': 'stf' } })).status,
           401,
           'Old role token must be rejected immediately after role change'
         );
 
         // 3) Cross-instance simulation: direct DB Session deletion (without touching process memory) rejects token immediately
         const staff3 = await loginStaff('StaffTwo#2026!');
-        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff3.token}` } })).status, 200);
+        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff3.token}`, 'x-device-identifier': 'stf' } })).status, 200);
         const sid3 = (jwt.decode(staff3.token) as any).sid;
         db.sessions.delete(sid3);
         assert.equal(
-          (await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff3.token}` } })).status,
+          (await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff3.token}`, 'x-device-identifier': 'stf' } })).status,
           401,
           'Cross-instance DB revocation must reject access token immediately without local memory dependency'
         );
@@ -444,28 +454,28 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
         const staff4 = await loginStaff('StaffTwo#2026!');
         const suspendRes = await fetch(`${baseUrl}/api/users/${staffId}`, {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}`, 'x-device-identifier': 'adm' },
           body: JSON.stringify({ accountStatus: 'SUSPENDED' }),
         });
         assert.equal(suspendRes.status, 200);
-        const suspendedCheck = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff4.token}` } });
+        const suspendedCheck = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff4.token}`, 'x-device-identifier': 'stf' } });
         assert.ok(suspendedCheck.status === 401 || suspendedCheck.status === 403);
 
         // Re-activate, login, then deactivate
         await fetch(`${baseUrl}/api/users/${staffId}`, {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}`, 'x-device-identifier': 'adm' },
           body: JSON.stringify({ accountStatus: 'ACTIVE', isActive: true }),
         });
         const staff5 = await loginStaff('StaffTwo#2026!');
-        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff5.token}` } })).status, 200);
+        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff5.token}`, 'x-device-identifier': 'stf' } })).status, 200);
 
         await fetch(`${baseUrl}/api/users/${staffId}`, {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}`, 'x-device-identifier': 'adm' },
           body: JSON.stringify({ isActive: false, accountStatus: 'DISABLED' }),
         });
-        const deactivatedCheck = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff5.token}` } });
+        const deactivatedCheck = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff5.token}`, 'x-device-identifier': 'stf' } });
         assert.ok(deactivatedCheck.status === 401 || deactivatedCheck.status === 403);
       });
     });
@@ -485,6 +495,7 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
           tokenVersion: 1,
           deletedAt: null,
         });
+        seedApprovedDevice(db.approvedDevices, userId, 'dev-preview');
 
         const origFrom = supabaseAdmin.from.bind(supabaseAdmin);
         const origNodeEnv = process.env.NODE_ENV;

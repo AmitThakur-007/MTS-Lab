@@ -1,8 +1,12 @@
+import net from 'node:net';
 import {
   isSafeHttpOrUploadUrl as sharedIsSafeHttpOrUploadUrl,
   sanitizeSafeMediaUrl as sharedSanitizeSafeMediaUrl,
   sanitizeSafeCtaUrl as sharedSanitizeSafeCtaUrl,
 } from '../../../src/lib/urlValidation';
+import { supabaseAdmin } from '../config/supabase';
+import { canUseDevSessionFallback } from '../services/sessionSecurity';
+import { isServerlessRuntime } from './localSnapshot';
 
 export const SAFE_UPLOAD_MIME_EXTENSIONS: Record<string, string> = {
   'image/jpeg': '.jpg',
@@ -55,35 +59,172 @@ export function sanitizeSafeCtaUrl(raw: unknown): string | null {
 
 interface RateLimitBucketEntry {
   timestamps: number[];
+  lastMeta?: string;
+  lastMetaAtMs?: number;
+}
+
+export interface InMemoryRateLimitOptions {
+  checkOnly?: boolean;
+  nowMs?: number;
+  dupHash?: string;
+  dupWindowMs?: number;
+}
+
+export interface SharedRateLimitOptions {
+  bucket: string;
+  key: string;
+  maxRequests: number;
+  windowMs: number;
+  /**
+   * - 'fail_closed': Auth, login, OTP, and code/password recovery endpoints.
+   *   Never falls back to unlimited on outage -> signals storeUnavailable so callers return 503.
+   * - 'degraded_memory': Public endpoints (/contact, /vitals, /track, /shop/enquiries).
+   *   Falls back to bounded per-instance in-memory rate limits so public traffic is not globally blocked.
+   */
+  policy: 'fail_closed' | 'degraded_memory';
+  checkOnly?: boolean;
+  dupHash?: string;
+  dupWindowMs?: number;
+  nowMs?: number;
+  supabaseClient?: { rpc?: (...args: any[]) => any } | null;
+}
+
+export interface SharedRateLimitResult {
+  allowed: boolean;
+  retryAfterSeconds: number;
+  remaining: number;
+  isDuplicate: boolean;
+  storeUnavailable: boolean;
+  source: 'postgres' | 'memory_fallback' | 'dev_fallback' | 'store_unavailable';
 }
 
 const rateLimitStore = new Map<string, RateLimitBucketEntry>();
+let lastPublicDegradedWarnAt = 0;
+let devRateLimitFallbackWarned = false;
+
+function normalizeIpCandidate(raw: unknown): string {
+  const cleaned = String(raw || '').trim().replace(/%[^%]+$/, '');
+  return cleaned.toLowerCase().startsWith('::ffff:') ? cleaned.slice(7) : cleaned;
+}
+
+/**
+ * Extracts the authoritative client IP without trusting spoofable forwarding headers.
+ * Only trusts validated x-vercel-forwarded-for / x-real-ip headers when running on Vercel
+ * (VERCEL=1); outside Vercel, relies strictly on req.ip / socket.remoteAddress / fallbackIp.
+ */
+export function extractTrustedClientIp(
+  req?: {
+    headers?: Record<string, string | string[] | undefined>;
+    ip?: string;
+    socket?: { remoteAddress?: string };
+  } | null,
+  fallbackIp?: string
+): string {
+  const trustProxy = process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true';
+
+  if (process.env.VERCEL === '1') {
+    const vercelForwarded = req?.headers?.['x-vercel-forwarded-for'];
+    const rawVercel = Array.isArray(vercelForwarded) ? vercelForwarded[0] : vercelForwarded;
+    if (typeof rawVercel === 'string' && rawVercel.trim()) {
+      const edgeIp = normalizeIpCandidate(rawVercel.split(',')[0] || '');
+      if (net.isIP(edgeIp) !== 0) return edgeIp.slice(0, 64);
+    }
+    const realIpHeader = req?.headers?.['x-real-ip'];
+    const rawRealIp = Array.isArray(realIpHeader) ? realIpHeader[0] : realIpHeader;
+    if (typeof rawRealIp === 'string' && rawRealIp.trim()) {
+      const edgeRealIp = normalizeIpCandidate(rawRealIp);
+      if (net.isIP(edgeRealIp) !== 0) return edgeRealIp.slice(0, 64);
+    }
+  }
+
+  // Outside Vercel (unless TRUST_PROXY=1 is explicitly enabled), Express `trust proxy = 1`
+  // populates `req.ip` from client-controlled `X-Forwarded-For`. Reject any `req.ip`
+  // derived from `X-Forwarded-For` and fall back to the underlying socket remoteAddress.
+  let safeReqIp = req?.ip;
+  if (safeReqIp && process.env.VERCEL !== '1' && !trustProxy) {
+    const rawXff = req?.headers?.['x-forwarded-for'];
+    const xffList = (Array.isArray(rawXff) ? rawXff.join(',') : String(rawXff || ''))
+      .split(',')
+      .map((s) => normalizeIpCandidate(s))
+      .filter(Boolean);
+    const normReqIp = normalizeIpCandidate(safeReqIp);
+    if (xffList.includes(normReqIp) && req?.socket?.remoteAddress) {
+      safeReqIp = undefined;
+    }
+  }
+
+  for (const candidate of [safeReqIp, req?.socket?.remoteAddress, fallbackIp]) {
+    if (typeof candidate === 'string' && candidate.trim()) {
+      const normalized = normalizeIpCandidate(candidate);
+      if (net.isIP(normalized) !== 0) return normalized.slice(0, 64);
+    }
+  }
+
+  return 'unknown';
+}
 
 export function checkRateLimit(
   bucket: string,
   key: string,
   maxRequests: number,
-  windowMs: number
-): { allowed: boolean; retryAfterSeconds: number; remaining: number } {
-  const now = Date.now();
+  windowMs: number,
+  options?: InMemoryRateLimitOptions
+): { allowed: boolean; retryAfterSeconds: number; remaining: number; isDuplicate?: boolean } {
+  const now = typeof options?.nowMs === 'number' && Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
+  const safeMax = Math.max(1, Number(maxRequests) || 1);
+  const safeWindowMs = Math.max(1000, Number(windowMs) || 60_000);
   const compositeKey = `${bucket}:${key || 'anonymous'}`;
-  const cutoff = now - windowMs;
+  const cutoff = now - safeWindowMs;
   const existing = rateLimitStore.get(compositeKey);
   const recent = existing ? existing.timestamps.filter((ts) => ts > cutoff) : [];
 
-  if (recent.length >= maxRequests) {
+  const dupHash = options?.dupHash ? String(options.dupHash).trim().slice(0, 128) : '';
+  const dupWindowMs = Math.max(0, Number(options?.dupWindowMs) || 0);
+  if (
+    dupHash &&
+    dupWindowMs > 0 &&
+    existing?.lastMeta === dupHash &&
+    typeof existing.lastMetaAtMs === 'number' &&
+    now - existing.lastMetaAtMs < dupWindowMs
+  ) {
+    const retryAfterSeconds = Math.max(1, Math.ceil((existing.lastMetaAtMs + dupWindowMs - now) / 1000));
+    return {
+      allowed: false,
+      retryAfterSeconds,
+      remaining: Math.max(0, safeMax - recent.length),
+      isDuplicate: true,
+    };
+  }
+
+  if (recent.length >= safeMax) {
     const oldest = recent[0] || now;
-    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
-    rateLimitStore.set(compositeKey, { timestamps: recent });
-    return { allowed: false, retryAfterSeconds, remaining: 0 };
+    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + safeWindowMs - now) / 1000));
+    if (existing) {
+      rateLimitStore.set(compositeKey, { ...existing, timestamps: recent });
+    }
+    return { allowed: false, retryAfterSeconds, remaining: 0, isDuplicate: false };
+  }
+
+  if (options?.checkOnly) {
+    return {
+      allowed: true,
+      retryAfterSeconds: 0,
+      remaining: Math.max(0, safeMax - recent.length),
+      isDuplicate: false,
+    };
   }
 
   recent.push(now);
-  rateLimitStore.set(compositeKey, { timestamps: recent });
+  rateLimitStore.set(compositeKey, {
+    timestamps: recent,
+    lastMeta: dupHash || existing?.lastMeta,
+    lastMetaAtMs: dupHash ? now : existing?.lastMetaAtMs,
+  });
 
   if (rateLimitStore.size > 5000) {
     for (const [k, entry] of rateLimitStore.entries()) {
-      if (entry.timestamps.every((ts) => ts <= cutoff)) {
+      const metaExpired = !entry.lastMetaAtMs || now - entry.lastMetaAtMs > 120_000;
+      if (entry.timestamps.every((ts) => ts <= cutoff) && metaExpired) {
         rateLimitStore.delete(k);
       }
     }
@@ -92,17 +233,156 @@ export function checkRateLimit(
   return {
     allowed: true,
     retryAfterSeconds: 0,
-    remaining: Math.max(0, maxRequests - recent.length),
+    remaining: Math.max(0, safeMax - recent.length),
+    isDuplicate: false,
+  };
+}
+
+function isMissingRateLimitRpcError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const rec = err as Record<string, unknown>;
+  const code = String(rec.code || '').toUpperCase();
+  const msg = String(rec.message || rec.details || '').toLowerCase();
+  return (
+    code === 'PGRST202' ||
+    code === '42883' ||
+    code === '42501' ||
+    msg.includes('could not find the function') ||
+    (msg.includes('function') && msg.includes('does not exist')) ||
+    msg.includes('permission denied for function')
+  );
+}
+
+function formatSafeRateLimitError(err: unknown): { code: string; message: string } {
+  if (!err || typeof err !== 'object') {
+    return { code: 'UNKNOWN', message: String(err || 'Unknown rate limit store error').slice(0, 200) };
+  }
+  const rec = err as Record<string, unknown>;
+  return {
+    code: String(rec.code || 'UNKNOWN').slice(0, 40),
+    message: String(rec.message || 'Shared rate limit store error').slice(0, 240),
+  };
+}
+
+export async function checkSharedRateLimit(options: SharedRateLimitOptions): Promise<SharedRateLimitResult> {
+  const bucket = String(options.bucket || 'default').trim().slice(0, 120) || 'default';
+  const key = String(options.key || 'anonymous').trim().slice(0, 256) || 'anonymous';
+  const maxRequests = Math.max(1, Number(options.maxRequests) || 1);
+  const windowMs = Math.max(1000, Number(options.windowMs) || 60_000);
+  const checkOnly = Boolean(options.checkOnly);
+  const dupHash = options.dupHash ? String(options.dupHash).trim().slice(0, 128) : undefined;
+  const dupWindowMs = Math.max(0, Number(options.dupWindowMs) || 0);
+  const client = options.supabaseClient === undefined ? supabaseAdmin : options.supabaseClient;
+
+  let rpcFailure: unknown = null;
+
+  if (client && typeof client.rpc === 'function') {
+    try {
+      const { data, error } = await client.rpc('consume_shared_rate_limit', {
+        p_bucket: bucket,
+        p_key: key,
+        p_max_requests: maxRequests,
+        p_window_ms: windowMs,
+        p_check_only: checkOnly,
+        p_dup_hash: dupHash || null,
+        p_dup_window_ms: dupWindowMs,
+      });
+
+      if (!error && data) {
+        const row = Array.isArray(data) ? data[0] : data;
+        if (row && typeof row.allowed === 'boolean') {
+          return {
+            allowed: row.allowed,
+            retryAfterSeconds: Math.max(0, Number(row.retry_after_seconds) || 0),
+            remaining: Math.max(0, Number(row.remaining) || 0),
+            isDuplicate: Boolean(row.is_duplicate),
+            storeUnavailable: false,
+            source: 'postgres',
+          };
+        }
+        rpcFailure = { code: 'INVALID_RESPONSE', message: 'Empty or invalid response from consume_shared_rate_limit' };
+      } else {
+        rpcFailure = error || { code: 'EMPTY_RESPONSE', message: 'No data returned from consume_shared_rate_limit' };
+      }
+    } catch (ex) {
+      rpcFailure = ex;
+    }
+  } else {
+    rpcFailure = { code: 'NO_RPC_CLIENT', message: 'Supabase RPC client unavailable' };
+  }
+
+  // Strict / auth / OTP / recovery policy:
+  // Only allow local in-memory fallback in non-production dev WITHOUT a service role key
+  // when the migration RPC is not yet installed (PGRST202 / 42883 / 42501).
+  // In production, Vercel/serverless, or on any DB/network outage, FAIL CLOSED (never unlimited).
+  if (options.policy === 'fail_closed') {
+    if (!isServerlessRuntime() && canUseDevSessionFallback() && isMissingRateLimitRpcError(rpcFailure)) {
+      if (!devRateLimitFallbackWarned) {
+        devRateLimitFallbackWarned = true;
+        console.warn('[DEV RATE LIMIT FALLBACK]', { bucket, ...formatSafeRateLimitError(rpcFailure) });
+      }
+      const mem = checkRateLimit(bucket, key, maxRequests, windowMs, {
+        checkOnly,
+        nowMs: options.nowMs,
+        dupHash,
+        dupWindowMs,
+      });
+      return {
+        allowed: mem.allowed,
+        retryAfterSeconds: mem.retryAfterSeconds,
+        remaining: mem.remaining,
+        isDuplicate: Boolean(mem.isDuplicate),
+        storeUnavailable: false,
+        source: 'dev_fallback',
+      };
+    }
+
+    console.error('[SHARED RATE LIMIT ERROR]', { bucket, ...formatSafeRateLimitError(rpcFailure) });
+    return {
+      allowed: false,
+      retryAfterSeconds: 30,
+      remaining: 0,
+      isDuplicate: false,
+      storeUnavailable: true,
+      source: 'store_unavailable',
+    };
+  }
+
+  // Public degraded policy: keep public endpoints operational with bounded per-instance caps
+  // when the shared PostgreSQL rate-limit store is unreachable.
+  const now = Date.now();
+  if (now - lastPublicDegradedWarnAt >= 60_000) {
+    lastPublicDegradedWarnAt = now;
+    console.warn('[PUBLIC RATE LIMIT DEGRADED FALLBACK]', {
+      bucket,
+      ...formatSafeRateLimitError(rpcFailure),
+    });
+  }
+  const mem = checkRateLimit(bucket, key, maxRequests, windowMs, {
+    checkOnly,
+    nowMs: options.nowMs,
+    dupHash,
+    dupWindowMs,
+  });
+  return {
+    allowed: mem.allowed,
+    retryAfterSeconds: mem.retryAfterSeconds,
+    remaining: mem.remaining,
+    isDuplicate: Boolean(mem.isDuplicate),
+    storeUnavailable: false,
+    source: 'memory_fallback',
   };
 }
 
 export function resetRateLimitBuckets(prefix?: string): void {
+  devRateLimitFallbackWarned = false;
+  lastPublicDegradedWarnAt = 0;
   if (!prefix) {
     rateLimitStore.clear();
     return;
   }
   for (const key of rateLimitStore.keys()) {
-    if (key.startsWith(`${prefix}:`)) {
+    if (key.startsWith(`${prefix}:`) || key.startsWith(prefix)) {
       rateLimitStore.delete(key);
     }
   }

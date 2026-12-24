@@ -10,6 +10,7 @@ import { createApp } from '../api/_server/app';
 import { config, supabaseAdmin, supabasePublic } from '../api/_server/config/supabase';
 import { invalidateAuthCache } from '../api/_server/middleware/auth';
 import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
+import { createMockRpc, seedApprovedDevice } from './helpers/phase1MockRpc';
 
 interface MockDbState {
   users: Map<string, any>;
@@ -187,6 +188,7 @@ async function withMockedPasswordEnv(fn: (state: MockDbState, capturedOtps: stri
   const capturedOtps: string[] = [];
 
   const origFrom = supabaseAdmin.from.bind(supabaseAdmin);
+  const origRpc = (supabaseAdmin as any).rpc?.bind(supabaseAdmin);
   const origUpdateUserById = supabaseAdmin.auth.admin.updateUserById.bind(supabaseAdmin.auth.admin);
   const origCreateUser = supabaseAdmin.auth.admin.createUser.bind(supabaseAdmin.auth.admin);
   const origSignIn = supabasePublic.auth.signInWithPassword.bind(supabasePublic.auth);
@@ -228,6 +230,7 @@ async function withMockedPasswordEnv(fn: (state: MockDbState, capturedOtps: stri
     }
     return origFrom(table);
   };
+  (supabaseAdmin as any).rpc = createMockRpc({ otps: state.otps });
 
   (supabaseAdmin.auth.admin as any).updateUserById = async (uid: string, attrs: any) => {
     state.updateUserByIdCalls.push({ uid, attrs });
@@ -264,6 +267,7 @@ async function withMockedPasswordEnv(fn: (state: MockDbState, capturedOtps: stri
     await fn(state, capturedOtps);
   } finally {
     (supabaseAdmin as any).from = origFrom;
+    (supabaseAdmin as any).rpc = origRpc;
     (supabaseAdmin.auth.admin as any).updateUserById = origUpdateUserById;
     (supabaseAdmin.auth.admin as any).createUser = origCreateUser;
     (supabasePublic.auth as any).signInWithPassword = origSignIn;
@@ -308,6 +312,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
           deletedAt: null,
         });
         state.supaPasswords.set(supabaseUid, oldPwd);
+        seedApprovedDevice(state.approvedDevices, userId, 'dev-1');
 
         // Login with initial password
         const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
@@ -323,7 +328,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
         // 1) Simulate Supabase failure on password-change/confirm -> must return 502 and rollback User.password
         const reqFailRes = await fetch(`${baseUrl}/api/auth/password-change/request`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}`, 'x-device-identifier': 'dev-1' },
           body: JSON.stringify({ currentPassword: oldPwd, newPassword: newPwd }),
         });
         assert.equal(reqFailRes.status, 200);
@@ -334,7 +339,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
         state.failNextSupaUpdate = 'Auth provider error';
         const confirmFailRes = await fetch(`${baseUrl}/api/auth/password-change/confirm`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}`, 'x-device-identifier': 'dev-1' },
           body: JSON.stringify({ pwdTicket: ticketFail, code: codeFail }),
         });
         assert.equal(confirmFailRes.status, 502, 'Supabase failure must NOT return false 200 success');
@@ -347,7 +352,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
         // 2) Normal successful password change -> updates both local hash & supabaseUid, revokes sessions, bumps tokenVersion
         const reqOkRes = await fetch(`${baseUrl}/api/auth/password-change/request`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}`, 'x-device-identifier': 'dev-1' },
           body: JSON.stringify({ currentPassword: oldPwd, newPassword: newPwd }),
         });
         assert.equal(reqOkRes.status, 200);
@@ -356,7 +361,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
 
         const confirmOkRes = await fetch(`${baseUrl}/api/auth/password-change/confirm`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}`, 'x-device-identifier': 'dev-1' },
           body: JSON.stringify({ pwdTicket: ticketOk, code: codeOk }),
         });
         assert.equal(confirmOkRes.status, 200);
@@ -420,6 +425,8 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
           deletedAt: null,
         });
         state.supaPasswords.set(targetSupaUid, oldPwd);
+        seedApprovedDevice(state.approvedDevices, adminId, 'adm-dev');
+        seedApprovedDevice(state.approvedDevices, targetId, 't-dev');
 
         const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
           method: 'POST',
@@ -432,7 +439,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
         state.failNextSupaUpdate = 'Supabase timeout';
         const failPatchRes = await fetch(`${baseUrl}/api/users/${targetId}`, {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'adm-dev' },
           body: JSON.stringify({ password: adminNewPwd }),
         });
         assert.equal(failPatchRes.status, 502);
@@ -445,7 +452,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
         // 2) Successful admin password reset
         const okPatchRes = await fetch(`${baseUrl}/api/users/${targetId}`, {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'adm-dev' },
           body: JSON.stringify({ password: adminNewPwd }),
         });
         assert.equal(okPatchRes.status, 200);
@@ -492,6 +499,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
           deletedAt: null,
         });
         state.supaPasswords.set(supabaseUid, oldPwd);
+        seedApprovedDevice(state.approvedDevices, userId, 'r-dev');
 
         const makeResetToken = () => {
           const tokenId = uuidv4();
@@ -557,6 +565,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
           tokenVersion: 1,
           deletedAt: null,
         });
+        seedApprovedDevice(state.approvedDevices, adminId, 's-dev');
 
         const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
           method: 'POST',
@@ -569,7 +578,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
         state.failCreateUser = true;
         const createRes = await fetch(`${baseUrl}/api/users`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}`, 'x-device-identifier': 's-dev' },
           body: JSON.stringify({
             name: 'Local Tech',
             email: 'local@mtslab.test',
@@ -581,6 +590,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
         assert.equal(createRes.status, 201);
         const created = (await createRes.json()) as any;
         assert.equal(state.users.get(created.id).supabaseUid, null, 'Local user without Supabase Auth must have null supabaseUid');
+        seedApprovedDevice(state.approvedDevices, created.id, 'l-dev');
 
         // Login works with local password
         const localLogin = await fetch(`${baseUrl}/api/auth/login`, {
@@ -595,14 +605,14 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
         const callsBefore = state.updateUserByIdCalls.length;
         const reqChange = await fetch(`${baseUrl}/api/auth/password-change/request`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localToken}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localToken}`, 'x-device-identifier': 'l-dev' },
           body: JSON.stringify({ currentPassword: 'LocalInit#2026!', newPassword: 'LocalTwo#2026!' }),
         });
         assert.equal(reqChange.status, 200);
         const { pwdTicket } = (await reqChange.json()) as any;
         const confirmChange = await fetch(`${baseUrl}/api/auth/password-change/confirm`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localToken}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localToken}`, 'x-device-identifier': 'l-dev' },
           body: JSON.stringify({ pwdTicket, code: capturedOtps.pop()! }),
         });
         assert.equal(confirmChange.status, 200);
@@ -611,7 +621,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
         // Admin reset works for local user without calling updateUserById
         const adminResetRes = await fetch(`${baseUrl}/api/users/${created.id}`, {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}`, 'x-device-identifier': 's-dev' },
           body: JSON.stringify({ password: 'LocalThree#2026!' }),
         });
         assert.equal(adminResetRes.status, 200);

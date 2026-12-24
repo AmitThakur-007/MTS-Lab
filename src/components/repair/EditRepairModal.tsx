@@ -379,7 +379,6 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
     try {
       const costStr = String(formData.estimatedCost).trim();
       const advanceStr = String(formData.advancePaid).trim();
-      const totalStr = String(formData.totalPaid).trim();
 
       const payload: any = {
         customerName: formData.customerName.trim(),
@@ -396,7 +395,6 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
         accessoriesReceived: compileAccessoriesString(),
         estimatedCost: costStr === '' ? null : Number(costStr),
         advancePaid: advanceStr === '' ? 0 : Number(advanceStr),
-        totalPaid: totalStr === '' ? (advanceStr === '' ? 0 : Number(advanceStr)) : Number(totalStr),
         paymentStatus: formData.paymentStatus || 'UNPAID',
         priority: formData.priority || 'NORMAL',
         remarks: formData.remarks.trim() || null,

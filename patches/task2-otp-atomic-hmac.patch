@@ -1,0 +1,1424 @@
+diff --git a/api/_server/routes/auth.ts b/api/_server/routes/auth.ts
+index 0c40ba0..73d7112 100644
+--- a/api/_server/routes/auth.ts
++++ b/api/_server/routes/auth.ts
+@@ -18,6 +18,7 @@ import {
+   isValidUuid,
+   sanitizePostgrestLikeTerm,
+ } from '../utils/securityHelpers';
++import { hashOtpCode, legacyOtpHashIfTransitioning } from '../utils/otpHash';
+ import {
+   canUseDevSessionFallback,
+   checkDeviceAuthorization,
+@@ -541,8 +542,34 @@ router.post('/login', async (req: Request, res: Response) => {
+     const is2FA = user.twoFactorEnabled === true || user.twoFactorEnabled === 'true' || user.twoFactorEnabled === 1;
+ 
+     if (is2FA) {
++      const { data: issueRows, error: issueErr } = await supabaseAdmin.rpc('check_and_record_otp_issue', {
++        p_user_id: user.id,
++        p_purpose: 'LOGIN_2FA',
++        p_max_issues: 5,
++        p_max_user_attempts: 10,
++        p_window_minutes: 15,
++      });
++
++      if (issueErr) {
++        console.error('[2FA ISSUE LIMIT ERROR]', issueErr);
++        return res.status(503).json({
++          error: 'ServiceUnavailable',
++          message: 'Verification service is temporarily unavailable. Please try again shortly.',
++        });
++      }
++
++      const issueState = Array.isArray(issueRows) ? issueRows[0] : issueRows;
++      if (!issueState?.allowed) {
++        const retrySeconds = Math.max(1, Number(issueState?.retry_after_seconds) || 60);
++        res.setHeader('Retry-After', String(retrySeconds));
++        return res.status(429).json({
++          error: 'TooManyRequests',
++          message: 'Too many verification code requests or failed attempts. Please wait before trying again.',
++        });
++      }
++
+       const code = crypto.randomInt(100000, 1000000).toString();
+-      const codeHash = crypto.createHash('sha256').update(code).digest('hex');
++      const codeHash = hashOtpCode(code, 'LOGIN_2FA');
+       const mfaTicket = uuidv4();
+       const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+ 
+@@ -679,80 +706,82 @@ router.post('/2fa/verify', async (req: Request, res: Response) => {
+       return res.status(400).json({ error: 'Valid 6-digit verification code is required.' });
+     }
+ 
+-    const inputHash = crypto.createHash('sha256').update(code.trim()).digest('hex');
++    const inputHash = hashOtpCode(code.trim(), 'LOGIN_2FA');
++    const legacyHash = legacyOtpHashIfTransitioning(code.trim());
+ 
+-    const { data: otps, error: otpErr } = await supabaseAdmin
+-      .from('OTPVerification')
+-      .select('*')
+-      .eq('purpose', 'LOGIN_2FA')
+-      .eq('id', mfaTicket.trim())
+-      .eq('isUsed', false)
+-      .limit(1);
++    const { data: verifyRows, error: verifyErr } = await supabaseAdmin.rpc('verify_and_consume_otp', {
++      p_otp_id: mfaTicket.trim(),
++      p_purpose: 'LOGIN_2FA',
++      p_user_id: null,
++      p_expected_hash: inputHash,
++      p_legacy_hash: legacyHash,
++      p_max_attempts: 5,
++      p_max_user_attempts: 10,
++      p_window_minutes: 15,
++    });
+ 
+-    if (otpErr || !otps || otps.length === 0) {
+-      return res.status(400).json({ error: 'Invalid or expired 2FA verification session.' });
++    if (verifyErr) {
++      console.error('[2FA VERIFY RPC ERROR]', verifyErr);
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
+     }
+ 
+-    const otp = otps[0];
+-    const currentAttempts = otp.attempts || 0;
++    const vResult = Array.isArray(verifyRows) ? verifyRows[0] : verifyRows;
++    const outcome = vResult?.outcome;
+ 
+-    if (currentAttempts >= 5) {
+-      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+-      return res.status(429).json({ error: 'Maximum 2FA attempts exceeded. Please log in again.' });
++    if (!vResult || outcome === 'NOT_FOUND' || outcome === 'ALREADY_USED') {
++      return res.status(400).json({ error: outcome === 'ALREADY_USED' ? 'This 2FA verification session has already been used.' : 'Invalid or expired 2FA verification session.' });
+     }
+ 
+-    if (new Date(otp.expiresAt).getTime() < Date.now()) {
+-      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
++    if (outcome === 'EXPIRED') {
+       await logAudit({
+-        userId: otp.userId,
+-        userEmail: otp.email,
++        userId: vResult.user_id,
++        userEmail: vResult.email,
+         action: 'OTP_VERIFICATION_FAILED',
+         resource: 'Auth',
+-        resourceId: otp.id,
++        resourceId: vResult.otp_id,
+         status: 'FAILED',
+         ipAddress: clientIp,
+         userAgent: req.headers['user-agent'] || null,
+-        details: { reason: 'Verification code expired', email: otp.email },
++        details: { reason: 'Verification code expired', email: vResult.email },
+       });
+       return res.status(400).json({ error: 'Verification code has expired. Please request a new code.' });
+     }
+ 
+-    if (otp.codeHash !== inputHash) {
+-      const attempts = currentAttempts + 1;
+-      const locked = attempts >= 5;
+-      await supabaseAdmin
+-        .from('OTPVerification')
+-        .update({ attempts, ...(locked ? { isUsed: true } : {}) })
+-        .eq('id', otp.id);
++    if (outcome === 'USER_LIMIT_EXCEEDED' || outcome === 'MAX_ATTEMPTS') {
++      if (vResult.retry_after_seconds) {
++        res.setHeader('Retry-After', String(Math.max(1, Number(vResult.retry_after_seconds))));
++      }
+       await logAudit({
+-        userId: otp.userId,
+-        userEmail: otp.email,
++        userId: vResult.user_id,
++        userEmail: vResult.email,
+         action: 'OTP_VERIFICATION_FAILED',
+         resource: 'Auth',
+-        resourceId: otp.id,
++        resourceId: vResult.otp_id,
+         status: 'FAILED',
+         ipAddress: clientIp,
+         userAgent: req.headers['user-agent'] || null,
+-        details: { attemptNumber: attempts, locked, reason: 'Incorrect verification code', email: otp.email },
++        details: { attemptNumber: vResult.attempt_number, userFailedAttempts: vResult.user_failed_attempts, locked: true, reason: outcome, email: vResult.email },
+       });
+-      if (locked) {
+-        return res.status(429).json({ error: 'Maximum 2FA attempts exceeded. Please log in again.' });
+-      }
+-      return res.status(400).json({ error: 'Incorrect verification code. Please try again.' });
++      return res.status(429).json({ error: 'Maximum 2FA attempts exceeded. Please log in again.' });
+     }
+ 
+-    // Atomically mark OTP as used to prevent concurrent 2FA replay
+-    const { data: consumedOtp, error: consumeErr } = await supabaseAdmin
+-      .from('OTPVerification')
+-      .update({ isUsed: true, attempts: currentAttempts + 1 })
+-      .eq('id', otp.id)
+-      .eq('isUsed', false)
+-      .select('id');
+-
+-    if (consumeErr || !consumedOtp || consumedOtp.length === 0) {
+-      return res.status(400).json({ error: 'This 2FA verification session has already been used.' });
++    if (outcome !== 'OK') {
++      await logAudit({
++        userId: vResult.user_id,
++        userEmail: vResult.email,
++        action: 'OTP_VERIFICATION_FAILED',
++        resource: 'Auth',
++        resourceId: vResult.otp_id,
++        status: 'FAILED',
++        ipAddress: clientIp,
++        userAgent: req.headers['user-agent'] || null,
++        details: { attemptNumber: vResult.attempt_number, userFailedAttempts: vResult.user_failed_attempts, locked: false, reason: 'Incorrect verification code', email: vResult.email },
++      });
++      return res.status(400).json({ error: 'Incorrect verification code. Please try again.' });
+     }
+ 
++    const otp = { id: vResult.otp_id, userId: vResult.user_id, email: vResult.email };
++
+     // Fetch authoritative user and verify active state
+     const { data: users } = await supabaseAdmin
+       .from('User')
+@@ -863,48 +892,57 @@ router.post('/2fa/resend', async (req: Request, res: Response) => {
+       return res.status(400).json({ error: 'Valid MFA session ticket is required.' });
+     }
+ 
+-    const { data: otps } = await supabaseAdmin
+-      .from('OTPVerification')
+-      .select('*')
+-      .eq('id', mfaTicket.trim())
+-      .eq('purpose', 'LOGIN_2FA')
+-      .limit(1);
++    const code = crypto.randomInt(100000, 1000000).toString();
++    const codeHash = hashOtpCode(code, 'LOGIN_2FA');
++    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+ 
+-    if (!otps || otps.length === 0) {
+-      return res.status(400).json({ error: 'Session not found. Please log in again.' });
++    const { data: resendRows, error: resendErr } = await supabaseAdmin.rpc('resend_otp_atomic', {
++      p_otp_id: mfaTicket.trim(),
++      p_purpose: 'LOGIN_2FA',
++      p_new_code_hash: codeHash,
++      p_expires_at: expiresAt,
++      p_cooldown_seconds: 60,
++      p_max_resends: 5,
++      p_max_user_attempts: 10,
++      p_window_minutes: 15,
++    });
++
++    if (resendErr) {
++      console.error('[2FA RESEND RPC ERROR]', resendErr);
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
+     }
+ 
+-    const otp = otps[0];
++    const rResult = Array.isArray(resendRows) ? resendRows[0] : resendRows;
++    if (!rResult || rResult.outcome === 'NOT_FOUND') {
++      return res.status(400).json({ error: 'Session not found. Please log in again.' });
++    }
+ 
+-    if (otp.isUsed || (otp.attempts || 0) >= 5 || new Date(otp.expiresAt).getTime() < Date.now()) {
++    if (rResult.outcome === 'SESSION_CLOSED') {
+       return res.status(400).json({ error: '2FA session has expired or is locked. Please log in again.' });
+     }
+ 
+-    const lastIssuedAt = otp.createdAt ? new Date(otp.createdAt).getTime() : 0;
+-    if (lastIssuedAt && Date.now() - lastIssuedAt < 60 * 1000) {
+-      const waitSec = Math.max(1, Math.ceil((60 * 1000 - (Date.now() - lastIssuedAt)) / 1000));
++    if (rResult.outcome === 'COOLDOWN') {
++      const waitSec = Math.max(1, Number(rResult.retry_after_seconds) || 60);
+       res.setHeader('Retry-After', String(waitSec));
+       return res.status(429).json({
+         error: `Please wait ${waitSec} seconds before requesting a new verification code.`,
+       });
+     }
+ 
+-    const code = crypto.randomInt(100000, 1000000).toString();
+-    const codeHash = crypto.createHash('sha256').update(code).digest('hex');
+-    const nowIso = new Date().toISOString();
+-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+-
+-    const { data: updatedOtp, error: updateErr } = await supabaseAdmin
+-      .from('OTPVerification')
+-      .update({ codeHash, expiresAt, createdAt: nowIso, attempts: 0 })
+-      .eq('id', otp.id)
+-      .eq('isUsed', false)
+-      .select('id');
++    if (rResult.outcome === 'RESEND_LIMIT' || rResult.outcome === 'USER_ATTEMPT_LIMIT') {
++      const waitSec = Math.max(1, Number(rResult.retry_after_seconds) || 60);
++      res.setHeader('Retry-After', String(waitSec));
++      return res.status(429).json({
++        error: 'Too many resend attempts or failed verifications. Please wait and log in again.',
++      });
++    }
+ 
+-    if (updateErr || !updatedOtp || updatedOtp.length === 0) {
++    if (rResult.outcome !== 'OK') {
+       return res.status(400).json({ error: '2FA session is no longer active. Please log in again.' });
+     }
+ 
++    const otp = { id: rResult.otp_id, userId: rResult.user_id, email: rResult.email };
++
+     await sendEmail({
+       to: otp.email,
+       subject: 'MTS Lab — Resent 2FA Verification Code',
+@@ -1276,6 +1314,25 @@ router.post('/password-change/request', authenticate, async (req: AuthRequest, r
+       return res.status(401).json({ error: 'Current password is incorrect.' });
+     }
+ 
++    const { data: pwdIssueRows, error: pwdIssueErr } = await supabaseAdmin.rpc('check_and_record_otp_issue', {
++      p_user_id: user.id,
++      p_purpose: 'PASSWORD_CHANGE',
++      p_max_issues: 5,
++      p_max_user_attempts: 10,
++      p_window_minutes: 15,
++    });
++
++    if (pwdIssueErr) {
++      console.error('[PASSWORD CHANGE OTP LIMIT ERROR]', pwdIssueErr);
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
++
++    const pwdIssueState = Array.isArray(pwdIssueRows) ? pwdIssueRows[0] : pwdIssueRows;
++    if (!pwdIssueState?.allowed) {
++      res.setHeader('Retry-After', String(Math.max(1, Number(pwdIssueState?.retry_after_seconds) || 60)));
++      return res.status(429).json({ error: 'Too many password-change verification requests. Please wait before trying again.' });
++    }
++
+     await supabaseAdmin
+       .from('OTPVerification')
+       .update({ isUsed: true })
+@@ -1285,7 +1342,7 @@ router.post('/password-change/request', authenticate, async (req: AuthRequest, r
+ 
+     const otpId = uuidv4();
+     const code = crypto.randomInt(100000, 1000000).toString();
+-    const codeHash = crypto.createHash('sha256').update(code).digest('hex');
++    const codeHash = hashOtpCode(code, 'PASSWORD_CHANGE');
+     const expiresAtMs = Date.now() + 10 * 60 * 1000;
+     const newPasswordHash = await bcrypt.hash(newPassword, 10);
+     const sealedNewPassword = sealShortLivedSecret(newPassword, config.jwtSecret);
+@@ -1420,53 +1477,55 @@ router.post('/password-change/confirm', authenticate, async (req: AuthRequest, r
+       return res.status(400).json({ error: 'Password change session invalid or expired. Please submit the form again.' });
+     }
+ 
+-    const { data: otp } = await supabaseAdmin
+-      .from('OTPVerification')
+-      .select('*')
+-      .eq('id', otpId)
+-      .eq('userId', req.user!.id)
+-      .eq('purpose', 'PASSWORD_CHANGE')
+-      .maybeSingle();
++    const cleanCode = String(code).trim();
++    if (!/^\d{6}$/.test(cleanCode)) {
++      return res.status(400).json({ error: 'Verification ticket and 6-digit code are required.' });
++    }
++
++    const inputHash = hashOtpCode(cleanCode, 'PASSWORD_CHANGE');
++    const legacyHash = legacyOtpHashIfTransitioning(cleanCode);
++
++    const { data: verifyRows, error: verifyErr } = await supabaseAdmin.rpc('verify_and_consume_otp', {
++      p_otp_id: otpId,
++      p_purpose: 'PASSWORD_CHANGE',
++      p_user_id: req.user!.id,
++      p_expected_hash: inputHash,
++      p_legacy_hash: legacyHash,
++      p_max_attempts: 5,
++      p_max_user_attempts: 10,
++      p_window_minutes: 15,
++    });
++
++    if (verifyErr) {
++      console.error('[PASSWORD CHANGE VERIFY RPC ERROR]', verifyErr);
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
++
++    const vResult = Array.isArray(verifyRows) ? verifyRows[0] : verifyRows;
++    const outcome = vResult?.outcome;
+ 
+-    if (!otp || otp.isUsed) {
++    if (!vResult || outcome === 'NOT_FOUND' || outcome === 'ALREADY_USED') {
+       return res.status(400).json({ error: 'Invalid or already used verification session.' });
+     }
+ 
+-    const currentAttempts = otp.attempts || 0;
+-    if (currentAttempts >= 5) {
+-      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
++    if (outcome === 'EXPIRED') {
+       pendingPasswordChanges.delete(otpId);
+-      return res.status(429).json({ error: 'Maximum verification attempts exceeded.' });
++      return res.status(400).json({ error: 'Verification code has expired.' });
+     }
+ 
+-    if (new Date(otp.expiresAt).getTime() < Date.now()) {
++    if (outcome === 'MAX_ATTEMPTS' || outcome === 'USER_LIMIT_EXCEEDED') {
+       pendingPasswordChanges.delete(otpId);
+-      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+-      return res.status(400).json({ error: 'Verification code has expired.' });
++      if (vResult.retry_after_seconds) {
++        res.setHeader('Retry-After', String(Math.max(1, Number(vResult.retry_after_seconds))));
++      }
++      return res.status(429).json({ error: 'Maximum verification attempts exceeded.' });
+     }
+ 
+-    const inputHash = crypto.createHash('sha256').update(String(code).trim()).digest('hex');
+-    if (otp.codeHash !== inputHash) {
+-      const nextAttempts = currentAttempts + 1;
+-      await supabaseAdmin
+-        .from('OTPVerification')
+-        .update({ attempts: nextAttempts, ...(nextAttempts >= 5 ? { isUsed: true } : {}) })
+-        .eq('id', otp.id);
+-      if (nextAttempts >= 5) pendingPasswordChanges.delete(otpId);
++    if (outcome !== 'OK') {
+       return res.status(400).json({ error: 'Incorrect verification code. Please check your email.' });
+     }
+ 
+-    // Atomically mark OTP used before updating password
+-    const { data: consumedOtp, error: consumeErr } = await supabaseAdmin
+-      .from('OTPVerification')
+-      .update({ isUsed: true, attempts: currentAttempts + 1 })
+-      .eq('id', otp.id)
+-      .eq('isUsed', false)
+-      .select('id');
+-
+-    if (consumeErr || !consumedOtp || consumedOtp.length === 0) {
+-      return res.status(400).json({ error: 'Verification code has already been used.' });
+-    }
++    const otp = { id: vResult.otp_id };
+ 
+     const previousPasswordHash = targetUser.password;
+     const { error: updateErr } = await supabaseAdmin
+@@ -1745,6 +1804,33 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
+       }
+     }
+ 
++    // Enforce cross-code per-user issue/attempt cap (return uniform response to prevent enumeration)
++    const { data: resetIssueRows, error: resetIssueErr } = await supabaseAdmin.rpc('check_and_record_otp_issue', {
++      p_user_id: user.id,
++      p_purpose: 'PASSWORD_RESET',
++      p_max_issues: 5,
++      p_max_user_attempts: 10,
++      p_window_minutes: 15,
++    });
++    if (resetIssueErr) {
++      console.error('[PASSWORD RESET OTP LIMIT ERROR]', resetIssueErr);
++      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
++    }
++    const resetIssueState = Array.isArray(resetIssueRows) ? resetIssueRows[0] : resetIssueRows;
++    if (!resetIssueState?.allowed) {
++      await logAudit({
++        userId: user.id,
++        userEmail: user.email,
++        action: 'OTP_REQUEST_RATE_LIMITED',
++        resource: 'Auth',
++        status: 'DENIED',
++        ipAddress: req.ip || (req.headers['x-forwarded-for'] as string) || null,
++        userAgent: req.headers['user-agent'] || null,
++        details: { purpose: 'PASSWORD_RESET', reason: resetIssueState?.reason },
++      });
++      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
++    }
++
+     // Invalidate any previous unused password-reset OTPs for this staff user
+     await supabaseAdmin
+       .from('OTPVerification')
+@@ -1755,7 +1841,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
+ 
+     // Generate cryptographically secure 6-digit recovery code
+     const secureCode = crypto.randomInt(100000, 1000000).toString();
+-    const codeHash = crypto.createHash('sha256').update(secureCode).digest('hex');
++    const codeHash = hashOtpCode(secureCode, 'PASSWORD_RESET');
+     const otpId = syntheticTicketId;
+     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString(); // 15-minute expiration
+ 
+@@ -1882,104 +1968,77 @@ router.post('/verify-otp', async (req: Request, res: Response) => {
+       return res.status(400).json({ error: 'Please enter a valid 6-digit recovery code.' });
+     }
+ 
+-    const inputHash = crypto.createHash('sha256').update(cleanCode).digest('hex');
+-
+-    // Query OTP record by validated ticket ID or falling back to registered email
+-    let query = supabaseAdmin
+-      .from('OTPVerification')
+-      .select('*')
+-      .eq('purpose', 'PASSWORD_RESET');
++    const inputHash = hashOtpCode(cleanCode, 'PASSWORD_RESET');
++    const legacyHash = legacyOtpHashIfTransitioning(cleanCode);
+ 
++    // Resolve target OTP record ID first, then verify and consume atomically via PostgreSQL row lock
++    let candidateOtpId: string | null = null;
+     if (resetTicket) {
+       if (!isValidUuid(resetTicket)) {
+         return await sendUniformVerifyError();
+       }
+-      query = query.eq('id', resetTicket.trim());
++      candidateOtpId = resetTicket.trim();
+     } else if (email) {
+-      query = query.ilike('email', String(email).toLowerCase().trim()).order('createdAt', { ascending: false });
++      const { data: lookupRows, error: lookupErr } = await supabaseAdmin
++        .from('OTPVerification')
++        .select('id')
++        .eq('purpose', 'PASSWORD_RESET')
++        .ilike('email', String(email).toLowerCase().trim())
++        .order('createdAt', { ascending: false })
++        .limit(1);
++      if (lookupErr || !lookupRows || lookupRows.length === 0) {
++        return await sendUniformVerifyError();
++      }
++      candidateOtpId = lookupRows[0].id;
+     } else {
+       return res.status(400).json({ error: 'Session identifier or email is required.' });
+     }
+ 
+-    const { data: otps, error: otpErr } = await query.limit(1);
+-
+-    if (otpErr || !otps || otps.length === 0) {
+-      return await sendUniformVerifyError();
+-    }
+-
+-    const otp = otps[0];
+-
+-    // Check if code was already consumed
+-    if (otp.isUsed) {
+-      return await sendUniformVerifyError();
+-    }
+-
+-    // Check attempt lockout limit (maximum 5 attempts)
+-    const currentAttempts = otp.attempts || 0;
+-    if (currentAttempts >= 5) {
+-      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+-      return await sendUniformVerifyError();
+-    }
++    const { data: verifyRows, error: verifyErr } = await supabaseAdmin.rpc('verify_and_consume_otp', {
++      p_otp_id: candidateOtpId,
++      p_purpose: 'PASSWORD_RESET',
++      p_user_id: null,
++      p_expected_hash: inputHash,
++      p_legacy_hash: legacyHash,
++      p_max_attempts: 5,
++      p_max_user_attempts: 10,
++      p_window_minutes: 15,
++    });
+ 
+-    // Check code expiration
+-    if (new Date(otp.expiresAt).getTime() < Date.now()) {
+-      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+-      await logAudit({
+-        userId: otp.userId,
+-        userEmail: otp.email,
+-        action: 'OTP_VERIFICATION_FAILED',
+-        resource: 'Auth',
+-        resourceId: otp.id,
+-        status: 'FAILED',
+-        ipAddress: clientIp,
+-        userAgent: req.headers['user-agent'] || null,
+-        details: { reason: 'Recovery code expired', email: otp.email },
+-      });
+-      return await sendUniformVerifyError();
++    if (verifyErr) {
++      console.error('[VERIFY OTP RPC ERROR]', verifyErr);
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
+     }
+ 
+-    // Validate hash
+-    if (otp.codeHash !== inputHash) {
+-      const updatedAttempts = currentAttempts + 1;
+-      const willLock = updatedAttempts >= 5;
+-      await supabaseAdmin
+-        .from('OTPVerification')
+-        .update({
+-          attempts: updatedAttempts,
+-          ...(willLock ? { isUsed: true } : {}),
+-        })
+-        .eq('id', otp.id);
+-
+-      await logAudit({
+-        userId: otp.userId,
+-        userEmail: otp.email,
+-        action: 'OTP_VERIFICATION_FAILED',
+-        resource: 'Auth',
+-        resourceId: otp.id,
+-        status: 'FAILED',
+-        ipAddress: clientIp,
+-        userAgent: req.headers['user-agent'] || null,
+-        details: { attemptNumber: updatedAttempts, reason: 'Incorrect recovery code', email: otp.email },
+-      });
++    const vResult = Array.isArray(verifyRows) ? verifyRows[0] : verifyRows;
++    const outcome = vResult?.outcome;
+ 
++    // Return identical status, body, headers, and minimum response time for fake and real
++    // invalid/used/expired/locked tickets so /verify-otp cannot be used to enumerate staff emails.
++    if (!vResult || outcome !== 'OK') {
++      if (vResult && outcome && outcome !== 'NOT_FOUND') {
++        await logAudit({
++          userId: vResult.user_id,
++          userEmail: vResult.email,
++          action: 'OTP_VERIFICATION_FAILED',
++          resource: 'Auth',
++          resourceId: vResult.otp_id,
++          status: 'FAILED',
++          ipAddress: clientIp,
++          userAgent: req.headers['user-agent'] || null,
++          details: {
++            attemptNumber: vResult.attempt_number,
++            userFailedAttempts: vResult.user_failed_attempts,
++            reason: outcome,
++            email: vResult.email,
++          },
++        });
++      }
+       return await sendUniformVerifyError();
+     }
+ 
+-    // Atomically mark OTP as used to prevent concurrent OTP verification replay
++    const otp = { id: vResult.otp_id, userId: vResult.user_id, email: vResult.email };
+     const resetTokenId = uuidv4();
+-    const { data: consumedOtp, error: consumeErr } = await supabaseAdmin
+-      .from('OTPVerification')
+-      .update({
+-        isUsed: true,
+-        attempts: currentAttempts + 1,
+-      })
+-      .eq('id', otp.id)
+-      .eq('isUsed', false)
+-      .select('id');
+-
+-    if (consumeErr || !consumedOtp || consumedOtp.length === 0) {
+-      return await sendUniformVerifyError();
+-    }
+ 
+     const resetExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+     // Persist single-use reset token marker in PostgreSQL so replay is blocked across serverless instances
+diff --git a/api/_server/utils/otpHash.ts b/api/_server/utils/otpHash.ts
+new file mode 100644
+index 0000000..8e22a3a
+--- /dev/null
++++ b/api/_server/utils/otpHash.ts
+@@ -0,0 +1,48 @@
++import crypto from 'node:crypto';
++import { config } from '../config/supabase';
++
++let warnedMissingOtpSalt = false;
++
++/**
++ * Resolves the HMAC secret for OTP hashing.
++ * Uses process.env.OTP_SALT when configured.
++ * NOTE: OTP_SALT is intentionally NOT enforced as a startup-fatal check yet
++ * until confirmed set in Vercel; falls back to a domain-separated key derived
++ * from jwtSecret and logs a single warning.
++ */
++function getOtpHmacKey(): string {
++  const configured = process.env.OTP_SALT?.trim();
++  if (configured) {
++    return configured;
++  }
++  if (!warnedMissingOtpSalt) {
++    warnedMissingOtpSalt = true;
++    console.warn(
++      '[SECURITY WARNING] OTP_SALT is not set; using domain-separated jwtSecret fallback for OTP HMAC hashing. Configure OTP_SALT in your deployment environment.'
++    );
++  }
++  return `${config.jwtSecret}:mts-otp-hmac-fallback`;
++}
++
++/**
++ * Computes a domain-separated HMAC-SHA256 digest for an OTP code.
++ */
++export function hashOtpCode(code: string, purpose: string): string {
++  const normalizedCode = String(code).trim();
++  const normalizedPurpose = String(purpose || 'OTP').trim().toUpperCase();
++  return crypto
++    .createHmac('sha256', getOtpHmacKey())
++    .update(`${normalizedPurpose}:${normalizedCode}`)
++    .digest('hex');
++}
++
++/**
++ * Computes the legacy unsalted SHA-256 digest only when OTP_SALT is not yet set,
++ * so in-flight transition codes issued prior to rollout are not disrupted.
++ */
++export function legacyOtpHashIfTransitioning(code: string): string | null {
++  if (process.env.OTP_SALT?.trim()) {
++    return null;
++  }
++  return crypto.createHash('sha256').update(String(code).trim()).digest('hex');
++}
+diff --git a/supabase/migrations/20261222_task2_otp_atomic_hmac.sql b/supabase/migrations/20261222_task2_otp_atomic_hmac.sql
+new file mode 100644
+index 0000000..c52670b
+--- /dev/null
++++ b/supabase/migrations/20261222_task2_otp_atomic_hmac.sql
+@@ -0,0 +1,432 @@
++-- Task 2: Atomic OTP Verification, Cross-Code Per-User Limits, and HMAC Transition
++-- Additive, idempotent migration. Apply BEFORE deploying updated API code.
++-- Untested against live PostgreSQL in this environment (no local psql available).
++--
++-- Note: Compare expiresAt using NOW() (UTC on Supabase). If any table column is
++-- TIMESTAMP WITHOUT TIME ZONE storing UTC values, set timezone='UTC' (Supabase default).
++
++BEGIN;
++
++-- 1. Track rolling per-(userId, purpose) OTP failures & resends across codes
++--    so resending a code never grants unlimited fresh guessing attempts.
++CREATE TABLE IF NOT EXISTS public."OTPUserLimit" (
++  "userId" TEXT NOT NULL REFERENCES public."User"("id") ON DELETE CASCADE,
++  "purpose" TEXT NOT NULL,
++  "windowStart" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
++  "failedAttempts" INTEGER NOT NULL DEFAULT 0 CHECK ("failedAttempts" >= 0),
++  "issueCount" INTEGER NOT NULL DEFAULT 0 CHECK ("issueCount" >= 0),
++  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
++  PRIMARY KEY ("userId", "purpose")
++);
++
++CREATE INDEX IF NOT EXISTS "OTPUserLimit_windowStart_idx"
++  ON public."OTPUserLimit" ("windowStart");
++
++ALTER TABLE public."OTPUserLimit" ENABLE ROW LEVEL SECURITY;
++
++REVOKE ALL ON TABLE public."OTPUserLimit" FROM PUBLIC, anon, authenticated;
++GRANT ALL ON TABLE public."OTPUserLimit" TO service_role;
++
++-- 2. Constant-time hash equality helper (prevents timing leaks inside DB comparison)
++CREATE OR REPLACE FUNCTION public._otp_hash_equals(p_left TEXT, p_right TEXT)
++RETURNS BOOLEAN
++LANGUAGE plpgsql
++IMMUTABLE
++SET search_path = public, pg_temp
++AS $$
++DECLARE
++  v_left BYTEA;
++  v_right BYTEA;
++  v_len INTEGER;
++  v_diff INTEGER := 0;
++  v_i INTEGER;
++BEGIN
++  IF p_left IS NULL OR p_right IS NULL THEN
++    RETURN FALSE;
++  END IF;
++
++  v_left := convert_to(p_left, 'UTF8');
++  v_right := convert_to(p_right, 'UTF8');
++  v_len := octet_length(v_left);
++
++  IF v_len <> octet_length(v_right) THEN
++    RETURN FALSE;
++  END IF;
++
++  FOR v_i IN 0..(v_len - 1) LOOP
++    v_diff := v_diff | (get_byte(v_left, v_i) # get_byte(v_right, v_i));
++  END LOOP;
++
++  RETURN v_diff = 0;
++END;
++$$;
++
++-- 3. Check & record OTP issuance/resend against per-(userId, purpose) rolling window
++CREATE OR REPLACE FUNCTION public.check_and_record_otp_issue(
++  p_user_id TEXT,
++  p_purpose TEXT,
++  p_max_issues INTEGER DEFAULT 5,
++  p_max_user_attempts INTEGER DEFAULT 10,
++  p_window_minutes INTEGER DEFAULT 15
++)
++RETURNS TABLE (
++  allowed BOOLEAN,
++  reason TEXT,
++  issue_count INTEGER,
++  user_failed_attempts INTEGER,
++  retry_after_seconds INTEGER
++)
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++AS $$
++DECLARE
++  v_now TIMESTAMPTZ := NOW();
++  v_window INTERVAL := make_interval(mins => GREATEST(1, COALESCE(p_window_minutes, 15)));
++  v_max_issues INTEGER := GREATEST(1, COALESCE(p_max_issues, 5));
++  v_max_user_attempts INTEGER := GREATEST(1, COALESCE(p_max_user_attempts, 10));
++  v_lim public."OTPUserLimit"%ROWTYPE;
++BEGIN
++  INSERT INTO public."OTPUserLimit" ("userId", "purpose", "windowStart", "failedAttempts", "issueCount", "updatedAt")
++  VALUES (p_user_id, p_purpose, v_now, 0, 0, v_now)
++  ON CONFLICT ("userId", "purpose") DO NOTHING;
++
++  SELECT *
++    INTO v_lim
++    FROM public."OTPUserLimit"
++   WHERE "userId" = p_user_id
++     AND "purpose" = p_purpose
++   FOR UPDATE;
++
++  IF v_lim."windowStart" + v_window <= v_now THEN
++    v_lim."windowStart" := v_now;
++    v_lim."failedAttempts" := 0;
++    v_lim."issueCount" := 0;
++  END IF;
++
++  IF v_lim."failedAttempts" >= v_max_user_attempts THEN
++    RETURN QUERY SELECT
++      FALSE,
++      'USER_ATTEMPT_LIMIT',
++      v_lim."issueCount",
++      v_lim."failedAttempts",
++      GREATEST(1, CEIL(EXTRACT(EPOCH FROM ((v_lim."windowStart" + v_window) - v_now)))::INTEGER);
++    RETURN;
++  END IF;
++
++  IF v_lim."issueCount" >= v_max_issues THEN
++    RETURN QUERY SELECT
++      FALSE,
++      'USER_ISSUE_LIMIT',
++      v_lim."issueCount",
++      v_lim."failedAttempts",
++      GREATEST(1, CEIL(EXTRACT(EPOCH FROM ((v_lim."windowStart" + v_window) - v_now)))::INTEGER);
++    RETURN;
++  END IF;
++
++  UPDATE public."OTPUserLimit"
++     SET "windowStart" = v_lim."windowStart",
++         "failedAttempts" = v_lim."failedAttempts",
++         "issueCount" = v_lim."issueCount" + 1,
++         "updatedAt" = v_now
++   WHERE "userId" = p_user_id
++     AND "purpose" = p_purpose;
++
++  RETURN QUERY SELECT TRUE, 'OK', v_lim."issueCount" + 1, v_lim."failedAttempts", 0;
++END;
++$$;
++
++-- 4. Atomically verify and consume an OTP challenge in a single locked transaction
++--    Prevents parallel brute-force guesses beyond max attempts and enforces cross-code user caps.
++CREATE OR REPLACE FUNCTION public.verify_and_consume_otp(
++  p_otp_id TEXT,
++  p_purpose TEXT,
++  p_user_id TEXT DEFAULT NULL,
++  p_expected_hash TEXT DEFAULT NULL,
++  p_legacy_hash TEXT DEFAULT NULL,
++  p_max_attempts INTEGER DEFAULT 5,
++  p_max_user_attempts INTEGER DEFAULT 10,
++  p_window_minutes INTEGER DEFAULT 15
++)
++RETURNS TABLE (
++  outcome TEXT,
++  otp_id TEXT,
++  user_id TEXT,
++  email TEXT,
++  attempt_number INTEGER,
++  user_failed_attempts INTEGER,
++  locked BOOLEAN,
++  retry_after_seconds INTEGER
++)
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++AS $$
++DECLARE
++  v_now TIMESTAMPTZ := NOW();
++  v_window INTERVAL := make_interval(mins => GREATEST(1, COALESCE(p_window_minutes, 15)));
++  v_max_attempts INTEGER := GREATEST(1, COALESCE(p_max_attempts, 5));
++  v_max_user_attempts INTEGER := GREATEST(1, COALESCE(p_max_user_attempts, 10));
++  v_otp public."OTPVerification"%ROWTYPE;
++  v_lim public."OTPUserLimit"%ROWTYPE;
++  v_effective_max INTEGER;
++  v_hash_ok BOOLEAN := FALSE;
++  v_next_attempts INTEGER;
++  v_next_user_attempts INTEGER;
++  v_locked BOOLEAN := FALSE;
++  v_retry_secs INTEGER := 0;
++BEGIN
++  -- Lock the OTP row first so concurrent guesses serialize strictly
++  SELECT *
++    INTO v_otp
++    FROM public."OTPVerification"
++   WHERE "id" = p_otp_id
++     AND "purpose" = p_purpose
++     AND (p_user_id IS NULL OR "userId" = p_user_id)
++   FOR UPDATE;
++
++  IF NOT FOUND THEN
++    RETURN QUERY SELECT 'NOT_FOUND', NULL::TEXT, NULL::TEXT, NULL::TEXT, 0, 0, FALSE, 0;
++    RETURN;
++  END IF;
++
++  IF v_otp."isUsed" IS TRUE THEN
++    RETURN QUERY SELECT 'ALREADY_USED', v_otp."id", v_otp."userId", v_otp."email", COALESCE(v_otp."attempts", 0), 0, FALSE, 0;
++    RETURN;
++  END IF;
++
++  IF v_otp."expiresAt" < v_now THEN
++    UPDATE public."OTPVerification"
++       SET "isUsed" = TRUE
++     WHERE "id" = v_otp."id";
++    RETURN QUERY SELECT 'EXPIRED', v_otp."id", v_otp."userId", v_otp."email", COALESCE(v_otp."attempts", 0), 0, FALSE, 0;
++    RETURN;
++  END IF;
++
++  v_effective_max := LEAST(v_max_attempts, COALESCE(NULLIF(v_otp."maxAttempts", 0), v_max_attempts));
++
++  IF COALESCE(v_otp."attempts", 0) >= v_effective_max THEN
++    UPDATE public."OTPVerification"
++       SET "isUsed" = TRUE
++     WHERE "id" = v_otp."id";
++    RETURN QUERY SELECT 'MAX_ATTEMPTS', v_otp."id", v_otp."userId", v_otp."email", COALESCE(v_otp."attempts", 0), 0, TRUE, 0;
++    RETURN;
++  END IF;
++
++  -- Lock per-(userId, purpose) cross-code rolling limit row (always after OTPVerification lock)
++  INSERT INTO public."OTPUserLimit" ("userId", "purpose", "windowStart", "failedAttempts", "issueCount", "updatedAt")
++  VALUES (v_otp."userId", v_otp."purpose", v_now, 0, 0, v_now)
++  ON CONFLICT ("userId", "purpose") DO NOTHING;
++
++  SELECT *
++    INTO v_lim
++    FROM public."OTPUserLimit"
++   WHERE "userId" = v_otp."userId"
++     AND "purpose" = v_otp."purpose"
++   FOR UPDATE;
++
++  IF v_lim."windowStart" + v_window <= v_now THEN
++    v_lim."windowStart" := v_now;
++    v_lim."failedAttempts" := 0;
++    v_lim."issueCount" := 0;
++  END IF;
++
++  IF v_lim."failedAttempts" >= v_max_user_attempts THEN
++    v_retry_secs := GREATEST(1, CEIL(EXTRACT(EPOCH FROM ((v_lim."windowStart" + v_window) - v_now)))::INTEGER);
++    UPDATE public."OTPVerification"
++       SET "isUsed" = TRUE
++     WHERE "id" = v_otp."id";
++    UPDATE public."OTPUserLimit"
++       SET "windowStart" = v_lim."windowStart",
++           "failedAttempts" = v_lim."failedAttempts",
++           "issueCount" = v_lim."issueCount",
++           "updatedAt" = v_now
++     WHERE "userId" = v_otp."userId"
++       AND "purpose" = v_otp."purpose";
++    RETURN QUERY SELECT 'USER_LIMIT_EXCEEDED', v_otp."id", v_otp."userId", v_otp."email", COALESCE(v_otp."attempts", 0), v_lim."failedAttempts", TRUE, v_retry_secs;
++    RETURN;
++  END IF;
++
++  -- Verify hash (constant-time)
++  IF p_expected_hash IS NOT NULL AND public._otp_hash_equals(v_otp."codeHash", p_expected_hash) THEN
++    v_hash_ok := TRUE;
++  ELSIF p_legacy_hash IS NOT NULL AND public._otp_hash_equals(v_otp."codeHash", p_legacy_hash) THEN
++    v_hash_ok := TRUE;
++  END IF;
++
++  v_next_attempts := COALESCE(v_otp."attempts", 0) + 1;
++
++  IF NOT v_hash_ok THEN
++    v_next_user_attempts := v_lim."failedAttempts" + 1;
++    v_locked := (v_next_attempts >= v_effective_max) OR (v_next_user_attempts >= v_max_user_attempts);
++
++    UPDATE public."OTPVerification"
++       SET "attempts" = v_next_attempts,
++           "isUsed" = CASE WHEN v_locked THEN TRUE ELSE "isUsed" END
++     WHERE "id" = v_otp."id";
++
++    UPDATE public."OTPUserLimit"
++       SET "windowStart" = v_lim."windowStart",
++           "failedAttempts" = v_next_user_attempts,
++           "issueCount" = v_lim."issueCount",
++           "updatedAt" = v_now
++     WHERE "userId" = v_otp."userId"
++       AND "purpose" = v_otp."purpose";
++
++    IF v_next_user_attempts >= v_max_user_attempts THEN
++      v_retry_secs := GREATEST(1, CEIL(EXTRACT(EPOCH FROM ((v_lim."windowStart" + v_window) - v_now)))::INTEGER);
++      RETURN QUERY SELECT 'USER_LIMIT_EXCEEDED', v_otp."id", v_otp."userId", v_otp."email", v_next_attempts, v_next_user_attempts, TRUE, v_retry_secs;
++    ELSIF v_next_attempts >= v_effective_max THEN
++      RETURN QUERY SELECT 'MAX_ATTEMPTS', v_otp."id", v_otp."userId", v_otp."email", v_next_attempts, v_next_user_attempts, TRUE, 0;
++    ELSE
++      RETURN QUERY SELECT 'INVALID_CODE', v_otp."id", v_otp."userId", v_otp."email", v_next_attempts, v_next_user_attempts, FALSE, 0;
++    END IF;
++    RETURN;
++  END IF;
++
++  -- Hash matches: consume atomically and clear failedAttempts (keep issueCount for window)
++  UPDATE public."OTPVerification"
++     SET "isUsed" = TRUE,
++         "attempts" = v_next_attempts
++   WHERE "id" = v_otp."id";
++
++  UPDATE public."OTPUserLimit"
++     SET "windowStart" = v_lim."windowStart",
++         "failedAttempts" = 0,
++         "issueCount" = v_lim."issueCount",
++         "updatedAt" = v_now
++   WHERE "userId" = v_otp."userId"
++     AND "purpose" = v_otp."purpose";
++
++  RETURN QUERY SELECT 'OK', v_otp."id", v_otp."userId", v_otp."email", v_next_attempts, 0, FALSE, 0;
++END;
++$$;
++
++-- 5. Atomically resend/rotate an OTP code WITHOUT resetting attempts
++CREATE OR REPLACE FUNCTION public.resend_otp_atomic(
++  p_otp_id TEXT,
++  p_purpose TEXT,
++  p_new_code_hash TEXT,
++  p_expires_at TIMESTAMPTZ,
++  p_cooldown_seconds INTEGER DEFAULT 60,
++  p_max_resends INTEGER DEFAULT 5,
++  p_max_user_attempts INTEGER DEFAULT 10,
++  p_window_minutes INTEGER DEFAULT 15
++)
++RETURNS TABLE (
++  outcome TEXT,
++  otp_id TEXT,
++  user_id TEXT,
++  email TEXT,
++  retry_after_seconds INTEGER
++)
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++AS $$
++DECLARE
++  v_now TIMESTAMPTZ := NOW();
++  v_window INTERVAL := make_interval(mins => GREATEST(1, COALESCE(p_window_minutes, 15)));
++  v_cooldown INTERVAL := make_interval(secs => GREATEST(1, COALESCE(p_cooldown_seconds, 60)));
++  v_max_resends INTEGER := GREATEST(1, COALESCE(p_max_resends, 5));
++  v_max_user_attempts INTEGER := GREATEST(1, COALESCE(p_max_user_attempts, 10));
++  v_otp public."OTPVerification"%ROWTYPE;
++  v_lim public."OTPUserLimit"%ROWTYPE;
++BEGIN
++  SELECT *
++    INTO v_otp
++    FROM public."OTPVerification"
++   WHERE "id" = p_otp_id
++     AND "purpose" = p_purpose
++   FOR UPDATE;
++
++  IF NOT FOUND THEN
++    RETURN QUERY SELECT 'NOT_FOUND', NULL::TEXT, NULL::TEXT, NULL::TEXT, 0;
++    RETURN;
++  END IF;
++
++  IF v_otp."isUsed" IS TRUE
++     OR COALESCE(v_otp."attempts", 0) >= COALESCE(NULLIF(v_otp."maxAttempts", 0), 5)
++     OR v_otp."expiresAt" < v_now THEN
++    RETURN QUERY SELECT 'SESSION_CLOSED', v_otp."id", v_otp."userId", v_otp."email", 0;
++    RETURN;
++  END IF;
++
++  IF v_otp."createdAt" IS NOT NULL AND (v_otp."createdAt" + v_cooldown) > v_now THEN
++    RETURN QUERY SELECT
++      'COOLDOWN',
++      v_otp."id",
++      v_otp."userId",
++      v_otp."email",
++      GREATEST(1, CEIL(EXTRACT(EPOCH FROM ((v_otp."createdAt" + v_cooldown) - v_now)))::INTEGER);
++    RETURN;
++  END IF;
++
++  INSERT INTO public."OTPUserLimit" ("userId", "purpose", "windowStart", "failedAttempts", "issueCount", "updatedAt")
++  VALUES (v_otp."userId", v_otp."purpose", v_now, 0, 0, v_now)
++  ON CONFLICT ("userId", "purpose") DO NOTHING;
++
++  SELECT *
++    INTO v_lim
++    FROM public."OTPUserLimit"
++   WHERE "userId" = v_otp."userId"
++     AND "purpose" = v_otp."purpose"
++   FOR UPDATE;
++
++  IF v_lim."windowStart" + v_window <= v_now THEN
++    v_lim."windowStart" := v_now;
++    v_lim."failedAttempts" := 0;
++    v_lim."issueCount" := 0;
++  END IF;
++
++  IF v_lim."failedAttempts" >= v_max_user_attempts THEN
++    RETURN QUERY SELECT
++      'USER_ATTEMPT_LIMIT',
++      v_otp."id",
++      v_otp."userId",
++      v_otp."email",
++      GREATEST(1, CEIL(EXTRACT(EPOCH FROM ((v_lim."windowStart" + v_window) - v_now)))::INTEGER);
++    RETURN;
++  END IF;
++
++  IF v_lim."issueCount" >= v_max_resends THEN
++    RETURN QUERY SELECT
++      'RESEND_LIMIT',
++      v_otp."id",
++      v_otp."userId",
++      v_otp."email",
++      GREATEST(1, CEIL(EXTRACT(EPOCH FROM ((v_lim."windowStart" + v_window) - v_now)))::INTEGER);
++    RETURN;
++  END IF;
++
++  -- Rotate code hash and expiry WITHOUT resetting attempts to 0
++  UPDATE public."OTPVerification"
++     SET "codeHash" = p_new_code_hash,
++         "expiresAt" = p_expires_at,
++         "createdAt" = v_now
++   WHERE "id" = v_otp."id";
++
++  UPDATE public."OTPUserLimit"
++     SET "windowStart" = v_lim."windowStart",
++         "failedAttempts" = v_lim."failedAttempts",
++         "issueCount" = v_lim."issueCount" + 1,
++         "updatedAt" = v_now
++   WHERE "userId" = v_otp."userId"
++     AND "purpose" = v_otp."purpose";
++
++  RETURN QUERY SELECT 'OK', v_otp."id", v_otp."userId", v_otp."email", 0;
++END;
++$$;
++
++-- Restrict execute privileges strictly to service_role
++REVOKE ALL ON FUNCTION public._otp_hash_equals(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
++REVOKE ALL ON FUNCTION public.check_and_record_otp_issue(TEXT, TEXT, INTEGER, INTEGER, INTEGER) FROM PUBLIC, anon, authenticated;
++REVOKE ALL ON FUNCTION public.verify_and_consume_otp(TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER, INTEGER, INTEGER) FROM PUBLIC, anon, authenticated;
++REVOKE ALL ON FUNCTION public.resend_otp_atomic(TEXT, TEXT, TEXT, TIMESTAMPTZ, INTEGER, INTEGER, INTEGER, INTEGER) FROM PUBLIC, anon, authenticated;
++
++GRANT EXECUTE ON FUNCTION public._otp_hash_equals(TEXT, TEXT) TO service_role;
++GRANT EXECUTE ON FUNCTION public.check_and_record_otp_issue(TEXT, TEXT, INTEGER, INTEGER, INTEGER) TO service_role;
++GRANT EXECUTE ON FUNCTION public.verify_and_consume_otp(TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER, INTEGER, INTEGER) TO service_role;
++GRANT EXECUTE ON FUNCTION public.resend_otp_atomic(TEXT, TEXT, TEXT, TIMESTAMPTZ, INTEGER, INTEGER, INTEGER, INTEGER) TO service_role;
++
++COMMIT;
+diff --git a/supabase/migrations/ROLLBACK_20261222_task2_otp_atomic_hmac.sql b/supabase/migrations/ROLLBACK_20261222_task2_otp_atomic_hmac.sql
+new file mode 100644
+index 0000000..da40059
+--- /dev/null
++++ b/supabase/migrations/ROLLBACK_20261222_task2_otp_atomic_hmac.sql
+@@ -0,0 +1,13 @@
++-- Rollback for Task 2: Atomic OTP Verification & Cross-Code Limits
++-- Revert API code to pre-Task-2 patch BEFORE running this rollback.
++-- Untested against live PostgreSQL in this environment.
++
++BEGIN;
++
++DROP FUNCTION IF EXISTS public.resend_otp_atomic(TEXT, TEXT, TEXT, TIMESTAMPTZ, INTEGER, INTEGER, INTEGER, INTEGER);
++DROP FUNCTION IF EXISTS public.verify_and_consume_otp(TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER, INTEGER, INTEGER);
++DROP FUNCTION IF EXISTS public.check_and_record_otp_issue(TEXT, TEXT, INTEGER, INTEGER, INTEGER);
++DROP FUNCTION IF EXISTS public._otp_hash_equals(TEXT, TEXT);
++DROP TABLE IF EXISTS public."OTPUserLimit";
++
++COMMIT;
+diff --git a/tests/helpers/phase1MockRpc.ts b/tests/helpers/phase1MockRpc.ts
+index c6804f6..5b9041c 100644
+--- a/tests/helpers/phase1MockRpc.ts
++++ b/tests/helpers/phase1MockRpc.ts
+@@ -193,14 +193,21 @@ export function createMockRpc(state: MockRpcState) {
+         otp.attempts = (otp.attempts || 0) + 1;
+         w.attempts += 1;
+         otpWindows.set(winKey, w);
+-        const locked = otp.attempts >= maxAttempts;
+-        if (locked) otp.isUsed = true;
+-        return { data: [{ outcome: locked ? 'MAX_ATTEMPTS' : 'INVALID_CODE', otp_id: otp.id, user_id: otp.userId, email: otp.email, attempt_number: otp.attempts, user_failed_attempts: w.attempts, retry_after_seconds: locked ? 60 : 0 }], error: null };
++        const userLimited = w.attempts >= maxUserAttempts;
++        const codeLimited = otp.attempts >= maxAttempts;
++        if (userLimited || codeLimited) otp.isUsed = true;
++        if (userLimited) {
++          const retry = Math.max(1, Math.ceil((w.windowStart + winMs - now) / 1000));
++          return { data: [{ outcome: 'USER_LIMIT_EXCEEDED', otp_id: otp.id, user_id: otp.userId, email: otp.email, attempt_number: otp.attempts, user_failed_attempts: w.attempts, retry_after_seconds: retry }], error: null };
++        }
++        return { data: [{ outcome: codeLimited ? 'MAX_ATTEMPTS' : 'INVALID_CODE', otp_id: otp.id, user_id: otp.userId, email: otp.email, attempt_number: otp.attempts, user_failed_attempts: w.attempts, retry_after_seconds: codeLimited ? 60 : 0 }], error: null };
+       }
+ 
+       otp.attempts = (otp.attempts || 0) + 1;
+       otp.isUsed = true;
+-      return { data: [{ outcome: 'OK', otp_id: otp.id, user_id: otp.userId, email: otp.email, attempt_number: otp.attempts, user_failed_attempts: w.attempts, retry_after_seconds: 0 }], error: null };
++      w.attempts = 0;
++      otpWindows.set(winKey, w);
++      return { data: [{ outcome: 'OK', otp_id: otp.id, user_id: otp.userId, email: otp.email, attempt_number: otp.attempts, user_failed_attempts: 0, retry_after_seconds: 0 }], error: null };
+     }
+ 
+     return { data: null, error: { message: `Unknown mock RPC: ${fnName}` } };
+diff --git a/tests/forgotPasswordRecovery.test.ts b/tests/forgotPasswordRecovery.test.ts
+index 5dc5e29..40a8686 100644
+--- a/tests/forgotPasswordRecovery.test.ts
++++ b/tests/forgotPasswordRecovery.test.ts
+@@ -124,34 +124,39 @@ test('Scenario 9: Email provider fails -> Invalidate OTP, audit failure, return
+   assert.ok(forgotRoute.includes('return await sendUniformResponse(normalizedEmail, syntheticTicketId);'), 'Returns uniform response to avoid disclosing account existence on SMTP failure');
+ });
+ 
+-test('Scenario 10: Recovery code is expired -> Reject with uniform response', () => {
++test('Scenario 10: Recovery code is expired -> Reject with uniform response (atomic RPC)', () => {
+   const authRoute = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
++  const task2Sql = fs.readFileSync(path.join(projectRoot, 'supabase/migrations/20261222_task2_otp_atomic_hmac.sql'), 'utf-8');
+   const verifyRoute = authRoute.slice(authRoute.indexOf("router.post('/verify-otp'"));
+-  assert.ok(verifyRoute.includes('new Date(otp.expiresAt).getTime() < Date.now()'), 'Checks expiration timestamp');
++  assert.ok(verifyRoute.includes("rpc('verify_and_consume_otp'"), 'Delegates verification to atomic PostgreSQL RPC');
++  assert.ok(task2Sql.includes("'EXPIRED'"), 'RPC rejects expired OTP codes');
+   assert.ok(verifyRoute.includes("const UNIFORM_VERIFY_ERROR = 'Invalid or expired recovery code.'"), 'Returns uniform error to prevent ticket/email discovery');
+-  assert.ok(verifyRoute.includes('return await sendUniformVerifyError();'), 'Uses uniform error and timing floor');
+ });
+ 
+-test('Scenario 11: Recovery code is incorrect -> Reject with uniform response', () => {
++test('Scenario 11: Recovery code is incorrect -> Reject with uniform response (atomic RPC)', () => {
+   const authRoute = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
++  const task2Sql = fs.readFileSync(path.join(projectRoot, 'supabase/migrations/20261222_task2_otp_atomic_hmac.sql'), 'utf-8');
+   const verifyRoute = authRoute.slice(authRoute.indexOf("router.post('/verify-otp'"));
+-  assert.ok(verifyRoute.includes('if (otp.codeHash !== inputHash)'), 'Compares input hash to stored hash');
+-  assert.ok(verifyRoute.includes("const UNIFORM_VERIFY_ERROR = 'Invalid or expired recovery code.'"), 'Returns uniform error to prevent ticket/email discovery');
++  assert.ok(verifyRoute.includes("hashOtpCode(cleanCode, 'PASSWORD_RESET')"), 'Hashes recovery code with HMAC');
++  assert.ok(task2Sql.includes('p_expected_hash'), 'RPC verifies expected hash under row lock');
+   assert.ok(verifyRoute.includes('return await sendUniformVerifyError();'), 'Uses uniform error and timing floor');
+ });
+ 
+-test('Scenario 12: Recovery code is reused -> Reject with uniform response', () => {
++test('Scenario 12: Recovery code is reused -> Reject with uniform response (atomic RPC)', () => {
+   const authRoute = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
++  const task2Sql = fs.readFileSync(path.join(projectRoot, 'supabase/migrations/20261222_task2_otp_atomic_hmac.sql'), 'utf-8');
+   const verifyRoute = authRoute.slice(authRoute.indexOf("router.post('/verify-otp'"));
+-  assert.ok(verifyRoute.includes('if (otp.isUsed)'), 'Checks if OTP is already consumed');
+-  assert.ok(verifyRoute.includes('return await sendUniformVerifyError();'), 'Returns uniform error on reused code');
++  assert.ok(task2Sql.includes("'ALREADY_USED'"), 'RPC rejects already-consumed codes under row lock');
++  assert.ok(verifyRoute.includes("if (!vResult || outcome !== 'OK')"), 'Rejects all non-OK RPC outcomes uniformly');
+ });
+ 
+-test('Scenario 13: Too many verification attempts -> Lock and return uniform response', () => {
++test('Scenario 13: Too many verification attempts -> Atomically lock and return uniform response', () => {
+   const authRoute = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
++  const task2Sql = fs.readFileSync(path.join(projectRoot, 'supabase/migrations/20261222_task2_otp_atomic_hmac.sql'), 'utf-8');
+   const verifyRoute = authRoute.slice(authRoute.indexOf("router.post('/verify-otp'"));
+-  assert.ok(verifyRoute.includes('currentAttempts >= 5') || verifyRoute.includes('updatedAttempts >= 5'), 'Enforces 5 attempt maximum');
+-  assert.ok(verifyRoute.includes('return await sendUniformVerifyError();'), 'Returns uniform error when max attempts exceeded');
++  assert.ok(verifyRoute.includes('p_max_attempts: 5'), 'Enforces 5-attempt per-code cap via RPC');
++  assert.ok(verifyRoute.includes('p_max_user_attempts: 10'), 'Enforces cross-code per-user attempt cap via RPC');
++  assert.ok(task2Sql.includes("'MAX_ATTEMPTS'") && task2Sql.includes("'USER_LIMIT_EXCEEDED'"), 'RPC returns lockout outcomes atomically');
+ });
+ 
+ test('Scenario 14: Password reset succeeds -> Update password securely, invalidate recovery code, and revoke sessions', () => {
+diff --git a/tests/securityAuditRemediation.test.ts b/tests/securityAuditRemediation.test.ts
+index 4286f63..441a216 100644
+--- a/tests/securityAuditRemediation.test.ts
++++ b/tests/securityAuditRemediation.test.ts
+@@ -348,7 +348,18 @@ test('Phase 2 Security Remediation — Comprehensive Verification Suite', async
+       const authRouteSrc = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
+       assert.ok(authRouteSrc.includes('crypto.randomInt(100000, 1000000)'), 'Must generate OTPs via CSPRNG randomInt');
+       assert.ok(!authRouteSrc.includes('Math.random() * 900000'), 'Must not use Math.random for OTP generation');
+-      assert.ok(authRouteSrc.includes('currentAttempts >= 5'), 'Must enforce 2FA verification attempt limits');
++      const task2MigrationSrc = fs.readFileSync(
++        path.join(projectRoot, 'supabase/migrations/20261222_task2_otp_atomic_hmac.sql'),
++        'utf-8'
++      );
++      assert.ok(
++        authRouteSrc.includes("rpc('verify_and_consume_otp'") && authRouteSrc.includes('p_max_attempts: 5'),
++        'Must enforce 2FA verification 5-attempt limit via verify_and_consume_otp RPC'
++      );
++      assert.ok(
++        task2MigrationSrc.includes('p_max_attempts INTEGER DEFAULT 5') && task2MigrationSrc.includes("'MAX_ATTEMPTS'"),
++        'Migration SQL must enforce 5-attempt limit atomically in verify_and_consume_otp'
++      );
+       assert.ok(authRouteSrc.includes('2fa-resend'), 'Must enforce 2FA resend throttling');
+       assert.ok(authRouteSrc.includes('checkRateLimit'), 'Must rate-limit auth endpoints');
+       assert.ok(authRouteSrc.includes('hashRefreshToken(resetTokenId)'), 'Must persist reset tokens in DB');
+diff --git a/tests/phase1Vuln006DeviceBan.test.ts b/tests/phase1Vuln006DeviceBan.test.ts
+index 00df4ac..3ddcad7 100644
+--- a/tests/phase1Vuln006DeviceBan.test.ts
++++ b/tests/phase1Vuln006DeviceBan.test.ts
+@@ -8,6 +8,7 @@ import { createApp } from '../api/_server/app';
+ import { supabaseAdmin } from '../api/_server/config/supabase';
+ import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
+ import { createMockRpc } from './helpers/phase1MockRpc';
++import { hashOtpCode } from '../api/_server/utils/otpHash';
+ 
+ interface DeviceTestState {
+   users: Map<string, any>;
+@@ -336,7 +337,7 @@ test('VULN-006: Device ban enforcement cannot be bypassed via header omission or
+         id: ticketId,
+         userId: techId,
+         email: 'tech@mtslab.test',
+-        codeHash: crypto.createHash('sha256').update(otpCode).digest('hex'),
++        codeHash: hashOtpCode(otpCode, 'LOGIN_2FA'),
+         purpose: 'LOGIN_2FA',
+         expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+         isUsed: false,
+diff --git a/tests/task2OtpAtomicHmac.test.ts b/tests/task2OtpAtomicHmac.test.ts
+new file mode 100644
+index 0000000..07d2f3d
+--- /dev/null
++++ b/tests/task2OtpAtomicHmac.test.ts
+@@ -0,0 +1,190 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import crypto from 'node:crypto';
++import fs from 'node:fs';
++import path from 'node:path';
++import { v4 as uuidv4 } from 'uuid';
++import { hashOtpCode, legacyOtpHashIfTransitioning } from '../api/_server/utils/otpHash';
++import { createMockRpc } from './helpers/phase1MockRpc';
++
++const projectRoot = process.cwd();
++
++test('Task 2 SQL migration & rollback satisfy security, row-locking, constant-time, and idempotency rules', () => {
++  const sql = fs.readFileSync(
++    path.join(projectRoot, 'supabase/migrations/20261222_task2_otp_atomic_hmac.sql'),
++    'utf-8'
++  );
++  const rollback = fs.readFileSync(
++    path.join(projectRoot, 'supabase/migrations/ROLLBACK_20261222_task2_otp_atomic_hmac.sql'),
++    'utf-8'
++  );
++
++  // Table, index, RLS, privileges
++  assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS public."OTPUserLimit"'));
++  assert.ok(sql.includes('CREATE INDEX IF NOT EXISTS "OTPUserLimit_windowStart_idx"'));
++  assert.ok(sql.includes('ALTER TABLE public."OTPUserLimit" ENABLE ROW LEVEL SECURITY;'));
++  assert.ok(sql.includes('REVOKE ALL ON TABLE public."OTPUserLimit" FROM PUBLIC, anon, authenticated;'));
++  assert.ok(sql.includes('GRANT ALL ON TABLE public."OTPUserLimit" TO service_role;'));
++
++  // All 4 functions set safe search_path and restrict EXECUTE to service_role
++  const searchPaths = sql.match(/SET search_path = public, pg_temp/g) || [];
++  assert.equal(searchPaths.length, 4, 'All 4 functions must set search_path = public, pg_temp');
++  const secDefiners = sql.match(/SECURITY DEFINER/g) || [];
++  assert.equal(secDefiners.length, 3, 'All 3 RPC functions must be SECURITY DEFINER');
++
++  for (const sig of [
++    'public._otp_hash_equals(TEXT, TEXT)',
++    'public.check_and_record_otp_issue(TEXT, TEXT, INTEGER, INTEGER, INTEGER)',
++    'public.verify_and_consume_otp(TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER, INTEGER, INTEGER)',
++    'public.resend_otp_atomic(TEXT, TEXT, TEXT, TIMESTAMPTZ, INTEGER, INTEGER, INTEGER, INTEGER)',
++  ]) {
++    assert.ok(sql.includes(`REVOKE ALL ON FUNCTION ${sig} FROM PUBLIC, anon, authenticated;`), `Revoke missing for ${sig}`);
++    assert.ok(sql.includes(`GRANT EXECUTE ON FUNCTION ${sig} TO service_role;`), `Grant missing for ${sig}`);
++    assert.ok(rollback.includes(`DROP FUNCTION IF EXISTS ${sig};`), `Rollback drop missing for ${sig}`);
++  }
++  assert.ok(rollback.includes('DROP TABLE IF EXISTS public."OTPUserLimit";'));
++
++  // Constant-time helper converts inputs to BYTEA once before loop
++  const eqFn = sql.slice(
++    sql.indexOf('CREATE OR REPLACE FUNCTION public._otp_hash_equals'),
++    sql.indexOf('CREATE OR REPLACE FUNCTION public.check_and_record_otp_issue')
++  );
++  assert.ok(eqFn.includes("v_left := convert_to(p_left, 'UTF8');"));
++  assert.ok(eqFn.includes("v_right := convert_to(p_right, 'UTF8');"));
++  assert.ok(!eqFn.slice(eqFn.indexOf('FOR v_i')).includes('convert_to('));
++
++  // Verify locks OTPVerification row before checking state and never resets attempts on resend
++  const verifyFn = sql.slice(
++    sql.indexOf('CREATE OR REPLACE FUNCTION public.verify_and_consume_otp'),
++    sql.indexOf('CREATE OR REPLACE FUNCTION public.resend_otp_atomic')
++  );
++  assert.ok(verifyFn.includes('FOR UPDATE;'));
++  assert.ok(verifyFn.indexOf('FOR UPDATE;') < verifyFn.indexOf("IF v_otp.\"isUsed\" IS TRUE"));
++  assert.ok(verifyFn.indexOf('FOR UPDATE;') < verifyFn.indexOf("IF v_otp.\"expiresAt\" < v_now"));
++
++  const resendFn = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.resend_otp_atomic'));
++  assert.ok(!resendFn.includes('"attempts" = 0'), 'resend_otp_atomic must never reset attempts');
++});
++
++test('hashOtpCode uses domain-separated HMAC and legacyOtpHashIfTransitioning honors OTP_SALT transition', () => {
++  const prevSalt = process.env.OTP_SALT;
++  try {
++    delete process.env.OTP_SALT;
++    const code = '123456';
++    const hLogin = hashOtpCode(code, 'LOGIN_2FA');
++    const hReset = hashOtpCode(code, 'PASSWORD_RESET');
++    assert.notEqual(hLogin, hReset, 'Different OTP purposes must produce distinct HMAC digests');
++    assert.equal(hLogin.length, 64);
++
++    const legacyUnset = legacyOtpHashIfTransitioning(code);
++    assert.equal(
++      legacyUnset,
++      crypto.createHash('sha256').update(code).digest('hex'),
++      'When OTP_SALT is unset, legacy SHA-256 transition hash must be returned'
++    );
++    assert.notEqual(hLogin, legacyUnset, 'HMAC digest must differ from unsalted SHA-256');
++
++    process.env.OTP_SALT = 'test-otp-salt-at-least-32-characters-long-123456';
++    assert.equal(
++      legacyOtpHashIfTransitioning(code),
++      null,
++      'When OTP_SALT is set, legacy unsalted SHA-256 fallback must be disabled'
++    );
++    assert.notEqual(
++      hashOtpCode(code, 'LOGIN_2FA'),
++      hLogin,
++      'Configuring OTP_SALT must change HMAC output from jwtSecret fallback'
++    );
++  } finally {
++    if (prevSalt === undefined) delete process.env.OTP_SALT;
++    else process.env.OTP_SALT = prevSalt;
++  }
++});
++
++test('verify_and_consume_otp mock evaluates at most 5 of 50 parallel wrong guesses and blocks cross-code resets', async () => {
++  const userId = '22222222-2222-4222-8222-222222222222';
++  const otpId = uuidv4();
++  const realHash = hashOtpCode('654321', 'PASSWORD_RESET');
++  const otps = new Map<string, any>([
++    [
++      otpId,
++      {
++        id: otpId,
++        userId,
++        email: 'otp@mtslab.test',
++        codeHash: realHash,
++        purpose: 'PASSWORD_RESET',
++        expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
++        isUsed: false,
++        attempts: 0,
++      },
++    ],
++  ]);
++  const rpc = createMockRpc({ otps });
++
++  const results = await Promise.all(
++    Array.from({ length: 50 }, (_, idx) =>
++      rpc('verify_and_consume_otp', {
++        p_otp_id: otpId,
++        p_purpose: 'PASSWORD_RESET',
++        p_expected_hash: hashOtpCode(String(100000 + idx), 'PASSWORD_RESET'),
++        p_max_attempts: 5,
++        p_max_user_attempts: 10,
++        p_window_minutes: 15,
++      })
++    )
++  );
++
++  const outcomes = results.map((r: any) => r.data[0].outcome);
++  const invalidCount = outcomes.filter((o: string) => o === 'INVALID_CODE').length;
++  const maxCount = outcomes.filter((o: string) => o === 'MAX_ATTEMPTS').length;
++  const usedCount = outcomes.filter((o: string) => o === 'ALREADY_USED').length;
++
++  assert.equal(invalidCount, 4);
++  assert.equal(maxCount, 1);
++  assert.equal(usedCount, 45);
++  assert.equal(otps.get(otpId).attempts, 5);
++  assert.equal(otps.get(otpId).isUsed, true);
++
++  // Fresh code after 5 wrong guesses on first code allows at most 5 more (10 total per user window)
++  const otpId2 = uuidv4();
++  otps.set(otpId2, {
++    id: otpId2,
++    userId,
++    email: 'otp@mtslab.test',
++    codeHash: realHash,
++    purpose: 'PASSWORD_RESET',
++    expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
++    isUsed: false,
++    attempts: 0,
++  });
++  for (let i = 0; i < 4; i++) {
++    const r: any = await rpc('verify_and_consume_otp', {
++      p_otp_id: otpId2,
++      p_purpose: 'PASSWORD_RESET',
++      p_expected_hash: hashOtpCode(`99999${i}`, 'PASSWORD_RESET'),
++      p_max_attempts: 5,
++      p_max_user_attempts: 10,
++      p_window_minutes: 15,
++    });
++    assert.equal(r.data[0].outcome, 'INVALID_CODE');
++  }
++  const tenth: any = await rpc('verify_and_consume_otp', {
++    p_otp_id: otpId2,
++    p_purpose: 'PASSWORD_RESET',
++    p_expected_hash: hashOtpCode('888888', 'PASSWORD_RESET'),
++    p_max_attempts: 5,
++    p_max_user_attempts: 10,
++    p_window_minutes: 15,
++  });
++  assert.equal(tenth.data[0].outcome, 'USER_LIMIT_EXCEEDED');
++  const issueAfterLimit: any = await rpc('check_and_record_otp_issue', {
++    p_user_id: userId,
++    p_purpose: 'PASSWORD_RESET',
++    p_max_issues: 5,
++    p_max_user_attempts: 10,
++    p_window_minutes: 15,
++  });
++  assert.equal(issueAfterLimit.data[0].allowed, false);
++  assert.equal(issueAfterLimit.data[0].reason, 'USER_ATTEMPT_LIMIT');
++});

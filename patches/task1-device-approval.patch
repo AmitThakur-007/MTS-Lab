@@ -1,0 +1,2273 @@
+diff --git a/api/_server/routes/auth.ts b/api/_server/routes/auth.ts
+index 73d7112..604ee9f 100644
+--- a/api/_server/routes/auth.ts
++++ b/api/_server/routes/auth.ts
+@@ -186,6 +186,340 @@ function generateTokens(user: any, sessionId: string) {
+   return { token, refreshToken, sessionId };
+ }
+ 
++function normalizeStaffRole(role?: string | null): string {
++  const r = role ? String(role).toUpperCase().replace(/\s+/g, '_').trim() : '';
++  if (r === 'SUPERADMIN') return 'SUPER_ADMIN';
++  if (r === 'HEAD_TECHNICIAN' || r === 'LEADTECHNICIAN') return 'LEAD_TECHNICIAN';
++  return r;
++}
++
++type PostAuthDeviceResult =
++  | { status: 'approved' }
++  | { status: 'blocked' | 'pending_admin' | 'pending_email_code' | 'error'; httpStatus: number; body: Record<string, any> };
++
++/**
++ * Registers or evaluates a device ONLY AFTER all authentication steps succeed.
++ * - Existing APPROVED devices remain APPROVED and have metadata updated.
++ * - REVOKED / BLOCKED devices remain blocked.
++ * - New devices are created as PENDING (never APPROVED) + queued in AccessRequest.
++ * - SUPER_ADMIN only receives a one-time EMAIL_CODE challenge (never staff).
++ */
++async function evaluateOrQueueAuthenticatedDevice(params: {
++  user: any;
++  deviceIdentifier: string;
++  deviceName: string | null;
++  deviceType: string;
++  browser: string | null;
++  os: string | null;
++  ipAddress: string | null;
++  userAgent: string | null;
++}): Promise<PostAuthDeviceResult> {
++  const { user, deviceIdentifier, deviceName, deviceType, browser, os, ipAddress, userAgent } = params;
++  const nowIso = new Date().toISOString();
++
++  const { data: devRecord, error: devLookupErr } = await supabaseAdmin
++    .from('ApprovedDevice')
++    .select('id, status, deviceName')
++    .eq('userId', user.id)
++    .eq('deviceIdentifier', deviceIdentifier)
++    .maybeSingle();
++
++  if (devLookupErr) {
++    console.error('[DEVICE LOOKUP ERROR]', devLookupErr);
++    return {
++      status: 'error',
++      httpStatus: 503,
++      body: { error: 'ServiceUnavailable', message: 'Unable to verify device authorization right now.' },
++    };
++  }
++
++  if (devRecord && (devRecord.status === 'REVOKED' || devRecord.status === 'BLOCKED')) {
++    await logAudit({
++      userId: user.id,
++      userEmail: user.email,
++      userName: user.name,
++      userRole: user.role,
++      action: 'LOGIN_BLOCKED_DEVICE',
++      resource: 'ApprovedDevice',
++      resourceId: devRecord.id,
++      status: 'DENIED',
++      ipAddress,
++      userAgent,
++      deviceInfo: { deviceIdentifier, deviceName, deviceType, browser, os },
++      details: { reason: 'Login attempt from revoked/blocked device' },
++    });
++    return {
++      status: 'blocked',
++      httpStatus: 403,
++      body: {
++        error: 'DeviceBlocked',
++        message: 'This device has been blocked or revoked from accessing MTS Lab. Please contact a Super Administrator.',
++      },
++    };
++  }
++
++  if (devRecord && devRecord.status === 'APPROVED') {
++    await supabaseAdmin
++      .from('ApprovedDevice')
++      .update({
++        deviceName: deviceName || undefined,
++        deviceType: deviceType || 'DESKTOP',
++        browser: browser || undefined,
++        os: os || undefined,
++        ipAddress,
++        userAgent,
++        lastUsedAt: nowIso,
++        updatedAt: nowIso,
++      })
++      .eq('id', devRecord.id);
++    return { status: 'approved' };
++  }
++
++  // New or PENDING device: ensure row exists with status = 'PENDING'
++  let pendingDeviceId: string | null = devRecord?.id || null;
++  if (!pendingDeviceId) {
++    pendingDeviceId = uuidv4();
++    const { error: insertErr } = await supabaseAdmin.from('ApprovedDevice').insert([
++      {
++        id: pendingDeviceId,
++        userId: user.id,
++        deviceIdentifier,
++        deviceName: deviceName || 'Workstation',
++        deviceType: deviceType || 'DESKTOP',
++        browser,
++        os,
++        ipAddress,
++        userAgent,
++        status: 'PENDING',
++        lastUsedAt: nowIso,
++        createdAt: nowIso,
++        updatedAt: nowIso,
++      },
++    ]);
++    if (insertErr) {
++      // Handle race where a parallel request inserted the same (userId, deviceIdentifier)
++      const { data: raced } = await supabaseAdmin
++        .from('ApprovedDevice')
++        .select('id, status')
++        .eq('userId', user.id)
++        .eq('deviceIdentifier', deviceIdentifier)
++        .maybeSingle();
++      if (!raced) {
++        console.error('[DEVICE PENDING INSERT ERROR]', insertErr);
++        return {
++          status: 'error',
++          httpStatus: 500,
++          body: { error: 'DeviceRegistrationFailed', message: 'Failed to register device for approval.' },
++        };
++      }
++      if (raced.status === 'REVOKED' || raced.status === 'BLOCKED') {
++        return {
++          status: 'blocked',
++          httpStatus: 403,
++          body: {
++            error: 'DeviceBlocked',
++            message: 'This device has been blocked or revoked from accessing MTS Lab. Please contact a Super Administrator.',
++          },
++        };
++      }
++      if (raced.status === 'APPROVED') {
++        return { status: 'approved' };
++      }
++      pendingDeviceId = raced.id;
++    }
++  } else {
++    await supabaseAdmin
++      .from('ApprovedDevice')
++      .update({
++        deviceName: deviceName || undefined,
++        deviceType: deviceType || 'DESKTOP',
++        browser: browser || undefined,
++        os: os || undefined,
++        ipAddress,
++        userAgent,
++        lastUsedAt: nowIso,
++        updatedAt: nowIso,
++      })
++      .eq('id', pendingDeviceId);
++  }
++
++  // Queue in AccessRequest if not already PENDING for this (user, device)
++  try {
++    const { data: existingReq } = await supabaseAdmin
++      .from('AccessRequest')
++      .select('id')
++      .eq('userId', user.id)
++      .eq('deviceIdentifier', deviceIdentifier)
++      .eq('status', 'PENDING')
++      .limit(1);
++
++    if (!existingReq || existingReq.length === 0) {
++      await supabaseAdmin.from('AccessRequest').insert([
++        {
++          id: uuidv4(),
++          userId: user.id,
++          fullName: user.name || user.email,
++          email: user.email,
++          googleId: user.googleId || `device-approval:${user.id}`,
++          profilePhoto: user.profileImage || user.profilePhoto || null,
++          deviceIdentifier,
++          deviceName: deviceName || 'Workstation',
++          deviceType: deviceType || 'DESKTOP',
++          browser,
++          os,
++          ipAddress,
++          userAgent,
++          requestedRole: normalizeStaffRole(user.role) || 'RECEPTIONIST',
++          status: 'PENDING',
++          requestNumber: 1,
++          totalRequests: 1,
++          createdAt: nowIso,
++          updatedAt: nowIso,
++        },
++      ]);
++    }
++  } catch (reqErr) {
++    console.warn('[DEVICE ACCESS REQUEST QUEUE WARN]', reqErr);
++  }
++
++  await logAudit({
++    userId: user.id,
++    userEmail: user.email,
++    userName: user.name,
++    userRole: user.role,
++    action: 'DEVICE_PENDING_APPROVAL',
++    resource: 'ApprovedDevice',
++    resourceId: pendingDeviceId || undefined,
++    status: 'PENDING',
++    ipAddress,
++    userAgent,
++    deviceInfo: { deviceIdentifier, deviceName, deviceType, browser, os },
++    details: { method: normalizeStaffRole(user.role) === 'SUPER_ADMIN' ? 'EMAIL_CODE' : 'ADMIN_QUEUE' },
++  });
++
++  // Only SUPER_ADMIN receives a one-time email verification code for device approval
++  if (normalizeStaffRole(user.role) === 'SUPER_ADMIN') {
++    const { data: issueRows, error: issueErr } = await supabaseAdmin.rpc('check_and_record_otp_issue', {
++      p_user_id: user.id,
++      p_purpose: 'DEVICE_APPROVAL',
++      p_max_issues: 5,
++      p_max_user_attempts: 10,
++      p_window_minutes: 15,
++    });
++    if (issueErr) {
++      console.error('[DEVICE APPROVAL OTP LIMIT ERROR]', issueErr);
++      return {
++        status: 'error',
++        httpStatus: 503,
++        body: { error: 'ServiceUnavailable', message: 'Verification service is temporarily unavailable. Please try again.' },
++      };
++    }
++    const issueState = Array.isArray(issueRows) ? issueRows[0] : issueRows;
++    if (!issueState?.allowed) {
++      return {
++        status: 'error',
++        httpStatus: 429,
++        body: {
++          error: 'TooManyRequests',
++          message: 'Too many device verification code requests. Please wait before trying again.',
++        },
++      };
++    }
++
++    await supabaseAdmin
++      .from('OTPVerification')
++      .update({ isUsed: true })
++      .eq('userId', user.id)
++      .eq('purpose', 'DEVICE_APPROVAL')
++      .eq('isUsed', false);
++
++    const code = crypto.randomInt(100000, 1000000).toString();
++    const codeHash = hashOtpCode(code, 'DEVICE_APPROVAL');
++    const otpId = uuidv4();
++    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
++
++    await supabaseAdmin.from('OTPVerification').insert([
++      {
++        id: otpId,
++        userId: user.id,
++        email: user.email,
++        codeHash,
++        purpose: 'DEVICE_APPROVAL',
++        expiresAt,
++        isUsed: false,
++        attempts: 0,
++        createdAt: nowIso,
++      },
++    ]);
++
++    const sent = await sendEmail({
++      to: user.email,
++      subject: 'MTS Lab — Super Admin New Device Approval Code',
++      html: `
++        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
++          <h2 style="color: #0f172a;">Approve New Device Sign-In</h2>
++          <p>Hello <strong>${escapeHtml(user.name)}</strong>,</p>
++          <p>A sign-in attempt was made from a new device: <strong>${escapeHtml(deviceName || 'Workstation')}</strong> (${escapeHtml(browser || 'Browser')} on ${escapeHtml(os || 'OS')}, IP: ${escapeHtml(ipAddress || 'unknown')}).</p>
++          <p>Enter this one-time code to approve this device and complete sign-in:</p>
++          <div style="background-color: #f3f4f6; padding: 15px; text-align: center; border-radius: 6px; font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #1e293b;">
++            ${code}
++          </div>
++          <p style="color: #64748b; font-size: 13px; margin-top: 20px;">This code expires in 10 minutes. If you did not attempt this sign-in, change your password immediately and do not share this code.</p>
++        </div>
++      `,
++    });
++
++    if (!sent) {
++      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otpId);
++      await logAudit({
++        userId: user.id,
++        userEmail: user.email,
++        userName: user.name,
++        userRole: user.role,
++        action: 'DEVICE_APPROVAL_EMAIL_FAILED',
++        resource: 'ApprovedDevice',
++        resourceId: pendingDeviceId || undefined,
++        status: 'FAILED',
++        ipAddress,
++        userAgent,
++        details: { deviceIdentifier },
++      });
++      return {
++        status: 'error',
++        httpStatus: 502,
++        body: {
++          error: 'EmailDeliveryFailed',
++          message: 'Unable to send the device approval verification code right now. Please try again later or approve this device via your security console.',
++        },
++      };
++    }
++
++    return {
++      status: 'pending_email_code',
++      httpStatus: 200,
++      body: {
++        success: true,
++        requiresDeviceApproval: true,
++        deviceApprovalMethod: 'EMAIL_CODE',
++        deviceApprovalTicket: otpId,
++        emailMasked: maskEmailAddress(user.email),
++        message: 'A one-time device approval code has been sent to your registered email address.',
++      },
++    };
++  }
++
++  return {
++    status: 'pending_admin',
++    httpStatus: 200,
++    body: {
++      success: true,
++      requiresDeviceApproval: true,
++      deviceApprovalMethod: 'ADMIN_QUEUE',
++      message: 'This device is pending administrator approval. A request has been added to the approval queue.',
++    },
++  };
++}
++
+ // 1. POST /api/auth/login
+ router.post('/login', async (req: Request, res: Response) => {
+   try {
+@@ -215,6 +549,12 @@ router.post('/login', async (req: Request, res: Response) => {
+     const dev = (req.body && typeof req.body.device === 'object' && req.body.device) ? req.body.device : {};
+     const rawDevId = req.body.deviceIdentifier || dev.deviceIdentifier || (req.headers['x-device-identifier'] as string) || null;
+     const deviceIdentifier = rawDevId ? String(rawDevId).trim().slice(0, 128) : null;
++    if (!deviceIdentifier) {
++      return res.status(400).json({
++        error: 'DeviceIdentifierRequired',
++        message: 'A valid device identifier is required to sign in. Please refresh the page and try again.',
++      });
++    }
+     const deviceName = req.body.deviceName || dev.deviceName ? String(req.body.deviceName || dev.deviceName).slice(0, 120) : null;
+     const deviceType = req.body.deviceType || dev.deviceType ? String(req.body.deviceType || dev.deviceType).slice(0, 40) : 'DESKTOP';
+     const browser = req.body.browser || dev.browser ? String(req.body.browser || dev.browser).slice(0, 80) : null;
+@@ -470,75 +810,8 @@ router.post('/login', async (req: Request, res: Response) => {
+       })
+       .eq('id', user.id);
+ 
+-    // Register or update device in ApprovedDevice
+-    if (deviceIdentifier) {
+-      try {
+-        const { data: devRecord } = await supabaseAdmin
+-          .from('ApprovedDevice')
+-          .select('id')
+-          .eq('userId', user.id)
+-          .eq('deviceIdentifier', deviceIdentifier)
+-          .maybeSingle();
+-
+-        if (devRecord) {
+-          await supabaseAdmin
+-            .from('ApprovedDevice')
+-            .update({
+-              deviceName: deviceName || undefined,
+-              deviceType: deviceType || 'DESKTOP',
+-              browser: browser || undefined,
+-              os: os || undefined,
+-              ipAddress,
+-              userAgent: req.headers['user-agent'] || null,
+-              lastUsedAt: nowIso,
+-              updatedAt: nowIso,
+-            })
+-            .eq('id', devRecord.id);
+-        } else {
+-          await supabaseAdmin.from('ApprovedDevice').insert([
+-            {
+-              id: uuidv4(),
+-              userId: user.id,
+-              deviceIdentifier,
+-              deviceName: deviceName || 'Workstation',
+-              deviceType: deviceType || 'DESKTOP',
+-              browser: browser || null,
+-              os: os || null,
+-              ipAddress,
+-              userAgent: req.headers['user-agent'] || null,
+-              status: 'APPROVED',
+-              approvedAt: nowIso,
+-              lastUsedAt: nowIso,
+-              createdAt: nowIso,
+-              updatedAt: nowIso,
+-            },
+-          ]);
+-        }
+-      } catch (devErr) {
+-        console.warn('[DEVICE REGISTRATION ERROR]', devErr);
+-      }
+-    }
+-
+-    // Record login activity
+-    try {
+-      await supabaseAdmin.from('LoginActivity').insert([
+-        {
+-          id: uuidv4(),
+-          userId: user.id,
+-          ipAddress,
+-          userAgent: req.headers['user-agent'] || null,
+-          deviceIdentifier: deviceIdentifier || null,
+-          deviceName: deviceName || null,
+-          deviceType: deviceType || 'DESKTOP',
+-          browser: browser || null,
+-          os: os || null,
+-          status: 'SUCCESS',
+-          createdAt: nowIso,
+-        },
+-      ]);
+-    } catch (_) { }
+-
+-    // Check if 2FA is required
++    // Device is NOT registered or approved here (prevents approval before 2FA finishes).
++    // Check if 2FA is required first.
+     const is2FA = user.twoFactorEnabled === true || user.twoFactorEnabled === 'true' || user.twoFactorEnabled === 1;
+ 
+     if (is2FA) {
+@@ -629,7 +902,40 @@ router.post('/login', async (req: Request, res: Response) => {
+       });
+     }
+ 
+-    // Direct Login without 2FA
++    // Direct Login without 2FA: evaluate/queue device ONLY after password succeeded
++    const deviceEval = await evaluateOrQueueAuthenticatedDevice({
++      user,
++      deviceIdentifier,
++      deviceName,
++      deviceType,
++      browser,
++      os,
++      ipAddress,
++      userAgent: (req.headers['user-agent'] as string) || null,
++    });
++    if (deviceEval.status !== 'approved') {
++      return res.status(deviceEval.httpStatus).json(deviceEval.body);
++    }
++
++    // Record login activity only after auth + device approval both succeed
++    try {
++      await supabaseAdmin.from('LoginActivity').insert([
++        {
++          id: uuidv4(),
++          userId: user.id,
++          ipAddress,
++          userAgent: req.headers['user-agent'] || null,
++          deviceIdentifier,
++          deviceName,
++          deviceType,
++          browser,
++          os,
++          status: 'SUCCESS',
++          createdAt: nowIso,
++        },
++      ]);
++    } catch (_) { }
++
+     const sessionId = uuidv4();
+     const { token, refreshToken } = generateTokens(user, sessionId);
+ 
+@@ -808,19 +1114,51 @@ router.post('/2fa/verify', async (req: Request, res: Response) => {
+     const rawDevId = req.body?.deviceIdentifier || dev.deviceIdentifier || (req.headers['x-device-identifier'] as string) || null;
+     const normalizedDevId = rawDevId ? String(rawDevId).trim().slice(0, 128) : null;
+ 
+-    if (normalizedDevId) {
+-      const devAuthz = await checkDeviceAuthorization({
+-        userId: user.id,
+-        clientDeviceId: normalizedDevId,
++    if (!normalizedDevId) {
++      return res.status(400).json({
++        error: 'DeviceIdentifierRequired',
++        message: 'A valid device identifier is required to complete sign-in. Please refresh and try again.',
+       });
+-      if (!devAuthz.allowed) {
+-        return res.status(403).json({
+-          error: 'DeviceBlocked',
+-          message: 'This device has been blocked or revoked from accessing MTS Lab. Please contact a Super Administrator.',
+-        });
+-      }
+     }
+ 
++    const deviceName = req.body?.deviceName || dev.deviceName ? String(req.body?.deviceName || dev.deviceName).slice(0, 120) : null;
++    const deviceType = req.body?.deviceType || dev.deviceType ? String(req.body?.deviceType || dev.deviceType).slice(0, 40) : 'DESKTOP';
++    const browser = req.body?.browser || dev.browser ? String(req.body?.browser || dev.browser).slice(0, 80) : null;
++    const os = req.body?.os || dev.os ? String(req.body?.os || dev.os).slice(0, 80) : null;
++
++    // Register / check device ONLY AFTER password AND 2FA verification both succeed
++    const deviceEval = await evaluateOrQueueAuthenticatedDevice({
++      user,
++      deviceIdentifier: normalizedDevId,
++      deviceName,
++      deviceType,
++      browser,
++      os,
++      ipAddress: clientIp,
++      userAgent: (req.headers['user-agent'] as string) || null,
++    });
++    if (deviceEval.status !== 'approved') {
++      return res.status(deviceEval.httpStatus).json(deviceEval.body);
++    }
++
++    try {
++      await supabaseAdmin.from('LoginActivity').insert([
++        {
++          id: uuidv4(),
++          userId: user.id,
++          ipAddress: clientIp,
++          userAgent: req.headers['user-agent'] || null,
++          deviceIdentifier: normalizedDevId,
++          deviceName,
++          deviceType,
++          browser,
++          os,
++          status: 'SUCCESS',
++          createdAt: new Date().toISOString(),
++        },
++      ]);
++    } catch (_) { }
++
+     const sessionId = uuidv4();
+     const { token, refreshToken } = generateTokens(user, sessionId);
+ 
+@@ -829,10 +1167,10 @@ router.post('/2fa/verify', async (req: Request, res: Response) => {
+       userId: user.id,
+       refreshToken,
+       deviceIdentifier: normalizedDevId,
+-      deviceName: req.body?.deviceName || dev.deviceName || null,
+-      deviceType: req.body?.deviceType || dev.deviceType || 'DESKTOP',
+-      browser: req.body?.browser || dev.browser || null,
+-      os: req.body?.os || dev.os || null,
++      deviceName,
++      deviceType,
++      browser,
++      os,
+       userAgent: (req.headers['user-agent'] as string) || null,
+       ipAddress: clientIp,
+     });
+@@ -977,6 +1315,289 @@ router.post('/2fa/resend', async (req: Request, res: Response) => {
+   }
+ });
+ 
++// 3b. POST /api/auth/device-approval/verify — One-time email code approval (SUPER_ADMIN only)
++router.post('/device-approval/verify', async (req: Request, res: Response) => {
++  try {
++    const clientIp = getClientIp(req);
++    const ipLimit = checkRateLimit('device-approval-verify', clientIp, 15, 15 * 60 * 1000);
++    if (!ipLimit.allowed) {
++      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
++      return res.status(429).json({ error: 'Too many verification attempts. Please wait and try again.' });
++    }
++
++    const { deviceApprovalTicket, code } = req.body || {};
++    const dev = (req.body && typeof req.body.device === 'object' && req.body.device) ? req.body.device : {};
++    const rawDevId = req.body?.deviceIdentifier || dev.deviceIdentifier || (req.headers['x-device-identifier'] as string) || null;
++    const normalizedDevId = rawDevId ? String(rawDevId).trim().slice(0, 128) : null;
++
++    if (!isValidUuid(deviceApprovalTicket)) {
++      return res.status(400).json({ error: 'Valid device approval ticket is required.' });
++    }
++    if (!normalizedDevId) {
++      return res.status(400).json({
++        error: 'DeviceIdentifierRequired',
++        message: 'A valid device identifier is required to approve this device.',
++      });
++    }
++    if (!code || typeof code !== 'string' || !/^\d{6}$/.test(code.trim())) {
++      return res.status(400).json({ error: 'Valid 6-digit verification code is required.' });
++    }
++
++    const cleanCode = code.trim();
++    const inputHash = hashOtpCode(cleanCode, 'DEVICE_APPROVAL');
++    const legacyHash = legacyOtpHashIfTransitioning(cleanCode);
++
++    const { data: verifyRows, error: verifyErr } = await supabaseAdmin.rpc('verify_and_consume_otp', {
++      p_otp_id: deviceApprovalTicket.trim(),
++      p_purpose: 'DEVICE_APPROVAL',
++      p_user_id: null,
++      p_expected_hash: inputHash,
++      p_legacy_hash: legacyHash,
++      p_max_attempts: 5,
++      p_max_user_attempts: 10,
++      p_window_minutes: 15,
++    });
++
++    if (verifyErr) {
++      console.error('[DEVICE APPROVAL VERIFY RPC ERROR]', verifyErr);
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
++
++    const vResult = Array.isArray(verifyRows) ? verifyRows[0] : verifyRows;
++    const outcome = vResult?.outcome;
++    if (!vResult || outcome === 'NOT_FOUND' || outcome === 'ALREADY_USED') {
++      return res.status(400).json({ error: 'Invalid or already used device approval session.' });
++    }
++    if (outcome === 'EXPIRED') {
++      return res.status(400).json({ error: 'Device approval code has expired. Please sign in again.' });
++    }
++    if (outcome === 'MAX_ATTEMPTS' || outcome === 'USER_LIMIT_EXCEEDED') {
++      if (vResult.retry_after_seconds) {
++        res.setHeader('Retry-After', String(Math.max(1, Number(vResult.retry_after_seconds))));
++      }
++      return res.status(429).json({ error: 'Maximum verification attempts exceeded. Please sign in again.' });
++    }
++    if (outcome !== 'OK') {
++      return res.status(400).json({ error: 'Incorrect device approval code. Please try again.' });
++    }
++
++    const { data: users } = await supabaseAdmin
++      .from('User')
++      .select('*')
++      .eq('id', vResult.user_id)
++      .is('deletedAt', null)
++      .limit(1);
++
++    if (!users || users.length === 0) {
++      return res.status(404).json({ error: 'User profile not found.' });
++    }
++
++    const user = users[0];
++    if (
++      user.isActive === false ||
++      user.accountStatus === 'DISABLED' ||
++      user.accountStatus === 'REJECTED' ||
++      user.accountStatus === 'SUSPENDED'
++    ) {
++      return res.status(403).json({ error: 'Account is disabled or suspended.' });
++    }
++
++    // Defense in depth: email-code self-approval is strictly for SUPER_ADMIN only
++    if (normalizeStaffRole(user.role) !== 'SUPER_ADMIN') {
++      return res.status(403).json({
++        error: 'Forbidden',
++        message: 'Staff devices must be approved by an administrator through the approval queue.',
++      });
++    }
++
++    const { data: deviceRow, error: devErr } = await supabaseAdmin
++      .from('ApprovedDevice')
++      .select('*')
++      .eq('userId', user.id)
++      .eq('deviceIdentifier', normalizedDevId)
++      .maybeSingle();
++
++    if (devErr || !deviceRow) {
++      return res.status(404).json({ error: 'Pending device record not found. Please sign in again.' });
++    }
++
++    if (deviceRow.status === 'REVOKED' || deviceRow.status === 'BLOCKED') {
++      return res.status(403).json({
++        error: 'DeviceBlocked',
++        message: 'This device has been revoked or blocked and cannot be approved via email code.',
++      });
++    }
++
++    const nowIso = new Date().toISOString();
++    if (deviceRow.status === 'PENDING') {
++      const { error: approveErr } = await supabaseAdmin
++        .from('ApprovedDevice')
++        .update({
++          status: 'APPROVED',
++          approvedBy: user.id,
++          approvedAt: nowIso,
++          lastUsedAt: nowIso,
++          updatedAt: nowIso,
++        })
++        .eq('id', deviceRow.id)
++        .eq('status', 'PENDING');
++
++      if (approveErr) {
++        console.error('[DEVICE APPROVAL UPDATE ERROR]', approveErr);
++        return res.status(500).json({ error: 'Failed to approve device.' });
++      }
++    }
++
++    await supabaseAdmin
++      .from('AccessRequest')
++      .update({
++        status: 'APPROVED',
++        approvedBy: user.id,
++        approvedAt: nowIso,
++        updatedAt: nowIso,
++      })
++      .eq('userId', user.id)
++      .eq('deviceIdentifier', normalizedDevId)
++      .eq('status', 'PENDING');
++
++    const deviceName = req.body?.deviceName || dev.deviceName || deviceRow.deviceName || null;
++    const deviceType = req.body?.deviceType || dev.deviceType || deviceRow.deviceType || 'DESKTOP';
++    const browser = req.body?.browser || dev.browser || deviceRow.browser || null;
++    const os = req.body?.os || dev.os || deviceRow.os || null;
++
++    await logAudit({
++      userId: user.id,
++      userEmail: user.email,
++      userName: user.name,
++      userRole: user.role,
++      action: 'DEVICE_APPROVED_VIA_EMAIL_CODE',
++      resource: 'ApprovedDevice',
++      resourceId: deviceRow.id,
++      status: 'SUCCESS',
++      ipAddress: clientIp,
++      userAgent: req.headers['user-agent'] || null,
++      deviceInfo: { deviceIdentifier: normalizedDevId, deviceName, deviceType, browser, os },
++    });
++
++    const sessionId = uuidv4();
++    const { token, refreshToken } = generateTokens(user, sessionId);
++
++    await persistAuthSession({
++      sessionId,
++      userId: user.id,
++      refreshToken,
++      deviceIdentifier: normalizedDevId,
++      deviceName,
++      deviceType,
++      browser,
++      os,
++      userAgent: (req.headers['user-agent'] as string) || null,
++      ipAddress: clientIp,
++    });
++
++    setAuthCookies(res, token, refreshToken);
++
++    return res.json({
++      success: true,
++      token,
++      refreshToken,
++      user: {
++        id: user.id,
++        email: user.email,
++        name: user.name,
++        username: user.username,
++        role: user.role,
++        branchId: user.branchId,
++        phoneNumber: user.phoneNumber,
++        department: user.department,
++        address: user.address,
++        profileImage: user.profileImage,
++      },
++    });
++  } catch (err: any) {
++    console.error('[DEVICE APPROVAL VERIFY ERROR]', err);
++    return res.status(500).json({ error: 'Failed to verify device approval code.' });
++  }
++});
++
++// 3c. POST /api/auth/device-approval/resend — Resend device approval OTP (SUPER_ADMIN only)
++router.post('/device-approval/resend', async (req: Request, res: Response) => {
++  try {
++    const clientIp = getClientIp(req);
++    const ipLimit = checkRateLimit('device-approval-resend', clientIp, 10, 15 * 60 * 1000);
++    if (!ipLimit.allowed) {
++      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
++      return res.status(429).json({ error: 'Too many resend attempts. Please wait and try again.' });
++    }
++
++    const { deviceApprovalTicket } = req.body || {};
++    if (!isValidUuid(deviceApprovalTicket)) {
++      return res.status(400).json({ error: 'Valid device approval ticket is required.' });
++    }
++
++    const code = crypto.randomInt(100000, 1000000).toString();
++    const codeHash = hashOtpCode(code, 'DEVICE_APPROVAL');
++    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
++
++    const { data: resendRows, error: resendErr } = await supabaseAdmin.rpc('resend_otp_atomic', {
++      p_otp_id: deviceApprovalTicket.trim(),
++      p_purpose: 'DEVICE_APPROVAL',
++      p_new_code_hash: codeHash,
++      p_expires_at: expiresAt,
++      p_cooldown_seconds: 60,
++      p_max_resends: 5,
++      p_max_user_attempts: 10,
++      p_window_minutes: 15,
++    });
++
++    if (resendErr) {
++      console.error('[DEVICE APPROVAL RESEND RPC ERROR]', resendErr);
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
++
++    const rResult = Array.isArray(resendRows) ? resendRows[0] : resendRows;
++    if (!rResult || rResult.outcome === 'NOT_FOUND') {
++      return res.status(400).json({ error: 'Device approval session not found. Please sign in again.' });
++    }
++    if (rResult.outcome === 'SESSION_CLOSED') {
++      return res.status(400).json({ error: 'Device approval session has expired or is locked. Please sign in again.' });
++    }
++    if (rResult.outcome === 'COOLDOWN') {
++      const waitSec = Math.max(1, Number(rResult.retry_after_seconds) || 60);
++      res.setHeader('Retry-After', String(waitSec));
++      return res.status(429).json({ error: `Please wait ${waitSec} seconds before requesting a new code.` });
++    }
++    if (rResult.outcome === 'RESEND_LIMIT' || rResult.outcome === 'USER_ATTEMPT_LIMIT') {
++      const waitSec = Math.max(1, Number(rResult.retry_after_seconds) || 60);
++      res.setHeader('Retry-After', String(waitSec));
++      return res.status(429).json({ error: 'Too many resend attempts or failed verifications. Please wait and sign in again.' });
++    }
++    if (rResult.outcome !== 'OK') {
++      return res.status(400).json({ error: 'Device approval session is no longer active.' });
++    }
++
++    await sendEmail({
++      to: rResult.email,
++      subject: 'MTS Lab — Resent Super Admin Device Approval Code',
++      html: `
++        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
++          <h2 style="color: #0f172a;">Approve New Device Sign-In</h2>
++          <p>Your new one-time device approval code is:</p>
++          <div style="background-color: #f3f4f6; padding: 15px; text-align: center; border-radius: 6px; font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #1e293b;">
++            ${code}
++          </div>
++          <p style="color: #64748b; font-size: 13px; margin-top: 20px;">This code expires in 10 minutes.</p>
++        </div>
++      `,
++    });
++
++    return res.json({ success: true, deviceApprovalTicket: rResult.otp_id, message: 'Device approval code resent successfully.' });
++  } catch (err: any) {
++    console.error('[DEVICE APPROVAL RESEND ERROR]', err);
++    return res.status(500).json({ error: 'Failed to resend device approval code.' });
++  }
++});
++
+ // 4. POST /api/auth/refresh
+ router.post('/refresh', async (req: Request, res: Response) => {
+   try {
+@@ -1060,16 +1681,31 @@ router.post('/refresh', async (req: Request, res: Response) => {
+       userId: user.id,
+       sessionDeviceId: existingSession.deviceIdentifier,
+       clientDeviceId: clientRefreshDevId,
++      requireApproved: true,
+     });
+     if (!refreshDevAuthz.allowed) {
+-      await deleteAuthSessionById(existingSession.id);
+-      const blockedInfo = refreshDevAuthz as { allowed: false; reason: 'blocked' | 'mismatch'; deviceName: string };
++      const blockedInfo = refreshDevAuthz as {
++        allowed: false;
++        reason: 'blocked' | 'mismatch' | 'missing_identifier' | 'pending' | 'unapproved';
++        deviceName: string;
++        deviceId?: string;
++      };
++      if (blockedInfo.reason === 'blocked' || blockedInfo.reason === 'mismatch') {
++        await deleteAuthSessionById(existingSession.id);
++      }
++      const message =
++        blockedInfo.reason === 'mismatch'
++          ? 'This session is bound to a different device and cannot be refreshed from this device.'
++          : blockedInfo.reason === 'missing_identifier'
++            ? 'Device identifier is required to refresh your session. Please sign in again.'
++            : blockedInfo.reason === 'pending'
++              ? 'This device is pending approval before it can access MTS Lab.'
++              : blockedInfo.reason === 'unapproved'
++                ? 'This device has not been approved to access MTS Lab.'
++                : `This device (${blockedInfo.deviceName}) has been revoked or blocked from accessing MTS Lab.`;
+       return res.status(403).json({
+-        error: 'DeviceBlocked',
+-        message:
+-          blockedInfo.reason === 'mismatch'
+-            ? 'This session is bound to a different device and cannot be refreshed from this device.'
+-            : `This device (${blockedInfo.deviceName}) has been revoked or blocked from accessing MTS Lab.`,
++        error: blockedInfo.reason === 'pending' ? 'DevicePendingApproval' : 'DeviceBlocked',
++        message,
+       });
+     }
+ 
+diff --git a/api/_server/services/sessionSecurity.ts b/api/_server/services/sessionSecurity.ts
+index ad96e3e..dcd85b6 100644
+--- a/api/_server/services/sessionSecurity.ts
++++ b/api/_server/services/sessionSecurity.ts
+@@ -459,13 +459,20 @@ export async function restoreUserPasswordAndTokenVersion(
+ 
+ export type DeviceAuthzResult =
+   | { allowed: true }
+-  | { allowed: false; reason: 'blocked' | 'mismatch'; deviceName: string; deviceId?: string };
++  | {
++      allowed: false;
++      reason: 'blocked' | 'mismatch' | 'missing_identifier' | 'pending' | 'unapproved';
++      deviceName: string;
++      deviceId?: string;
++    };
+ 
+ export async function checkDeviceAuthorization(params: {
+   userId: string;
+   sessionDeviceId?: string | null;
+   clientDeviceId?: string | null;
++  requireApproved?: boolean;
+ }): Promise<DeviceAuthzResult> {
++  const requireApproved = params.requireApproved !== false;
+   const sessionDev =
+     typeof params.sessionDeviceId === 'string' && params.sessionDeviceId.trim().length > 0
+       ? params.sessionDeviceId.trim().slice(0, 128)
+@@ -475,6 +482,22 @@ export async function checkDeviceAuthorization(params: {
+       ? params.clientDeviceId.trim().slice(0, 128)
+       : null;
+ 
++  if (requireApproved && (!clientDev || (params.sessionDeviceId !== undefined && !sessionDev))) {
++    return {
++      allowed: false,
++      reason: 'missing_identifier',
++      deviceName: 'Unidentified Device',
++    };
++  }
++
++  if (!sessionDev && !clientDev) {
++    return {
++      allowed: false,
++      reason: 'missing_identifier',
++      deviceName: 'Unidentified Device',
++    };
++  }
++
+   if (sessionDev && clientDev && sessionDev !== clientDev) {
+     return {
+       allowed: false,
+@@ -485,14 +508,33 @@ export async function checkDeviceAuthorization(params: {
+ 
+   const identifiers = Array.from(new Set([sessionDev, clientDev].filter((v): v is string => Boolean(v))));
+   for (const devId of identifiers) {
+-    const { data: devRecord } = await supabaseAdmin
++    const { data: devRecord, error: devErr } = await supabaseAdmin
+       .from('ApprovedDevice')
+       .select('id, status, deviceName')
+       .eq('userId', params.userId)
+       .eq('deviceIdentifier', devId)
+       .maybeSingle();
+ 
+-    if (devRecord && (devRecord.status === 'REVOKED' || devRecord.status === 'BLOCKED')) {
++    if (devErr) {
++      return {
++        allowed: false,
++        reason: 'unapproved',
++        deviceName: 'Unverified Device',
++      };
++    }
++
++    if (!devRecord) {
++      if (requireApproved) {
++        return {
++          allowed: false,
++          reason: 'unapproved',
++          deviceName: 'Unregistered Device',
++        };
++      }
++      continue;
++    }
++
++    if (devRecord.status === 'REVOKED' || devRecord.status === 'BLOCKED') {
+       return {
+         allowed: false,
+         reason: 'blocked',
+@@ -500,6 +542,24 @@ export async function checkDeviceAuthorization(params: {
+         deviceId: devRecord.id,
+       };
+     }
++
++    if (devRecord.status === 'PENDING') {
++      return {
++        allowed: false,
++        reason: 'pending',
++        deviceName: devRecord.deviceName || 'Pending Workstation',
++        deviceId: devRecord.id,
++      };
++    }
++
++    if (requireApproved && devRecord.status !== 'APPROVED') {
++      return {
++        allowed: false,
++        reason: 'unapproved',
++        deviceName: devRecord.deviceName || 'Unapproved Workstation',
++        deviceId: devRecord.id,
++      };
++    }
+   }
+ 
+   return { allowed: true };
+diff --git a/api/_server/middleware/auth.ts b/api/_server/middleware/auth.ts
+index 7df1c0b..1bc93ec 100644
+--- a/api/_server/middleware/auth.ts
++++ b/api/_server/middleware/auth.ts
+@@ -260,23 +260,36 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
+       verifiedSessionDeviceId = (sessionRow as any).deviceIdentifier || null;
+     }
+ 
+-    // 7. Device-Level Security Enforcement (Server-bound session device + client fingerprint)
++    // 7. Device-Level Security Enforcement (Server-bound session device + client fingerprint + APPROVED record)
+     const deviceAuthz = await checkDeviceAuthorization({
+       userId: dbUser.id,
+-      sessionDeviceId: verifiedSessionDeviceId,
++      sessionDeviceId: verifiedLocally ? verifiedSessionDeviceId : undefined,
+       clientDeviceId: deviceIdentifier,
++      requireApproved: true,
+     });
+     if (!deviceAuthz.allowed) {
+-      if (req.sessionId) {
++      const blockedInfo = deviceAuthz as {
++        allowed: false;
++        reason: 'blocked' | 'mismatch' | 'missing_identifier' | 'pending' | 'unapproved';
++        deviceName: string;
++        deviceId?: string;
++      };
++      if (req.sessionId && (blockedInfo.reason === 'blocked' || blockedInfo.reason === 'mismatch')) {
+         await deleteAuthSessionById(req.sessionId);
+       }
+-      const blockedInfo = deviceAuthz as { allowed: false; reason: 'blocked' | 'mismatch'; deviceName: string };
++      const message =
++        blockedInfo.reason === 'mismatch'
++          ? 'This session is bound to a different device and cannot be used from this device.'
++          : blockedInfo.reason === 'missing_identifier'
++            ? 'Device identifier is required for authenticated requests. Please refresh and sign in again.'
++            : blockedInfo.reason === 'pending'
++              ? 'This device is pending approval before it can access MTS Lab.'
++              : blockedInfo.reason === 'unapproved'
++                ? 'This device has not been approved to access MTS Lab. Please sign in to request approval.'
++                : `This device (${blockedInfo.deviceName}) has been revoked or blocked from accessing MTS Lab by a security administrator.`;
+       return res.status(403).json({
+-        error: 'DeviceBlocked',
+-        message:
+-          blockedInfo.reason === 'mismatch'
+-            ? 'This session is bound to a different device and cannot be used from this device.'
+-            : `This device (${blockedInfo.deviceName}) has been revoked or blocked from accessing MTS Lab by a security administrator.`,
++        error: blockedInfo.reason === 'pending' ? 'DevicePendingApproval' : 'DeviceBlocked',
++        message,
+       });
+     }
+ 
+diff --git a/src/components/InactivityGuard.tsx b/src/components/InactivityGuard.tsx
+index 4201f9b..70bb8f7 100644
+--- a/src/components/InactivityGuard.tsx
++++ b/src/components/InactivityGuard.tsx
+@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useCallback, useState } from 'react';
+ import { useNavigate } from 'react-router-dom';
+ import { useAuthStore } from '@/store/authStore';
+ import { registerInactivityExpiredHandler } from '@/services/api';
++import { getDeviceIdentifier } from '@/lib/device';
+ 
+ // Configuration
+ const INACTIVITY_TIMEOUT_MS    = 2 * 60 * 60 * 1000;   // 2 hours
+@@ -68,10 +69,14 @@ export default function InactivityGuard({ children }: InactivityGuardProps) {
+ 
+     try {
+       const { refreshToken } = useAuthStore.getState();
++      const deviceId = getDeviceIdentifier();
+       await fetch('/api/auth/logout', {
+         method: 'POST',
+-        headers: { 'Content-Type': 'application/json' },
+-        body: JSON.stringify({ refreshToken }),
++        headers: {
++          'Content-Type': 'application/json',
++          ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
++        },
++        body: JSON.stringify({ refreshToken, ...(deviceId ? { deviceIdentifier: deviceId } : {}) }),
+         credentials: 'include'
+       });
+     } catch {}
+@@ -93,11 +98,13 @@ export default function InactivityGuard({ children }: InactivityGuardProps) {
+ 
+     try {
+       const { token: currentToken } = useAuthStore.getState();
++      const deviceId = getDeviceIdentifier();
+       await fetch('/api/auth/activity', {
+         method: 'POST',
+         headers: {
+           'Content-Type': 'application/json',
+-          ...(currentToken ? { Authorization: `Bearer ${currentToken}` } : {})
++          ...(currentToken ? { Authorization: `Bearer ${currentToken}` } : {}),
++          ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
+         },
+         credentials: 'include'
+       });
+diff --git a/src/pages/About.tsx b/src/pages/About.tsx
+index eb88c0e..b33203b 100644
+--- a/src/pages/About.tsx
++++ b/src/pages/About.tsx
+@@ -27,6 +27,7 @@ import { useAuthStore } from '@/store/authStore';
+ import { toast } from 'sonner';
+ import { Tooltip } from '@/components/ui/tooltip';
+ import { getLocalWebpSource, optimizeImageUrl } from '@/lib/imageOptimization';
++import { getDeviceIdentifier } from '@/lib/device';
+ 
+ const mtsLogo = '/images/mts-lab-logo.png';
+ const sabitaPhoto = '/images/team/sabita-thakur.jpg';
+@@ -168,11 +169,14 @@ export default function About() {
+     try {
+       const headers: Record<string, string> = {};
+       if (token) headers['Authorization'] = `Bearer ${token}`;
++      const deviceId = getDeviceIdentifier();
++      if (deviceId) headers['x-device-identifier'] = deviceId;
+ 
+       const res = await fetch('/api/admin/team/update-photo', {
+         method: 'POST',
+         headers,
+         body: formData,
++        credentials: 'include',
+       });
+ 
+       const data = await res.json();
+diff --git a/src/services/realtime.ts b/src/services/realtime.ts
+index 13800dd..b52f5c4 100644
+--- a/src/services/realtime.ts
++++ b/src/services/realtime.ts
+@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react';
+ import { supabase } from '@/lib/supabase';
+ import { api } from '@/services/api';
+ import { useAuthStore } from '@/store/authStore';
++import { getDeviceIdentifier } from '@/lib/device';
+ 
+ export interface RealtimeEvent {
+   entity: string;
+@@ -86,8 +87,12 @@ class RealtimeService {
+         return;
+       }
+ 
++      const deviceId = getDeviceIdentifier();
+       const res = await fetch('/api/events/channels', {
+-        headers: { Authorization: `Bearer ${token}` },
++        headers: {
++          Authorization: `Bearer ${token}`,
++          ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
++        },
+         credentials: 'include',
+       });
+       if (!res.ok) return;
+diff --git a/src/pages/Login.tsx b/src/pages/Login.tsx
+index 26c6d52..e0e0304 100644
+--- a/src/pages/Login.tsx
++++ b/src/pages/Login.tsx
+@@ -29,7 +29,7 @@ export default function Login() {
+   const { effectiveTheme } = useAppTheme();
+   const prefersReducedMotion = useReducedMotion();
+ 
+-  const [stage, setStage] = useState<'CREDENTIALS' | '2FA'>('CREDENTIALS');
++  const [stage, setStage] = useState<'CREDENTIALS' | '2FA' | 'DEVICE_EMAIL' | 'DEVICE_PENDING'>('CREDENTIALS');
+   const [identity, setIdentity] = useState('');
+   const [password, setPassword] = useState('');
+   const [showPassword, setShowPassword] = useState(false);
+@@ -53,6 +53,10 @@ export default function Login() {
+   const [resending, setResending] = useState(false);
+   const [otpExpirySeconds, setOtpExpirySeconds] = useState(300); // 5 minutes expiration
+ 
++  // Device approval state
++  const [deviceApprovalTicket, setDeviceApprovalTicket] = useState('');
++  const [devicePendingMessage, setDevicePendingMessage] = useState('');
++
+   const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+   const navigate = useNavigate();
+   const [searchParams] = useSearchParams();
+@@ -113,10 +117,10 @@ export default function Login() {
+     }
+   }, [searchParams, navigate]);
+ 
+-  // 2FA countdown
++  // 2FA & Device Approval countdown
+   useEffect(() => {
+     let timer: NodeJS.Timeout;
+-    if (stage === '2FA' && resendCooldown > 0) {
++    if ((stage === '2FA' || stage === 'DEVICE_EMAIL') && resendCooldown > 0) {
+       timer = setInterval(() => {
+         setResendCooldown((prev) => {
+           if (prev <= 1) {
+@@ -130,10 +134,10 @@ export default function Login() {
+     return () => clearInterval(timer);
+   }, [stage, resendCooldown]);
+ 
+-  // 5-minute countdown for OTP Expiration
++  // Countdown for OTP Expiration
+   useEffect(() => {
+     let timer: NodeJS.Timeout;
+-    if (stage === '2FA' && otpExpirySeconds > 0) {
++    if ((stage === '2FA' || stage === 'DEVICE_EMAIL') && otpExpirySeconds > 0) {
+       timer = setInterval(() => {
+         setOtpExpirySeconds((prev) => Math.max(0, prev - 1));
+       }, 1000);
+@@ -191,13 +195,33 @@ export default function Login() {
+         setEmailMasked(res.emailMasked || 'your registered email');
+         setStage('2FA');
+         setOtpDigits(['', '', '', '', '', '']);
+-        setOtpExpirySeconds(300); // 5 minutes expiration
++        setOtpExpirySeconds(600);
+         setResendCooldown(60);
+         setCanResend(false);
+         toast.info('Verification code sent to your email.');
+         setTimeout(() => {
+           otpInputRefs.current[0]?.focus();
+         }, 150);
++      } else if (res?.requiresDeviceApproval) {
++        if (res.deviceApprovalMethod === 'EMAIL_CODE' && res.deviceApprovalTicket) {
++          setDeviceApprovalTicket(res.deviceApprovalTicket);
++          setEmailMasked(res.emailMasked || 'your registered email');
++          setStage('DEVICE_EMAIL');
++          setOtpDigits(['', '', '', '', '', '']);
++          setOtpExpirySeconds(600);
++          setResendCooldown(60);
++          setCanResend(false);
++          toast.info(res.message || 'Device approval code sent to your email.');
++          setTimeout(() => {
++            otpInputRefs.current[0]?.focus();
++          }, 150);
++        } else {
++          setDevicePendingMessage(
++            res.message || 'This device is pending administrator approval. A request has been added to the approval queue.'
++          );
++          setStage('DEVICE_PENDING');
++          toast.info('Device awaiting administrator approval.');
++        }
+       } else if (res?.token && res?.user) {
+         setAuth(res.user, res.token, res.refreshToken);
+         toast.success(`Welcome back, ${res.user.name}!`);
+@@ -323,13 +347,34 @@ export default function Login() {
+     setLoading(true);
+     try {
+       const device = getDeviceDetails();
+-      const res: any = await api.post('/auth/2fa/verify', {
+-        mfaTicket,
+-        code,
+-        device
+-      });
+-
+-      if (res?.success && res?.token && res?.user) {
++      const isDeviceApproval = stage === 'DEVICE_EMAIL';
++      const endpoint = isDeviceApproval ? '/auth/device-approval/verify' : '/auth/2fa/verify';
++      const payload = isDeviceApproval
++        ? { deviceApprovalTicket, code, device }
++        : { mfaTicket, code, device };
++      const res: any = await api.post(endpoint, payload);
++
++      if (res?.requiresDeviceApproval) {
++        if (res.deviceApprovalMethod === 'EMAIL_CODE' && res.deviceApprovalTicket) {
++          setDeviceApprovalTicket(res.deviceApprovalTicket);
++          setEmailMasked(res.emailMasked || emailMasked || 'your registered email');
++          setStage('DEVICE_EMAIL');
++          setOtpDigits(['', '', '', '', '', '']);
++          setOtpExpirySeconds(600);
++          setResendCooldown(60);
++          setCanResend(false);
++          toast.info(res.message || 'Device approval code sent to your email.');
++          setTimeout(() => {
++            otpInputRefs.current[0]?.focus();
++          }, 150);
++        } else {
++          setDevicePendingMessage(
++            res.message || 'This device is pending administrator approval. A request has been added to the approval queue.'
++          );
++          setStage('DEVICE_PENDING');
++          toast.info('Device awaiting administrator approval.');
++        }
++      } else if (res?.success && res?.token && res?.user) {
+         setAuth(res.user, res.token, res.refreshToken);
+         toast.success(`Welcome back, ${res.user.name}!`);
+         navigate('/dashboard');
+@@ -348,11 +393,14 @@ export default function Login() {
+     if (!canResend || resending) return;
+     setResending(true);
+     try {
+-      const res: any = await api.post('/auth/2fa/resend', { mfaTicket });
++      const isDeviceApproval = stage === 'DEVICE_EMAIL';
++      const res: any = isDeviceApproval
++        ? await api.post('/auth/device-approval/resend', { deviceApprovalTicket })
++        : await api.post('/auth/2fa/resend', { mfaTicket });
+       toast.success(res?.message || 'A new verification code has been sent to your email.');
+       setResendCooldown(60);
+       setCanResend(false);
+-      setOtpExpirySeconds(300);
++      setOtpExpirySeconds(600);
+       setOtpDigits(['', '', '', '', '', '']);
+       otpInputRefs.current[0]?.focus();
+     } catch (err: any) {
+@@ -631,9 +679,44 @@ export default function Login() {
+                     </CardFooter>
+                   </form>
+                 </motion.div>
++              ) : stage === 'DEVICE_PENDING' ? (
++                <motion.div
++                  key="stage-device-pending"
++                  initial={prefersReducedMotion ? false : { opacity: 0 }}
++                  animate={{ opacity: 1 }}
++                  exit={prefersReducedMotion ? undefined : { opacity: 0 }}
++                  transition={{ duration: transitionDuration }}
++                >
++                  <CardHeader className="px-6 sm:px-8 pt-8 pb-4 text-center space-y-2.5">
++                    <div
++                      className="mx-auto w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 flex items-center justify-center mb-1"
++                      aria-hidden="true"
++                    >
++                      <Clock className="h-5 w-5" strokeWidth={1.75} />
++                    </div>
++                    <CardTitle className="text-2xl font-bold text-slate-950 dark:text-slate-50 tracking-tight">
++                      Device Pending Approval
++                    </CardTitle>
++                    <CardDescription className="text-sm text-slate-600 dark:text-slate-400 max-w-[330px] mx-auto leading-relaxed">
++                      {devicePendingMessage || 'This device is awaiting administrator approval before you can sign in.'}
++                    </CardDescription>
++                  </CardHeader>
++                  <CardFooter className="px-6 sm:px-8 pb-8 pt-2 flex flex-col gap-3 bg-transparent">
++                    <Button
++                      type="button"
++                      onClick={() => {
++                        setStage('CREDENTIALS');
++                        setAuthError(null);
++                      }}
++                      className="w-full h-11 rounded-lg bg-slate-950 hover:bg-slate-800 text-white dark:bg-cyan-500 dark:hover:bg-cyan-400 dark:text-[#0B0F19] font-semibold text-sm transition-colors cursor-pointer"
++                    >
++                      Back to Sign In
++                    </Button>
++                  </CardFooter>
++                </motion.div>
+               ) : (
+                 <motion.div
+-                  key="stage-2fa"
++                  key={stage === 'DEVICE_EMAIL' ? 'stage-device-email' : 'stage-2fa'}
+                   initial={prefersReducedMotion ? false : { opacity: 0 }}
+                   animate={{ opacity: 1 }}
+                   exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+@@ -647,10 +730,12 @@ export default function Login() {
+                       <ShieldCheck className="h-5 w-5" strokeWidth={1.75} />
+                     </div>
+                     <CardTitle className="text-2xl font-bold text-slate-950 dark:text-slate-50 tracking-tight">
+-                      Two-Factor Authentication
++                      {stage === 'DEVICE_EMAIL' ? 'Approve New Device' : 'Two-Factor Authentication'}
+                     </CardTitle>
+                     <CardDescription className="text-sm text-slate-600 dark:text-slate-400 max-w-[330px] mx-auto leading-relaxed">
+-                      Enter the 6-digit verification code sent to:
++                      {stage === 'DEVICE_EMAIL'
++                        ? 'Enter the one-time device approval code sent to:'
++                        : 'Enter the 6-digit verification code sent to:'}
+                       <span className="block font-semibold text-slate-950 dark:text-white mt-1 font-mono text-[13px] break-all">
+                         {emailMasked}
+                       </span>
+@@ -743,7 +828,7 @@ export default function Login() {
+                             <span>Authenticating...</span>
+                           </span>
+                         ) : (
+-                          'Verify Code & Sign In'
++                          stage === 'DEVICE_EMAIL' ? 'Approve Device & Sign In' : 'Verify Code & Sign In'
+                         )}
+                       </Button>
+                     </CardFooter>
+diff --git a/src/components/security/DeviceControlRegistry.tsx b/src/components/security/DeviceControlRegistry.tsx
+index 52eae3e..686d3d8 100644
+--- a/src/components/security/DeviceControlRegistry.tsx
++++ b/src/components/security/DeviceControlRegistry.tsx
+@@ -62,7 +62,7 @@ interface DeviceItem {
+   os?: string;
+   ipAddress?: string;
+   userAgent?: string;
+-  status: 'APPROVED' | 'REVOKED' | 'BLOCKED' | string;
++  status: 'APPROVED' | 'PENDING' | 'REVOKED' | 'BLOCKED' | string;
+   approvedBy?: string;
+   approvedAt?: string;
+   revokedAt?: string;
+@@ -95,7 +95,7 @@ export default function DeviceControlRegistry({
+ }: DeviceControlRegistryProps) {
+   const { isCollapsed } = useDashboardSidebar();
+   const [searchTerm, setSearchTerm] = useState('');
+-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'APPROVED' | 'REVOKED'>('ALL');
++  const [statusFilter, setStatusFilter] = useState<'ALL' | 'APPROVED' | 'PENDING' | 'REVOKED'>('ALL');
+   const [devicesPage, setDevicesPage] = useState(1);
+   const [inspectDevice, setInspectDevice] = useState<DeviceItem | null>(null);
+   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+@@ -118,6 +118,7 @@ export default function DeviceControlRegistry({
+     const matchesStatus = 
+       statusFilter === 'ALL' || 
+       (statusFilter === 'APPROVED' && d.status === 'APPROVED') ||
++      (statusFilter === 'PENDING' && d.status === 'PENDING') ||
+       (statusFilter === 'REVOKED' && (d.status === 'REVOKED' || d.status === 'BLOCKED'));
+ 
+     const q = searchTerm.toLowerCase();
+@@ -239,8 +240,8 @@ export default function DeviceControlRegistry({
+             />
+           </div>
+ 
+-          <div className="md:col-span-6 grid grid-cols-3 items-center gap-1 bg-slate-100/70 dark:bg-slate-800 p-1 rounded-lg min-w-0">
+-            {(['ALL', 'APPROVED', 'REVOKED'] as const).map((status) => (
++          <div className="md:col-span-6 grid grid-cols-4 items-center gap-1 bg-slate-100/70 dark:bg-slate-800 p-1 rounded-lg min-w-0">
++            {(['ALL', 'PENDING', 'APPROVED', 'REVOKED'] as const).map((status) => (
+               <button
+                 key={status}
+                 type="button"
+@@ -253,7 +254,7 @@ export default function DeviceControlRegistry({
+                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                 )}
+               >
+-                {status === 'ALL' ? 'All Devices' : status === 'APPROVED' ? 'Authorized' : 'Blocked'}
++                {status === 'ALL' ? 'All' : status === 'PENDING' ? 'Pending' : status === 'APPROVED' ? 'Authorized' : 'Blocked'}
+               </button>
+             ))}
+           </div>
+@@ -298,7 +299,11 @@ export default function DeviceControlRegistry({
+                           </p>
+                         </div>
+                       </div>
+-                      {isBlocked ? (
++                      {device.status === 'PENDING' ? (
++                        <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800 gap-1 text-[10px] shrink-0">
++                          <Clock className="w-3 h-3 shrink-0" /> Pending
++                        </Badge>
++                      ) : isBlocked ? (
+                         <Badge className="bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800 gap-1 text-[10px] shrink-0">
+                           <ShieldAlert className="w-3 h-3 shrink-0" /> Blocked
+                         </Badge>
+@@ -345,7 +350,7 @@ export default function DeviceControlRegistry({
+                         <Info className="w-3.5 h-3.5 mr-1 shrink-0" />
+                         Inspect
+                       </Button>
+-                      {isBlocked ? (
++                      {isBlocked || device.status === 'PENDING' ? (
+                         <Button
+                           type="button"
+                           size="sm"
+@@ -355,7 +360,7 @@ export default function DeviceControlRegistry({
+                           className="h-8 text-xs px-2.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                         >
+                           <CheckCircle2 className="w-3.5 h-3.5 mr-1 shrink-0" />
+-                          Unblock
++                          {device.status === 'PENDING' ? 'Approve' : 'Unblock'}
+                         </Button>
+                       ) : (
+                         <Button
+@@ -480,7 +485,11 @@ export default function DeviceControlRegistry({
+                         </TableCell>
+ 
+                         <TableCell className="whitespace-normal min-w-0">
+-                          {isBlocked ? (
++                          {device.status === 'PENDING' ? (
++                            <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800 gap-1 text-[10px] max-w-full truncate">
++                              <Clock className="w-3 h-3 shrink-0" /> Pending
++                            </Badge>
++                          ) : isBlocked ? (
+                             <Badge className="bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800 gap-1 text-[10px] max-w-full truncate">
+                               <ShieldAlert className="w-3 h-3 shrink-0" /> Blocked
+                             </Badge>
+@@ -523,7 +532,7 @@ export default function DeviceControlRegistry({
+                               </Button>
+                             </Tooltip>
+ 
+-                            {isBlocked ? (
++                            {isBlocked || device.status === 'PENDING' ? (
+                               <Button
+                                 id={`unblock-device-btn-${device.id}`}
+                                 size="sm"
+@@ -533,7 +542,7 @@ export default function DeviceControlRegistry({
+                                 className="h-7 text-[11px] px-2 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100"
+                               >
+                                 <CheckCircle2 className="w-3 h-3 mr-1 shrink-0" />
+-                                Unblock
++                                {device.status === 'PENDING' ? 'Approve' : 'Unblock'}
+                               </Button>
+                             ) : (
+                               <Button
+diff --git a/supabase/migrations/20261222_task1_device_approval.sql b/supabase/migrations/20261222_task1_device_approval.sql
+new file mode 100644
+index 0000000..53af0b0
+--- /dev/null
++++ b/supabase/migrations/20261222_task1_device_approval.sql
+@@ -0,0 +1,113 @@
++-- Task 1: Strict Device Approval Flow (PENDING status + index)
++-- Additive, idempotent migration. Apply BEFORE deploying updated API code.
++-- Untested against live PostgreSQL in this environment (no local psql available).
++--
++-- IMPORTANT PRE-CUTOVER CHECK (RUN MANUALLY, READ-ONLY):
++-- Before deploying Task 1 backend enforcement, preview any active sessions whose
++-- deviceIdentifier is NULL or lacks an APPROVED ApprovedDevice row:
++--
++--   SELECT s.id AS session_id,
++--          s."userId",
++--          u.email,
++--          u.role,
++--          s."deviceIdentifier",
++--          ad.status AS device_status,
++--          s."expiresAt"
++--     FROM public."Session" s
++--     JOIN public."User" u ON u.id = s."userId"
++--     LEFT JOIN public."ApprovedDevice" ad
++--       ON ad."userId" = s."userId"
++--      AND ad."deviceIdentifier" = s."deviceIdentifier"
++--    WHERE COALESCE(s."isRevoked", FALSE) = FALSE
++--      AND s."revokedAt" IS NULL
++--      AND s."expiresAt" > NOW()
++--      AND (
++--        s."deviceIdentifier" IS NULL
++--        OR BTRIM(s."deviceIdentifier") = ''
++--        OR ad.id IS NULL
++--        OR ad.status <> 'APPROVED'
++--      )
++--    ORDER BY u.role, u.email;
++--
++-- OPTIONAL ONE-TIME PRE-CUTOVER BACKFILL (REVIEW READ-ONLY QUERY ABOVE FIRST;
++-- NEVER TOUCHES REVOKED OR BLOCKED DEVICES):
++--
++--   INSERT INTO public."ApprovedDevice" (
++--     id, "userId", "deviceIdentifier", "deviceName", "deviceType",
++--     browser, os, "ipAddress", "userAgent", status,
++--     "approvedAt", "lastUsedAt", "createdAt", "updatedAt"
++--   )
++--   SELECT DISTINCT ON (s."userId", s."deviceIdentifier")
++--     gen_random_uuid()::text,
++--     s."userId",
++--     s."deviceIdentifier",
++--     COALESCE(NULLIF(BTRIM(s."deviceName"), ''), 'Existing Active Workstation'),
++--     COALESCE(NULLIF(BTRIM(s."deviceType"), ''), 'DESKTOP'),
++--     s.browser,
++--     s.os,
++--     s."ipAddress",
++--     s."userAgent",
++--     'APPROVED',
++--     NOW(),
++--     COALESCE(s."lastActiveAt", NOW()),
++--     NOW(),
++--     NOW()
++--     FROM public."Session" s
++--    WHERE COALESCE(s."isRevoked", FALSE) = FALSE
++--      AND s."revokedAt" IS NULL
++--      AND s."expiresAt" > NOW()
++--      AND s."deviceIdentifier" IS NOT NULL
++--      AND BTRIM(s."deviceIdentifier") <> ''
++--    ON CONFLICT ("userId", "deviceIdentifier") DO NOTHING;
++--
++-- BREAK-GLASS RECOVERY FOR LAST SUPER_ADMIN (IF EMAIL DELIVERY FAILS):
++-- Verify identity out-of-band, inspect the pending row, then approve manually in
++-- the Supabase Dashboard SQL Editor (no CLI bypass script is provided):
++--
++--   UPDATE public."ApprovedDevice"
++--      SET status = 'APPROVED',
++--          "approvedBy" = 'MANUAL_BREAK_GLASS',
++--          "approvedAt" = NOW(),
++--          "updatedAt" = NOW()
++--    WHERE "userId" = '<super-admin-user-id>'
++--      AND "deviceIdentifier" = '<device-identifier>'
++--      AND status = 'PENDING';
++
++BEGIN;
++
++-- 1. Defensive check: if a manual CHECK constraint exists on ApprovedDevice.status
++--    that rejects 'PENDING', replace it so APPROVED, PENDING, REVOKED, BLOCKED are allowed.
++DO $$
++DECLARE
++  v_con RECORD;
++BEGIN
++  FOR v_con IN
++    SELECT con.conname, pg_get_constraintdef(con.oid) AS condef
++      FROM pg_constraint con
++      JOIN pg_class rel ON rel.oid = con.conrelid
++      JOIN pg_namespace nsp ON nsp.oid = rel.relnamespace
++     WHERE nsp.nspname = 'public'
++       AND rel.relname = 'ApprovedDevice'
++       AND con.contype = 'c'
++       AND pg_get_constraintdef(con.oid) ILIKE '%status%'
++  LOOP
++    IF v_con.condef NOT ILIKE '%PENDING%' THEN
++      EXECUTE format('ALTER TABLE public."ApprovedDevice" DROP CONSTRAINT %I', v_con.conname);
++      ALTER TABLE public."ApprovedDevice"
++        ADD CONSTRAINT "ApprovedDevice_status_check"
++        CHECK (status IN ('APPROVED', 'PENDING', 'REVOKED', 'BLOCKED'));
++    END IF;
++  END LOOP;
++END;
++$$;
++
++-- 2. Composite lookup index for fast authorization checks on every request
++CREATE INDEX IF NOT EXISTS "ApprovedDevice_userId_deviceIdentifier_status_idx"
++  ON public."ApprovedDevice" ("userId", "deviceIdentifier", "status");
++
++-- 3. Partial index to speed up admin review of pending device requests
++CREATE INDEX IF NOT EXISTS "ApprovedDevice_pending_idx"
++  ON public."ApprovedDevice" ("createdAt" DESC)
++  WHERE status = 'PENDING';
++
++COMMIT;
+diff --git a/supabase/migrations/ROLLBACK_20261222_task1_device_approval.sql b/supabase/migrations/ROLLBACK_20261222_task1_device_approval.sql
+new file mode 100644
+index 0000000..20f4c6c
+--- /dev/null
++++ b/supabase/migrations/ROLLBACK_20261222_task1_device_approval.sql
+@@ -0,0 +1,11 @@
++-- Rollback for Task 1: Strict Device Approval Flow
++-- Revert API code to pre-Task-1 patch BEFORE running this rollback.
++-- Intentionally preserves all ApprovedDevice rows so approved/revoked states are never lost.
++-- Untested against live PostgreSQL in this environment.
++
++BEGIN;
++
++DROP INDEX IF EXISTS public."ApprovedDevice_pending_idx";
++DROP INDEX IF EXISTS public."ApprovedDevice_userId_deviceIdentifier_status_idx";
++
++COMMIT;
+diff --git a/tests/phase1Vuln001PasswordSync.test.ts b/tests/phase1Vuln001PasswordSync.test.ts
+index 58386e7..4466870 100644
+--- a/tests/phase1Vuln001PasswordSync.test.ts
++++ b/tests/phase1Vuln001PasswordSync.test.ts
+@@ -10,7 +10,7 @@ import { createApp } from '../api/_server/app';
+ import { config, supabaseAdmin, supabasePublic } from '../api/_server/config/supabase';
+ import { invalidateAuthCache } from '../api/_server/middleware/auth';
+ import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
+-import { createMockRpc } from './helpers/phase1MockRpc';
++import { createMockRpc, seedApprovedDevice } from './helpers/phase1MockRpc';
+ 
+ interface MockDbState {
+   users: Map<string, any>;
+@@ -312,6 +312,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
+           deletedAt: null,
+         });
+         state.supaPasswords.set(supabaseUid, oldPwd);
++        seedApprovedDevice(state.approvedDevices, userId, 'dev-1');
+ 
+         // Login with initial password
+         const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+@@ -327,7 +328,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
+         // 1) Simulate Supabase failure on password-change/confirm -> must return 502 and rollback User.password
+         const reqFailRes = await fetch(`${baseUrl}/api/auth/password-change/request`, {
+           method: 'POST',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}`, 'x-device-identifier': 'dev-1' },
+           body: JSON.stringify({ currentPassword: oldPwd, newPassword: newPwd }),
+         });
+         assert.equal(reqFailRes.status, 200);
+@@ -338,7 +339,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
+         state.failNextSupaUpdate = 'Auth provider error';
+         const confirmFailRes = await fetch(`${baseUrl}/api/auth/password-change/confirm`, {
+           method: 'POST',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}`, 'x-device-identifier': 'dev-1' },
+           body: JSON.stringify({ pwdTicket: ticketFail, code: codeFail }),
+         });
+         assert.equal(confirmFailRes.status, 502, 'Supabase failure must NOT return false 200 success');
+@@ -351,7 +352,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
+         // 2) Normal successful password change -> updates both local hash & supabaseUid, revokes sessions, bumps tokenVersion
+         const reqOkRes = await fetch(`${baseUrl}/api/auth/password-change/request`, {
+           method: 'POST',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}`, 'x-device-identifier': 'dev-1' },
+           body: JSON.stringify({ currentPassword: oldPwd, newPassword: newPwd }),
+         });
+         assert.equal(reqOkRes.status, 200);
+@@ -360,7 +361,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
+ 
+         const confirmOkRes = await fetch(`${baseUrl}/api/auth/password-change/confirm`, {
+           method: 'POST',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}`, 'x-device-identifier': 'dev-1' },
+           body: JSON.stringify({ pwdTicket: ticketOk, code: codeOk }),
+         });
+         assert.equal(confirmOkRes.status, 200);
+@@ -424,6 +425,8 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
+           deletedAt: null,
+         });
+         state.supaPasswords.set(targetSupaUid, oldPwd);
++        seedApprovedDevice(state.approvedDevices, adminId, 'adm-dev');
++        seedApprovedDevice(state.approvedDevices, targetId, 't-dev');
+ 
+         const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
+           method: 'POST',
+@@ -436,7 +439,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
+         state.failNextSupaUpdate = 'Supabase timeout';
+         const failPatchRes = await fetch(`${baseUrl}/api/users/${targetId}`, {
+           method: 'PATCH',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'adm-dev' },
+           body: JSON.stringify({ password: adminNewPwd }),
+         });
+         assert.equal(failPatchRes.status, 502);
+@@ -449,7 +452,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
+         // 2) Successful admin password reset
+         const okPatchRes = await fetch(`${baseUrl}/api/users/${targetId}`, {
+           method: 'PATCH',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'adm-dev' },
+           body: JSON.stringify({ password: adminNewPwd }),
+         });
+         assert.equal(okPatchRes.status, 200);
+@@ -496,6 +499,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
+           deletedAt: null,
+         });
+         state.supaPasswords.set(supabaseUid, oldPwd);
++        seedApprovedDevice(state.approvedDevices, userId, 'r-dev');
+ 
+         const makeResetToken = () => {
+           const tokenId = uuidv4();
+@@ -561,6 +565,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
+           tokenVersion: 1,
+           deletedAt: null,
+         });
++        seedApprovedDevice(state.approvedDevices, adminId, 's-dev');
+ 
+         const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
+           method: 'POST',
+@@ -573,7 +578,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
+         state.failCreateUser = true;
+         const createRes = await fetch(`${baseUrl}/api/users`, {
+           method: 'POST',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}`, 'x-device-identifier': 's-dev' },
+           body: JSON.stringify({
+             name: 'Local Tech',
+             email: 'local@mtslab.test',
+@@ -585,6 +590,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
+         assert.equal(createRes.status, 201);
+         const created = (await createRes.json()) as any;
+         assert.equal(state.users.get(created.id).supabaseUid, null, 'Local user without Supabase Auth must have null supabaseUid');
++        seedApprovedDevice(state.approvedDevices, created.id, 'l-dev');
+ 
+         // Login works with local password
+         const localLogin = await fetch(`${baseUrl}/api/auth/login`, {
+@@ -599,14 +605,14 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
+         const callsBefore = state.updateUserByIdCalls.length;
+         const reqChange = await fetch(`${baseUrl}/api/auth/password-change/request`, {
+           method: 'POST',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localToken}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localToken}`, 'x-device-identifier': 'l-dev' },
+           body: JSON.stringify({ currentPassword: 'LocalInit#2026!', newPassword: 'LocalTwo#2026!' }),
+         });
+         assert.equal(reqChange.status, 200);
+         const { pwdTicket } = (await reqChange.json()) as any;
+         const confirmChange = await fetch(`${baseUrl}/api/auth/password-change/confirm`, {
+           method: 'POST',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localToken}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localToken}`, 'x-device-identifier': 'l-dev' },
+           body: JSON.stringify({ pwdTicket, code: capturedOtps.pop()! }),
+         });
+         assert.equal(confirmChange.status, 200);
+@@ -615,7 +621,7 @@ test('VULN-001: Password change and reset synchronization across local DB and Su
+         // Admin reset works for local user without calling updateUserById
+         const adminResetRes = await fetch(`${baseUrl}/api/users/${created.id}`, {
+           method: 'PATCH',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}`, 'x-device-identifier': 's-dev' },
+           body: JSON.stringify({ password: 'LocalThree#2026!' }),
+         });
+         assert.equal(adminResetRes.status, 200);
+diff --git a/tests/phase1Vuln002InventoryRename.test.ts b/tests/phase1Vuln002InventoryRename.test.ts
+index e095073..4d27fc1 100644
+--- a/tests/phase1Vuln002InventoryRename.test.ts
++++ b/tests/phase1Vuln002InventoryRename.test.ts
+@@ -48,8 +48,8 @@ test('VULN-002: Inventory folder rename blocks arbitrary-column mass updates and
+   const sessions = new Map<string, any>();
+   const mgrSessionId = uuidv4();
+   const custSessionId = uuidv4();
+-  sessions.set(mgrSessionId, { id: mgrSessionId, userId: managerId, expiresAt: new Date(Date.now() + 3600_000).toISOString(), isRevoked: false });
+-  sessions.set(custSessionId, { id: custSessionId, userId: customerId, expiresAt: new Date(Date.now() + 3600_000).toISOString(), isRevoked: false });
++  sessions.set(mgrSessionId, { id: mgrSessionId, userId: managerId, deviceIdentifier: 'mgr-dev-001', expiresAt: new Date(Date.now() + 3600_000).toISOString(), isRevoked: false });
++  sessions.set(custSessionId, { id: custSessionId, userId: customerId, deviceIdentifier: 'cust-dev-001', expiresAt: new Date(Date.now() + 3600_000).toISOString(), isRevoked: false });
+ 
+   const mgrToken = jwt.sign({ id: managerId, email: 'inv-mgr@mtslab.test', role: 'INVENTORY_MANAGER', sid: mgrSessionId, tv: 1 }, config.jwtSecret, { expiresIn: '15m' });
+   const custToken = jwt.sign({ id: customerId, email: 'cust@mtslab.test', role: 'CUSTOMER', sid: custSessionId, tv: 1 }, config.jwtSecret, { expiresIn: '15m' });
+@@ -92,6 +92,26 @@ test('VULN-002: Inventory folder rename blocks arbitrary-column mass updates and
+       };
+       return chain;
+     }
++    if (table === 'ApprovedDevice') {
++      let devUserId = '';
++      let devIdentifier = '';
++      const chain: any = {
++        select: () => chain,
++        eq: (col: string, val: any) => {
++          if (col === 'userId') devUserId = String(val);
++          if (col === 'deviceIdentifier') devIdentifier = String(val);
++          return chain;
++        },
++        update: () => chain,
++        maybeSingle: async () => ({
++          data: devUserId === managerId && devIdentifier === 'mgr-dev-001'
++            ? { id: 'mgr-dev-row', userId: managerId, deviceIdentifier: 'mgr-dev-001', status: 'APPROVED' }
++            : null,
++          error: null,
++        }),
++      };
++      return chain;
++    }
+     if (table === 'AuditLog') {
+       return {
+         insert: async (docs: any[]) => {
+@@ -148,7 +168,7 @@ test('VULN-002: Inventory folder rename blocks arbitrary-column mass updates and
+       for (const badLevel of invalidLevels) {
+         const res = await fetch(`${baseUrl}/api/inventory/rename-folder`, {
+           method: 'POST',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}`, 'x-device-identifier': 'mgr-dev-001' },
+           body: JSON.stringify({ level: badLevel, oldName: 'Apple', newName: '0' }),
+         });
+         assert.equal(res.status, 400, `Level '${badLevel}' must be rejected with HTTP 400`);
+@@ -169,7 +189,7 @@ test('VULN-002: Inventory folder rename blocks arbitrary-column mass updates and
+       for (const payload of badPayloads) {
+         const res = await fetch(`${baseUrl}/api/inventory/rename-folder`, {
+           method: 'POST',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}`, 'x-device-identifier': 'mgr-dev-001' },
+           body: JSON.stringify(payload),
+         });
+         assert.equal(res.status, 400);
+@@ -181,7 +201,7 @@ test('VULN-002: Inventory folder rename blocks arbitrary-column mass updates and
+       // Rename model under Apple
+       const modelRes = await fetch(`${baseUrl}/api/inventory/rename-folder`, {
+         method: 'POST',
+-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}` },
++        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}`, 'x-device-identifier': 'mgr-dev-001' },
+         body: JSON.stringify({ level: 'model', oldName: 'iPhone 15', newName: 'iPhone 15 Pro', parentBrand: 'Apple' }),
+       });
+       assert.equal(modelRes.status, 200);
+@@ -192,7 +212,7 @@ test('VULN-002: Inventory folder rename blocks arbitrary-column mass updates and
+       // Rename category under Apple > iPhone 15 Pro (must NOT alter Samsung Displays)
+       const catRes = await fetch(`${baseUrl}/api/inventory/rename-folder`, {
+         method: 'POST',
+-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}` },
++        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}`, 'x-device-identifier': 'mgr-dev-001' },
+         body: JSON.stringify({ level: 'category', oldName: 'Displays', newName: 'OLED Displays', parentBrand: 'Apple', parentModel: 'iPhone 15 Pro' }),
+       });
+       assert.equal(catRes.status, 200);
+@@ -202,7 +222,7 @@ test('VULN-002: Inventory folder rename blocks arbitrary-column mass updates and
+       // Rename brand Apple -> Apple Inc
+       const brandRes = await fetch(`${baseUrl}/api/inventory/rename-folder`, {
+         method: 'POST',
+-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}` },
++        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}`, 'x-device-identifier': 'mgr-dev-001' },
+         body: JSON.stringify({ level: 'brand', oldName: 'Apple', newName: 'Apple Inc' }),
+       });
+       assert.equal(brandRes.status, 200);
+diff --git a/tests/phase1Vuln003JwtRevocation.test.ts b/tests/phase1Vuln003JwtRevocation.test.ts
+index 4b66a5f..032cabc 100644
+--- a/tests/phase1Vuln003JwtRevocation.test.ts
++++ b/tests/phase1Vuln003JwtRevocation.test.ts
+@@ -8,7 +8,7 @@ import { v4 as uuidv4 } from 'uuid';
+ import { createApp } from '../api/_server/app';
+ import { config, supabaseAdmin } from '../api/_server/config/supabase';
+ import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
+-import { createMockRpc } from './helpers/phase1MockRpc';
++import { createMockRpc, seedApprovedDevice } from './helpers/phase1MockRpc';
+ 
+ function createTableQuery(rowsMap: Map<string, any>) {
+   let filters: Array<(r: any) => boolean> = [];
+@@ -232,6 +232,7 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
+           tokenVersion: 1,
+           deletedAt: null,
+         });
++        seedApprovedDevice(db.approvedDevices, userId, 'dev-a');
+ 
+         const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+           method: 'POST',
+@@ -264,7 +265,7 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
+         // Refresh rotation keeps sid and invalidates old refresh token
+         const refreshRes = await fetch(`${baseUrl}/api/auth/refresh`, {
+           method: 'POST',
+-          headers: { 'Content-Type': 'application/json' },
++          headers: { 'Content-Type': 'application/json', 'x-device-identifier': 'dev-a' },
+           body: JSON.stringify({ refreshToken: body.refreshToken }),
+         });
+         assert.equal(refreshRes.status, 200);
+@@ -275,7 +276,7 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
+ 
+         const replayRefreshRes = await fetch(`${baseUrl}/api/auth/refresh`, {
+           method: 'POST',
+-          headers: { 'Content-Type': 'application/json' },
++          headers: { 'Content-Type': 'application/json', 'x-device-identifier': 'dev-a' },
+           body: JSON.stringify({ refreshToken: body.refreshToken }),
+         });
+         assert.equal(replayRefreshRes.status, 401);
+@@ -297,6 +298,9 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
+           tokenVersion: 1,
+           deletedAt: null,
+         });
++        seedApprovedDevice(db.approvedDevices, userId, 'dev-1');
++        seedApprovedDevice(db.approvedDevices, userId, 'dev-2');
++        seedApprovedDevice(db.approvedDevices, userId, 'dev-3');
+ 
+         const login1 = await fetch(`${baseUrl}/api/auth/login`, {
+           method: 'POST',
+@@ -315,15 +319,15 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
+         // Logout session 1 -> session 1 token fails immediately (zero local-memory cache grace window), session 2 stays valid
+         const logout1 = await fetch(`${baseUrl}/api/auth/logout`, {
+           method: 'POST',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s1.token}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s1.token}`, 'x-device-identifier': 'dev-1' },
+           body: JSON.stringify({ refreshToken: s1.refreshToken }),
+         });
+         assert.equal(logout1.status, 200);
+ 
+-        const me1 = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s1.token}` } });
++        const me1 = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s1.token}`, 'x-device-identifier': 'dev-1' } });
+         assert.equal(me1.status, 401, 'Logged-out session access token must fail immediately');
+ 
+-        const me2 = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s2.token}` } });
++        const me2 = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s2.token}`, 'x-device-identifier': 'dev-2' } });
+         assert.equal(me2.status, 200, 'Other device session must remain valid after single-session logout');
+ 
+         // Login session 3 and call logout-all -> both s2 and s3 fail immediately
+@@ -336,13 +340,13 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
+ 
+         const logoutAllRes = await fetch(`${baseUrl}/api/auth/logout-all`, {
+           method: 'POST',
+-          headers: { Authorization: `Bearer ${s3.token}` },
++          headers: { Authorization: `Bearer ${s3.token}`, 'x-device-identifier': 'dev-3' },
+         });
+         assert.equal(logoutAllRes.status, 200);
+         assert.equal(db.users.get(userId).tokenVersion, 2);
+ 
+-        const me2AfterAll = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s2.token}` } });
+-        const me3AfterAll = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s3.token}` } });
++        const me2AfterAll = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s2.token}`, 'x-device-identifier': 'dev-2' } });
++        const me3AfterAll = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${s3.token}`, 'x-device-identifier': 'dev-3' } });
+         assert.equal(me2AfterAll.status, 401);
+         assert.equal(me3AfterAll.status, 401);
+       });
+@@ -377,6 +381,8 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
+           tokenVersion: 1,
+           deletedAt: null,
+         });
++        seedApprovedDevice(db.approvedDevices, adminId, 'adm');
++        seedApprovedDevice(db.approvedDevices, staffId, 'stf');
+ 
+         const adminLogin = (await (
+           await fetch(`${baseUrl}/api/auth/login`, {
+@@ -397,49 +403,49 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
+ 
+         // 1) Password change invalidates previous access token immediately
+         const staff1 = await loginStaff('StaffOne#2026!');
+-        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff1.token}` } })).status, 200);
++        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff1.token}`, 'x-device-identifier': 'stf' } })).status, 200);
+ 
+         const reqPwd = await fetch(`${baseUrl}/api/auth/password-change/request`, {
+           method: 'POST',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staff1.token}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staff1.token}`, 'x-device-identifier': 'stf' },
+           body: JSON.stringify({ currentPassword: 'StaffOne#2026!', newPassword: 'StaffTwo#2026!' }),
+         });
+         const { pwdTicket } = (await reqPwd.json()) as any;
+         const confirmPwd = await fetch(`${baseUrl}/api/auth/password-change/confirm`, {
+           method: 'POST',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staff1.token}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staff1.token}`, 'x-device-identifier': 'stf' },
+           body: JSON.stringify({ pwdTicket, code: db.capturedOtps.pop()! }),
+         });
+         assert.equal(confirmPwd.status, 200);
+         assert.equal(
+-          (await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff1.token}` } })).status,
++          (await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff1.token}`, 'x-device-identifier': 'stf' } })).status,
+           401,
+           'Previous token must fail immediately after password change'
+         );
+ 
+         // 2) Role change invalidates previous tokens immediately
+         const staff2 = await loginStaff('StaffTwo#2026!');
+-        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff2.token}` } })).status, 200);
++        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff2.token}`, 'x-device-identifier': 'stf' } })).status, 200);
+ 
+         const roleRes = await fetch(`${baseUrl}/api/users/${staffId}`, {
+           method: 'PATCH',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}`, 'x-device-identifier': 'adm' },
+           body: JSON.stringify({ role: 'LEAD_TECHNICIAN' }),
+         });
+         assert.equal(roleRes.status, 200);
+         assert.equal(
+-          (await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff2.token}` } })).status,
++          (await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff2.token}`, 'x-device-identifier': 'stf' } })).status,
+           401,
+           'Old role token must be rejected immediately after role change'
+         );
+ 
+         // 3) Cross-instance simulation: direct DB Session deletion (without touching process memory) rejects token immediately
+         const staff3 = await loginStaff('StaffTwo#2026!');
+-        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff3.token}` } })).status, 200);
++        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff3.token}`, 'x-device-identifier': 'stf' } })).status, 200);
+         const sid3 = (jwt.decode(staff3.token) as any).sid;
+         db.sessions.delete(sid3);
+         assert.equal(
+-          (await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff3.token}` } })).status,
++          (await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff3.token}`, 'x-device-identifier': 'stf' } })).status,
+           401,
+           'Cross-instance DB revocation must reject access token immediately without local memory dependency'
+         );
+@@ -448,28 +454,28 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
+         const staff4 = await loginStaff('StaffTwo#2026!');
+         const suspendRes = await fetch(`${baseUrl}/api/users/${staffId}`, {
+           method: 'PATCH',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}`, 'x-device-identifier': 'adm' },
+           body: JSON.stringify({ accountStatus: 'SUSPENDED' }),
+         });
+         assert.equal(suspendRes.status, 200);
+-        const suspendedCheck = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff4.token}` } });
++        const suspendedCheck = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff4.token}`, 'x-device-identifier': 'stf' } });
+         assert.ok(suspendedCheck.status === 401 || suspendedCheck.status === 403);
+ 
+         // Re-activate, login, then deactivate
+         await fetch(`${baseUrl}/api/users/${staffId}`, {
+           method: 'PATCH',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}`, 'x-device-identifier': 'adm' },
+           body: JSON.stringify({ accountStatus: 'ACTIVE', isActive: true }),
+         });
+         const staff5 = await loginStaff('StaffTwo#2026!');
+-        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff5.token}` } })).status, 200);
++        assert.equal((await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff5.token}`, 'x-device-identifier': 'stf' } })).status, 200);
+ 
+         await fetch(`${baseUrl}/api/users/${staffId}`, {
+           method: 'PATCH',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminLogin.token}`, 'x-device-identifier': 'adm' },
+           body: JSON.stringify({ isActive: false, accountStatus: 'DISABLED' }),
+         });
+-        const deactivatedCheck = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff5.token}` } });
++        const deactivatedCheck = await fetch(`${baseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${staff5.token}`, 'x-device-identifier': 'stf' } });
+         assert.ok(deactivatedCheck.status === 401 || deactivatedCheck.status === 403);
+       });
+     });
+@@ -489,6 +495,7 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
+           tokenVersion: 1,
+           deletedAt: null,
+         });
++        seedApprovedDevice(db.approvedDevices, userId, 'dev-preview');
+ 
+         const origFrom = supabaseAdmin.from.bind(supabaseAdmin);
+         const origNodeEnv = process.env.NODE_ENV;
+@@ -530,12 +537,12 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
+           assert.ok(loginBody.token && loginBody.refreshToken);
+ 
+           const meRes = await fetch(`${baseUrl}/api/auth/me`, {
+-            headers: { Authorization: `Bearer ${loginBody.token}` },
++            headers: { Authorization: `Bearer ${loginBody.token}`, 'x-device-identifier': 'dev-preview' },
+           });
+           assert.equal(meRes.status, 200);
+ 
+           const sessionsRes = await fetch(`${baseUrl}/api/auth/sessions`, {
+-            headers: { Authorization: `Bearer ${loginBody.token}` },
++            headers: { Authorization: `Bearer ${loginBody.token}`, 'x-device-identifier': 'dev-preview' },
+           });
+           assert.equal(sessionsRes.status, 200);
+           const sessionsList = (await sessionsRes.json()) as any[];
+@@ -543,7 +550,7 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
+ 
+           const refreshRes = await fetch(`${baseUrl}/api/auth/refresh`, {
+             method: 'POST',
+-            headers: { 'Content-Type': 'application/json' },
++            headers: { 'Content-Type': 'application/json', 'x-device-identifier': 'dev-preview' },
+             body: JSON.stringify({ refreshToken: loginBody.refreshToken }),
+           });
+           assert.equal(refreshRes.status, 200);
+@@ -551,7 +558,7 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
+ 
+           const replayRes = await fetch(`${baseUrl}/api/auth/refresh`, {
+             method: 'POST',
+-            headers: { 'Content-Type': 'application/json' },
++            headers: { 'Content-Type': 'application/json', 'x-device-identifier': 'dev-preview' },
+             body: JSON.stringify({ refreshToken: loginBody.refreshToken }),
+           });
+           assert.equal(replayRes.status, 401);
+@@ -564,7 +571,7 @@ test('VULN-003: Revocable 15m sid-bound access JWTs, tokenVersion, and cross-ins
+           assert.equal(logoutRes.status, 200);
+ 
+           const postLogoutMe = await fetch(`${baseUrl}/api/auth/me`, {
+-            headers: { Authorization: `Bearer ${refreshBody.token}` },
++            headers: { Authorization: `Bearer ${refreshBody.token}`, 'x-device-identifier': 'dev-preview' },
+           });
+           assert.equal(postLogoutMe.status, 401);
+ 
+diff --git a/tests/phase1Vuln004XssAndUrls.test.ts b/tests/phase1Vuln004XssAndUrls.test.ts
+index 52200bb..afa3354 100644
+--- a/tests/phase1Vuln004XssAndUrls.test.ts
++++ b/tests/phase1Vuln004XssAndUrls.test.ts
+@@ -157,6 +157,7 @@ test('VULN-004: Stored XSS prevention and strict URL validation across API and f
+         {
+           id: ADMIN_SID,
+           userId: ADMIN_ID,
++          deviceIdentifier: 'admin-dev-001',
+           isRevoked: false,
+           revokedAt: null,
+           expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+@@ -164,10 +165,22 @@ test('VULN-004: Stored XSS prevention and strict URL validation across API and f
+       ],
+     ]);
+ 
++    const approvedDeviceRows = new Map<string, any>([
++      [
++        'admin-dev-row',
++        {
++          id: 'admin-dev-row',
++          userId: ADMIN_ID,
++          deviceIdentifier: 'admin-dev-001',
++          status: 'APPROVED',
++        },
++      ],
++    ]);
+ 
+     const tableMap: Record<string, Map<string, any>> = {
+       User: userRows,
+       Session: sessionRows,
++      ApprovedDevice: approvedDeviceRows,
+       InventoryItem: inventoryRows,
+       AuditLog: new Map(),
+     };
+@@ -251,7 +264,7 @@ test('VULN-004: Stored XSS prevention and strict URL validation across API and f
+       ]) {
+         const badRes = await fetch(`${baseUrl}/api/inventory/files`, {
+           method: 'POST',
+-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
++          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'admin-dev-001' },
+           body: JSON.stringify({ name: 'Bad File', url: badUrl, brand: 'Apple' }),
+         });
+         assert.equal(badRes.status, 400, `POST /api/inventory/files must reject ${badUrl}`);
+@@ -261,7 +274,7 @@ test('VULN-004: Stored XSS prevention and strict URL validation across API and f
+       // 2. Valid file upload metadata succeeds
+       const okFileRes = await fetch(`${baseUrl}/api/inventory/files`, {
+         method: 'POST',
+-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
++        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'admin-dev-001' },
+         body: JSON.stringify({
+           name: 'iPhone Schematic',
+           url: '/uploads/schematic.pdf',
+@@ -272,7 +285,7 @@ test('VULN-004: Stored XSS prevention and strict URL validation across API and f
+ 
+       // 3. GET /api/inventory/files strips legacy unsafe URL to null
+       const listFilesRes = await fetch(`${baseUrl}/api/inventory/files`, {
+-        headers: { Authorization: `Bearer ${adminToken}` },
++        headers: { Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'admin-dev-001' },
+       });
+       assert.equal(listFilesRes.status, 200);
+       const filesList = (await listFilesRes.json()) as any[];
+@@ -282,21 +295,21 @@ test('VULN-004: Stored XSS prevention and strict URL validation across API and f
+       // 4. POST /api/inventory and PATCH /api/users/:id reject unsafe imageUrl / profileImage
+       const badInvRes = await fetch(`${baseUrl}/api/inventory`, {
+         method: 'POST',
+-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
++        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'admin-dev-001' },
+         body: JSON.stringify({ name: 'OLED Screen', imageUrl: 'javascript:alert(1)' }),
+       });
+       assert.equal(badInvRes.status, 400);
+ 
+       const badUserImgRes = await fetch(`${baseUrl}/api/users/${ADMIN_ID}`, {
+         method: 'PATCH',
+-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
++        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'admin-dev-001' },
+         body: JSON.stringify({ profileImage: 'data:text/html,<script>alert(1)</script>' }),
+       });
+       assert.equal(badUserImgRes.status, 400);
+ 
+       // 5. GET /api/users strips legacy unsafe profileImage
+       const listUsersRes = await fetch(`${baseUrl}/api/users`, {
+-        headers: { Authorization: `Bearer ${adminToken}` },
++        headers: { Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'admin-dev-001' },
+       });
+       assert.equal(listUsersRes.status, 200);
+       const usersList = (await listUsersRes.json()) as any[];
+@@ -305,7 +318,7 @@ test('VULN-004: Stored XSS prevention and strict URL validation across API and f
+       // 6. POST /api/admin/slides rejects unsafe imageUrl and buttonLink
+       const badSlideRes = await fetch(`${baseUrl}/api/admin/slides`, {
+         method: 'POST',
+-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
++        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'admin-dev-001' },
+         body: JSON.stringify({
+           title: 'Promo',
+           imageUrl: '/uploads/valid.jpg',
+diff --git a/tests/phase1Vuln006DeviceBan.test.ts b/tests/phase1Vuln006DeviceBan.test.ts
+index 3ddcad7..2b6900b 100644
+--- a/tests/phase1Vuln006DeviceBan.test.ts
++++ b/tests/phase1Vuln006DeviceBan.test.ts
+@@ -7,7 +7,7 @@ import { v4 as uuidv4 } from 'uuid';
+ import { createApp } from '../api/_server/app';
+ import { supabaseAdmin } from '../api/_server/config/supabase';
+ import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
+-import { createMockRpc } from './helpers/phase1MockRpc';
++import { createMockRpc, seedApprovedDevice } from './helpers/phase1MockRpc';
+ import { hashOtpCode } from '../api/_server/utils/otpHash';
+ 
+ interface DeviceTestState {
+@@ -185,6 +185,10 @@ test('VULN-006: Device ban enforcement cannot be bypassed via header omission or
+       tokenVersion: 1,
+       deletedAt: null,
+     });
++    seedApprovedDevice(state.approvedDevices, adminId, 'admin-dev-001');
++    seedApprovedDevice(state.approvedDevices, techId, 'device-ban-target-001');
++    seedApprovedDevice(state.approvedDevices, techId, 'device-safe-002');
++    seedApprovedDevice(state.approvedDevices, techId, 'device-revoke-003');
+ 
+     await t.test('Blocked device fails with 403 even when x-device-identifier header is omitted or spoofed', async () => {
+       // Log in from device-1 (creates APPROVED device + session bound to device-1)
+@@ -312,6 +316,7 @@ test('VULN-006: Device ban enforcement cannot be bypassed via header omission or
+         headers: {
+           'Content-Type': 'application/json',
+           Authorization: `Bearer ${adminToken}`,
++          'x-device-identifier': 'admin-dev-001',
+         },
+         body: JSON.stringify({ reason: 'Lost hardware' }),
+       });
+@@ -365,6 +370,7 @@ test('VULN-006: Device ban enforcement cannot be bypassed via header omission or
+         method: 'DELETE',
+         headers: {
+           Authorization: `Bearer ${adminToken}`,
++          'x-device-identifier': 'admin-dev-001',
+         },
+       });
+       assert.equal(delRes.status, 200);
+diff --git a/tests/securityAuditRemediation.test.ts b/tests/securityAuditRemediation.test.ts
+index 441a216..74aba4d 100644
+--- a/tests/securityAuditRemediation.test.ts
++++ b/tests/securityAuditRemediation.test.ts
+@@ -139,6 +139,7 @@ async function withMockedAuthUsers(fn: () => Promise<void>) {
+             data: {
+               id: entry[1],
+               userId: entry[0],
++              deviceIdentifier: `mock-dev-${entry[0]}`,
+               expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+               isRevoked: false,
+               revokedAt: null,
+@@ -149,6 +150,28 @@ async function withMockedAuthUsers(fn: () => Promise<void>) {
+       };
+       return chain;
+     }
++    if (table === 'ApprovedDevice') {
++      let devUserId = '';
++      let devId = '';
++      const devChain: any = {
++        select: () => devChain,
++        eq: (col: string, val: any) => {
++          if (col === 'userId') devUserId = String(val);
++          if (col === 'deviceIdentifier') devId = String(val);
++          return devChain;
++        },
++        is: () => devChain,
++        update: () => devChain,
++        limit: async () => ({ data: [], error: null }),
++        maybeSingle: async () => ({
++          data: devUserId && devId === `mock-dev-${devUserId}`
++            ? { id: `dev-${devUserId}`, userId: devUserId, deviceIdentifier: devId, status: 'APPROVED' }
++            : null,
++          error: null,
++        }),
++      };
++      return devChain;
++    }
+     if (table === 'AuditLog') {
+       const auditChain: any = {
+         insert: () => auditChain,
+@@ -216,7 +239,7 @@ test('Phase 2 Security Remediation — Comprehensive Verification Suite', async
+       await withMockedAuthUsers(async () => {
+         const adminToken = makeToken('ADMIN', '11111111-1111-4111-8111-111111111111');
+         const staffRes = await fetch(`${baseUrl}/api/events/recent?since=${Date.now() - 10_000}`, {
+-          headers: { Authorization: `Bearer ${adminToken}` },
++          headers: { Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'mock-dev-11111111-1111-4111-8111-111111111111' },
+         });
+         assert.equal(staffRes.status, 200);
+         const staffBody = (await staffRes.json()) as any;
+@@ -276,6 +299,7 @@ test('Phase 2 Security Remediation — Comprehensive Verification Suite', async
+           headers: {
+             'Content-Type': 'application/json',
+             Authorization: `Bearer ${techToken}`,
++            'x-device-identifier': 'mock-dev-22222222-2222-4222-8222-222222222222',
+           },
+           body: JSON.stringify({ ids: ['11111111-1111-4111-8111-111111111111'] }),
+         });
+@@ -287,6 +311,7 @@ test('Phase 2 Security Remediation — Comprehensive Verification Suite', async
+           headers: {
+             'Content-Type': 'application/json',
+             Authorization: `Bearer ${adminToken}`,
++            'x-device-identifier': 'mock-dev-11111111-1111-4111-8111-111111111111',
+           },
+           body: JSON.stringify({
+             name: 'Attempted Escalation',

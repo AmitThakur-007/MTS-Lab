@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   Package, 
   Plus, 
@@ -357,6 +357,33 @@ export default function Inventory() {
     reason: 'Physical Inventory Audit',
     notes: ''
   });
+
+  // Double-click guards & idempotency keys (preserved on retry for identical payload)
+  const stockActionInFlightRef = useRef(false);
+  const createItemKeyRef = useRef<{ key: string; sig: string } | null>(null);
+  const editItemKeyRef = useRef<{ key: string; sig: string } | null>(null);
+  const stockInKeyRef = useRef<{ key: string; sig: string } | null>(null);
+  const stockOutKeyRef = useRef<{ key: string; sig: string } | null>(null);
+  const adjustStockKeyRef = useRef<{ key: string; sig: string } | null>(null);
+
+  const createIdempotencyKey = () => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    return `inv-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+  };
+
+  const getOrCreateIdempotencyKey = (
+    ref: React.MutableRefObject<{ key: string; sig: string } | null>,
+    signature: string
+  ) => {
+    if (ref.current && ref.current.sig === signature) {
+      return ref.current.key;
+    }
+    const nextKey = createIdempotencyKey();
+    ref.current = { key: nextKey, sig: signature };
+    return nextKey;
+  };
 
   const [renameFolderName, setRenameFolderName] = useState('');
 
@@ -840,6 +867,7 @@ export default function Inventory() {
       imageUrl: '',
       status: 'ACTIVE'
     });
+    createItemKeyRef.current = null;
     setIsAddItemOpen(true);
   };
 
@@ -866,6 +894,7 @@ export default function Inventory() {
       imageUrl: item.imageUrl || '',
       status: item.status || 'ACTIVE'
     });
+    editItemKeyRef.current = null;
     setIsEditItemOpen(true);
   };
 
@@ -878,6 +907,7 @@ export default function Inventory() {
       reference: '',
       notes: ''
     });
+    stockInKeyRef.current = null;
     setIsStockInOpen(true);
   };
 
@@ -889,6 +919,7 @@ export default function Inventory() {
       repairNumber: '',
       notes: ''
     });
+    stockOutKeyRef.current = null;
     setIsStockOutOpen(true);
   };
 
@@ -899,6 +930,7 @@ export default function Inventory() {
       reason: 'Physical Inventory Audit',
       notes: ''
     });
+    adjustStockKeyRef.current = null;
     setIsAdjustStockOpen(true);
   };
 
@@ -1000,6 +1032,7 @@ export default function Inventory() {
 
   // Save New Item
   const handleCreateItemSubmit = async (addAnother: boolean = false) => {
+    if (stockActionInFlightRef.current) return;
     if (!itemFormData.name.trim()) {
       toast.error('Part / Product Name is required.');
       return;
@@ -1009,12 +1042,22 @@ export default function Inventory() {
       return;
     }
 
+    const sig = JSON.stringify({
+      name: itemFormData.name.trim(),
+      brand: itemFormData.brand.trim(),
+      currentStock: String(itemFormData.currentStock ?? '0').trim(),
+      sku: itemFormData.sku.trim(),
+    });
+    const idempotencyKey = getOrCreateIdempotencyKey(createItemKeyRef, sig);
+
+    stockActionInFlightRef.current = true;
     setSubmitting(true);
     try {
-      const created = await api.post('/inventory', itemFormData);
+      const created = await api.post('/inventory', { ...itemFormData, idempotencyKey });
       if (created && created.id) {
         await syncEntityToRtdb('inventory', created.id, created);
       }
+      createItemKeyRef.current = null;
       toast.success(`✓ Part "${created.name}" added to stock.`);
       if (addAnother) {
         setItemFormData(prev => ({
@@ -1031,6 +1074,7 @@ export default function Inventory() {
     } catch (err: any) {
       toast.error(err.message || 'Failed to create inventory item');
     } finally {
+      stockActionInFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -1038,14 +1082,28 @@ export default function Inventory() {
   // Save Edit Item
   const handleEditItemSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedItem) return;
+    if (!selectedItem || stockActionInFlightRef.current) return;
 
+    // Only send currentStock when actually edited so metadata edits cannot overwrite concurrent stock changes.
+    const { currentStock, ...metadataPayload } = itemFormData;
+    const stockChanged = String(currentStock ?? '').trim() !== String(selectedItem.currentStock ?? 0);
+    const payload: Record<string, any> = stockChanged
+      ? { ...metadataPayload, currentStock }
+      : { ...metadataPayload };
+
+    if (stockChanged) {
+      const sig = JSON.stringify({ itemId: selectedItem.id, currentStock: String(currentStock ?? '').trim() });
+      payload.idempotencyKey = getOrCreateIdempotencyKey(editItemKeyRef, sig);
+    }
+
+    stockActionInFlightRef.current = true;
     setSubmitting(true);
     try {
-      const updated = await api.patch(`/inventory/${selectedItem.id}`, itemFormData);
+      const updated = await api.patch(`/inventory/${selectedItem.id}`, payload);
       if (updated && updated.id) {
         await syncEntityToRtdb('inventory', updated.id, updated);
       }
+      editItemKeyRef.current = null;
       toast.success(`✓ Part "${updated.name}" updated.`);
       setIsEditItemOpen(false);
       setSelectedItem(null);
@@ -1053,6 +1111,7 @@ export default function Inventory() {
     } catch (err: any) {
       toast.error(err.message || 'Failed to update item specifications');
     } finally {
+      stockActionInFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -1060,7 +1119,7 @@ export default function Inventory() {
   // Submit Stock In
   const handleStockInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedItem) return;
+    if (!selectedItem || stockActionInFlightRef.current) return;
 
     const qty = parseInt(stockInForm.quantity);
     if (isNaN(qty) || qty <= 0) {
@@ -1068,12 +1127,20 @@ export default function Inventory() {
       return;
     }
 
+    const sig = JSON.stringify({ itemId: selectedItem.id, qty });
+    const idempotencyKey = getOrCreateIdempotencyKey(stockInKeyRef, sig);
+
+    stockActionInFlightRef.current = true;
     setSubmitting(true);
     try {
-      const res = await api.post(`/inventory/${selectedItem.id}/stock-in`, stockInForm);
+      const res = await api.post(`/inventory/${selectedItem.id}/stock-in`, {
+        ...stockInForm,
+        idempotencyKey,
+      });
       if (res && res.item) {
         await syncEntityToRtdb('inventory', res.item.id, res.item);
       }
+      stockInKeyRef.current = null;
       toast.success(`✓ Added +${qty} ${selectedItem.unit}s to stock.`);
       setIsStockInOpen(false);
       setSelectedItem(null);
@@ -1081,6 +1148,7 @@ export default function Inventory() {
     } catch (err: any) {
       toast.error(err.message || 'Failed to intake stock');
     } finally {
+      stockActionInFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -1088,7 +1156,7 @@ export default function Inventory() {
   // Submit Stock Out
   const handleStockOutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedItem) return;
+    if (!selectedItem || stockActionInFlightRef.current) return;
 
     const qty = parseInt(stockOutForm.quantity);
     if (isNaN(qty) || qty <= 0) {
@@ -1101,12 +1169,20 @@ export default function Inventory() {
       return;
     }
 
+    const sig = JSON.stringify({ itemId: selectedItem.id, qty });
+    const idempotencyKey = getOrCreateIdempotencyKey(stockOutKeyRef, sig);
+
+    stockActionInFlightRef.current = true;
     setSubmitting(true);
     try {
-      const res = await api.post(`/inventory/${selectedItem.id}/stock-out`, stockOutForm);
+      const res = await api.post(`/inventory/${selectedItem.id}/stock-out`, {
+        ...stockOutForm,
+        idempotencyKey,
+      });
       if (res && res.item) {
         await syncEntityToRtdb('inventory', res.item.id, res.item);
       }
+      stockOutKeyRef.current = null;
       toast.success(`✓ Deducted -${qty} ${selectedItem.unit}s from stock.`);
       setIsStockOutOpen(false);
       setSelectedItem(null);
@@ -1114,6 +1190,7 @@ export default function Inventory() {
     } catch (err: any) {
       toast.error(err.message || 'Failed to deduct stock');
     } finally {
+      stockActionInFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -1121,7 +1198,7 @@ export default function Inventory() {
   // Submit Stock Adjustment
   const handleAdjustStockSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedItem) return;
+    if (!selectedItem || stockActionInFlightRef.current) return;
 
     const targetStock = parseInt(adjustStockForm.newStock);
     if (isNaN(targetStock) || targetStock < 0) {
@@ -1129,12 +1206,20 @@ export default function Inventory() {
       return;
     }
 
+    const sig = JSON.stringify({ itemId: selectedItem.id, newStock: targetStock });
+    const idempotencyKey = getOrCreateIdempotencyKey(adjustStockKeyRef, sig);
+
+    stockActionInFlightRef.current = true;
     setSubmitting(true);
     try {
-      const res = await api.post(`/inventory/${selectedItem.id}/adjust-stock`, adjustStockForm);
+      const res = await api.post(`/inventory/${selectedItem.id}/adjust-stock`, {
+        ...adjustStockForm,
+        idempotencyKey,
+      });
       if (res && res.item) {
         await syncEntityToRtdb('inventory', res.item.id, res.item);
       }
+      adjustStockKeyRef.current = null;
       toast.success(`✓ Physical stock adjusted to ${targetStock} ${selectedItem.unit}s.`);
       setIsAdjustStockOpen(false);
       setSelectedItem(null);
@@ -1142,6 +1227,7 @@ export default function Inventory() {
     } catch (err: any) {
       toast.error(err.message || 'Failed to adjust stock');
     } finally {
+      stockActionInFlightRef.current = false;
       setSubmitting(false);
     }
   };

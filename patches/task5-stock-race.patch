@@ -1,0 +1,2629 @@
+--- a/api/_server/routes/inventory.ts	2026-12-24 14:14:41.700885793 +0000
++++ b/api/_server/routes/inventory.ts	2026-12-24 14:55:37.762852704 +0000
+@@ -27,6 +27,54 @@
+ const INVENTORY_DESTRUCTIVE_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'INVENTORY_MANAGER'];
+ const INVENTORY_STOCK_OUT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'INVENTORY_MANAGER', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'RECEPTIONIST'];
+ const ALLOWED_INVENTORY_STATUSES = new Set(['ACTIVE', 'ARCHIVED', 'INACTIVE', 'OUT_OF_STOCK']);
++const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
++
++function extractIdempotencyKey(req: AuthRequest): { ok: boolean; key: string | null; error?: string } {
++  const headerVal = req.headers['idempotency-key'];
++  const bodyVal = req.body && typeof req.body === 'object' ? (req.body as any).idempotencyKey : undefined;
++  const raw = headerVal !== undefined ? headerVal : bodyVal;
++
++  if (raw === undefined || raw === null || raw === '') {
++    return { ok: true, key: null };
++  }
++  if (typeof raw !== 'string') {
++    return { ok: false, key: null, error: 'Invalid idempotency key.' };
++  }
++  const trimmed = raw.trim();
++  if (!trimmed) {
++    return { ok: true, key: null };
++  }
++  if (trimmed.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
++    return { ok: false, key: null, error: 'Idempotency key is too long.' };
++  }
++  return { ok: true, key: trimmed };
++}
++
++function parseStrictInteger(raw: unknown): number | null {
++  if (typeof raw === 'number') {
++    return Number.isSafeInteger(raw) ? raw : null;
++  }
++  if (typeof raw === 'string') {
++    const trimmed = raw.trim();
++    if (!/^-?\d+$/.test(trimmed)) return null;
++    const parsed = Number(trimmed);
++    return Number.isSafeInteger(parsed) ? parsed : null;
++  }
++  return null;
++}
++
++function firstRpcRow<T = any>(data: T | T[] | null | undefined): T | null {
++  if (Array.isArray(data)) return data.length > 0 ? data[0] : null;
++  return data ?? null;
++}
++
++function formatSafeRpcError(err: any): { code?: string; message?: string } {
++  if (!err || typeof err !== 'object') return { message: 'Unknown RPC error' };
++  return {
++    code: typeof err.code === 'string' ? err.code : undefined,
++    message: typeof err.message === 'string' ? err.message : undefined,
++  };
++}
+ 
+ // In-memory cache fallback for custom-created folders
+ interface CustomFolderEntry {
+@@ -623,8 +671,13 @@
+ 
+     if (itemIds.length > 0) {
+       if (permanent) {
+-        await supabaseAdmin.from('InventoryTransaction').delete().in('itemId', itemIds);
+-        await supabaseAdmin.from('InventoryItem').delete().in('id', itemIds);
++        const { error: deleteRpcError } = await supabaseAdmin.rpc('delete_inventory_items_locked', {
++          p_item_ids: itemIds,
++        });
++        if (deleteRpcError) {
++          console.error('[INVENTORY DELETE-FOLDER RPC ERROR]', formatSafeRpcError(deleteRpcError));
++          return res.status(503).json({ error: 'Unable to delete folder right now. Please try again.' });
++        }
+         for (const id of itemIds) {
+           await broadcastServerChange('inventory', 'DELETE', id);
+         }
+@@ -1196,10 +1249,14 @@
+       return res.status(400).json({ error: 'No item IDs provided.' });
+     }
+ 
+-    await supabaseAdmin.from('InventoryTransaction').delete().in('itemId', ids);
+-    const { error } = await supabaseAdmin.from('InventoryItem').delete().in('id', ids);
++    const { error } = await supabaseAdmin.rpc('delete_inventory_items_locked', {
++      p_item_ids: ids,
++    });
+ 
+-    if (error) return res.status(500).json({ error: 'Failed to delete inventory items.' });
++    if (error) {
++      console.error('[INVENTORY BULK DELETE RPC ERROR]', formatSafeRpcError(error));
++      return res.status(503).json({ error: 'Unable to delete inventory items right now. Please try again.' });
++    }
+ 
+     for (const id of ids) {
+       await broadcastServerChange('InventoryItem', 'DELETE', id);
+@@ -1551,7 +1608,18 @@
+       safeImageUrl = String(imageUrl).trim();
+     }
+ 
+-    const initialStock = parseInt(currentStock || '0', 10) || 0;
++    const idem = extractIdempotencyKey(req);
++    if (!idem.ok) {
++      return res.status(400).json({ error: idem.error });
++    }
++
++    const rawInitialStock = currentStock === undefined || currentStock === null || currentStock === '' ? 0 : currentStock;
++    const initialStock = parseStrictInteger(rawInitialStock);
++    if (initialStock === null || initialStock < 0) {
++      return res.status(400).json({ error: 'Valid non-negative initial stock count required.' });
++    }
++
++    const nowIso = new Date().toISOString();
+     const newItem = {
+       id: uuidv4(),
+       name: name.trim(),
+@@ -1574,46 +1642,56 @@
+       imageUrl: safeImageUrl,
+       status: status || 'ACTIVE',
+       createdById: req.user!.id,
+-      createdAt: new Date().toISOString(),
+-      updatedAt: new Date().toISOString(),
++      createdAt: nowIso,
++      updatedAt: nowIso,
+     };
+ 
+-    const { data: created, error } = await supabaseAdmin.from('InventoryItem').insert([newItem]).select('*').single();
++    const { data: rpcData, error } = await supabaseAdmin.rpc('create_inventory_item_with_stock', {
++      p_item: newItem,
++      p_tx_id: uuidv4(),
++      p_performed_by_id: req.user!.id,
++      p_performed_by_name: req.user!.name,
++      p_idempotency_key: idem.key,
++    });
+ 
+     if (error) {
+-      console.error('[INVENTORY CREATE ERROR]', error);
+-      return res.status(500).json({ error: 'Failed to create inventory item.' });
++      console.error('[INVENTORY CREATE RPC ERROR]', formatSafeRpcError(error));
++      return res.status(503).json({ error: 'Unable to save inventory item right now. Please try again.' });
++    }
++
++    const result = firstRpcRow<any>(rpcData);
++    if (!result) {
++      console.error('[INVENTORY CREATE RPC EMPTY]');
++      return res.status(503).json({ error: 'Unable to save inventory item right now. Please try again.' });
++    }
++
++    if (result.outcome === 'INVALID_INPUT') {
++      return res.status(400).json({ error: 'Invalid inventory item details or stock quantity.' });
++    }
++    if (result.outcome === 'DUPLICATE_SKU') {
++      return res.status(409).json({ error: 'An inventory item with this SKU already exists.' });
++    }
++    if (result.outcome === 'IDEMPOTENCY_CONFLICT') {
++      return res.status(409).json({ error: 'Idempotency key was already used for a different inventory item.' });
++    }
++
++    const created = result.item;
++    if (!created) {
++      return res.status(503).json({ error: 'Unable to save inventory item right now. Please try again.' });
+     }
+ 
+     // Register folder in registry if brand/model/category exist
+-    if (newItem.brand) {
+-      const fKey = getFolderKey(newItem.brand, newItem.model, newItem.category);
++    if (created.brand) {
++      const fKey = getFolderKey(created.brand, created.model, created.category);
+       customFoldersRegistry.set(fKey, {
+-        brand: newItem.brand,
+-        model: newItem.model,
+-        category: newItem.category,
++        brand: created.brand,
++        model: created.model,
++        category: created.category,
+       });
+     }
+ 
+-    if (initialStock > 0) {
+-      try {
+-        await supabaseAdmin.from('InventoryTransaction').insert([
+-          {
+-            id: uuidv4(),
+-            itemId: created.id,
+-            type: 'STOCK_IN',
+-            quantity: initialStock,
+-            previousStock: 0,
+-            newStock: initialStock,
+-            reason: 'Initial Stock Setup',
+-            performedById: req.user!.id,
+-            performedByName: req.user!.name,
+-            createdAt: new Date().toISOString(),
+-          },
+-        ]);
+-      } catch (txErr) {
+-        console.warn('[INVENTORY TX WARN]', txErr);
+-      }
++    if (result.outcome === 'IDEMPOTENT_REPLAY') {
++      return res.status(200).json(created);
+     }
+ 
+     await logAudit({
+@@ -1679,8 +1757,19 @@
+       updateData.status = normalizedStatus;
+     }
+ 
++    const idem = extractIdempotencyKey(req);
++    if (!idem.ok) {
++      return res.status(400).json({ error: idem.error });
++    }
++
++    let hasStockChange = false;
++    let parsedCurrentStock: number | null = null;
+     if (rawBody.currentStock !== undefined) {
+-      updateData.currentStock = Math.max(0, parseInt(rawBody.currentStock, 10) || 0);
++      parsedCurrentStock = parseStrictInteger(rawBody.currentStock);
++      if (parsedCurrentStock === null || parsedCurrentStock < 0) {
++        return res.status(400).json({ error: 'Valid non-negative stock count required.' });
++      }
++      hasStockChange = true;
+     }
+     if (rawBody.minStockLevel !== undefined) {
+       updateData.minStockLevel = Math.max(0, parseInt(rawBody.minStockLevel, 10) || 5);
+@@ -1704,23 +1793,56 @@
+       }
+     }
+ 
+-    const { data: updated, error } = await supabaseAdmin
+-      .from('InventoryItem')
+-      .update(updateData)
+-      .eq('id', id)
+-      .select('*')
+-      .single();
++    const { data: rpcData, error } = await supabaseAdmin.rpc('update_inventory_item_locked', {
++      p_item_id: id,
++      p_updates: updateData,
++      p_has_stock_change: hasStockChange,
++      p_new_stock: parsedCurrentStock,
++      p_tx_id: hasStockChange ? uuidv4() : null,
++      p_performed_by_id: req.user!.id,
++      p_performed_by_name: req.user!.name,
++      p_idempotency_key: idem.key,
++      p_reason: 'Updated via Item Edit',
++    });
+ 
+     if (error) {
+-      return res.status(500).json({ error: 'Failed to update inventory item.' });
++      console.error('[INVENTORY UPDATE RPC ERROR]', formatSafeRpcError(error));
++      return res.status(503).json({ error: 'Unable to update inventory item right now. Please try again.' });
++    }
++
++    const result = firstRpcRow<any>(rpcData);
++    if (!result) {
++      console.error('[INVENTORY UPDATE RPC EMPTY]');
++      return res.status(503).json({ error: 'Unable to update inventory item right now. Please try again.' });
++    }
++
++    if (result.outcome === 'INVALID_INPUT') {
++      return res.status(400).json({ error: 'Invalid inventory update values.' });
++    }
++    if (result.outcome === 'NOT_FOUND') {
++      return res.status(404).json({ error: 'Inventory item not found.' });
++    }
++    if (result.outcome === 'IDEMPOTENCY_CONFLICT') {
++      return res.status(409).json({ error: 'Idempotency key was already used for a different stock change.' });
++    }
++
++    const updated = result.item;
++    if (!updated) {
++      return res.status(503).json({ error: 'Unable to update inventory item right now. Please try again.' });
+     }
+ 
++    if (result.outcome === 'IDEMPOTENT_REPLAY') {
++      return res.json(updated);
++    }
++
++    const updatedFields = hasStockChange ? [...Object.keys(updateData), 'currentStock'] : Object.keys(updateData);
++
+     await logAudit({
+       userId: req.user!.id,
+       action: 'INVENTORY_ITEM_UPDATED',
+       resource: 'InventoryItem',
+       resourceId: id,
+-      details: { updatedFields: Object.keys(updateData) },
++      details: { updatedFields },
+     });
+ 
+     await broadcastServerChange('InventoryItem', 'UPDATE', id, updated);
+@@ -1774,46 +1896,59 @@
+ router.post('/:id/stock-in', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRequest, res: Response) => {
+   try {
+     const { id } = req.params;
+-    const { quantity, reason = 'Stock replenishment', notes, supplier, reference } = req.body;
+-    const qty = parseInt(quantity, 10);
++    const { quantity, reason = 'Stock replenishment', notes, supplier, reference } = req.body || {};
++    const idem = extractIdempotencyKey(req);
++    if (!idem.ok) {
++      return res.status(400).json({ error: idem.error });
++    }
+ 
+-    if (!qty || qty <= 0) {
++    const qty = parseStrictInteger(quantity);
++    if (qty === null || qty <= 0) {
+       return res.status(400).json({ error: 'Valid positive quantity required.' });
+     }
+ 
+-    const { data: item } = await supabaseAdmin.from('InventoryItem').select('*').eq('id', id).single();
+-    if (!item) return res.status(404).json({ error: 'Item not found.' });
++    const { data: rpcData, error } = await supabaseAdmin.rpc('record_inventory_stock_change', {
++      p_item_id: id,
++      p_tx_id: uuidv4(),
++      p_mode: 'STOCK_IN',
++      p_quantity: qty,
++      p_reason: reference ? `${reason} (Ref: ${reference})` : reason,
++      p_notes: supplier ? `Supplier: ${supplier}. ${notes || ''}` : notes ?? null,
++      p_repair_number: null,
++      p_repair_id: null,
++      p_performed_by_id: req.user!.id,
++      p_performed_by_name: req.user!.name,
++      p_idempotency_key: idem.key,
++      p_created_at: new Date().toISOString(),
++    });
+ 
+-    const prevStock = item.currentStock || 0;
+-    const newStock = prevStock + qty;
++    if (error) {
++      console.error('[STOCK IN RPC ERROR]', formatSafeRpcError(error));
++      return res.status(503).json({ error: 'Unable to update stock right now. Please try again.' });
++    }
+ 
+-    const { data: updated, error } = await supabaseAdmin
+-      .from('InventoryItem')
+-      .update({ currentStock: newStock, updatedAt: new Date().toISOString() })
+-      .eq('id', id)
+-      .select('*')
+-      .single();
++    const result = firstRpcRow<any>(rpcData);
++    if (!result) {
++      console.error('[STOCK IN RPC EMPTY]');
++      return res.status(503).json({ error: 'Unable to update stock right now. Please try again.' });
++    }
++
++    if (result.outcome === 'INVALID_INPUT') {
++      return res.status(400).json({ error: 'Valid positive quantity required.' });
++    }
++    if (result.outcome === 'NOT_FOUND') {
++      return res.status(404).json({ error: 'Item not found.' });
++    }
++    if (result.outcome === 'IDEMPOTENCY_CONFLICT') {
++      return res.status(409).json({ error: 'Idempotency key was already used for a different stock change.' });
++    }
+ 
+-    if (error) return res.status(500).json({ error: 'Failed to update stock.' });
++    const updated = result.item;
++    const prevStock = result.previous_stock ?? 0;
++    const newStock = result.new_stock ?? (updated?.currentStock ?? 0);
+ 
+-    try {
+-      await supabaseAdmin.from('InventoryTransaction').insert([
+-        {
+-          id: uuidv4(),
+-          itemId: id,
+-          type: 'STOCK_IN',
+-          quantity: qty,
+-          previousStock: prevStock,
+-          newStock,
+-          reason: reference ? `${reason} (Ref: ${reference})` : reason,
+-          notes: supplier ? `Supplier: ${supplier}. ${notes || ''}` : notes,
+-          performedById: req.user!.id,
+-          performedByName: req.user!.name,
+-          createdAt: new Date().toISOString(),
+-        },
+-      ]);
+-    } catch (txErr) {
+-      console.warn('[STOCK IN TX WARN]', txErr);
++    if (result.outcome === 'IDEMPOTENT_REPLAY') {
++      return res.json({ success: true, item: updated, newStock });
+     }
+ 
+     await logAudit({
+@@ -1836,51 +1971,63 @@
+ router.post('/:id/stock-out', authenticate, authorize(INVENTORY_STOCK_OUT_ROLES), async (req: AuthRequest, res: Response) => {
+   try {
+     const { id } = req.params;
+-    const { quantity, reason = 'Used for Repair', repairNumber, notes } = req.body;
+-    const qty = parseInt(quantity, 10);
++    const { quantity, reason = 'Used for Repair', repairNumber, notes } = req.body || {};
++    const idem = extractIdempotencyKey(req);
++    if (!idem.ok) {
++      return res.status(400).json({ error: idem.error });
++    }
+ 
+-    if (!qty || qty <= 0) {
++    const qty = parseStrictInteger(quantity);
++    if (qty === null || qty <= 0) {
+       return res.status(400).json({ error: 'Valid positive quantity required.' });
+     }
+ 
+-    const { data: item } = await supabaseAdmin.from('InventoryItem').select('*').eq('id', id).single();
+-    if (!item) return res.status(404).json({ error: 'Item not found.' });
++    const { data: rpcData, error } = await supabaseAdmin.rpc('record_inventory_stock_change', {
++      p_item_id: id,
++      p_tx_id: uuidv4(),
++      p_mode: 'STOCK_OUT',
++      p_quantity: qty,
++      p_reason: reason,
++      p_notes: notes ?? null,
++      p_repair_number: repairNumber || null,
++      p_repair_id: null,
++      p_performed_by_id: req.user!.id,
++      p_performed_by_name: req.user!.name,
++      p_idempotency_key: idem.key,
++      p_created_at: new Date().toISOString(),
++    });
+ 
+-    const prevStock = item.currentStock || 0;
+-    if (prevStock < qty) {
+-      return res.status(400).json({ error: `Insufficient stock. Current stock is only ${prevStock}.` });
++    if (error) {
++      console.error('[STOCK OUT RPC ERROR]', formatSafeRpcError(error));
++      return res.status(503).json({ error: 'Unable to deduct stock right now. Please try again.' });
+     }
+ 
+-    const newStock = Math.max(0, prevStock - qty);
++    const result = firstRpcRow<any>(rpcData);
++    if (!result) {
++      console.error('[STOCK OUT RPC EMPTY]');
++      return res.status(503).json({ error: 'Unable to deduct stock right now. Please try again.' });
++    }
+ 
+-    const { data: updated, error } = await supabaseAdmin
+-      .from('InventoryItem')
+-      .update({ currentStock: newStock, updatedAt: new Date().toISOString() })
+-      .eq('id', id)
+-      .select('*')
+-      .single();
++    if (result.outcome === 'INVALID_INPUT') {
++      return res.status(400).json({ error: 'Valid positive quantity required.' });
++    }
++    if (result.outcome === 'NOT_FOUND') {
++      return res.status(404).json({ error: 'Item not found.' });
++    }
++    if (result.outcome === 'INSUFFICIENT_STOCK') {
++      const prevStock = result.previous_stock ?? 0;
++      return res.status(400).json({ error: `Insufficient stock. Current stock is only ${prevStock}.` });
++    }
++    if (result.outcome === 'IDEMPOTENCY_CONFLICT') {
++      return res.status(409).json({ error: 'Idempotency key was already used for a different stock change.' });
++    }
+ 
+-    if (error) return res.status(500).json({ error: 'Failed to deduct stock.' });
++    const updated = result.item;
++    const prevStock = result.previous_stock ?? 0;
++    const newStock = result.new_stock ?? (updated?.currentStock ?? 0);
+ 
+-    try {
+-      await supabaseAdmin.from('InventoryTransaction').insert([
+-        {
+-          id: uuidv4(),
+-          itemId: id,
+-          type: 'STOCK_OUT',
+-          quantity: qty,
+-          previousStock: prevStock,
+-          newStock,
+-          reason,
+-          repairNumber: repairNumber || null,
+-          notes,
+-          performedById: req.user!.id,
+-          performedByName: req.user!.name,
+-          createdAt: new Date().toISOString(),
+-        },
+-      ]);
+-    } catch (txErr) {
+-      console.warn('[STOCK OUT TX WARN]', txErr);
++    if (result.outcome === 'IDEMPOTENT_REPLAY') {
++      return res.json({ success: true, item: updated, newStock });
+     }
+ 
+     await logAudit({
+@@ -1903,46 +2050,60 @@
+ router.post('/:id/adjust-stock', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRequest, res: Response) => {
+   try {
+     const { id } = req.params;
+-    const { newStock: targetStock, reason = 'Audit Correction', notes } = req.body;
+-    const newStock = parseInt(targetStock, 10);
++    const { newStock: targetStock, reason = 'Audit Correction', notes } = req.body || {};
++    const idem = extractIdempotencyKey(req);
++    if (!idem.ok) {
++      return res.status(400).json({ error: idem.error });
++    }
+ 
+-    if (isNaN(newStock) || newStock < 0) {
++    const newStock = parseStrictInteger(targetStock);
++    if (newStock === null || newStock < 0) {
+       return res.status(400).json({ error: 'Valid non-negative stock count required.' });
+     }
+ 
+-    const { data: item } = await supabaseAdmin.from('InventoryItem').select('*').eq('id', id).single();
+-    if (!item) return res.status(404).json({ error: 'Item not found.' });
++    const { data: rpcData, error } = await supabaseAdmin.rpc('record_inventory_stock_change', {
++      p_item_id: id,
++      p_tx_id: uuidv4(),
++      p_mode: 'STOCK_ADJUSTMENT',
++      p_quantity: newStock,
++      p_reason: reason,
++      p_notes: notes ?? null,
++      p_repair_number: null,
++      p_repair_id: null,
++      p_performed_by_id: req.user!.id,
++      p_performed_by_name: req.user!.name,
++      p_idempotency_key: idem.key,
++      p_created_at: new Date().toISOString(),
++    });
+ 
+-    const prevStock = item.currentStock || 0;
+-    const diff = newStock - prevStock;
++    if (error) {
++      console.error('[ADJUST STOCK RPC ERROR]', formatSafeRpcError(error));
++      return res.status(503).json({ error: 'Unable to adjust stock right now. Please try again.' });
++    }
+ 
+-    const { data: updated, error } = await supabaseAdmin
+-      .from('InventoryItem')
+-      .update({ currentStock: newStock, updatedAt: new Date().toISOString() })
+-      .eq('id', id)
+-      .select('*')
+-      .single();
++    const result = firstRpcRow<any>(rpcData);
++    if (!result) {
++      console.error('[ADJUST STOCK RPC EMPTY]');
++      return res.status(503).json({ error: 'Unable to adjust stock right now. Please try again.' });
++    }
+ 
+-    if (error) return res.status(500).json({ error: 'Failed to adjust stock.' });
++    if (result.outcome === 'INVALID_INPUT') {
++      return res.status(400).json({ error: 'Valid non-negative stock count required.' });
++    }
++    if (result.outcome === 'NOT_FOUND') {
++      return res.status(404).json({ error: 'Item not found.' });
++    }
++    if (result.outcome === 'IDEMPOTENCY_CONFLICT') {
++      return res.status(409).json({ error: 'Idempotency key was already used for a different stock change.' });
++    }
++
++    const updated = result.item;
++    const prevStock = result.previous_stock ?? 0;
++    const appliedNewStock = result.new_stock ?? newStock;
++    const diff = appliedNewStock - prevStock;
+ 
+-    try {
+-      await supabaseAdmin.from('InventoryTransaction').insert([
+-        {
+-          id: uuidv4(),
+-          itemId: id,
+-          type: 'STOCK_ADJUSTMENT',
+-          quantity: Math.abs(diff),
+-          previousStock: prevStock,
+-          newStock,
+-          reason,
+-          notes,
+-          performedById: req.user!.id,
+-          performedByName: req.user!.name,
+-          createdAt: new Date().toISOString(),
+-        },
+-      ]);
+-    } catch (txErr) {
+-      console.warn('[ADJUST TX WARN]', txErr);
++    if (result.outcome === 'IDEMPOTENT_REPLAY') {
++      return res.json({ success: true, item: updated, newStock: appliedNewStock });
+     }
+ 
+     await logAudit({
+@@ -1950,12 +2111,12 @@
+       action: 'INVENTORY_STOCK_ADJUSTMENT',
+       resource: 'InventoryItem',
+       resourceId: id,
+-      details: { previousStock: prevStock, newStock, diff, reason },
++      details: { previousStock: prevStock, newStock: appliedNewStock, diff, reason },
+     });
+ 
+     await broadcastServerChange('InventoryItem', 'UPDATE', id, updated);
+ 
+-    return res.json({ success: true, item: updated, newStock });
++    return res.json({ success: true, item: updated, newStock: appliedNewStock });
+   } catch (err: any) {
+     return res.status(500).json({ error: 'Failed to adjust stock quantity.' });
+   }
+@@ -1973,10 +2134,14 @@
+           error: 'Forbidden: Only Super Admin, Admin, Manager, or Inventory Manager can permanently delete inventory items.',
+         });
+       }
+-      await supabaseAdmin.from('InventoryTransaction').delete().eq('itemId', id);
+-      const { error } = await supabaseAdmin.from('InventoryItem').delete().eq('id', id);
++      const { error } = await supabaseAdmin.rpc('delete_inventory_items_locked', {
++        p_item_ids: [id],
++      });
+ 
+-      if (error) return res.status(500).json({ error: 'Failed to delete inventory item.' });
++      if (error) {
++        console.error('[INVENTORY PERMANENT DELETE RPC ERROR]', formatSafeRpcError(error));
++        return res.status(503).json({ error: 'Unable to delete inventory item right now. Please try again.' });
++      }
+ 
+       await logAudit({
+         userId: req.user!.id,
+--- a/src/pages/dashboard/Inventory.tsx	2026-12-24 14:14:42.017026196 +0000
++++ b/src/pages/dashboard/Inventory.tsx	2026-12-24 14:53:22.025128423 +0000
+@@ -1,4 +1,4 @@
+-import React, { useState, useEffect, useMemo } from 'react';
++import React, { useState, useEffect, useMemo, useRef } from 'react';
+ import { 
+   Package, 
+   Plus, 
+@@ -358,6 +358,33 @@
+     notes: ''
+   });
+ 
++  // Double-click guards & idempotency keys (preserved on retry for identical payload)
++  const stockActionInFlightRef = useRef(false);
++  const createItemKeyRef = useRef<{ key: string; sig: string } | null>(null);
++  const editItemKeyRef = useRef<{ key: string; sig: string } | null>(null);
++  const stockInKeyRef = useRef<{ key: string; sig: string } | null>(null);
++  const stockOutKeyRef = useRef<{ key: string; sig: string } | null>(null);
++  const adjustStockKeyRef = useRef<{ key: string; sig: string } | null>(null);
++
++  const createIdempotencyKey = () => {
++    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
++      return crypto.randomUUID();
++    }
++    return `inv-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
++  };
++
++  const getOrCreateIdempotencyKey = (
++    ref: React.MutableRefObject<{ key: string; sig: string } | null>,
++    signature: string
++  ) => {
++    if (ref.current && ref.current.sig === signature) {
++      return ref.current.key;
++    }
++    const nextKey = createIdempotencyKey();
++    ref.current = { key: nextKey, sig: signature };
++    return nextKey;
++  };
++
+   const [renameFolderName, setRenameFolderName] = useState('');
+ 
+   const [moveTarget, setMoveTarget] = useState({
+@@ -840,6 +867,7 @@
+       imageUrl: '',
+       status: 'ACTIVE'
+     });
++    createItemKeyRef.current = null;
+     setIsAddItemOpen(true);
+   };
+ 
+@@ -866,6 +894,7 @@
+       imageUrl: item.imageUrl || '',
+       status: item.status || 'ACTIVE'
+     });
++    editItemKeyRef.current = null;
+     setIsEditItemOpen(true);
+   };
+ 
+@@ -878,6 +907,7 @@
+       reference: '',
+       notes: ''
+     });
++    stockInKeyRef.current = null;
+     setIsStockInOpen(true);
+   };
+ 
+@@ -889,6 +919,7 @@
+       repairNumber: '',
+       notes: ''
+     });
++    stockOutKeyRef.current = null;
+     setIsStockOutOpen(true);
+   };
+ 
+@@ -899,6 +930,7 @@
+       reason: 'Physical Inventory Audit',
+       notes: ''
+     });
++    adjustStockKeyRef.current = null;
+     setIsAdjustStockOpen(true);
+   };
+ 
+@@ -1000,6 +1032,7 @@
+ 
+   // Save New Item
+   const handleCreateItemSubmit = async (addAnother: boolean = false) => {
++    if (stockActionInFlightRef.current) return;
+     if (!itemFormData.name.trim()) {
+       toast.error('Part / Product Name is required.');
+       return;
+@@ -1009,12 +1042,22 @@
+       return;
+     }
+ 
++    const sig = JSON.stringify({
++      name: itemFormData.name.trim(),
++      brand: itemFormData.brand.trim(),
++      currentStock: String(itemFormData.currentStock ?? '0').trim(),
++      sku: itemFormData.sku.trim(),
++    });
++    const idempotencyKey = getOrCreateIdempotencyKey(createItemKeyRef, sig);
++
++    stockActionInFlightRef.current = true;
+     setSubmitting(true);
+     try {
+-      const created = await api.post('/inventory', itemFormData);
++      const created = await api.post('/inventory', { ...itemFormData, idempotencyKey });
+       if (created && created.id) {
+         await syncEntityToRtdb('inventory', created.id, created);
+       }
++      createItemKeyRef.current = null;
+       toast.success(`✓ Part "${created.name}" added to stock.`);
+       if (addAnother) {
+         setItemFormData(prev => ({
+@@ -1031,6 +1074,7 @@
+     } catch (err: any) {
+       toast.error(err.message || 'Failed to create inventory item');
+     } finally {
++      stockActionInFlightRef.current = false;
+       setSubmitting(false);
+     }
+   };
+@@ -1038,14 +1082,28 @@
+   // Save Edit Item
+   const handleEditItemSubmit = async (e: React.FormEvent) => {
+     e.preventDefault();
+-    if (!selectedItem) return;
++    if (!selectedItem || stockActionInFlightRef.current) return;
++
++    // Only send currentStock when actually edited so metadata edits cannot overwrite concurrent stock changes.
++    const { currentStock, ...metadataPayload } = itemFormData;
++    const stockChanged = String(currentStock ?? '').trim() !== String(selectedItem.currentStock ?? 0);
++    const payload: Record<string, any> = stockChanged
++      ? { ...metadataPayload, currentStock }
++      : { ...metadataPayload };
+ 
++    if (stockChanged) {
++      const sig = JSON.stringify({ itemId: selectedItem.id, currentStock: String(currentStock ?? '').trim() });
++      payload.idempotencyKey = getOrCreateIdempotencyKey(editItemKeyRef, sig);
++    }
++
++    stockActionInFlightRef.current = true;
+     setSubmitting(true);
+     try {
+-      const updated = await api.patch(`/inventory/${selectedItem.id}`, itemFormData);
++      const updated = await api.patch(`/inventory/${selectedItem.id}`, payload);
+       if (updated && updated.id) {
+         await syncEntityToRtdb('inventory', updated.id, updated);
+       }
++      editItemKeyRef.current = null;
+       toast.success(`✓ Part "${updated.name}" updated.`);
+       setIsEditItemOpen(false);
+       setSelectedItem(null);
+@@ -1053,6 +1111,7 @@
+     } catch (err: any) {
+       toast.error(err.message || 'Failed to update item specifications');
+     } finally {
++      stockActionInFlightRef.current = false;
+       setSubmitting(false);
+     }
+   };
+@@ -1060,7 +1119,7 @@
+   // Submit Stock In
+   const handleStockInSubmit = async (e: React.FormEvent) => {
+     e.preventDefault();
+-    if (!selectedItem) return;
++    if (!selectedItem || stockActionInFlightRef.current) return;
+ 
+     const qty = parseInt(stockInForm.quantity);
+     if (isNaN(qty) || qty <= 0) {
+@@ -1068,12 +1127,20 @@
+       return;
+     }
+ 
++    const sig = JSON.stringify({ itemId: selectedItem.id, qty });
++    const idempotencyKey = getOrCreateIdempotencyKey(stockInKeyRef, sig);
++
++    stockActionInFlightRef.current = true;
+     setSubmitting(true);
+     try {
+-      const res = await api.post(`/inventory/${selectedItem.id}/stock-in`, stockInForm);
++      const res = await api.post(`/inventory/${selectedItem.id}/stock-in`, {
++        ...stockInForm,
++        idempotencyKey,
++      });
+       if (res && res.item) {
+         await syncEntityToRtdb('inventory', res.item.id, res.item);
+       }
++      stockInKeyRef.current = null;
+       toast.success(`✓ Added +${qty} ${selectedItem.unit}s to stock.`);
+       setIsStockInOpen(false);
+       setSelectedItem(null);
+@@ -1081,6 +1148,7 @@
+     } catch (err: any) {
+       toast.error(err.message || 'Failed to intake stock');
+     } finally {
++      stockActionInFlightRef.current = false;
+       setSubmitting(false);
+     }
+   };
+@@ -1088,7 +1156,7 @@
+   // Submit Stock Out
+   const handleStockOutSubmit = async (e: React.FormEvent) => {
+     e.preventDefault();
+-    if (!selectedItem) return;
++    if (!selectedItem || stockActionInFlightRef.current) return;
+ 
+     const qty = parseInt(stockOutForm.quantity);
+     if (isNaN(qty) || qty <= 0) {
+@@ -1101,12 +1169,20 @@
+       return;
+     }
+ 
++    const sig = JSON.stringify({ itemId: selectedItem.id, qty });
++    const idempotencyKey = getOrCreateIdempotencyKey(stockOutKeyRef, sig);
++
++    stockActionInFlightRef.current = true;
+     setSubmitting(true);
+     try {
+-      const res = await api.post(`/inventory/${selectedItem.id}/stock-out`, stockOutForm);
++      const res = await api.post(`/inventory/${selectedItem.id}/stock-out`, {
++        ...stockOutForm,
++        idempotencyKey,
++      });
+       if (res && res.item) {
+         await syncEntityToRtdb('inventory', res.item.id, res.item);
+       }
++      stockOutKeyRef.current = null;
+       toast.success(`✓ Deducted -${qty} ${selectedItem.unit}s from stock.`);
+       setIsStockOutOpen(false);
+       setSelectedItem(null);
+@@ -1114,6 +1190,7 @@
+     } catch (err: any) {
+       toast.error(err.message || 'Failed to deduct stock');
+     } finally {
++      stockActionInFlightRef.current = false;
+       setSubmitting(false);
+     }
+   };
+@@ -1121,7 +1198,7 @@
+   // Submit Stock Adjustment
+   const handleAdjustStockSubmit = async (e: React.FormEvent) => {
+     e.preventDefault();
+-    if (!selectedItem) return;
++    if (!selectedItem || stockActionInFlightRef.current) return;
+ 
+     const targetStock = parseInt(adjustStockForm.newStock);
+     if (isNaN(targetStock) || targetStock < 0) {
+@@ -1129,12 +1206,20 @@
+       return;
+     }
+ 
++    const sig = JSON.stringify({ itemId: selectedItem.id, newStock: targetStock });
++    const idempotencyKey = getOrCreateIdempotencyKey(adjustStockKeyRef, sig);
++
++    stockActionInFlightRef.current = true;
+     setSubmitting(true);
+     try {
+-      const res = await api.post(`/inventory/${selectedItem.id}/adjust-stock`, adjustStockForm);
++      const res = await api.post(`/inventory/${selectedItem.id}/adjust-stock`, {
++        ...adjustStockForm,
++        idempotencyKey,
++      });
+       if (res && res.item) {
+         await syncEntityToRtdb('inventory', res.item.id, res.item);
+       }
++      adjustStockKeyRef.current = null;
+       toast.success(`✓ Physical stock adjusted to ${targetStock} ${selectedItem.unit}s.`);
+       setIsAdjustStockOpen(false);
+       setSelectedItem(null);
+@@ -1142,6 +1227,7 @@
+     } catch (err: any) {
+       toast.error(err.message || 'Failed to adjust stock');
+     } finally {
++      stockActionInFlightRef.current = false;
+       setSubmitting(false);
+     }
+   };
+--- /dev/null	2026-12-24 14:14:26.003066007 +0000
++++ b/supabase/migrations/20261224_task5_stock_race.sql	2026-12-24 14:52:15.491817027 +0000
+@@ -0,0 +1,784 @@
++-- Task 5: Atomic Inventory Stock Locking, Idempotency Keys & Safe Inventory Writers
++-- Additive, idempotent migration. Apply BEFORE deploying updated API code.
++-- Untested against live PostgreSQL in this environment (no local psql available).
++--
++-- What this migration does:
++--   1. Adds nullable "idempotencyKey" TEXT to public."InventoryTransaction" and
++--      public."InventoryItem" with partial unique indexes (WHERE "idempotencyKey"
++--      IS NOT NULL) so legacy rows and old browser tabs without a key keep working.
++--   2. Adds NOT VALID non-negative CHECK constraints on "InventoryItem"."currentStock"
++--      and "InventoryTransaction" stock/quantity columns so migration never fails on
++--      pre-existing dirty data while blocking any new negative writes immediately.
++--   3. Ensures RLS remains enabled on public."InventoryItem" and
++--      public."InventoryTransaction".
++--   4. Adds service_role-only SECURITY DEFINER RPCs (SET search_path = public, pg_temp):
++--        - public.record_inventory_stock_change(...)
++--        - public.create_inventory_item_with_stock(...)
++--        - public.update_inventory_item_locked(...)
++--        - public.delete_inventory_items_locked(...)
++--   5. Every stock mutation locks public."InventoryItem" FOR UPDATE (sorted ORDER BY
++--      "id" for deletes to prevent deadlocks), re-checks idempotencyKey AFTER the
++--      row lock, rejects negative stock, and writes InventoryItem + ledger row
++--      in one transaction.
++
++BEGIN;
++
++-- 1. Idempotency key columns + partial unique indexes (NULL allowed for legacy/old tabs)
++ALTER TABLE public."InventoryTransaction"
++  ADD COLUMN IF NOT EXISTS "idempotencyKey" TEXT;
++
++CREATE UNIQUE INDEX IF NOT EXISTS "InventoryTransaction_idempotencyKey_key"
++  ON public."InventoryTransaction" ("idempotencyKey")
++  WHERE "idempotencyKey" IS NOT NULL;
++
++ALTER TABLE public."InventoryItem"
++  ADD COLUMN IF NOT EXISTS "idempotencyKey" TEXT;
++
++CREATE UNIQUE INDEX IF NOT EXISTS "InventoryItem_idempotencyKey_key"
++  ON public."InventoryItem" ("idempotencyKey")
++  WHERE "idempotencyKey" IS NOT NULL;
++
++-- 2. Defense-in-depth non-negative constraints (NOT VALID so dirty legacy rows do not block deploy)
++DO $$
++BEGIN
++  IF NOT EXISTS (
++    SELECT 1
++    FROM pg_constraint
++    WHERE conname = 'InventoryItem_currentStock_nonneg'
++      AND conrelid = 'public."InventoryItem"'::regclass
++  ) THEN
++    ALTER TABLE public."InventoryItem"
++      ADD CONSTRAINT "InventoryItem_currentStock_nonneg"
++      CHECK ("currentStock" >= 0) NOT VALID;
++  END IF;
++
++  IF NOT EXISTS (
++    SELECT 1
++    FROM pg_constraint
++    WHERE conname = 'InventoryTransaction_stock_nonneg'
++      AND conrelid = 'public."InventoryTransaction"'::regclass
++  ) THEN
++    ALTER TABLE public."InventoryTransaction"
++      ADD CONSTRAINT "InventoryTransaction_stock_nonneg"
++      CHECK ("previousStock" >= 0 AND "newStock" >= 0 AND "quantity" >= 0) NOT VALID;
++  END IF;
++END;
++$$;
++
++-- Ensure existing RLS remains enforced (idempotent no-op if already enabled)
++ALTER TABLE public."InventoryItem" ENABLE ROW LEVEL SECURITY;
++ALTER TABLE public."InventoryTransaction" ENABLE ROW LEVEL SECURITY;
++
++-- 3. Atomic stock change recorder (STOCK_IN, STOCK_OUT, STOCK_ADJUSTMENT)
++--    - Locks InventoryItem row FOR UPDATE
++--    - Re-checks idempotencyKey AFTER acquiring the lock (and handles unique_violation)
++--    - Rejects negative resulting stock (INSUFFICIENT_STOCK / INVALID_INPUT)
++--    - Writes InventoryItem.currentStock and InventoryTransaction in one transaction
++--    - Preserves STOCK_ADJUSTMENT quantity = ABS(newStock - previousStock)
++CREATE OR REPLACE FUNCTION public.record_inventory_stock_change(
++  p_item_id TEXT,
++  p_tx_id TEXT,
++  p_mode TEXT,
++  p_quantity INTEGER,
++  p_reason TEXT DEFAULT NULL,
++  p_notes TEXT DEFAULT NULL,
++  p_repair_number TEXT DEFAULT NULL,
++  p_repair_id TEXT DEFAULT NULL,
++  p_performed_by_id TEXT DEFAULT NULL,
++  p_performed_by_name TEXT DEFAULT NULL,
++  p_idempotency_key TEXT DEFAULT NULL,
++  p_created_at TIMESTAMPTZ DEFAULT NULL
++)
++RETURNS TABLE (
++  outcome TEXT,
++  item JSONB,
++  transaction_id TEXT,
++  previous_stock INTEGER,
++  new_stock INTEGER,
++  delta INTEGER,
++  tx_type TEXT,
++  created_at TIMESTAMPTZ
++)
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++SET TimeZone = 'UTC'
++AS $$
++DECLARE
++  v_now TIMESTAMPTZ := COALESCE(p_created_at, NOW());
++  v_idem_key TEXT := NULLIF(BTRIM(COALESCE(p_idempotency_key, '')), '');
++  v_mode TEXT := UPPER(BTRIM(COALESCE(p_mode, '')));
++  v_reason TEXT := NULLIF(BTRIM(COALESCE(p_reason, '')), '');
++  v_repair_number TEXT := NULLIF(BTRIM(COALESCE(p_repair_number, '')), '');
++  v_repair_id TEXT := NULLIF(BTRIM(COALESCE(p_repair_id, '')), '');
++  v_item public."InventoryItem"%ROWTYPE;
++  v_updated_item public."InventoryItem"%ROWTYPE;
++  v_existing_tx public."InventoryTransaction"%ROWTYPE;
++  v_replay_item public."InventoryItem"%ROWTYPE;
++  v_prev_stock INTEGER;
++  v_new_stock INTEGER;
++  v_tx_qty INTEGER;
++  v_is_match BOOLEAN;
++BEGIN
++  -- Input validation
++  IF p_item_id IS NULL OR BTRIM(p_item_id) = ''
++     OR p_tx_id IS NULL OR BTRIM(p_tx_id) = '' THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::JSONB, NULL::TEXT,
++      NULL::INTEGER, NULL::INTEGER, NULL::INTEGER, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  IF v_mode NOT IN ('STOCK_IN', 'STOCK_OUT', 'STOCK_ADJUSTMENT') THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::JSONB, NULL::TEXT,
++      NULL::INTEGER, NULL::INTEGER, NULL::INTEGER, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  IF p_quantity IS NULL THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::JSONB, NULL::TEXT,
++      NULL::INTEGER, NULL::INTEGER, NULL::INTEGER, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  IF v_mode IN ('STOCK_IN', 'STOCK_OUT') AND p_quantity <= 0 THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::JSONB, NULL::TEXT,
++      NULL::INTEGER, NULL::INTEGER, NULL::INTEGER, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  IF v_mode = 'STOCK_ADJUSTMENT' AND p_quantity < 0 THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::JSONB, NULL::TEXT,
++      NULL::INTEGER, NULL::INTEGER, NULL::INTEGER, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  IF v_idem_key IS NOT NULL AND LENGTH(v_idem_key) > 128 THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::JSONB, NULL::TEXT,
++      NULL::INTEGER, NULL::INTEGER, NULL::INTEGER, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  -- Fast-path idempotency check for sequential retries
++  IF v_idem_key IS NOT NULL THEN
++    SELECT * INTO v_existing_tx
++    FROM public."InventoryTransaction"
++    WHERE "idempotencyKey" = v_idem_key
++    LIMIT 1;
++
++    IF FOUND THEN
++      v_is_match := (
++        v_existing_tx."itemId" = p_item_id
++        AND v_existing_tx."type" = v_mode
++        AND (
++          (v_mode IN ('STOCK_IN', 'STOCK_OUT') AND v_existing_tx."quantity" = p_quantity)
++          OR (v_mode = 'STOCK_ADJUSTMENT' AND v_existing_tx."newStock" = p_quantity)
++        )
++      );
++
++      IF NOT v_is_match THEN
++        RETURN QUERY SELECT
++          'IDEMPOTENCY_CONFLICT'::TEXT, NULL::JSONB, v_existing_tx."id",
++          v_existing_tx."previousStock", v_existing_tx."newStock",
++          (v_existing_tx."newStock" - v_existing_tx."previousStock"),
++          v_existing_tx."type", v_existing_tx."createdAt"::TIMESTAMPTZ;
++        RETURN;
++      END IF;
++
++      SELECT * INTO v_replay_item
++      FROM public."InventoryItem"
++      WHERE "id" = v_existing_tx."itemId";
++
++      RETURN QUERY SELECT
++        'IDEMPOTENT_REPLAY'::TEXT,
++        CASE WHEN FOUND THEN to_jsonb(v_replay_item) ELSE NULL::JSONB END,
++        v_existing_tx."id",
++        v_existing_tx."previousStock",
++        v_existing_tx."newStock",
++        (v_existing_tx."newStock" - v_existing_tx."previousStock"),
++        v_existing_tx."type",
++        v_existing_tx."createdAt"::TIMESTAMPTZ;
++      RETURN;
++    END IF;
++  END IF;
++
++  -- Lock InventoryItem row FOR UPDATE to serialize concurrent stock ops, edits, and deletes
++  SELECT * INTO v_item
++  FROM public."InventoryItem"
++  WHERE "id" = p_item_id
++  FOR UPDATE;
++
++  IF NOT FOUND THEN
++    RETURN QUERY SELECT
++      'NOT_FOUND'::TEXT, NULL::JSONB, NULL::TEXT,
++      NULL::INTEGER, NULL::INTEGER, NULL::INTEGER, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  -- Re-check idempotencyKey AFTER acquiring the InventoryItem row lock
++  IF v_idem_key IS NOT NULL THEN
++    SELECT * INTO v_existing_tx
++    FROM public."InventoryTransaction"
++    WHERE "idempotencyKey" = v_idem_key
++    LIMIT 1;
++
++    IF FOUND THEN
++      v_is_match := (
++        v_existing_tx."itemId" = p_item_id
++        AND v_existing_tx."type" = v_mode
++        AND (
++          (v_mode IN ('STOCK_IN', 'STOCK_OUT') AND v_existing_tx."quantity" = p_quantity)
++          OR (v_mode = 'STOCK_ADJUSTMENT' AND v_existing_tx."newStock" = p_quantity)
++        )
++      );
++
++      IF NOT v_is_match THEN
++        RETURN QUERY SELECT
++          'IDEMPOTENCY_CONFLICT'::TEXT, NULL::JSONB, v_existing_tx."id",
++          v_existing_tx."previousStock", v_existing_tx."newStock",
++          (v_existing_tx."newStock" - v_existing_tx."previousStock"),
++          v_existing_tx."type", v_existing_tx."createdAt"::TIMESTAMPTZ;
++        RETURN;
++      END IF;
++
++      RETURN QUERY SELECT
++        'IDEMPOTENT_REPLAY'::TEXT,
++        to_jsonb(v_item),
++        v_existing_tx."id",
++        v_existing_tx."previousStock",
++        v_existing_tx."newStock",
++        (v_existing_tx."newStock" - v_existing_tx."previousStock"),
++        v_existing_tx."type",
++        v_existing_tx."createdAt"::TIMESTAMPTZ;
++      RETURN;
++    END IF;
++  END IF;
++
++  v_prev_stock := COALESCE(v_item."currentStock", 0);
++
++  IF v_mode = 'STOCK_IN' THEN
++    IF v_prev_stock < 0 THEN
++      RETURN QUERY SELECT
++        'INVALID_INPUT'::TEXT, to_jsonb(v_item), NULL::TEXT,
++        v_prev_stock, NULL::INTEGER, NULL::INTEGER, v_mode, NULL::TIMESTAMPTZ;
++      RETURN;
++    END IF;
++    v_new_stock := v_prev_stock + p_quantity;
++    v_tx_qty := p_quantity;
++  ELSIF v_mode = 'STOCK_OUT' THEN
++    IF v_prev_stock < p_quantity THEN
++      RETURN QUERY SELECT
++        'INSUFFICIENT_STOCK'::TEXT, to_jsonb(v_item), NULL::TEXT,
++        v_prev_stock, v_prev_stock, 0, v_mode, NULL::TIMESTAMPTZ;
++      RETURN;
++    END IF;
++    v_new_stock := v_prev_stock - p_quantity;
++    v_tx_qty := p_quantity;
++  ELSE
++    v_new_stock := p_quantity;
++    v_tx_qty := ABS(v_new_stock - v_prev_stock);
++  END IF;
++
++  IF v_new_stock < 0 THEN
++    RETURN QUERY SELECT
++      'INSUFFICIENT_STOCK'::TEXT, to_jsonb(v_item), NULL::TEXT,
++      v_prev_stock, v_prev_stock, 0, v_mode, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  -- Insert ledger row first inside this transaction so a unique_violation on
++  -- idempotencyKey aborts before updating InventoryItem (all atomic in one TX).
++  BEGIN
++    INSERT INTO public."InventoryTransaction" (
++      "id", "itemId", "type", "quantity", "previousStock", "newStock",
++      "reason", "repairNumber", "repairId", "notes",
++      "performedById", "performedByName", "idempotencyKey", "createdAt"
++    ) VALUES (
++      p_tx_id, p_item_id, v_mode, v_tx_qty, v_prev_stock, v_new_stock,
++      v_reason, v_repair_number, v_repair_id, p_notes,
++      p_performed_by_id, p_performed_by_name, v_idem_key, v_now
++    );
++  EXCEPTION WHEN unique_violation THEN
++    IF v_idem_key IS NOT NULL THEN
++      SELECT * INTO v_existing_tx
++      FROM public."InventoryTransaction"
++      WHERE "idempotencyKey" = v_idem_key
++      LIMIT 1;
++
++      IF FOUND THEN
++        v_is_match := (
++          v_existing_tx."itemId" = p_item_id
++          AND v_existing_tx."type" = v_mode
++          AND (
++            (v_mode IN ('STOCK_IN', 'STOCK_OUT') AND v_existing_tx."quantity" = p_quantity)
++            OR (v_mode = 'STOCK_ADJUSTMENT' AND v_existing_tx."newStock" = p_quantity)
++          )
++        );
++
++        IF NOT v_is_match THEN
++          RETURN QUERY SELECT
++            'IDEMPOTENCY_CONFLICT'::TEXT, NULL::JSONB, v_existing_tx."id",
++            v_existing_tx."previousStock", v_existing_tx."newStock",
++            (v_existing_tx."newStock" - v_existing_tx."previousStock"),
++            v_existing_tx."type", v_existing_tx."createdAt"::TIMESTAMPTZ;
++          RETURN;
++        END IF;
++
++        RETURN QUERY SELECT
++          'IDEMPOTENT_REPLAY'::TEXT,
++          to_jsonb(v_item),
++          v_existing_tx."id",
++          v_existing_tx."previousStock",
++          v_existing_tx."newStock",
++          (v_existing_tx."newStock" - v_existing_tx."previousStock"),
++          v_existing_tx."type",
++          v_existing_tx."createdAt"::TIMESTAMPTZ;
++        RETURN;
++      END IF;
++    END IF;
++    RAISE;
++  END;
++
++  UPDATE public."InventoryItem"
++  SET "currentStock" = v_new_stock,
++      "updatedAt" = v_now
++  WHERE "id" = p_item_id
++  RETURNING * INTO v_updated_item;
++
++  RETURN QUERY SELECT
++    'APPLIED'::TEXT,
++    to_jsonb(v_updated_item),
++    p_tx_id,
++    v_prev_stock,
++    v_new_stock,
++    (v_new_stock - v_prev_stock),
++    v_mode,
++    v_now;
++END;
++$$;
++
++-- 4. Atomic inventory item creation with optional initial STOCK_IN ledger row
++--    Uses InventoryItem."idempotencyKey" so retries never create duplicate items
++--    even when initialStock = 0.
++CREATE OR REPLACE FUNCTION public.create_inventory_item_with_stock(
++  p_item JSONB,
++  p_tx_id TEXT,
++  p_performed_by_id TEXT DEFAULT NULL,
++  p_performed_by_name TEXT DEFAULT NULL,
++  p_idempotency_key TEXT DEFAULT NULL
++)
++RETURNS TABLE (
++  outcome TEXT,
++  item JSONB,
++  transaction_id TEXT
++)
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++SET TimeZone = 'UTC'
++AS $$
++DECLARE
++  v_now TIMESTAMPTZ := COALESCE((p_item->>'createdAt')::TIMESTAMPTZ, NOW());
++  v_updated_at TIMESTAMPTZ := COALESCE((p_item->>'updatedAt')::TIMESTAMPTZ, v_now);
++  v_idem_key TEXT := NULLIF(BTRIM(COALESCE(p_idempotency_key, '')), '');
++  v_id TEXT := NULLIF(BTRIM(COALESCE(p_item->>'id', '')), '');
++  v_name TEXT := NULLIF(BTRIM(COALESCE(p_item->>'name', '')), '');
++  v_sku TEXT := NULLIF(BTRIM(COALESCE(p_item->>'sku', '')), '');
++  v_status TEXT := UPPER(BTRIM(COALESCE(p_item->>'status', 'ACTIVE')));
++  v_initial_stock INTEGER;
++  v_min_stock INTEGER;
++  v_max_stock INTEGER;
++  v_purchase_price DOUBLE PRECISION;
++  v_selling_price DOUBLE PRECISION;
++  v_existing public."InventoryItem"%ROWTYPE;
++  v_created public."InventoryItem"%ROWTYPE;
++  v_tx_id TEXT := NULL;
++BEGIN
++  IF p_item IS NULL OR v_id IS NULL OR v_name IS NULL THEN
++    RETURN QUERY SELECT 'INVALID_INPUT'::TEXT, NULL::JSONB, NULL::TEXT;
++    RETURN;
++  END IF;
++
++  IF v_idem_key IS NOT NULL AND LENGTH(v_idem_key) > 128 THEN
++    RETURN QUERY SELECT 'INVALID_INPUT'::TEXT, NULL::JSONB, NULL::TEXT;
++    RETURN;
++  END IF;
++
++  BEGIN
++    v_initial_stock := COALESCE((p_item->>'currentStock')::INTEGER, 0);
++    v_min_stock := COALESCE((p_item->>'minStockLevel')::INTEGER, 5);
++    v_max_stock := CASE
++      WHEN p_item ? 'maxStockLevel' AND NULLIF(BTRIM(COALESCE(p_item->>'maxStockLevel', '')), '') IS NOT NULL
++        THEN (p_item->>'maxStockLevel')::INTEGER
++      ELSE NULL
++    END;
++    v_purchase_price := CASE
++      WHEN p_item ? 'purchasePrice' AND NULLIF(BTRIM(COALESCE(p_item->>'purchasePrice', '')), '') IS NOT NULL
++        THEN (p_item->>'purchasePrice')::DOUBLE PRECISION
++      ELSE NULL
++    END;
++    v_selling_price := CASE
++      WHEN p_item ? 'sellingPrice' AND NULLIF(BTRIM(COALESCE(p_item->>'sellingPrice', '')), '') IS NOT NULL
++        THEN (p_item->>'sellingPrice')::DOUBLE PRECISION
++      ELSE NULL
++    END;
++  EXCEPTION WHEN OTHERS THEN
++    RETURN QUERY SELECT 'INVALID_INPUT'::TEXT, NULL::JSONB, NULL::TEXT;
++    RETURN;
++  END;
++
++  IF v_initial_stock < 0 OR v_min_stock < 0 OR (v_max_stock IS NOT NULL AND v_max_stock < 0) THEN
++    RETURN QUERY SELECT 'INVALID_INPUT'::TEXT, NULL::JSONB, NULL::TEXT;
++    RETURN;
++  END IF;
++
++  IF (v_purchase_price IS NOT NULL AND v_purchase_price < 0)
++     OR (v_selling_price IS NOT NULL AND v_selling_price < 0) THEN
++    RETURN QUERY SELECT 'INVALID_INPUT'::TEXT, NULL::JSONB, NULL::TEXT;
++    RETURN;
++  END IF;
++
++  IF v_idem_key IS NOT NULL THEN
++    SELECT * INTO v_existing
++    FROM public."InventoryItem"
++    WHERE "idempotencyKey" = v_idem_key
++    LIMIT 1;
++
++    IF FOUND THEN
++      IF v_existing."name" <> v_name
++         OR COALESCE(v_existing."currentStock", 0) <> v_initial_stock
++         OR COALESCE(v_existing."brand", '') <> COALESCE(NULLIF(BTRIM(COALESCE(p_item->>'brand', '')), ''), '') THEN
++        RETURN QUERY SELECT 'IDEMPOTENCY_CONFLICT'::TEXT, to_jsonb(v_existing), NULL::TEXT;
++        RETURN;
++      END IF;
++      RETURN QUERY SELECT 'IDEMPOTENT_REPLAY'::TEXT, to_jsonb(v_existing), NULL::TEXT;
++      RETURN;
++    END IF;
++  END IF;
++
++  BEGIN
++    INSERT INTO public."InventoryItem" (
++      "id", "name", "brand", "model", "sku", "category", "subcategory",
++      "compatibility", "unit", "currentStock", "minStockLevel", "maxStockLevel",
++      "purchasePrice", "sellingPrice", "supplier", "storageLocation",
++      "description", "notes", "imageUrl", "status", "createdById",
++      "idempotencyKey", "createdAt", "updatedAt"
++    ) VALUES (
++      v_id,
++      v_name,
++      NULLIF(BTRIM(COALESCE(p_item->>'brand', '')), ''),
++      NULLIF(BTRIM(COALESCE(p_item->>'model', '')), ''),
++      v_sku,
++      COALESCE(NULLIF(BTRIM(COALESCE(p_item->>'category', '')), ''), 'Spare Parts'),
++      NULLIF(BTRIM(COALESCE(p_item->>'subcategory', '')), ''),
++      NULLIF(BTRIM(COALESCE(p_item->>'compatibility', '')), ''),
++      COALESCE(NULLIF(BTRIM(COALESCE(p_item->>'unit', '')), ''), 'Piece'),
++      v_initial_stock,
++      v_min_stock,
++      v_max_stock,
++      v_purchase_price,
++      v_selling_price,
++      NULLIF(BTRIM(COALESCE(p_item->>'supplier', '')), ''),
++      NULLIF(BTRIM(COALESCE(p_item->>'storageLocation', '')), ''),
++      NULLIF(BTRIM(COALESCE(p_item->>'description', '')), ''),
++      NULLIF(BTRIM(COALESCE(p_item->>'notes', '')), ''),
++      NULLIF(BTRIM(COALESCE(p_item->>'imageUrl', '')), ''),
++      v_status,
++      NULLIF(BTRIM(COALESCE(p_item->>'createdById', '')), ''),
++      v_idem_key,
++      v_now,
++      v_updated_at
++    )
++    RETURNING * INTO v_created;
++  EXCEPTION WHEN unique_violation THEN
++    IF v_idem_key IS NOT NULL THEN
++      SELECT * INTO v_existing
++      FROM public."InventoryItem"
++      WHERE "idempotencyKey" = v_idem_key
++      LIMIT 1;
++
++      IF FOUND THEN
++        IF v_existing."name" <> v_name
++           OR COALESCE(v_existing."currentStock", 0) <> v_initial_stock
++           OR COALESCE(v_existing."brand", '') <> COALESCE(NULLIF(BTRIM(COALESCE(p_item->>'brand', '')), ''), '') THEN
++          RETURN QUERY SELECT 'IDEMPOTENCY_CONFLICT'::TEXT, to_jsonb(v_existing), NULL::TEXT;
++          RETURN;
++        END IF;
++        RETURN QUERY SELECT 'IDEMPOTENT_REPLAY'::TEXT, to_jsonb(v_existing), NULL::TEXT;
++        RETURN;
++      END IF;
++    END IF;
++    RETURN QUERY SELECT 'DUPLICATE_SKU'::TEXT, NULL::JSONB, NULL::TEXT;
++    RETURN;
++  END;
++
++  IF v_initial_stock > 0 THEN
++    IF p_tx_id IS NULL OR BTRIM(p_tx_id) = '' THEN
++      RAISE EXCEPTION 'Transaction ID is required when initialStock > 0';
++    END IF;
++    v_tx_id := p_tx_id;
++    INSERT INTO public."InventoryTransaction" (
++      "id", "itemId", "type", "quantity", "previousStock", "newStock",
++      "reason", "performedById", "performedByName", "createdAt"
++    ) VALUES (
++      v_tx_id, v_created."id", 'STOCK_IN', v_initial_stock, 0, v_initial_stock,
++      'Initial Stock Setup', p_performed_by_id, p_performed_by_name, v_now
++    );
++  END IF;
++
++  RETURN QUERY SELECT 'CREATED'::TEXT, to_jsonb(v_created), v_tx_id;
++END;
++$$;
++
++-- 5. Atomic inventory item update with strict column allowlist
++--    Locks InventoryItem row FOR UPDATE; if currentStock is explicitly changed,
++--    updates stock AND records a STOCK_ADJUSTMENT ledger row in the same TX.
++CREATE OR REPLACE FUNCTION public.update_inventory_item_locked(
++  p_item_id TEXT,
++  p_updates JSONB,
++  p_has_stock_change BOOLEAN DEFAULT FALSE,
++  p_new_stock INTEGER DEFAULT NULL,
++  p_tx_id TEXT DEFAULT NULL,
++  p_performed_by_id TEXT DEFAULT NULL,
++  p_performed_by_name TEXT DEFAULT NULL,
++  p_idempotency_key TEXT DEFAULT NULL,
++  p_reason TEXT DEFAULT 'Updated via Item Edit'
++)
++RETURNS TABLE (
++  outcome TEXT,
++  item JSONB,
++  transaction_id TEXT,
++  previous_stock INTEGER,
++  new_stock INTEGER
++)
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++SET TimeZone = 'UTC'
++AS $$
++DECLARE
++  v_now TIMESTAMPTZ := NOW();
++  v_idem_key TEXT := NULLIF(BTRIM(COALESCE(p_idempotency_key, '')), '');
++  v_reason TEXT := COALESCE(NULLIF(BTRIM(COALESCE(p_reason, '')), ''), 'Updated via Item Edit');
++  v_item public."InventoryItem"%ROWTYPE;
++  v_updated public."InventoryItem"%ROWTYPE;
++  v_existing_tx public."InventoryTransaction"%ROWTYPE;
++  v_prev_stock INTEGER;
++  v_next_stock INTEGER;
++  v_tx_id TEXT := NULL;
++  v_status TEXT;
++BEGIN
++  IF p_item_id IS NULL OR BTRIM(p_item_id) = '' THEN
++    RETURN QUERY SELECT 'INVALID_INPUT'::TEXT, NULL::JSONB, NULL::TEXT, NULL::INTEGER, NULL::INTEGER;
++    RETURN;
++  END IF;
++
++  IF v_idem_key IS NOT NULL AND LENGTH(v_idem_key) > 128 THEN
++    RETURN QUERY SELECT 'INVALID_INPUT'::TEXT, NULL::JSONB, NULL::TEXT, NULL::INTEGER, NULL::INTEGER;
++    RETURN;
++  END IF;
++
++  IF p_has_stock_change AND (p_new_stock IS NULL OR p_new_stock < 0) THEN
++    RETURN QUERY SELECT 'INVALID_INPUT'::TEXT, NULL::JSONB, NULL::TEXT, NULL::INTEGER, NULL::INTEGER;
++    RETURN;
++  END IF;
++
++  IF p_updates IS NOT NULL AND p_updates ? 'status' THEN
++    v_status := UPPER(BTRIM(COALESCE(p_updates->>'status', '')));
++    IF v_status NOT IN ('ACTIVE', 'ARCHIVED', 'INACTIVE', 'OUT_OF_STOCK') THEN
++      RETURN QUERY SELECT 'INVALID_INPUT'::TEXT, NULL::JSONB, NULL::TEXT, NULL::INTEGER, NULL::INTEGER;
++      RETURN;
++    END IF;
++  END IF;
++
++  -- Lock InventoryItem row FOR UPDATE
++  SELECT * INTO v_item
++  FROM public."InventoryItem"
++  WHERE "id" = p_item_id
++  FOR UPDATE;
++
++  IF NOT FOUND THEN
++    RETURN QUERY SELECT 'NOT_FOUND'::TEXT, NULL::JSONB, NULL::TEXT, NULL::INTEGER, NULL::INTEGER;
++    RETURN;
++  END IF;
++
++  -- Re-check idempotencyKey AFTER acquiring the lock
++  IF p_has_stock_change AND v_idem_key IS NOT NULL THEN
++    SELECT * INTO v_existing_tx
++    FROM public."InventoryTransaction"
++    WHERE "idempotencyKey" = v_idem_key
++    LIMIT 1;
++
++    IF FOUND THEN
++      IF v_existing_tx."itemId" <> p_item_id
++         OR v_existing_tx."type" <> 'STOCK_ADJUSTMENT'
++         OR v_existing_tx."newStock" <> p_new_stock THEN
++        RETURN QUERY SELECT
++          'IDEMPOTENCY_CONFLICT'::TEXT, to_jsonb(v_item), v_existing_tx."id",
++          v_existing_tx."previousStock", v_existing_tx."newStock";
++        RETURN;
++      END IF;
++      RETURN QUERY SELECT
++        'IDEMPOTENT_REPLAY'::TEXT, to_jsonb(v_item), v_existing_tx."id",
++        v_existing_tx."previousStock", v_existing_tx."newStock";
++      RETURN;
++    END IF;
++  END IF;
++
++  v_prev_stock := COALESCE(v_item."currentStock", 0);
++  v_next_stock := CASE WHEN p_has_stock_change THEN p_new_stock ELSE v_prev_stock END;
++
++  -- Insert ledger row BEFORE updating InventoryItem when stock changed so any
++  -- unique_violation on idempotencyKey leaves InventoryItem untouched.
++  IF p_has_stock_change AND v_next_stock <> v_prev_stock THEN
++    IF p_tx_id IS NULL OR BTRIM(p_tx_id) = '' THEN
++      RAISE EXCEPTION 'Transaction ID is required for stock adjustment';
++    END IF;
++    v_tx_id := p_tx_id;
++    BEGIN
++      INSERT INTO public."InventoryTransaction" (
++        "id", "itemId", "type", "quantity", "previousStock", "newStock",
++        "reason", "performedById", "performedByName", "idempotencyKey", "createdAt"
++      ) VALUES (
++        v_tx_id, p_item_id, 'STOCK_ADJUSTMENT', ABS(v_next_stock - v_prev_stock),
++        v_prev_stock, v_next_stock, v_reason, p_performed_by_id, p_performed_by_name,
++        v_idem_key, v_now
++      );
++    EXCEPTION WHEN unique_violation THEN
++      IF v_idem_key IS NOT NULL THEN
++        SELECT * INTO v_existing_tx
++        FROM public."InventoryTransaction"
++        WHERE "idempotencyKey" = v_idem_key
++        LIMIT 1;
++        IF FOUND THEN
++          IF v_existing_tx."itemId" <> p_item_id
++             OR v_existing_tx."type" <> 'STOCK_ADJUSTMENT'
++             OR v_existing_tx."newStock" <> p_new_stock THEN
++            RETURN QUERY SELECT
++              'IDEMPOTENCY_CONFLICT'::TEXT, to_jsonb(v_item), v_existing_tx."id",
++              v_existing_tx."previousStock", v_existing_tx."newStock";
++            RETURN;
++          END IF;
++          RETURN QUERY SELECT
++            'IDEMPOTENT_REPLAY'::TEXT, to_jsonb(v_item), v_existing_tx."id",
++            v_existing_tx."previousStock", v_existing_tx."newStock";
++          RETURN;
++        END IF;
++      END IF;
++      RAISE;
++    END;
++  END IF;
++
++  UPDATE public."InventoryItem"
++  SET
++    "name" = CASE WHEN p_updates IS NOT NULL AND p_updates ? 'name' THEN NULLIF(BTRIM(COALESCE(p_updates->>'name', '')), '') ELSE "name" END,
++    "brand" = CASE WHEN p_updates IS NOT NULL AND p_updates ? 'brand' THEN NULLIF(BTRIM(COALESCE(p_updates->>'brand', '')), '') ELSE "brand" END,
++    "model" = CASE WHEN p_updates IS NOT NULL AND p_updates ? 'model' THEN NULLIF(BTRIM(COALESCE(p_updates->>'model', '')), '') ELSE "model" END,
++    "sku" = CASE WHEN p_updates IS NOT NULL AND p_updates ? 'sku' THEN NULLIF(BTRIM(COALESCE(p_updates->>'sku', '')), '') ELSE "sku" END,
++    "category" = CASE WHEN p_updates IS NOT NULL AND p_updates ? 'category' THEN COALESCE(NULLIF(BTRIM(COALESCE(p_updates->>'category', '')), ''), "category") ELSE "category" END,
++    "subcategory" = CASE WHEN p_updates IS NOT NULL AND p_updates ? 'subcategory' THEN NULLIF(BTRIM(COALESCE(p_updates->>'subcategory', '')), '') ELSE "subcategory" END,
++    "compatibility" = CASE WHEN p_updates IS NOT NULL AND p_updates ? 'compatibility' THEN NULLIF(BTRIM(COALESCE(p_updates->>'compatibility', '')), '') ELSE "compatibility" END,
++    "unit" = CASE WHEN p_updates IS NOT NULL AND p_updates ? 'unit' THEN COALESCE(NULLIF(BTRIM(COALESCE(p_updates->>'unit', '')), ''), "unit") ELSE "unit" END,
++    "supplier" = CASE WHEN p_updates IS NOT NULL AND p_updates ? 'supplier' THEN NULLIF(BTRIM(COALESCE(p_updates->>'supplier', '')), '') ELSE "supplier" END,
++    "storageLocation" = CASE WHEN p_updates IS NOT NULL AND p_updates ? 'storageLocation' THEN NULLIF(BTRIM(COALESCE(p_updates->>'storageLocation', '')), '') ELSE "storageLocation" END,
++    "description" = CASE WHEN p_updates IS NOT NULL AND p_updates ? 'description' THEN NULLIF(BTRIM(COALESCE(p_updates->>'description', '')), '') ELSE "description" END,
++    "notes" = CASE WHEN p_updates IS NOT NULL AND p_updates ? 'notes' THEN NULLIF(BTRIM(COALESCE(p_updates->>'notes', '')), '') ELSE "notes" END,
++    "imageUrl" = CASE WHEN p_updates IS NOT NULL AND p_updates ? 'imageUrl' THEN NULLIF(BTRIM(COALESCE(p_updates->>'imageUrl', '')), '') ELSE "imageUrl" END,
++    "status" = CASE WHEN p_updates IS NOT NULL AND p_updates ? 'status' THEN v_status ELSE "status" END,
++    "minStockLevel" = CASE WHEN p_updates IS NOT NULL AND p_updates ? 'minStockLevel' AND NULLIF(BTRIM(COALESCE(p_updates->>'minStockLevel', '')), '') IS NOT NULL THEN GREATEST(0, (p_updates->>'minStockLevel')::INTEGER) ELSE "minStockLevel" END,
++    "maxStockLevel" = CASE
++      WHEN p_updates IS NOT NULL AND p_updates ? 'maxStockLevel' THEN
++        CASE WHEN NULLIF(BTRIM(COALESCE(p_updates->>'maxStockLevel', '')), '') IS NOT NULL
++          THEN GREATEST(0, (p_updates->>'maxStockLevel')::INTEGER)
++          ELSE NULL
++        END
++      ELSE "maxStockLevel"
++    END,
++    "purchasePrice" = CASE
++      WHEN p_updates IS NOT NULL AND p_updates ? 'purchasePrice' AND NULLIF(BTRIM(COALESCE(p_updates->>'purchasePrice', '')), '') IS NOT NULL
++        THEN GREATEST(0, (p_updates->>'purchasePrice')::DOUBLE PRECISION)
++      ELSE "purchasePrice"
++    END,
++    "sellingPrice" = CASE
++      WHEN p_updates IS NOT NULL AND p_updates ? 'sellingPrice' AND NULLIF(BTRIM(COALESCE(p_updates->>'sellingPrice', '')), '') IS NOT NULL
++        THEN GREATEST(0, (p_updates->>'sellingPrice')::DOUBLE PRECISION)
++      ELSE "sellingPrice"
++    END,
++    "currentStock" = v_next_stock,
++    "updatedAt" = v_now
++  WHERE "id" = p_item_id
++  RETURNING * INTO v_updated;
++
++  RETURN QUERY SELECT 'APPLIED'::TEXT, to_jsonb(v_updated), v_tx_id, v_prev_stock, v_next_stock;
++END;
++$$;
++
++-- 6. Deadlock-safe permanent delete for inventory items + ledger rows
++--    Locks matching InventoryItem rows in ascending ID order before deleting.
++CREATE OR REPLACE FUNCTION public.delete_inventory_items_locked(
++  p_item_ids TEXT[]
++)
++RETURNS TABLE (
++  deleted_count INTEGER,
++  deleted_ids TEXT[]
++)
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++SET TimeZone = 'UTC'
++AS $$
++DECLARE
++  v_locked_ids TEXT[];
++  v_count INTEGER := 0;
++BEGIN
++  IF p_item_ids IS NULL OR ARRAY_LENGTH(p_item_ids, 1) IS NULL THEN
++    RETURN QUERY SELECT 0, ARRAY[]::TEXT[];
++    RETURN;
++  END IF;
++
++  SELECT ARRAY_AGG("id" ORDER BY "id")
++  INTO v_locked_ids
++  FROM (
++    SELECT "id"
++    FROM public."InventoryItem"
++    WHERE "id" = ANY(p_item_ids)
++    ORDER BY "id"
++    FOR UPDATE
++  ) locked;
++
++  IF v_locked_ids IS NULL OR ARRAY_LENGTH(v_locked_ids, 1) IS NULL THEN
++    RETURN QUERY SELECT 0, ARRAY[]::TEXT[];
++    RETURN;
++  END IF;
++
++  DELETE FROM public."InventoryTransaction"
++  WHERE "itemId" = ANY(v_locked_ids);
++
++  DELETE FROM public."InventoryItem"
++  WHERE "id" = ANY(v_locked_ids);
++
++  GET DIAGNOSTICS v_count = ROW_COUNT;
++
++  RETURN QUERY SELECT v_count, v_locked_ids;
++END;
++$$;
++
++-- 7. Strict privilege lockdown: service_role ONLY
++REVOKE ALL ON FUNCTION public.record_inventory_stock_change(TEXT, TEXT, TEXT, INTEGER, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
++GRANT EXECUTE ON FUNCTION public.record_inventory_stock_change(TEXT, TEXT, TEXT, INTEGER, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ) TO service_role;
++
++REVOKE ALL ON FUNCTION public.create_inventory_item_with_stock(JSONB, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
++GRANT EXECUTE ON FUNCTION public.create_inventory_item_with_stock(JSONB, TEXT, TEXT, TEXT, TEXT) TO service_role;
++
++REVOKE ALL ON FUNCTION public.update_inventory_item_locked(TEXT, JSONB, BOOLEAN, INTEGER, TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
++GRANT EXECUTE ON FUNCTION public.update_inventory_item_locked(TEXT, JSONB, BOOLEAN, INTEGER, TEXT, TEXT, TEXT, TEXT, TEXT) TO service_role;
++
++REVOKE ALL ON FUNCTION public.delete_inventory_items_locked(TEXT[]) FROM PUBLIC, anon, authenticated;
++GRANT EXECUTE ON FUNCTION public.delete_inventory_items_locked(TEXT[]) TO service_role;
++
++COMMIT;
+--- /dev/null	2026-12-24 14:14:26.003066007 +0000
++++ b/supabase/migrations/ROLLBACK_20261224_task5_stock_race.sql	2026-12-24 14:52:20.876199544 +0000
+@@ -0,0 +1,27 @@
++-- Rollback for Task 5: Atomic Inventory Stock Locking & Idempotency Keys
++-- Revert API/frontend code to pre-Task-5 version FIRST, then run this rollback SQL.
++-- Untested against live PostgreSQL in this environment.
++--
++-- Note: Dropping "idempotencyKey" discards stored idempotency keys, while ALL
++-- InventoryItem and InventoryTransaction rows are preserved intact.
++
++BEGIN;
++
++DROP FUNCTION IF EXISTS public.delete_inventory_items_locked(TEXT[]);
++DROP FUNCTION IF EXISTS public.update_inventory_item_locked(TEXT, JSONB, BOOLEAN, INTEGER, TEXT, TEXT, TEXT, TEXT, TEXT);
++DROP FUNCTION IF EXISTS public.create_inventory_item_with_stock(JSONB, TEXT, TEXT, TEXT, TEXT);
++DROP FUNCTION IF EXISTS public.record_inventory_stock_change(TEXT, TEXT, TEXT, INTEGER, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ);
++
++ALTER TABLE public."InventoryTransaction"
++  DROP CONSTRAINT IF EXISTS "InventoryTransaction_stock_nonneg";
++
++ALTER TABLE public."InventoryItem"
++  DROP CONSTRAINT IF EXISTS "InventoryItem_currentStock_nonneg";
++
++DROP INDEX IF EXISTS public."InventoryItem_idempotencyKey_key";
++ALTER TABLE public."InventoryItem" DROP COLUMN IF EXISTS "idempotencyKey";
++
++DROP INDEX IF EXISTS public."InventoryTransaction_idempotencyKey_key";
++ALTER TABLE public."InventoryTransaction" DROP COLUMN IF EXISTS "idempotencyKey";
++
++COMMIT;
+--- /dev/null	2026-12-24 14:14:26.003066007 +0000
++++ b/supabase/migrations/VERIFY_20261224_task5_stock_mismatch.sql	2026-12-24 14:52:20.966318984 +0000
+@@ -0,0 +1,137 @@
++-- Task 5: READ-ONLY Inventory Stock Mismatch Audit Query
++-- Safe to run on production or staging — contains ONLY SELECT statements.
++-- Accounts for the existing schema convention where STOCK_ADJUSTMENT stores
++-- unsigned quantity = ABS("newStock" - "previousStock").
++
++-- 1. Detailed item-level mismatches (negative stock, missing initial ledger,
++--    or currentStock disagreeing with latest InventoryTransaction.newStock)
++WITH latest_tx AS (
++  SELECT DISTINCT ON (t."itemId")
++    t."itemId",
++    t."id" AS latest_tx_id,
++    t."type" AS latest_tx_type,
++    t."newStock" AS latest_new_stock,
++    t."createdAt" AS latest_tx_at
++  FROM public."InventoryTransaction" t
++  ORDER BY t."itemId", t."createdAt" DESC, t."id" DESC
++),
++tx_counts AS (
++  SELECT
++    t."itemId",
++    COUNT(*)::INTEGER AS tx_count
++  FROM public."InventoryTransaction" t
++  GROUP BY t."itemId"
++)
++SELECT
++  i."id" AS item_id,
++  i."sku",
++  i."name",
++  i."status",
++  i."currentStock" AS current_stock,
++  lt.latest_new_stock,
++  (i."currentStock" - lt.latest_new_stock) AS stock_diff,
++  COALESCE(tc.tx_count, 0) AS tx_count,
++  lt.latest_tx_id,
++  lt.latest_tx_type,
++  lt.latest_tx_at,
++  CASE
++    WHEN i."currentStock" < 0 THEN 'NEGATIVE_CURRENT_STOCK'
++    WHEN lt.latest_tx_id IS NOT NULL AND i."currentStock" <> lt.latest_new_stock THEN 'CURRENT_NE_LATEST_LEDGER'
++    WHEN lt.latest_tx_id IS NULL AND i."currentStock" > 0 THEN 'POSITIVE_STOCK_NO_LEDGER'
++    ELSE 'OK'
++  END AS issue_type
++FROM public."InventoryItem" i
++LEFT JOIN latest_tx lt ON lt."itemId" = i."id"
++LEFT JOIN tx_counts tc ON tc."itemId" = i."id"
++WHERE COALESCE(i."name", '') <> '.folder_metadata'
++  AND COALESCE(i."status", '') <> 'INVENTORY_FILE'
++  AND (
++    i."currentStock" < 0
++    OR (lt.latest_tx_id IS NOT NULL AND i."currentStock" <> lt.latest_new_stock)
++    OR (lt.latest_tx_id IS NULL AND i."currentStock" > 0)
++  )
++ORDER BY issue_type, i."name", i."id";
++
++-- 2. Detailed ledger chain & delta anomalies inside InventoryTransaction
++WITH ordered_tx AS (
++  SELECT
++    t."id",
++    t."itemId",
++    t."type",
++    t."quantity",
++    t."previousStock",
++    t."newStock",
++    t."reason",
++    t."createdAt",
++    LAG(t."newStock") OVER (
++      PARTITION BY t."itemId"
++      ORDER BY t."createdAt" ASC, t."id" ASC
++    ) AS prev_tx_new_stock
++  FROM public."InventoryTransaction" t
++)
++SELECT
++  ot."itemId" AS item_id,
++  ot."id" AS transaction_id,
++  ot."type",
++  ot."quantity",
++  ot."previousStock" AS previous_stock,
++  ot."newStock" AS new_stock,
++  ot.prev_tx_new_stock,
++  ot."reason",
++  ot."createdAt" AS created_at,
++  CASE
++    WHEN ot."previousStock" < 0 OR ot."newStock" < 0 OR ot."quantity" < 0 THEN 'NEGATIVE_LEDGER_VALUE'
++    WHEN ot."type" = 'STOCK_IN' AND ot."newStock" <> ot."previousStock" + ot."quantity" THEN 'BAD_STOCK_IN_MATH'
++    WHEN ot."type" = 'STOCK_OUT' AND ot."newStock" <> ot."previousStock" - ot."quantity" THEN 'BAD_STOCK_OUT_MATH'
++    WHEN ot."type" = 'STOCK_ADJUSTMENT' AND ABS(ot."newStock" - ot."previousStock") <> ot."quantity" THEN 'BAD_ADJUSTMENT_QTY'
++    WHEN ot.prev_tx_new_stock IS NOT NULL AND ot."previousStock" <> ot.prev_tx_new_stock THEN 'BROKEN_STOCK_CHAIN'
++    ELSE 'OK'
++  END AS anomaly_type
++FROM ordered_tx ot
++WHERE
++  ot."previousStock" < 0
++  OR ot."newStock" < 0
++  OR ot."quantity" < 0
++  OR (ot."type" = 'STOCK_IN' AND ot."newStock" <> ot."previousStock" + ot."quantity")
++  OR (ot."type" = 'STOCK_OUT' AND ot."newStock" <> ot."previousStock" - ot."quantity")
++  OR (ot."type" = 'STOCK_ADJUSTMENT' AND ABS(ot."newStock" - ot."previousStock") <> ot."quantity")
++  OR (ot.prev_tx_new_stock IS NOT NULL AND ot."previousStock" <> ot.prev_tx_new_stock)
++ORDER BY ot."itemId", ot."createdAt" ASC, ot."id" ASC;
++
++-- 3. Summary counts
++WITH latest_tx AS (
++  SELECT DISTINCT ON (t."itemId")
++    t."itemId",
++    t."newStock" AS latest_new_stock
++  FROM public."InventoryTransaction" t
++  ORDER BY t."itemId", t."createdAt" DESC, t."id" DESC
++),
++ordered_tx AS (
++  SELECT
++    t."itemId",
++    t."type",
++    t."quantity",
++    t."previousStock",
++    t."newStock",
++    LAG(t."newStock") OVER (
++      PARTITION BY t."itemId"
++      ORDER BY t."createdAt" ASC, t."id" ASC
++    ) AS prev_tx_new_stock
++  FROM public."InventoryTransaction" t
++)
++SELECT
++  (SELECT COUNT(*) FROM public."InventoryItem" WHERE "currentStock" < 0) AS negative_stock_items,
++  (SELECT COUNT(*) FROM public."InventoryItem" i JOIN latest_tx lt ON lt."itemId" = i."id"
++    WHERE COALESCE(i."name", '') <> '.folder_metadata'
++      AND COALESCE(i."status", '') <> 'INVENTORY_FILE'
++      AND i."currentStock" <> lt.latest_new_stock) AS current_ne_latest_ledger_items,
++  (SELECT COUNT(*) FROM public."InventoryItem" i LEFT JOIN latest_tx lt ON lt."itemId" = i."id"
++    WHERE COALESCE(i."name", '') <> '.folder_metadata'
++      AND COALESCE(i."status", '') <> 'INVENTORY_FILE'
++      AND lt."itemId" IS NULL AND i."currentStock" > 0) AS positive_stock_no_ledger_items,
++  (SELECT COUNT(*) FROM ordered_tx ot
++    WHERE ot."previousStock" < 0 OR ot."newStock" < 0 OR ot."quantity" < 0
++      OR (ot."type" = 'STOCK_IN' AND ot."newStock" <> ot."previousStock" + ot."quantity")
++      OR (ot."type" = 'STOCK_OUT' AND ot."newStock" <> ot."previousStock" - ot."quantity")
++      OR (ot."type" = 'STOCK_ADJUSTMENT' AND ABS(ot."newStock" - ot."previousStock") <> ot."quantity")
++      OR (ot.prev_tx_new_stock IS NOT NULL AND ot."previousStock" <> ot.prev_tx_new_stock)) AS ledger_anomaly_rows;
+--- /dev/null	2026-12-24 14:14:26.003066007 +0000
++++ b/tests/task5StockRace.test.ts	2026-12-24 14:57:42.580956681 +0000
+@@ -0,0 +1,791 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import http from 'node:http';
++import path from 'node:path';
++import jwt from 'jsonwebtoken';
++import { v4 as uuidv4 } from 'uuid';
++import { createApp } from '../api/_server/app';
++import { config, supabaseAdmin } from '../api/_server/config/supabase';
++import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
++
++const projectRoot = process.cwd();
++
++function makeServer() {
++  const app = createApp();
++  const server = http.createServer(app);
++  return new Promise<{ server: http.Server; baseUrl: string }>((resolve) => {
++    server.listen(0, '127.0.0.1', () => {
++      const addr = server.address() as { port: number };
++      resolve({ server, baseUrl: `http://127.0.0.1:${addr.port}` });
++    });
++  });
++}
++
++async function reqJson(
++  baseUrl: string,
++  method: string,
++  urlPath: string,
++  token: string,
++  body?: any,
++  extraHeaders: Record<string, string> = {}
++) {
++  const res = await fetch(`${baseUrl}${urlPath}`, {
++    method,
++    headers: {
++      'Content-Type': 'application/json',
++      Authorization: `Bearer ${token}`,
++      ...extraHeaders,
++    },
++    body: body !== undefined ? JSON.stringify(body) : undefined,
++  });
++  let data: any = null;
++  try {
++    data = await res.json();
++  } catch {
++    data = null;
++  }
++  return { status: res.status, data };
++}
++
++function seedApprovedDevice(
++  approvedDevices: Map<string, any>,
++  userId: string,
++  deviceIdentifier: string
++) {
++  const id = uuidv4();
++  const now = new Date().toISOString();
++  approvedDevices.set(id, {
++    id,
++    userId,
++    deviceIdentifier,
++    deviceName: 'Task 5 Mock Workstation',
++    deviceType: 'DESKTOP',
++    status: 'APPROVED',
++    lastUsedAt: now,
++    createdAt: now,
++    updatedAt: now,
++  });
++}
++
++function createHarness() {
++  const users = new Map<string, any>();
++  const sessions = new Map<string, any>();
++  const approvedDevices = new Map<string, any>();
++  const items = new Map<string, any>();
++  const transactions: any[] = [];
++  const auditLogs: any[] = [];
++  const itemLocks = new Map<string, Promise<void>>();
++  let globalRpcError: { code: string; message: string } | null = null;
++  let injectedDelayMs = 0;
++
++  async function withItemLock<T>(itemId: string, fn: () => Promise<T>): Promise<T> {
++    const prev = itemLocks.get(itemId) || Promise.resolve();
++    let release!: () => void;
++    const next = new Promise<void>((resolve) => {
++      release = resolve;
++    });
++    itemLocks.set(itemId, prev.then(() => next));
++    await prev;
++    try {
++      return await fn();
++    } finally {
++      release();
++    }
++  }
++
++  function makeUser(role: string, name: string) {
++    const id = uuidv4();
++    const sid = uuidv4();
++    const deviceId = `dev-${id}`;
++    const email = `${role.toLowerCase()}-${id.slice(0, 6)}@mts.test`;
++    const user = {
++      id,
++      name,
++      email,
++      role,
++      accountStatus: 'ACTIVE',
++      isActive: true,
++      tokenVersion: 1,
++      deletedAt: null,
++      branchId: 'branch-1',
++      passwordHash: 'hash',
++    };
++    users.set(id, user);
++    sessions.set(sid, {
++      id: sid,
++      userId: id,
++      deviceIdentifier: deviceId,
++      isRevoked: false,
++      expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
++    });
++    seedApprovedDevice(approvedDevices, id, deviceId);
++    const token = jwt.sign(
++      { id, email, role, sid, tv: 1 },
++      config.jwtSecret,
++      { algorithm: 'HS256', expiresIn: '1h' }
++    );
++    return { user, token, deviceId };
++  }
++
++  function seedItem(overrides: Partial<any> = {}) {
++    const id = overrides.id || uuidv4();
++    const now = new Date().toISOString();
++    const item = {
++      id,
++      name: overrides.name || 'iPhone 15 OLED Display',
++      brand: overrides.brand ?? 'Apple',
++      model: overrides.model ?? 'iPhone 15',
++      sku: overrides.sku || `SKU-${id.slice(0, 8)}`,
++      category: overrides.category || 'Displays',
++      subcategory: null,
++      compatibility: null,
++      unit: 'Piece',
++      currentStock: overrides.currentStock ?? 10,
++      minStockLevel: 5,
++      maxStockLevel: null,
++      purchasePrice: 12000,
++      sellingPrice: 18000,
++      supplier: 'MTS Parts',
++      storageLocation: 'Rack A1',
++      description: 'Original display',
++      notes: null,
++      imageUrl: null,
++      status: overrides.status || 'ACTIVE',
++      createdById: null,
++      idempotencyKey: null,
++      createdAt: now,
++      updatedAt: now,
++    };
++    items.set(id, item);
++    return item;
++  }
++
++  function buildChain(table: string) {
++    const filters: Array<(row: any) => boolean> = [];
++    let pendingInsert: any[] | null = null;
++    let pendingUpdate: Record<string, any> | null = null;
++    let pendingDelete = false;
++    let limitCount: number | null = null;
++
++    const getSource = () => {
++      if (table === 'User') return Array.from(users.values());
++      if (table === 'Session') return Array.from(sessions.values());
++      if (table === 'ApprovedDevice') return Array.from(approvedDevices.values());
++      if (table === 'InventoryItem') return Array.from(items.values());
++      if (table === 'InventoryTransaction') return [...transactions];
++      if (table === 'AuditLog') return [...auditLogs];
++      return [];
++    };
++
++    const runQuery = () => {
++      if (table === 'AuditLog' && pendingInsert) {
++        for (const row of pendingInsert) auditLogs.push({ ...row });
++        return { data: pendingInsert, error: null };
++      }
++      if (table === 'InventoryItem' && pendingInsert) {
++        const inserted: any[] = [];
++        for (const row of pendingInsert) {
++          const clone = { ...row };
++          items.set(clone.id, clone);
++          inserted.push(clone);
++        }
++        return { data: inserted, error: null };
++      }
++      if (table === 'InventoryTransaction' && (pendingInsert || pendingDelete)) {
++        return {
++          data: null,
++          error: { code: '42501', message: 'Direct InventoryTransaction write forbidden in Task 5' },
++        };
++      }
++      if (table === 'InventoryItem' && pendingUpdate && 'currentStock' in pendingUpdate) {
++        return {
++          data: null,
++          error: { code: '42501', message: 'Direct currentStock update forbidden in Task 5' },
++        };
++      }
++      if (table === 'InventoryItem' && pendingDelete) {
++        return {
++          data: null,
++          error: { code: '42501', message: 'Direct InventoryItem delete forbidden in Task 5' },
++        };
++      }
++
++      let rows = getSource().filter((r) => filters.every((f) => f(r)));
++      if (pendingUpdate) {
++        rows = rows.map((r) => {
++          const updated = { ...r, ...pendingUpdate };
++          if (table === 'ApprovedDevice') approvedDevices.set(updated.id, updated);
++          if (table === 'InventoryItem') items.set(updated.id, updated);
++          return updated;
++        });
++      }
++      if (limitCount !== null) rows = rows.slice(0, limitCount);
++      return { data: rows, error: null };
++    };
++
++    const chain: any = {
++      select() { return chain; },
++      insert(rows: any[]) { pendingInsert = rows; return chain; },
++      update(obj: Record<string, any>) { pendingUpdate = obj; return chain; },
++      delete() { pendingDelete = true; return chain; },
++      eq(col: string, val: any) { filters.push((r) => r[col] === val); return chain; },
++      ilike(col: string, val: string) {
++        filters.push((r) => String(r[col] || '').toLowerCase() === String(val || '').toLowerCase());
++        return chain;
++      },
++      is(col: string, val: any) { filters.push((r) => (r[col] ?? null) === val); return chain; },
++      in(col: string, vals: any[]) { filters.push((r) => vals.includes(r[col])); return chain; },
++      order() { return chain; },
++      limit(n: number) { limitCount = n; return chain; },
++      async single() {
++        const res = runQuery();
++        if (res.error) return res;
++        const first = Array.isArray(res.data) ? res.data[0] : res.data;
++        if (!first) return { data: null, error: { code: 'PGRST116', message: 'Not found' } };
++        return { data: first, error: null };
++      },
++      async maybeSingle() {
++        const res = runQuery();
++        if (res.error) return res;
++        const first = Array.isArray(res.data) ? res.data[0] : res.data;
++        return { data: first || null, error: null };
++      },
++      then(resolve: any, reject: any) {
++        return Promise.resolve(runQuery()).then(resolve, reject);
++      },
++    };
++    return chain;
++  }
++
++  async function handleRpc(name: string, params: Record<string, any>) {
++    if (globalRpcError) {
++      return { data: null, error: globalRpcError };
++    }
++
++    if (name === 'record_inventory_stock_change') {
++      const itemId = String(params.p_item_id || '');
++      const txId = String(params.p_tx_id || '');
++      const mode = String(params.p_mode || '').toUpperCase();
++      const qty = Number(params.p_quantity);
++      const idemKey = params.p_idempotency_key ? String(params.p_idempotency_key).trim() || null : null;
++
++      if (!itemId || !txId || !['STOCK_IN', 'STOCK_OUT', 'STOCK_ADJUSTMENT'].includes(mode)) {
++        return { data: [{ outcome: 'INVALID_INPUT' }], error: null };
++      }
++      if (!Number.isSafeInteger(qty) || (mode === 'STOCK_ADJUSTMENT' ? qty < 0 : qty <= 0)) {
++        return { data: [{ outcome: 'INVALID_INPUT' }], error: null };
++      }
++
++      const checkIdem = () => {
++        if (!idemKey) return null;
++        const existing = transactions.find((t) => t.idempotencyKey === idemKey);
++        if (!existing) return null;
++        const matches =
++          existing.itemId === itemId &&
++          existing.type === mode &&
++          (mode === 'STOCK_ADJUSTMENT' ? existing.newStock === qty : existing.quantity === qty);
++        if (!matches) {
++          return {
++            outcome: 'IDEMPOTENCY_CONFLICT',
++            item: null,
++            transaction_id: existing.id,
++            previous_stock: existing.previousStock,
++            new_stock: existing.newStock,
++          };
++        }
++        return {
++          outcome: 'IDEMPOTENT_REPLAY',
++          item: items.get(existing.itemId) || null,
++          transaction_id: existing.id,
++          previous_stock: existing.previousStock,
++          new_stock: existing.newStock,
++          delta: existing.newStock - existing.previousStock,
++          tx_type: existing.type,
++          created_at: existing.createdAt,
++        };
++      };
++
++      const fast = checkIdem();
++      if (fast) return { data: [fast], error: null };
++
++      return withItemLock(itemId, async () => {
++        if (injectedDelayMs > 0) {
++          await new Promise((r) => setTimeout(r, injectedDelayMs));
++        }
++
++        const item = items.get(itemId);
++        if (!item) return { data: [{ outcome: 'NOT_FOUND' }], error: null };
++
++        const postLock = checkIdem();
++        if (postLock) return { data: [postLock], error: null };
++
++        const prevStock = Number(item.currentStock || 0);
++        let newStock = prevStock;
++        let txQty = qty;
++        if (mode === 'STOCK_IN') {
++          newStock = prevStock + qty;
++        } else if (mode === 'STOCK_OUT') {
++          if (prevStock < qty) {
++            return {
++              data: [{ outcome: 'INSUFFICIENT_STOCK', item: { ...item }, previous_stock: prevStock, new_stock: prevStock }],
++              error: null,
++            };
++          }
++          newStock = prevStock - qty;
++        } else {
++          newStock = qty;
++          txQty = Math.abs(newStock - prevStock);
++        }
++
++        const now = params.p_created_at || new Date().toISOString();
++        const tx = {
++          id: txId,
++          itemId,
++          type: mode,
++          quantity: txQty,
++          previousStock: prevStock,
++          newStock,
++          reason: params.p_reason || null,
++          repairNumber: params.p_repair_number || null,
++          repairId: params.p_repair_id || null,
++          notes: params.p_notes || null,
++          performedById: params.p_performed_by_id || null,
++          performedByName: params.p_performed_by_name || null,
++          idempotencyKey: idemKey,
++          createdAt: now,
++        };
++        transactions.push(tx);
++
++        const updated = { ...item, currentStock: newStock, updatedAt: now };
++        items.set(itemId, updated);
++
++        return {
++          data: [{
++            outcome: 'APPLIED',
++            item: { ...updated },
++            transaction_id: txId,
++            previous_stock: prevStock,
++            new_stock: newStock,
++            delta: newStock - prevStock,
++            tx_type: mode,
++            created_at: now,
++          }],
++          error: null,
++        };
++      });
++    }
++
++    if (name === 'create_inventory_item_with_stock') {
++      const pItem = params.p_item || {};
++      const idemKey = params.p_idempotency_key ? String(params.p_idempotency_key).trim() || null : null;
++      const initialStock = Number(pItem.currentStock ?? 0);
++      if (!pItem.id || !pItem.name || !Number.isSafeInteger(initialStock) || initialStock < 0) {
++        return { data: [{ outcome: 'INVALID_INPUT', item: null, transaction_id: null }], error: null };
++      }
++
++      if (idemKey) {
++        const existing = Array.from(items.values()).find((i) => i.idempotencyKey === idemKey);
++        if (existing) {
++          if (existing.name !== pItem.name || Number(existing.currentStock) !== initialStock) {
++            return { data: [{ outcome: 'IDEMPOTENCY_CONFLICT', item: { ...existing }, transaction_id: null }], error: null };
++          }
++          return { data: [{ outcome: 'IDEMPOTENT_REPLAY', item: { ...existing }, transaction_id: null }], error: null };
++        }
++      }
++
++      if (pItem.sku && Array.from(items.values()).some((i) => i.sku === pItem.sku)) {
++        return { data: [{ outcome: 'DUPLICATE_SKU', item: null, transaction_id: null }], error: null };
++      }
++
++      const created = { ...pItem, currentStock: initialStock, idempotencyKey: idemKey };
++      items.set(created.id, created);
++      let txId: string | null = null;
++      if (initialStock > 0) {
++        txId = params.p_tx_id;
++        transactions.push({
++          id: txId,
++          itemId: created.id,
++          type: 'STOCK_IN',
++          quantity: initialStock,
++          previousStock: 0,
++          newStock: initialStock,
++          reason: 'Initial Stock Setup',
++          performedById: params.p_performed_by_id || null,
++          performedByName: params.p_performed_by_name || null,
++          idempotencyKey: null,
++          createdAt: created.createdAt,
++        });
++      }
++      return { data: [{ outcome: 'CREATED', item: { ...created }, transaction_id: txId }], error: null };
++    }
++
++    if (name === 'update_inventory_item_locked') {
++      const itemId = String(params.p_item_id || '');
++      const updates = params.p_updates || {};
++      const hasStockChange = Boolean(params.p_has_stock_change);
++      const newStock = params.p_new_stock !== null && params.p_new_stock !== undefined ? Number(params.p_new_stock) : null;
++      const idemKey = params.p_idempotency_key ? String(params.p_idempotency_key).trim() || null : null;
++
++      if (hasStockChange && (newStock === null || !Number.isSafeInteger(newStock) || newStock < 0)) {
++        return { data: [{ outcome: 'INVALID_INPUT' }], error: null };
++      }
++
++      return withItemLock(itemId, async () => {
++        const existing = items.get(itemId);
++        if (!existing) return { data: [{ outcome: 'NOT_FOUND' }], error: null };
++
++        if (hasStockChange && idemKey) {
++          const prevTx = transactions.find((t) => t.idempotencyKey === idemKey);
++          if (prevTx) {
++            if (prevTx.itemId !== itemId || prevTx.type !== 'STOCK_ADJUSTMENT' || prevTx.newStock !== newStock) {
++              return { data: [{ outcome: 'IDEMPOTENCY_CONFLICT', item: { ...existing } }], error: null };
++            }
++            return { data: [{ outcome: 'IDEMPOTENT_REPLAY', item: { ...existing } }], error: null };
++          }
++        }
++
++        const prevStock = Number(existing.currentStock || 0);
++        const nextStock = hasStockChange ? newStock! : prevStock;
++        let txId: string | null = null;
++        if (hasStockChange && nextStock !== prevStock) {
++          txId = params.p_tx_id;
++          transactions.push({
++            id: txId,
++            itemId,
++            type: 'STOCK_ADJUSTMENT',
++            quantity: Math.abs(nextStock - prevStock),
++            previousStock: prevStock,
++            newStock: nextStock,
++            reason: params.p_reason || 'Updated via Item Edit',
++            performedById: params.p_performed_by_id || null,
++            performedByName: params.p_performed_by_name || null,
++            idempotencyKey: idemKey,
++            createdAt: new Date().toISOString(),
++          });
++        }
++
++        const updated = { ...existing, ...updates, currentStock: nextStock, updatedAt: new Date().toISOString() };
++        items.set(itemId, updated);
++        return {
++          data: [{ outcome: 'APPLIED', item: { ...updated }, transaction_id: txId, previous_stock: prevStock, new_stock: nextStock }],
++          error: null,
++        };
++      });
++    }
++
++    if (name === 'delete_inventory_items_locked') {
++      const ids = Array.isArray(params.p_item_ids) ? [...new Set(params.p_item_ids.map(String))].sort() : [];
++      const deleted: string[] = [];
++      for (const id of ids) {
++        if (items.has(id)) {
++          items.delete(id);
++          for (let i = transactions.length - 1; i >= 0; i -= 1) {
++            if (transactions[i].itemId === id) transactions.splice(i, 1);
++          }
++          deleted.push(id);
++        }
++      }
++      return { data: [{ deleted_count: deleted.length, deleted_ids: deleted }], error: null };
++    }
++
++    return { data: null, error: { code: 'PGRST202', message: `Unknown RPC ${name}` } };
++  }
++
++  return {
++    users,
++    approvedDevices,
++    items,
++    transactions,
++    auditLogs,
++    makeUser,
++    seedItem,
++    setGlobalRpcError(err: { code: string; message: string } | null) { globalRpcError = err; },
++    setDelayMs(ms: number) { injectedDelayMs = ms; },
++    installMocks() {
++      const origFrom = (supabaseAdmin as any).from;
++      const origRpc = (supabaseAdmin as any).rpc;
++      (supabaseAdmin as any).from = (table: string) => buildChain(table);
++      (supabaseAdmin as any).rpc = (name: string, params: Record<string, any>) => handleRpc(name, params || {});
++      return () => {
++        (supabaseAdmin as any).from = origFrom;
++        (supabaseAdmin as any).rpc = origRpc;
++      };
++    },
++  };
++}
++
++test('Task 5 SQL migration, rollback, and read-only mismatch query satisfy security and locking requirements', () => {
++  const migration = fs.readFileSync(
++    path.join(projectRoot, 'supabase/migrations/20261224_task5_stock_race.sql'),
++    'utf-8'
++  );
++  const rollback = fs.readFileSync(
++    path.join(projectRoot, 'supabase/migrations/ROLLBACK_20261224_task5_stock_race.sql'),
++    'utf-8'
++  );
++  const mismatch = fs.readFileSync(
++    path.join(projectRoot, 'supabase/migrations/VERIFY_20261224_task5_stock_mismatch.sql'),
++    'utf-8'
++  );
++
++  for (const fn of [
++    'record_inventory_stock_change',
++    'create_inventory_item_with_stock',
++    'update_inventory_item_locked',
++    'delete_inventory_items_locked',
++  ]) {
++    assert.ok(migration.includes(`CREATE OR REPLACE FUNCTION public.${fn}`), `Missing RPC ${fn}`);
++    assert.ok(rollback.includes(`DROP FUNCTION IF EXISTS public.${fn}`), `Rollback missing drop for ${fn}`);
++    assert.match(migration, new RegExp(`REVOKE ALL ON FUNCTION public\\.${fn}\\([^)]*\\) FROM PUBLIC, anon, authenticated;`));
++    assert.match(migration, new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${fn}\\([^)]*\\) TO service_role;`));
++  }
++
++  assert.match(migration, /SECURITY DEFINER/);
++  assert.match(migration, /SET search_path = public, pg_temp/);
++  assert.match(migration, /ALTER TABLE public\."InventoryItem" ENABLE ROW LEVEL SECURITY;/);
++  assert.match(migration, /ALTER TABLE public\."InventoryTransaction" ENABLE ROW LEVEL SECURITY;/);
++  assert.match(migration, /"InventoryTransaction_idempotencyKey_key"/);
++  assert.match(migration, /"InventoryItem_idempotencyKey_key"/);
++  assert.match(migration, /CHECK \("currentStock" >= 0\) NOT VALID/);
++  assert.match(migration, /FOR UPDATE/);
++  assert.match(migration, /ORDER BY "id"\s+FOR UPDATE/);
++  assert.match(migration, /Re-check idempotencyKey AFTER acquiring the InventoryItem row lock/);
++  assert.match(migration, /EXCEPTION WHEN unique_violation THEN/);
++
++  assert.doesNotMatch(rollback, /\bDELETE\s+FROM\b/i);
++  assert.doesNotMatch(rollback, /\bDROP\s+TABLE\b/i);
++  assert.doesNotMatch(rollback, /\bTRUNCATE\b/i);
++
++  assert.doesNotMatch(mismatch, /\b(INSERT|UPDATE|DELETE|ALTER|DROP|CREATE|TRUNCATE|GRANT|REVOKE)\b/i);
++  assert.match(mismatch, /ABS\(ot\."newStock" - ot\."previousStock"\) <> ot\."quantity"/);
++  assert.match(mismatch, /LAG\(t\."newStock"\)/);
++});
++
++test('Task 5 backend and frontend source wiring removes unlocked stock mutations and protects against double submits', () => {
++  const serverSrc = fs.readFileSync(
++    path.join(projectRoot, 'api/_server/routes/inventory.ts'),
++    'utf-8'
++  );
++  const uiSrc = fs.readFileSync(
++    path.join(projectRoot, 'src/pages/dashboard/Inventory.tsx'),
++    'utf-8'
++  );
++
++  assert.doesNotMatch(serverSrc, /\.from\('InventoryTransaction'\)\.insert\(/);
++  assert.doesNotMatch(serverSrc, /\.from\('InventoryTransaction'\)\.delete\(/);
++  assert.doesNotMatch(serverSrc, /\.from\('InventoryItem'\)\.update\(\{\s*currentStock:/);
++  assert.match(serverSrc, /\.rpc\('record_inventory_stock_change'/);
++  assert.match(serverSrc, /\.rpc\('create_inventory_item_with_stock'/);
++  assert.match(serverSrc, /\.rpc\('update_inventory_item_locked'/);
++  assert.match(serverSrc, /\.rpc\('delete_inventory_items_locked'/);
++
++  assert.match(uiSrc, /stockActionInFlightRef/);
++  assert.match(uiSrc, /stockInKeyRef/);
++  assert.match(uiSrc, /stockOutKeyRef/);
++  assert.match(uiSrc, /adjustStockKeyRef/);
++  assert.match(uiSrc, /createItemKeyRef/);
++  assert.match(uiSrc, /editItemKeyRef/);
++  assert.match(uiSrc, /const stockChanged = String\(currentStock \?\? ''\)\.trim\(\) !== String\(selectedItem\.currentStock \?\? 0\)/);
++});
++
++test('Task 5 runtime concurrency, idempotency, atomic CRUD, RBAC, and fail-closed behavior', async () => {
++  resetRateLimitBuckets();
++  const harness = createHarness();
++  const restore = harness.installMocks();
++  const { server, baseUrl } = await makeServer();
++
++  try {
++    const admin = harness.makeUser('ADMIN', 'Admin User');
++    const receptionist = harness.makeUser('RECEPTIONIST', 'Front Desk');
++    const technician = harness.makeUser('TECHNICIAN', 'Tech One');
++    const assistant = harness.makeUser('TECHNICAL_ASSISTANT', 'Assistant');
++
++    const headers = (u: { deviceId: string }, extra: Record<string, string> = {}) => ({
++      'x-device-identifier': u.deviceId,
++      ...extra,
++    });
++
++    // 1. Parallel stock-out race: 10 requests x qty 3 on stock 10 -> 3 succeed, 7 fail, final stock 1
++    const raceItem = harness.seedItem({ currentStock: 10 });
++    harness.setDelayMs(10);
++    const outResults = await Promise.all(
++      Array.from({ length: 10 }, () =>
++        reqJson(baseUrl, 'POST', `/api/inventory/${raceItem.id}/stock-out`, admin.token, { quantity: 3 }, headers(admin))
++      )
++    );
++    harness.setDelayMs(0);
++
++    const outSuccess = outResults.filter((r) => r.status === 200);
++    const outFailed = outResults.filter((r) => r.status === 400);
++    assert.equal(outSuccess.length, 3);
++    assert.equal(outFailed.length, 7);
++    assert.match(outFailed[0].data.error, /^Insufficient stock\. Current stock is only 1\.$/);
++    assert.equal(harness.items.get(raceItem.id).currentStock, 1);
++    assert.equal(harness.transactions.filter((t) => t.itemId === raceItem.id).length, 3);
++
++    // 2. Parallel stock-in race: 8 requests x qty 5 on stock 1 -> final stock 41, contiguous chain
++    const inResults = await Promise.all(
++      Array.from({ length: 8 }, () =>
++        reqJson(baseUrl, 'POST', `/api/inventory/${raceItem.id}/stock-in`, admin.token, { quantity: 5 }, headers(admin))
++      )
++    );
++    assert.ok(inResults.every((r) => r.status === 200));
++    assert.equal(harness.items.get(raceItem.id).currentStock, 41);
++
++    const itemTx = harness.transactions.filter((t) => t.itemId === raceItem.id);
++    assert.equal(itemTx.length, 11);
++    for (let i = 1; i < itemTx.length; i += 1) {
++      assert.equal(itemTx[i].previousStock, itemTx[i - 1].newStock, 'Stock ledger chain must be contiguous');
++    }
++
++    // 3. Idempotent retry on stock-in, stock-out, adjust-stock (no double apply, no double audit log)
++    const auditBefore = harness.auditLogs.length;
++    const retryIn1 = await reqJson(
++      baseUrl, 'POST', `/api/inventory/${raceItem.id}/stock-in`, admin.token,
++      { quantity: 4, idempotencyKey: 'idem-in-1' }, headers(admin)
++    );
++    const retryIn2 = await reqJson(
++      baseUrl, 'POST', `/api/inventory/${raceItem.id}/stock-in`, admin.token,
++      { quantity: 4, idempotencyKey: 'idem-in-1' }, headers(admin)
++    );
++    assert.equal(retryIn1.status, 200);
++    assert.equal(retryIn2.status, 200);
++    assert.equal(harness.items.get(raceItem.id).currentStock, 45);
++    assert.equal(harness.transactions.filter((t) => t.idempotencyKey === 'idem-in-1').length, 1);
++    assert.equal(harness.auditLogs.length, auditBefore + 1);
++
++    // 4. Idempotency conflict: reusing key with different quantity or different mode -> 409
++    const conflictQty = await reqJson(
++      baseUrl, 'POST', `/api/inventory/${raceItem.id}/stock-in`, admin.token,
++      { quantity: 9, idempotencyKey: 'idem-in-1' }, headers(admin)
++    );
++    assert.equal(conflictQty.status, 409);
++
++    const conflictMode = await reqJson(
++      baseUrl, 'POST', `/api/inventory/${raceItem.id}/stock-out`, admin.token,
++      { quantity: 4, idempotencyKey: 'idem-in-1' }, headers(admin)
++    );
++    assert.equal(conflictMode.status, 409);
++
++    // 5. Adjust stock rejects negative, records unsigned ABS delta
++    const negAdjust = await reqJson(
++      baseUrl, 'POST', `/api/inventory/${raceItem.id}/adjust-stock`, admin.token,
++      { newStock: -1 }, headers(admin)
++    );
++    assert.equal(negAdjust.status, 400);
++
++    const okAdjust = await reqJson(
++      baseUrl, 'POST', `/api/inventory/${raceItem.id}/adjust-stock`, admin.token,
++      { newStock: 30, reason: 'Physical count', idempotencyKey: 'idem-adj-1' }, headers(admin)
++    );
++    assert.equal(okAdjust.status, 200);
++    assert.equal(okAdjust.data.newStock, 30);
++    const adjTx = harness.transactions.find((t) => t.idempotencyKey === 'idem-adj-1');
++    assert.equal(adjTx.quantity, 15);
++    assert.equal(adjTx.previousStock, 45);
++    assert.equal(adjTx.newStock, 30);
++
++    const replayAdjust = await reqJson(
++      baseUrl, 'POST', `/api/inventory/${raceItem.id}/adjust-stock`, admin.token,
++      { newStock: 30, reason: 'Physical count', idempotencyKey: 'idem-adj-1' }, headers(admin)
++    );
++    assert.equal(replayAdjust.status, 200);
++    assert.equal(harness.transactions.filter((t) => t.idempotencyKey === 'idem-adj-1').length, 1);
++
++    // 6. Atomic item creation: negative rejected, initial stock creates ledger, idempotent retry (0 & >0)
++    const negCreate = await reqJson(
++      baseUrl, 'POST', '/api/inventory', admin.token,
++      { name: 'Bad Item', currentStock: -5 }, headers(admin)
++    );
++    assert.equal(negCreate.status, 400);
++
++    const create1 = await reqJson(
++      baseUrl, 'POST', '/api/inventory', admin.token,
++      { name: 'Battery Pack', brand: 'Samsung', sku: 'BAT-S24', currentStock: 7, idempotencyKey: 'idem-create-7' },
++      headers(admin)
++    );
++    const create2 = await reqJson(
++      baseUrl, 'POST', '/api/inventory', admin.token,
++      { name: 'Battery Pack', brand: 'Samsung', sku: 'BAT-S24', currentStock: 7, idempotencyKey: 'idem-create-7' },
++      headers(admin)
++    );
++    assert.equal(create1.status, 201);
++    assert.equal(create2.status, 200);
++    assert.equal(create1.data.id, create2.data.id);
++    assert.equal(harness.transactions.filter((t) => t.itemId === create1.data.id).length, 1);
++
++    const createZero1 = await reqJson(
++      baseUrl, 'POST', '/api/inventory', admin.token,
++      { name: 'Zero Stock Flex', brand: 'Samsung', sku: 'FLX-0', currentStock: 0, idempotencyKey: 'idem-create-0' },
++      headers(admin)
++    );
++    const createZero2 = await reqJson(
++      baseUrl, 'POST', '/api/inventory', admin.token,
++      { name: 'Zero Stock Flex', brand: 'Samsung', sku: 'FLX-0', currentStock: 0, idempotencyKey: 'idem-create-0' },
++      headers(admin)
++    );
++    assert.equal(createZero1.status, 201);
++    assert.equal(createZero2.status, 200);
++    assert.equal(createZero1.data.id, createZero2.data.id);
++    assert.equal(harness.transactions.filter((t) => t.itemId === createZero1.data.id).length, 0);
++
++    // 7. PATCH metadata edit does not overwrite stock; PATCH with currentStock writes ledger
++    const patchMeta = await reqJson(
++      baseUrl, 'PATCH', `/api/inventory/${create1.data.id}`, admin.token,
++      { description: 'Updated desc' }, headers(admin)
++    );
++    assert.equal(patchMeta.status, 200);
++    assert.equal(patchMeta.data.currentStock, 7);
++    assert.equal(harness.transactions.filter((t) => t.itemId === create1.data.id).length, 1);
++
++    const patchStock = await reqJson(
++      baseUrl, 'PATCH', `/api/inventory/${create1.data.id}`, admin.token,
++      { currentStock: 12, idempotencyKey: 'idem-patch-12' }, headers(admin)
++    );
++    assert.equal(patchStock.status, 200);
++    assert.equal(patchStock.data.currentStock, 12);
++    assert.equal(harness.transactions.filter((t) => t.idempotencyKey === 'idem-patch-12').length, 1);
++
++    const patchNeg = await reqJson(
++      baseUrl, 'PATCH', `/api/inventory/${create1.data.id}`, admin.token,
++      { currentStock: -2 }, headers(admin)
++    );
++    assert.equal(patchNeg.status, 400);
++
++    // 8. RBAC unchanged
++    assert.equal((await reqJson(baseUrl, 'POST', `/api/inventory/${raceItem.id}/stock-in`, assistant.token, { quantity: 1 }, headers(assistant))).status, 403);
++    assert.equal((await reqJson(baseUrl, 'POST', `/api/inventory/${raceItem.id}/stock-out`, assistant.token, { quantity: 1 }, headers(assistant))).status, 403);
++    assert.equal((await reqJson(baseUrl, 'POST', `/api/inventory/${raceItem.id}/adjust-stock`, assistant.token, { newStock: 5 }, headers(assistant))).status, 403);
++    assert.equal((await reqJson(baseUrl, 'POST', `/api/inventory/${raceItem.id}/stock-out`, receptionist.token, { quantity: 1 }, headers(receptionist))).status, 200);
++    assert.equal((await reqJson(baseUrl, 'DELETE', `/api/inventory/${createZero1.data.id}?permanent=true`, technician.token, undefined, headers(technician))).status, 403);
++
++    // 9. Fail closed (503) when RPC fails
++    const stockBeforeFail = harness.items.get(raceItem.id).currentStock;
++    harness.setGlobalRpcError({ code: 'PGRST202', message: 'function not found' });
++    const failedOut = await reqJson(
++      baseUrl, 'POST', `/api/inventory/${raceItem.id}/stock-out`, admin.token,
++      { quantity: 1 }, headers(admin)
++    );
++    assert.equal(failedOut.status, 503);
++    assert.equal(harness.items.get(raceItem.id).currentStock, stockBeforeFail);
++    harness.setGlobalRpcError(null);
++
++    // 10. Permanent deletes go through locked RPC
++    const permDel = await reqJson(
++      baseUrl, 'DELETE', `/api/inventory/${createZero1.data.id}?permanent=true`, admin.token, undefined, headers(admin)
++    );
++    assert.equal(permDel.status, 200);
++    assert.equal(harness.items.has(createZero1.data.id), false);
++
++    const bulkDel = await reqJson(
++      baseUrl, 'POST', '/api/inventory/bulk-delete', admin.token, { ids: [create1.data.id] }, headers(admin)
++    );
++    assert.equal(bulkDel.status, 200);
++    assert.equal(harness.items.has(create1.data.id), false);
++    assert.equal(harness.transactions.filter((t) => t.itemId === create1.data.id).length, 0);
++  } finally {
++    restore();
++    await new Promise<void>((resolve) => server.close(() => resolve()));
++  }
++});

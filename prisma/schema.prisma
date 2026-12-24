@@ -611,13 +611,14 @@ model TechnicianNote {
 }
 
 model Payment {
-  id        String   @id @default(uuid())
-  repairId  String
-  amount    Float
-  method    String
-  reference String?
-  createdAt DateTime @default(now())
-  repair    Repair   @relation(fields: [repairId], references: [id])
+  id             String   @id @default(uuid())
+  repairId       String
+  amount         Float
+  method         String
+  reference      String?
+  idempotencyKey String?  @unique
+  createdAt      DateTime @default(now())
+  repair         Repair   @relation(fields: [repairId], references: [id])
 }
 
 model AuditLog {

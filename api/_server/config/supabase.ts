@@ -3,25 +3,18 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
 import { fetchWithResilience } from '../services/resilientClient';
 import { recordDbQueryTelemetry } from '../services/telemetryService';
+import {
+  findPrivilegedKeysInViteEnv,
+  isPlaceholderConfigValue as isPlaceholderValue,
+  isValidSupabasePublicKey,
+  isValidSupabaseServerKey,
+  stripNewApiKeyBearerHeader,
+} from '../utils/supabaseKeys';
 
 dotenv.config();
 
 const isProductionRuntime =
   process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
-
-function isPlaceholderValue(val: string): boolean {
-  if (!val) return true;
-  const lower = val.toLowerCase();
-  return (
-    lower.includes('your-project') ||
-    lower.includes('example.com') ||
-    lower.includes('placeholder') ||
-    lower.includes('changeme') ||
-    lower.includes('dev-secret') ||
-    (lower.startsWith('mts-lab-') && lower.includes('secret')) ||
-    val.includes('...')
-  );
-}
 
 const ephemeralGlobal = globalThis as typeof globalThis & {
   __mtsEphemeralJwtSecret?: string;
@@ -98,16 +91,15 @@ const SUPABASE_URL =
     : DEV_PUBLIC_SUPABASE_URL;
 
 const rawServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-const SUPABASE_SERVICE_ROLE_KEY =
-  rawServiceRoleKey && !isPlaceholderValue(rawServiceRoleKey) && rawServiceRoleKey.length > 50
-    ? rawServiceRoleKey
-    : undefined;
+const SUPABASE_SERVICE_ROLE_KEY = isValidSupabaseServerKey(rawServiceRoleKey)
+  ? rawServiceRoleKey
+  : undefined;
 
 if (isProductionRuntime && !SUPABASE_SERVICE_ROLE_KEY) {
   productionConfigErrors.push(
     !rawServiceRoleKey
       ? 'SUPABASE_SERVICE_ROLE_KEY (missing)'
-      : 'SUPABASE_SERVICE_ROLE_KEY (placeholder or invalid length)'
+      : 'SUPABASE_SERVICE_ROLE_KEY (placeholder or invalid key format; expected sb_secret_ or legacy service_role JWT)'
   );
 }
 
@@ -116,17 +108,27 @@ const rawAnonKey = (
   process.env.VITE_SUPABASE_ANON_KEY ||
   ''
 ).trim();
-if (isProductionRuntime && (!rawAnonKey || isPlaceholderValue(rawAnonKey) || rawAnonKey.length < 50)) {
+const isAnonKeyValid = isValidSupabasePublicKey(rawAnonKey);
+if (isProductionRuntime && !isAnonKeyValid) {
   productionConfigErrors.push(
     !rawAnonKey
       ? 'SUPABASE_ANON_KEY (missing; also checked VITE_SUPABASE_ANON_KEY)'
-      : 'SUPABASE_ANON_KEY (placeholder or invalid length)'
+      : 'SUPABASE_ANON_KEY (placeholder or invalid key format; expected sb_publishable_ or legacy anon JWT)'
   );
 }
-const SUPABASE_ANON_KEY =
-  rawAnonKey && !isPlaceholderValue(rawAnonKey) && rawAnonKey.length >= 50
-    ? rawAnonKey
-    : DEV_PUBLIC_SUPABASE_ANON_KEY;
+const SUPABASE_ANON_KEY = isAnonKeyValid
+  ? rawAnonKey
+  : DEV_PUBLIC_SUPABASE_ANON_KEY;
+
+const privilegedViteEnvNames = findPrivilegedKeysInViteEnv(process.env);
+if (privilegedViteEnvNames.length > 0) {
+  const message = `Privileged Supabase secret key detected in client-exposed env var(s): ${privilegedViteEnvNames.join(', ')}`;
+  if (isProductionRuntime) {
+    productionConfigErrors.push(message);
+  } else {
+    throw new Error(`[FATAL SECURITY CONFIG] ${message}`);
+  }
+}
 
 if (isProductionRuntime && productionConfigErrors.length > 0) {
   const diagnosticPayload = {
@@ -153,9 +155,10 @@ export async function getSystemAuthToken(): Promise<string | null> {
 
 async function timedSupabaseFetch(url: any, options: any = {}): Promise<Response> {
   const startedAt = performance.now();
+  const safeOptions = stripNewApiKeyBearerHeader(options);
   try {
     return await fetchWithResilience(url, {
-      ...options,
+      ...safeOptions,
       timeoutMs: SUPABASE_QUERY_TIMEOUT_MS,
       retries: 2,
       retryDelayMs: 120,

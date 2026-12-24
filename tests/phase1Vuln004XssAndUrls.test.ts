@@ -157,6 +157,7 @@ test('VULN-004: Stored XSS prevention and strict URL validation across API and f
         {
           id: ADMIN_SID,
           userId: ADMIN_ID,
+          deviceIdentifier: 'admin-dev-001',
           isRevoked: false,
           revokedAt: null,
           expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
@@ -164,9 +165,22 @@ test('VULN-004: Stored XSS prevention and strict URL validation across API and f
       ],
     ]);
 
+    const approvedDeviceRows = new Map<string, any>([
+      [
+        'admin-dev-row',
+        {
+          id: 'admin-dev-row',
+          userId: ADMIN_ID,
+          deviceIdentifier: 'admin-dev-001',
+          status: 'APPROVED',
+        },
+      ],
+    ]);
+
     const tableMap: Record<string, Map<string, any>> = {
       User: userRows,
       Session: sessionRows,
+      ApprovedDevice: approvedDeviceRows,
       InventoryItem: inventoryRows,
       AuditLog: new Map(),
     };
@@ -250,7 +264,7 @@ test('VULN-004: Stored XSS prevention and strict URL validation across API and f
       ]) {
         const badRes = await fetch(`${baseUrl}/api/inventory/files`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'admin-dev-001' },
           body: JSON.stringify({ name: 'Bad File', url: badUrl, brand: 'Apple' }),
         });
         assert.equal(badRes.status, 400, `POST /api/inventory/files must reject ${badUrl}`);
@@ -260,7 +274,7 @@ test('VULN-004: Stored XSS prevention and strict URL validation across API and f
       // 2. Valid file upload metadata succeeds
       const okFileRes = await fetch(`${baseUrl}/api/inventory/files`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'admin-dev-001' },
         body: JSON.stringify({
           name: 'iPhone Schematic',
           url: '/uploads/schematic.pdf',
@@ -271,7 +285,7 @@ test('VULN-004: Stored XSS prevention and strict URL validation across API and f
 
       // 3. GET /api/inventory/files strips legacy unsafe URL to null
       const listFilesRes = await fetch(`${baseUrl}/api/inventory/files`, {
-        headers: { Authorization: `Bearer ${adminToken}` },
+        headers: { Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'admin-dev-001' },
       });
       assert.equal(listFilesRes.status, 200);
       const filesList = (await listFilesRes.json()) as any[];
@@ -281,21 +295,21 @@ test('VULN-004: Stored XSS prevention and strict URL validation across API and f
       // 4. POST /api/inventory and PATCH /api/users/:id reject unsafe imageUrl / profileImage
       const badInvRes = await fetch(`${baseUrl}/api/inventory`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'admin-dev-001' },
         body: JSON.stringify({ name: 'OLED Screen', imageUrl: 'javascript:alert(1)' }),
       });
       assert.equal(badInvRes.status, 400);
 
       const badUserImgRes = await fetch(`${baseUrl}/api/users/${ADMIN_ID}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'admin-dev-001' },
         body: JSON.stringify({ profileImage: 'data:text/html,<script>alert(1)</script>' }),
       });
       assert.equal(badUserImgRes.status, 400);
 
       // 5. GET /api/users strips legacy unsafe profileImage
       const listUsersRes = await fetch(`${baseUrl}/api/users`, {
-        headers: { Authorization: `Bearer ${adminToken}` },
+        headers: { Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'admin-dev-001' },
       });
       assert.equal(listUsersRes.status, 200);
       const usersList = (await listUsersRes.json()) as any[];
@@ -304,7 +318,7 @@ test('VULN-004: Stored XSS prevention and strict URL validation across API and f
       // 6. POST /api/admin/slides rejects unsafe imageUrl and buttonLink
       const badSlideRes = await fetch(`${baseUrl}/api/admin/slides`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'admin-dev-001' },
         body: JSON.stringify({
           title: 'Promo',
           imageUrl: '/uploads/valid.jpg',

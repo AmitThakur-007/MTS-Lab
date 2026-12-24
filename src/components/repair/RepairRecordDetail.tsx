@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Smartphone,
@@ -43,7 +43,8 @@ import { Separator } from '@/components/ui/separator';
 import { api } from '@/services/api';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { formatNPR } from '@/lib/format';
+import { formatNPR, roundFinancial } from '@/lib/format';
+import { normalizeRole } from '@/lib/roles';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { syncRepairToSupabase as syncRepairToRtdb } from '@/lib/supabase';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
@@ -83,6 +84,21 @@ export interface RepairRecordDetailProps {
   onRetryNotes?: () => void;
   onRefresh?: () => void;
   onUpdateRepair?: (updated: any) => void;
+}
+
+function generatePaymentIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `pay-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function inferPaymentMethodFromNote(note: string): string {
+  if (/esewa/i.test(note)) return 'ESEWA';
+  if (/khalti/i.test(note)) return 'KHALTI';
+  if (/fonepay|bank/i.test(note)) return 'BANK_TRANSFER';
+  if (/card/i.test(note)) return 'CARD';
+  return 'CASH';
 }
 
 export default function RepairRecordDetail({
@@ -192,6 +208,33 @@ export default function RepairRecordDetail({
   const [paymentType, setPaymentType] = useState<'ADVANCE' | 'FULL' | 'CUSTOM'>('FULL');
   const [paymentNote, setPaymentNote] = useState('');
   const [recordingPayment, setRecordingPayment] = useState(false);
+  const submitInFlightRef = useRef(false);
+  const idempotencyKeyRef = useRef<{ signature: string; key: string } | null>(null);
+
+  useEffect(() => {
+    if (!isPaymentModalOpen) {
+      idempotencyKeyRef.current = null;
+      submitInFlightRef.current = false;
+    }
+  }, [isPaymentModalOpen, repair?.id]);
+
+  // Admin-only Payment Adjustment Modal (SUPER_ADMIN / ADMIN)
+  const [isAdjustmentModalOpen, setIsAdjustmentModalOpen] = useState(false);
+  const [adjustmentAmount, setAdjustmentAmount] = useState('');
+  const [adjustmentMethod, setAdjustmentMethod] = useState('OTHER');
+  const [adjustmentReason, setAdjustmentReason] = useState('');
+  const [adjustmentStep, setAdjustmentStep] = useState<'EDIT' | 'CONFIRM'>('EDIT');
+  const [submittingAdjustment, setSubmittingAdjustment] = useState(false);
+  const adjustmentInFlightRef = useRef(false);
+  const adjustmentIdempotencyKeyRef = useRef<{ signature: string; key: string } | null>(null);
+
+  useEffect(() => {
+    if (!isAdjustmentModalOpen) {
+      adjustmentIdempotencyKeyRef.current = null;
+      adjustmentInFlightRef.current = false;
+      setAdjustmentStep('EDIT');
+    }
+  }, [isAdjustmentModalOpen, repair?.id]);
 
   // Communication Notes with persistent draft autosave
   const [newNote, setNewNote] = useState('');
@@ -390,44 +433,160 @@ export default function RepairRecordDetail({
   };
 
   const handleRecordPayment = async () => {
-    if (!repair?.id) return;
+    if (!repair?.id || submitInFlightRef.current) return;
     const amountNum = parseFloat(paymentAmount);
-    if (isNaN(amountNum) || amountNum <= 0) {
+    if (!Number.isFinite(amountNum) || amountNum <= 0) {
       toast.error('Please enter a valid payment amount');
       return;
     }
+
+    const trimmedNote = paymentNote.trim();
+    const method = inferPaymentMethodFromNote(trimmedNote);
+    const reference = trimmedNote ? trimmedNote.slice(0, 120) : null;
+    const notes = trimmedNote ? trimmedNote.slice(0, 500) : null;
+    const currentEst = repair.estimatedCost != null ? Number(repair.estimatedCost) : (repair.estimated_cost != null ? Number(repair.estimated_cost) : null);
+    const currentAdv = repair.advancePaid != null ? Number(repair.advancePaid) : (repair.advance_paid != null ? Number(repair.advance_paid) : 0);
+    const currentPaid = repair.totalPaid != null ? Number(repair.totalPaid) : (repair.total_paid != null ? Number(repair.total_paid) : currentAdv);
+    const remainingDue = currentEst !== null ? Math.max(0, currentEst - currentPaid) : null;
+    const type = remainingDue !== null && remainingDue > 0 && amountNum >= remainingDue ? 'SETTLEMENT' : 'PARTIAL';
+    const signature = JSON.stringify({
+      repairId: repair.id,
+      amount: amountNum,
+      method,
+      reference,
+      notes,
+      type,
+    });
+    if (!idempotencyKeyRef.current || idempotencyKeyRef.current.signature !== signature) {
+      idempotencyKeyRef.current = {
+        signature,
+        key: generatePaymentIdempotencyKey(),
+      };
+    }
+
+    submitInFlightRef.current = true;
     setRecordingPayment(true);
     try {
-      const currentPaid = Number(repair.totalPaid || repair.advancePaid || 0);
-      const newTotalPaid = currentPaid + amountNum;
-      const estCost = repair.estimatedCost != null ? Number(repair.estimatedCost) : null;
-      let newStatus = repair.paymentStatus || 'PARTIAL';
-      if (estCost !== null && newTotalPaid >= estCost) {
-        newStatus = 'PAID';
-      } else if (newTotalPaid > 0) {
-        newStatus = 'PARTIAL';
-      }
-
-      const updated = await api.patch(`/repairs/${repair.id}`, {
-        totalPaid: newTotalPaid,
-        advancePaid: repair.advancePaid ? Math.max(Number(repair.advancePaid), newTotalPaid) : newTotalPaid,
-        paymentStatus: newStatus,
-        remarks: paymentNote.trim() ? `${repair.remarks || ''}\n[Payment Recorded]: ${formatNPR(amountNum)} - ${paymentNote}`.trim() : repair.remarks
+      const res: any = await api.post(`/repairs/${repair.id}/payments`, {
+        amount: amountNum,
+        method,
+        reference,
+        notes,
+        type,
+        idempotencyKey: idempotencyKeyRef.current.key,
       });
 
-      await syncRepairToRtdb(updated);
-      setRepair(updated);
-      if (onUpdateRepair) onUpdateRepair(updated);
-      if (repair.id) useRepairCache.getState().updateRepair(repair.id, updated);
+      const nextRecord = res?.repair || (await api.get(`/repairs/${repair.id}`));
+      idempotencyKeyRef.current = null;
+      if (nextRecord?.id) {
+        await syncRepairToRtdb(nextRecord);
+        setRepair(nextRecord);
+        if (onUpdateRepair) onUpdateRepair(nextRecord);
+        if (repair.id) useRepairCache.getState().updateRepair(repair.id, nextRecord);
+      }
       setIsPaymentModalOpen(false);
       setPaymentAmount('');
       setPaymentNote('');
       toast.success(`Payment of ${formatNPR(amountNum)} successfully recorded!`);
       if (onRefresh) onRefresh();
     } catch (err: any) {
-      toast.error(err.message || 'Failed to record payment');
+      toast.error(err?.response?.data?.error || err?.message || 'Failed to record payment');
     } finally {
+      submitInFlightRef.current = false;
       setRecordingPayment(false);
+    }
+  };
+
+  const handleReviewAdjustment = () => {
+    const parsedDelta = parseFloat(adjustmentAmount);
+    if (!Number.isFinite(parsedDelta) || parsedDelta === 0 || Math.abs(parsedDelta) > 100_000_000) {
+      toast.error('Please enter a non-zero adjustment amount (negative to reduce, positive to add).');
+      return;
+    }
+    const roundedDelta = roundFinancial(parsedDelta, 2);
+    if (roundedDelta === 0) {
+      toast.error('Adjustment amount must be non-zero.');
+      return;
+    }
+    const trimmedReason = adjustmentReason.trim();
+    if (!trimmedReason) {
+      toast.error('A reason is required for payment adjustments.');
+      return;
+    }
+    if (trimmedReason.length > 500) {
+      toast.error('Adjustment reason must be 500 characters or fewer.');
+      return;
+    }
+    const currentAdv = repair.advancePaid != null ? Number(repair.advancePaid) : (repair.advance_paid != null ? Number(repair.advance_paid) : 0);
+    const currentPaid = repair.totalPaid != null ? Number(repair.totalPaid) : (repair.total_paid != null ? Number(repair.total_paid) : currentAdv);
+    const nextTotal = roundFinancial(currentPaid + roundedDelta, 2);
+    if (nextTotal < 0) {
+      toast.error('Adjustment would reduce total paid below zero.');
+      return;
+    }
+    setAdjustmentStep('CONFIRM');
+  };
+
+  const handleConfirmAdjustment = async () => {
+    if (!repair?.id || adjustmentInFlightRef.current) return;
+    const roundedDelta = roundFinancial(parseFloat(adjustmentAmount), 2);
+    const trimmedReason = adjustmentReason.trim();
+    if (!Number.isFinite(roundedDelta) || roundedDelta === 0 || !trimmedReason) {
+      toast.error('Please enter a valid adjustment amount and reason.');
+      setAdjustmentStep('EDIT');
+      return;
+    }
+    const currentAdv = repair.advancePaid != null ? Number(repair.advancePaid) : (repair.advance_paid != null ? Number(repair.advance_paid) : 0);
+    const currentPaid = repair.totalPaid != null ? Number(repair.totalPaid) : (repair.total_paid != null ? Number(repair.total_paid) : currentAdv);
+    if (roundFinancial(currentPaid + roundedDelta, 2) < 0) {
+      toast.error('Adjustment would reduce total paid below zero.');
+      setAdjustmentStep('EDIT');
+      return;
+    }
+
+    const signature = JSON.stringify({
+      repairId: repair.id,
+      amount: roundedDelta,
+      method: adjustmentMethod,
+      reason: trimmedReason,
+    });
+    if (!adjustmentIdempotencyKeyRef.current || adjustmentIdempotencyKeyRef.current.signature !== signature) {
+      adjustmentIdempotencyKeyRef.current = {
+        signature,
+        key: generatePaymentIdempotencyKey(),
+      };
+    }
+
+    adjustmentInFlightRef.current = true;
+    setSubmittingAdjustment(true);
+    try {
+      const res: any = await api.post(`/repairs/${repair.id}/payments/adjustment`, {
+        amount: roundedDelta,
+        method: adjustmentMethod,
+        reason: trimmedReason,
+        idempotencyKey: adjustmentIdempotencyKeyRef.current.key,
+      });
+
+      const nextRecord = res?.repair || (await api.get(`/repairs/${repair.id}`));
+      adjustmentIdempotencyKeyRef.current = null;
+      if (nextRecord?.id) {
+        await syncRepairToRtdb(nextRecord);
+        setRepair(nextRecord);
+        if (onUpdateRepair) onUpdateRepair(nextRecord);
+        if (repair.id) useRepairCache.getState().updateRepair(repair.id, nextRecord);
+      }
+      setIsAdjustmentModalOpen(false);
+      setAdjustmentAmount('');
+      setAdjustmentMethod('OTHER');
+      setAdjustmentReason('');
+      setAdjustmentStep('EDIT');
+      toast.success(`Payment adjustment of ${formatNPR(roundedDelta)} recorded.`);
+      if (onRefresh) onRefresh();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || err?.message || 'Failed to record payment adjustment');
+    } finally {
+      adjustmentInFlightRef.current = false;
+      setSubmittingAdjustment(false);
     }
   };
 
@@ -446,6 +605,7 @@ export default function RepairRecordDetail({
   );
   const canSendSms = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(user?.role || '');
   const canManageRepairs = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(user?.role || '');
+  const canAdjustPayments = ['SUPER_ADMIN', 'ADMIN'].includes(normalizeRole(user?.role));
 
   // Cost calculations
   const estimatedCost = repair.estimatedCost != null ? Number(repair.estimatedCost) : (repair.estimated_cost != null ? Number(repair.estimated_cost) : null);
@@ -1062,6 +1222,21 @@ export default function RepairRecordDetail({
                 >
                   <DollarSign className="h-4 w-4 shrink-0" />
                   <span className="truncate">Record Payment / Advance</span>
+                </Button>
+              )}
+
+              {canAdjustPayments && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setAdjustmentStep('EDIT');
+                    setIsAdjustmentModalOpen(true);
+                  }}
+                  className="w-full min-h-[44px] sm:min-h-0 h-11 sm:h-9 rounded-2xl border-rose-200 dark:border-rose-800/70 bg-rose-50/60 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-bold text-xs cursor-pointer flex items-center justify-center gap-1.5 min-w-0 transition-all"
+                >
+                  <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Adjust Payment (Admin)</span>
                 </Button>
               )}
             </CardContent>
@@ -1888,6 +2063,178 @@ export default function RepairRecordDetail({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Admin-Only Payment Adjustment Modal (SUPER_ADMIN / ADMIN) */}
+      {canAdjustPayments && (
+        <Dialog open={isAdjustmentModalOpen} onOpenChange={(open) => !submittingAdjustment && setIsAdjustmentModalOpen(open)}>
+          <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
+            <DialogHeader>
+              <div className="w-12 h-12 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 rounded-2xl flex items-center justify-center mb-1">
+                <RotateCcw className="h-6 w-6 text-rose-600 dark:text-rose-400" />
+              </div>
+              <DialogTitle className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                {adjustmentStep === 'CONFIRM' ? 'Confirm Payment Adjustment' : 'Adjust Payment Total'}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+                Job #{repair.repairNumber} — Appends a new signed ledger row. Existing payment records are never edited or deleted.
+              </DialogDescription>
+            </DialogHeader>
+
+            {(() => {
+              const parsedDelta = parseFloat(adjustmentAmount);
+              const validDelta = Number.isFinite(parsedDelta) && parsedDelta !== 0 ? roundFinancial(parsedDelta, 2) : null;
+              const projectedTotal = validDelta !== null ? roundFinancial(totalPaid + validDelta, 2) : totalPaid;
+              const wouldGoNegative = validDelta !== null && projectedTotal < 0;
+
+              if (adjustmentStep === 'CONFIRM' && validDelta !== null) {
+                return (
+                  <div className="space-y-4">
+                    <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 space-y-2 text-xs">
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-600 dark:text-slate-300 font-semibold">Current Total Paid</span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white">{formatNPR(totalPaid)}</span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-600 dark:text-slate-300 font-semibold">Adjustment Delta</span>
+                        <span className={cn('font-mono font-black', validDelta < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400')}>
+                          {validDelta > 0 ? `+${formatNPR(validDelta)}` : formatNPR(validDelta)}
+                        </span>
+                      </div>
+                      <Separator className="my-1" />
+                      <div className="flex justify-between gap-2 text-sm">
+                        <span className="font-extrabold text-slate-900 dark:text-white">New Total Paid</span>
+                        <span className="font-mono font-black text-slate-900 dark:text-white">{formatNPR(projectedTotal)}</span>
+                      </div>
+                      <div className="pt-2 border-t border-amber-200/70 dark:border-amber-800/50 space-y-1">
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400 font-semibold">Method: </span>
+                          <span className="font-bold text-slate-800 dark:text-slate-200">{adjustmentMethod}</span>
+                        </div>
+                        <div className="break-words">
+                          <span className="text-slate-500 dark:text-slate-400 font-semibold">Reason: </span>
+                          <span className="font-medium text-slate-800 dark:text-slate-200">{adjustmentReason.trim()}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <DialogFooter className="gap-2 sm:gap-0">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setAdjustmentStep('EDIT')}
+                        disabled={submittingAdjustment}
+                        className="mts-btn-secondary h-10 rounded-xl font-bold text-xs"
+                      >
+                        Back
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={handleConfirmAdjustment}
+                        disabled={submittingAdjustment}
+                        className="h-10 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs px-5 shadow-sm flex items-center gap-1.5"
+                      >
+                        {submittingAdjustment ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Check className="h-3.5 w-3.5" />
+                        )}
+                        <span>Confirm Adjustment</span>
+                      </Button>
+                    </DialogFooter>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="space-y-4">
+                  <div className="mts-surface-secondary p-3.5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200/60 dark:border-slate-800 flex justify-between items-center text-xs">
+                    <div>
+                      <span className="text-slate-500 dark:text-slate-400 block text-[10px] font-bold uppercase tracking-wider">Current Paid</span>
+                      <span className="font-bold font-mono text-emerald-600 dark:text-emerald-400 text-sm">{formatNPR(totalPaid)}</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-slate-500 dark:text-slate-400 block text-[10px] font-bold uppercase tracking-wider">New Total</span>
+                      <span className={cn('font-black font-mono text-sm', wouldGoNegative ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white')}>
+                        {formatNPR(projectedTotal)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Adjustment Amount (NPR)
+                    </Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      placeholder="e.g. -500 to reduce, 500 to add"
+                      value={adjustmentAmount}
+                      onChange={(e) => setAdjustmentAmount(e.target.value)}
+                      className="mts-input-surface h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-sm font-mono font-bold"
+                    />
+                    {wouldGoNegative && (
+                      <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                        Total paid cannot go below zero.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Method
+                    </Label>
+                    <Select value={adjustmentMethod} onValueChange={setAdjustmentMethod}>
+                      <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-bold">
+                        <SelectValue placeholder="Select method" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="OTHER">Other / Correction</SelectItem>
+                        <SelectItem value="CASH">Cash</SelectItem>
+                        <SelectItem value="ESEWA">eSewa</SelectItem>
+                        <SelectItem value="KHALTI">Khalti</SelectItem>
+                        <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
+                        <SelectItem value="CARD">Card</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Reason (Required)
+                    </Label>
+                    <Textarea
+                      placeholder="Explain why this payment total is being adjusted..."
+                      maxLength={500}
+                      value={adjustmentReason}
+                      onChange={(e) => setAdjustmentReason(e.target.value)}
+                      className="mts-input-surface min-h-[80px] rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs"
+                    />
+                  </div>
+
+                  <DialogFooter className="gap-2 sm:gap-0 mt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setIsAdjustmentModalOpen(false)}
+                      className="mts-btn-secondary h-10 rounded-xl font-bold text-xs"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={handleReviewAdjustment}
+                      disabled={validDelta === null || wouldGoNegative || !adjustmentReason.trim()}
+                      className="h-10 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs px-5 shadow-sm"
+                    >
+                      Review Adjustment
+                    </Button>
+                  </DialogFooter>
+                </div>
+              );
+            })()}
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Reopen Warranty Modal */}
       <Dialog open={isReopenDialogOpen} onOpenChange={setIsReopenDialogOpen}>

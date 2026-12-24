@@ -1,0 +1,1164 @@
+diff --git a/api/_server/routes/auth.ts b/api/_server/routes/auth.ts
+index 38e9d8f..0c40ba0 100644
+--- a/api/_server/routes/auth.ts
++++ b/api/_server/routes/auth.ts
+@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
+ import bcrypt from 'bcryptjs';
+ import jwt from 'jsonwebtoken';
+ import crypto from 'crypto';
++import net from 'node:net';
+ import { v4 as uuidv4 } from 'uuid';
+ import { waitUntil } from '@vercel/functions';
+ import { supabaseAdmin, supabasePublic, config } from '../config/supabase';
+@@ -46,8 +47,30 @@ function hashRefreshToken(rawToken: string): string {
+   return crypto.createHash('sha256').update(rawToken).digest('hex');
+ }
+ 
+-function getClientIp(req: Request): string {
+-  return req.ip || req.socket?.remoteAddress || 'unknown';
++export function getClientIp(req: Request): string {
++  const normalize = (raw: string): string => {
++    const trimmed = raw.trim();
++    return trimmed.toLowerCase().startsWith('::ffff:') ? trimmed.slice(7) : trimmed;
++  };
++  const isValidIp = (candidate: string): boolean => net.isIP(candidate) !== 0;
++
++  if (process.env.VERCEL === '1') {
++    const vercelForwarded = req.headers?.['x-vercel-forwarded-for'];
++    const rawVercel = Array.isArray(vercelForwarded) ? vercelForwarded[0] : vercelForwarded;
++    if (typeof rawVercel === 'string' && rawVercel.trim()) {
++      const edgeIp = normalize(rawVercel.split(',')[0] || '');
++      if (isValidIp(edgeIp)) return edgeIp;
++    }
++    const realIpHeader = req.headers?.['x-real-ip'];
++    const rawRealIp = Array.isArray(realIpHeader) ? realIpHeader[0] : realIpHeader;
++    if (typeof rawRealIp === 'string' && rawRealIp.trim()) {
++      const edgeRealIp = normalize(rawRealIp);
++      if (isValidIp(edgeRealIp)) return edgeRealIp;
++    }
++  }
++
++  const fallback = normalize(String(req.ip || req.socket?.remoteAddress || ''));
++  return fallback || 'unknown';
+ }
+ 
+ function getCookieBaseOptions(path = '/api', req?: Request) {
+@@ -236,9 +259,27 @@ router.post('/login', async (req: Request, res: Response) => {
+ 
+     const user = users[0];
+ 
+-    // Enforce account-level brute-force lockout window
+-    if (user.lockoutUntil && new Date(user.lockoutUntil).getTime() > Date.now()) {
+-      const retrySeconds = Math.max(1, Math.ceil((new Date(user.lockoutUntil).getTime() - Date.now()) / 1000));
++    // Enforce atomic per-(IP + account) and temporary account-wide brute-force lockout windows
++    const { data: lockoutRows, error: lockoutCheckErr } = await supabaseAdmin.rpc('check_login_lockout', {
++      p_user_id: user.id,
++      p_ip_address: ipAddress || 'unknown',
++    });
++
++    if (lockoutCheckErr) {
++      console.error('[LOGIN LOCKOUT CHECK ERROR]', lockoutCheckErr);
++      return res.status(503).json({
++        error: 'ServiceUnavailable',
++        message: 'Authentication service is temporarily unavailable. Please try again shortly.',
++      });
++    }
++
++    const lockoutState = Array.isArray(lockoutRows) ? lockoutRows[0] : lockoutRows;
++    if (lockoutState?.is_locked) {
++      const lockScope = lockoutState.lock_scope === 'account_wide' ? 'account_wide' : 'ip_and_account';
++      const retrySeconds = Math.max(
++        1,
++        Number(lockoutState.retry_after_seconds) || (lockScope === 'account_wide' ? 300 : 900)
++      );
+       res.setHeader('Retry-After', String(retrySeconds));
+       await logAudit({
+         userId: user.id,
+@@ -252,11 +293,18 @@ router.post('/login', async (req: Request, res: Response) => {
+         ipAddress,
+         userAgent: req.headers['user-agent'] || null,
+         deviceInfo: { deviceIdentifier, deviceName, browser, os },
+-        details: { lockoutUntil: user.lockoutUntil },
++        details: {
++          lockoutUntil: lockoutState.lockout_until,
++          scopedBy: lockScope,
++          accountFailedAttempts: lockoutState.account_failed_attempts,
++        },
+       });
+       return res.status(429).json({
+         error: 'AccountLocked',
+-        message: 'Too many failed login attempts. Your account is temporarily locked. Please try again later.',
++        message:
++          lockScope === 'account_wide'
++            ? 'Too many failed login attempts across multiple networks. Sign-in is temporarily paused for a few minutes.'
++            : 'Too many failed login attempts. Your account is temporarily locked from this network. Please try again later.',
+       });
+     }
+ 
+@@ -340,16 +388,33 @@ router.post('/login', async (req: Request, res: Response) => {
+     }
+ 
+     if (!passwordMatches) {
+-      const attempts = (user.failedLoginAttempts || 0) + 1;
+-      const shouldLock = attempts >= 10;
+-      const lockoutUntil = shouldLock ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : undefined;
+-      await supabaseAdmin
+-        .from('User')
+-        .update({
+-          failedLoginAttempts: attempts,
+-          ...(lockoutUntil ? { lockoutUntil } : {}),
+-        })
+-        .eq('id', user.id);
++      const { data: failRows, error: failErr } = await supabaseAdmin.rpc('record_failed_login', {
++        p_user_id: user.id,
++        p_ip_address: ipAddress || 'unknown',
++        p_max_attempts: 10,
++        p_lockout_minutes: 15,
++        p_account_max_attempts: 50,
++        p_account_lockout_minutes: 5,
++        p_account_window_minutes: 15,
++      });
++
++      if (failErr) {
++        console.error('[LOGIN LOCKOUT RECORD ERROR]', failErr);
++        return res.status(503).json({
++          error: 'ServiceUnavailable',
++          message: 'Authentication service is temporarily unavailable. Please try again shortly.',
++        });
++      }
++
++      const failState = Array.isArray(failRows) ? failRows[0] : failRows;
++      const attempts = Number(failState?.failed_attempts) || 1;
++      const accountAttempts = Number(failState?.account_failed_attempts) || 1;
++      const shouldLock = Boolean(failState?.is_locked);
++      const lockScope = failState?.lock_scope === 'account_wide' ? 'account_wide' : 'ip_and_account';
++      const retrySeconds = Math.max(
++        1,
++        Number(failState?.retry_after_seconds) || (lockScope === 'account_wide' ? 300 : 900)
++      );
+ 
+       await logAudit({
+         userId: user.id,
+@@ -363,20 +428,37 @@ router.post('/login', async (req: Request, res: Response) => {
+         ipAddress,
+         userAgent: req.headers['user-agent'] || null,
+         deviceInfo: { deviceIdentifier, deviceName, browser, os },
+-        details: { attemptNumber: attempts, locked: shouldLock },
++        details: {
++          attemptNumber: attempts,
++          accountFailedAttempts: accountAttempts,
++          locked: shouldLock,
++          scopedBy: shouldLock ? lockScope : 'ip_and_account',
++        },
+       });
+ 
+       if (shouldLock) {
++        res.setHeader('Retry-After', String(retrySeconds));
+         return res.status(429).json({
+           error: 'AccountLocked',
+-          message: 'Too many failed login attempts. Your account has been temporarily locked for 15 minutes.',
++          message:
++            lockScope === 'account_wide'
++              ? 'Too many failed login attempts across multiple networks. Sign-in is temporarily paused for 5 minutes.'
++              : 'Too many failed login attempts. Access from this network has been temporarily locked for 15 minutes.',
+         });
+       }
+       return res.status(401).json({ error: 'Invalid email or password.' });
+     }
+ 
+-    // Reset failed login attempts & lockout & update lastLoginAt & lastActiveAt
++    // Reset per-(IP + account) failed attempts & clear legacy User lockout fields
+     const nowIso = new Date().toISOString();
++    const { error: resetLockoutErr } = await supabaseAdmin.rpc('reset_login_lockout', {
++      p_user_id: user.id,
++      p_ip_address: ipAddress || 'unknown',
++    });
++    if (resetLockoutErr) {
++      console.error('[LOGIN LOCKOUT RESET ERROR]', resetLockoutErr);
++    }
++
+     await supabaseAdmin
+       .from('User')
+       .update({
+@@ -2069,6 +2151,14 @@ router.post('/reset-password', async (req: Request, res: Response) => {
+ 
+     await incrementUserTokenVersion(user.id);
+ 
++    // Clear both per-(IP + account) and account-wide lockout records after verified password reset
++    const { error: clearLockoutErr } = await supabaseAdmin.rpc('clear_login_lockout_for_user', {
++      p_user_id: user.id,
++    });
++    if (clearLockoutErr) {
++      console.error('[RESET PASSWORD LOCKOUT CLEAR ERROR]', clearLockoutErr);
++    }
++
+     // Revoke all existing sessions and refresh tokens for this staff user
+     const { error: sessDelErr } = await supabaseAdmin.from('Session').delete().eq('userId', user.id);
+     clearDevSessionsForUser(user.id);
+diff --git a/supabase/migrations/20261222_task3_account_lockout.sql b/supabase/migrations/20261222_task3_account_lockout.sql
+new file mode 100644
+index 0000000..6570a18
+--- /dev/null
++++ b/supabase/migrations/20261222_task3_account_lockout.sql
+@@ -0,0 +1,367 @@
++-- Task 3: Atomic IP + Account Lockout + Higher Temporary Account-Wide Limit
++-- Additive, idempotent migration. Apply BEFORE deploying updated API code.
++-- Untested against live PostgreSQL in this environment (no local psql available).
++--
++-- Limits:
++--   1. Per (userId, ipAddress): 10 failed attempts -> 15-minute lock (auto-resets on expiry).
++--   2. Account-wide (all IPs combined): 50 failed attempts in a 15-minute rolling window
++--      -> 5-minute temporary account-wide lock (auto-resets on expiry or window rollover).
++
++BEGIN;
++
++-- 1a. Per-(account, IP) lockout tracking table
++CREATE TABLE IF NOT EXISTS public."LoginAttemptLockout" (
++  "userId" TEXT NOT NULL REFERENCES public."User"("id") ON DELETE CASCADE,
++  "ipAddress" TEXT NOT NULL,
++  "failedAttempts" INTEGER NOT NULL DEFAULT 0 CHECK ("failedAttempts" >= 0),
++  "lockoutUntil" TIMESTAMPTZ NULL,
++  "lastFailedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
++  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
++  PRIMARY KEY ("userId", "ipAddress")
++);
++
++CREATE INDEX IF NOT EXISTS "LoginAttemptLockout_lockoutUntil_idx"
++  ON public."LoginAttemptLockout" ("lockoutUntil");
++
++ALTER TABLE public."LoginAttemptLockout" ENABLE ROW LEVEL SECURITY;
++
++REVOKE ALL ON TABLE public."LoginAttemptLockout" FROM PUBLIC, anon, authenticated;
++GRANT ALL ON TABLE public."LoginAttemptLockout" TO service_role;
++
++-- 1b. Account-wide rolling failure window (guards against distributed guessing across many IPs)
++CREATE TABLE IF NOT EXISTS public."LoginAccountLockout" (
++  "userId" TEXT PRIMARY KEY REFERENCES public."User"("id") ON DELETE CASCADE,
++  "windowStart" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
++  "failedAttempts" INTEGER NOT NULL DEFAULT 0 CHECK ("failedAttempts" >= 0),
++  "lockoutUntil" TIMESTAMPTZ NULL,
++  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
++);
++
++CREATE INDEX IF NOT EXISTS "LoginAccountLockout_lockoutUntil_idx"
++  ON public."LoginAccountLockout" ("lockoutUntil");
++
++ALTER TABLE public."LoginAccountLockout" ENABLE ROW LEVEL SECURITY;
++
++REVOKE ALL ON TABLE public."LoginAccountLockout" FROM PUBLIC, anon, authenticated;
++GRANT ALL ON TABLE public."LoginAccountLockout" TO service_role;
++
++-- Drop prior 2-arg/4-arg signatures cleanly if upgrading from an earlier draft
++DROP FUNCTION IF EXISTS public.check_login_lockout(TEXT, TEXT);
++DROP FUNCTION IF EXISTS public.record_failed_login(TEXT, TEXT, INTEGER, INTEGER);
++DROP FUNCTION IF EXISTS public.record_failed_login(TEXT, TEXT, INTEGER, INTEGER, INTEGER, INTEGER, INTEGER);
++DROP FUNCTION IF EXISTS public.clear_login_lockout_for_user(TEXT);
++
++-- 2. Check both per-(IP + account) and temporary account-wide lockout state;
++--    automatically clear expired locks and stale counters.
++--    Always lock LoginAttemptLockout before LoginAccountLockout to avoid deadlocks.
++CREATE OR REPLACE FUNCTION public.check_login_lockout(
++  p_user_id TEXT,
++  p_ip_address TEXT
++)
++RETURNS TABLE (
++  is_locked BOOLEAN,
++  retry_after_seconds INTEGER,
++  lockout_until TIMESTAMPTZ,
++  failed_attempts INTEGER,
++  account_failed_attempts INTEGER,
++  lock_scope TEXT
++)
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++AS $$
++DECLARE
++  v_ip TEXT := LEFT(COALESCE(NULLIF(BTRIM(p_ip_address), ''), 'unknown'), 128);
++  v_ip_row public."LoginAttemptLockout"%ROWTYPE;
++  v_acct_row public."LoginAccountLockout"%ROWTYPE;
++  v_now TIMESTAMPTZ := NOW();
++  v_ip_locked BOOLEAN := FALSE;
++  v_ip_retry INTEGER := 0;
++  v_ip_attempts INTEGER := 0;
++  v_ip_until TIMESTAMPTZ := NULL;
++  v_acct_locked BOOLEAN := FALSE;
++  v_acct_retry INTEGER := 0;
++  v_acct_attempts INTEGER := 0;
++  v_acct_until TIMESTAMPTZ := NULL;
++BEGIN
++  -- Per-(userId, ipAddress) check
++  SELECT *
++    INTO v_ip_row
++    FROM public."LoginAttemptLockout"
++   WHERE "userId" = p_user_id
++     AND "ipAddress" = v_ip
++   FOR UPDATE;
++
++  IF FOUND THEN
++    IF v_ip_row."lockoutUntil" IS NOT NULL AND v_ip_row."lockoutUntil" <= v_now THEN
++      DELETE FROM public."LoginAttemptLockout"
++       WHERE "userId" = p_user_id
++         AND "ipAddress" = v_ip;
++    ELSIF v_ip_row."lockoutUntil" IS NOT NULL AND v_ip_row."lockoutUntil" > v_now THEN
++      v_ip_locked := TRUE;
++      v_ip_until := v_ip_row."lockoutUntil";
++      v_ip_attempts := v_ip_row."failedAttempts";
++      v_ip_retry := GREATEST(1, CEIL(EXTRACT(EPOCH FROM (v_ip_row."lockoutUntil" - v_now)))::INTEGER);
++    ELSE
++      v_ip_attempts := v_ip_row."failedAttempts";
++    END IF;
++  END IF;
++
++  -- Account-wide distributed-attack check
++  SELECT *
++    INTO v_acct_row
++    FROM public."LoginAccountLockout"
++   WHERE "userId" = p_user_id
++   FOR UPDATE;
++
++  IF FOUND THEN
++    IF (v_acct_row."lockoutUntil" IS NOT NULL AND v_acct_row."lockoutUntil" <= v_now)
++       OR (v_acct_row."lockoutUntil" IS NULL AND v_acct_row."windowStart" + interval '15 minutes' <= v_now) THEN
++      DELETE FROM public."LoginAccountLockout"
++       WHERE "userId" = p_user_id;
++    ELSIF v_acct_row."lockoutUntil" IS NOT NULL AND v_acct_row."lockoutUntil" > v_now THEN
++      v_acct_locked := TRUE;
++      v_acct_until := v_acct_row."lockoutUntil";
++      v_acct_attempts := v_acct_row."failedAttempts";
++      v_acct_retry := GREATEST(1, CEIL(EXTRACT(EPOCH FROM (v_acct_row."lockoutUntil" - v_now)))::INTEGER);
++    ELSE
++      v_acct_attempts := v_acct_row."failedAttempts";
++    END IF;
++  END IF;
++
++  IF v_ip_locked AND v_acct_locked THEN
++    IF v_acct_retry > v_ip_retry THEN
++      RETURN QUERY SELECT TRUE, v_acct_retry, v_acct_until, v_ip_attempts, v_acct_attempts, 'account_wide'::TEXT;
++    ELSE
++      RETURN QUERY SELECT TRUE, v_ip_retry, v_ip_until, v_ip_attempts, v_acct_attempts, 'ip_and_account'::TEXT;
++    END IF;
++    RETURN;
++  ELSIF v_acct_locked THEN
++    RETURN QUERY SELECT TRUE, v_acct_retry, v_acct_until, v_ip_attempts, v_acct_attempts, 'account_wide'::TEXT;
++    RETURN;
++  ELSIF v_ip_locked THEN
++    RETURN QUERY SELECT TRUE, v_ip_retry, v_ip_until, v_ip_attempts, v_acct_attempts, 'ip_and_account'::TEXT;
++    RETURN;
++  END IF;
++
++  RETURN QUERY SELECT FALSE, 0, NULL::TIMESTAMPTZ, v_ip_attempts, v_acct_attempts, NULL::TEXT;
++END;
++$$;
++
++-- 3. Atomically record a failed login attempt for BOTH (userId, ipAddress) and account-wide window.
++--    Always lock LoginAttemptLockout before LoginAccountLockout to avoid deadlocks.
++CREATE OR REPLACE FUNCTION public.record_failed_login(
++  p_user_id TEXT,
++  p_ip_address TEXT,
++  p_max_attempts INTEGER DEFAULT 10,
++  p_lockout_minutes INTEGER DEFAULT 15,
++  p_account_max_attempts INTEGER DEFAULT 50,
++  p_account_lockout_minutes INTEGER DEFAULT 5,
++  p_account_window_minutes INTEGER DEFAULT 15
++)
++RETURNS TABLE (
++  failed_attempts INTEGER,
++  account_failed_attempts INTEGER,
++  is_locked BOOLEAN,
++  lock_scope TEXT,
++  lockout_until TIMESTAMPTZ,
++  retry_after_seconds INTEGER
++)
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++AS $$
++DECLARE
++  v_ip TEXT := LEFT(COALESCE(NULLIF(BTRIM(p_ip_address), ''), 'unknown'), 128);
++  v_max INTEGER := GREATEST(1, COALESCE(p_max_attempts, 10));
++  v_mins INTEGER := GREATEST(1, COALESCE(p_lockout_minutes, 15));
++  v_acct_max INTEGER := GREATEST(v_max, COALESCE(p_account_max_attempts, 50));
++  v_acct_mins INTEGER := GREATEST(1, COALESCE(p_account_lockout_minutes, 5));
++  v_acct_window INTERVAL := make_interval(mins => GREATEST(1, COALESCE(p_account_window_minutes, 15)));
++  v_now TIMESTAMPTZ := NOW();
++  v_ip_row public."LoginAttemptLockout"%ROWTYPE;
++  v_acct_row public."LoginAccountLockout"%ROWTYPE;
++  v_ip_locked BOOLEAN := FALSE;
++  v_ip_retry INTEGER := 0;
++  v_acct_locked BOOLEAN := FALSE;
++  v_acct_retry INTEGER := 0;
++BEGIN
++  -- 3a. Update per-(userId, ipAddress) counter
++  INSERT INTO public."LoginAttemptLockout" (
++    "userId", "ipAddress", "failedAttempts", "lockoutUntil", "lastFailedAt", "updatedAt"
++  )
++  VALUES (
++    p_user_id,
++    v_ip,
++    1,
++    CASE WHEN 1 >= v_max THEN v_now + make_interval(mins => v_mins) ELSE NULL END,
++    v_now,
++    v_now
++  )
++  ON CONFLICT ("userId", "ipAddress") DO UPDATE
++  SET
++    "failedAttempts" = CASE
++      WHEN public."LoginAttemptLockout"."lockoutUntil" IS NOT NULL
++           AND public."LoginAttemptLockout"."lockoutUntil" <= v_now
++        THEN 1
++      WHEN public."LoginAttemptLockout"."lockoutUntil" IS NOT NULL
++           AND public."LoginAttemptLockout"."lockoutUntil" > v_now
++        THEN public."LoginAttemptLockout"."failedAttempts"
++      ELSE public."LoginAttemptLockout"."failedAttempts" + 1
++    END,
++    "lockoutUntil" = CASE
++      WHEN public."LoginAttemptLockout"."lockoutUntil" IS NOT NULL
++           AND public."LoginAttemptLockout"."lockoutUntil" > v_now
++        THEN public."LoginAttemptLockout"."lockoutUntil"
++      WHEN (
++        CASE
++          WHEN public."LoginAttemptLockout"."lockoutUntil" IS NOT NULL
++               AND public."LoginAttemptLockout"."lockoutUntil" <= v_now
++            THEN 1
++          ELSE public."LoginAttemptLockout"."failedAttempts" + 1
++        END
++      ) >= v_max
++        THEN v_now + make_interval(mins => v_mins)
++      ELSE NULL
++    END,
++    "lastFailedAt" = v_now,
++    "updatedAt" = v_now
++  RETURNING * INTO v_ip_row;
++
++  v_ip_locked := (v_ip_row."lockoutUntil" IS NOT NULL AND v_ip_row."lockoutUntil" > v_now);
++  IF v_ip_locked THEN
++    v_ip_retry := GREATEST(1, CEIL(EXTRACT(EPOCH FROM (v_ip_row."lockoutUntil" - v_now)))::INTEGER);
++  END IF;
++
++  -- 3b. Update account-wide rolling window counter (guards against distributed multi-IP guessing)
++  INSERT INTO public."LoginAccountLockout" (
++    "userId", "windowStart", "failedAttempts", "lockoutUntil", "updatedAt"
++  )
++  VALUES (
++    p_user_id,
++    v_now,
++    1,
++    CASE WHEN 1 >= v_acct_max THEN v_now + make_interval(mins => v_acct_mins) ELSE NULL END,
++    v_now
++  )
++  ON CONFLICT ("userId") DO UPDATE
++  SET
++    "windowStart" = CASE
++      WHEN (public."LoginAccountLockout"."lockoutUntil" IS NOT NULL AND public."LoginAccountLockout"."lockoutUntil" <= v_now)
++           OR (public."LoginAccountLockout"."lockoutUntil" IS NULL AND public."LoginAccountLockout"."windowStart" + v_acct_window <= v_now)
++        THEN v_now
++      ELSE public."LoginAccountLockout"."windowStart"
++    END,
++    "failedAttempts" = CASE
++      WHEN (public."LoginAccountLockout"."lockoutUntil" IS NOT NULL AND public."LoginAccountLockout"."lockoutUntil" <= v_now)
++           OR (public."LoginAccountLockout"."lockoutUntil" IS NULL AND public."LoginAccountLockout"."windowStart" + v_acct_window <= v_now)
++        THEN 1
++      WHEN public."LoginAccountLockout"."lockoutUntil" IS NOT NULL
++           AND public."LoginAccountLockout"."lockoutUntil" > v_now
++        THEN public."LoginAccountLockout"."failedAttempts"
++      ELSE public."LoginAccountLockout"."failedAttempts" + 1
++    END,
++    "lockoutUntil" = CASE
++      WHEN public."LoginAccountLockout"."lockoutUntil" IS NOT NULL
++           AND public."LoginAccountLockout"."lockoutUntil" > v_now
++        THEN public."LoginAccountLockout"."lockoutUntil"
++      WHEN (
++        CASE
++          WHEN (public."LoginAccountLockout"."lockoutUntil" IS NOT NULL AND public."LoginAccountLockout"."lockoutUntil" <= v_now)
++               OR (public."LoginAccountLockout"."lockoutUntil" IS NULL AND public."LoginAccountLockout"."windowStart" + v_acct_window <= v_now)
++            THEN 1
++          ELSE public."LoginAccountLockout"."failedAttempts" + 1
++        END
++      ) >= v_acct_max
++        THEN v_now + make_interval(mins => v_acct_mins)
++      ELSE NULL
++    END,
++    "updatedAt" = v_now
++  RETURNING * INTO v_acct_row;
++
++  v_acct_locked := (v_acct_row."lockoutUntil" IS NOT NULL AND v_acct_row."lockoutUntil" > v_now);
++  IF v_acct_locked THEN
++    v_acct_retry := GREATEST(1, CEIL(EXTRACT(EPOCH FROM (v_acct_row."lockoutUntil" - v_now)))::INTEGER);
++  END IF;
++
++  IF v_acct_locked AND (NOT v_ip_locked OR v_acct_retry > v_ip_retry) THEN
++    RETURN QUERY SELECT
++      v_ip_row."failedAttempts",
++      v_acct_row."failedAttempts",
++      TRUE,
++      'account_wide'::TEXT,
++      v_acct_row."lockoutUntil",
++      v_acct_retry;
++    RETURN;
++  ELSIF v_ip_locked THEN
++    RETURN QUERY SELECT
++      v_ip_row."failedAttempts",
++      v_acct_row."failedAttempts",
++      TRUE,
++      'ip_and_account'::TEXT,
++      v_ip_row."lockoutUntil",
++      v_ip_retry;
++    RETURN;
++  END IF;
++
++  RETURN QUERY SELECT
++    v_ip_row."failedAttempts",
++    v_acct_row."failedAttempts",
++    FALSE,
++    NULL::TEXT,
++    NULL::TIMESTAMPTZ,
++    0;
++END;
++$$;
++
++-- 4. Clear ONLY the (userId, ipAddress) row on successful login so a valid login
++--    from one IP does not reset an active distributed attack counter from other IPs.
++CREATE OR REPLACE FUNCTION public.reset_login_lockout(
++  p_user_id TEXT,
++  p_ip_address TEXT
++)
++RETURNS VOID
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++AS $$
++DECLARE
++  v_ip TEXT := LEFT(COALESCE(NULLIF(BTRIM(p_ip_address), ''), 'unknown'), 128);
++BEGIN
++  DELETE FROM public."LoginAttemptLockout"
++   WHERE "userId" = p_user_id
++     AND "ipAddress" = v_ip;
++END;
++$$;
++
++-- 5. Clear ALL lockout records (per-IP and account-wide) for a user after a verified
++--    password reset so the account owner can sign in immediately with the new password.
++--    Always delete LoginAttemptLockout before LoginAccountLockout to match lock ordering.
++CREATE OR REPLACE FUNCTION public.clear_login_lockout_for_user(
++  p_user_id TEXT
++)
++RETURNS VOID
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++AS $$
++BEGIN
++  DELETE FROM public."LoginAttemptLockout"
++   WHERE "userId" = p_user_id;
++  DELETE FROM public."LoginAccountLockout"
++   WHERE "userId" = p_user_id;
++END;
++$$;
++
++-- Lock down execute privileges strictly to service_role
++REVOKE ALL ON FUNCTION public.check_login_lockout(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
++REVOKE ALL ON FUNCTION public.record_failed_login(TEXT, TEXT, INTEGER, INTEGER, INTEGER, INTEGER, INTEGER) FROM PUBLIC, anon, authenticated;
++REVOKE ALL ON FUNCTION public.reset_login_lockout(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
++REVOKE ALL ON FUNCTION public.clear_login_lockout_for_user(TEXT) FROM PUBLIC, anon, authenticated;
++
++GRANT EXECUTE ON FUNCTION public.check_login_lockout(TEXT, TEXT) TO service_role;
++GRANT EXECUTE ON FUNCTION public.record_failed_login(TEXT, TEXT, INTEGER, INTEGER, INTEGER, INTEGER, INTEGER) TO service_role;
++GRANT EXECUTE ON FUNCTION public.reset_login_lockout(TEXT, TEXT) TO service_role;
++GRANT EXECUTE ON FUNCTION public.clear_login_lockout_for_user(TEXT) TO service_role;
++
++COMMIT;
+diff --git a/supabase/migrations/ROLLBACK_20261222_task3_account_lockout.sql b/supabase/migrations/ROLLBACK_20261222_task3_account_lockout.sql
+new file mode 100644
+index 0000000..38b146e
+--- /dev/null
++++ b/supabase/migrations/ROLLBACK_20261222_task3_account_lockout.sql
+@@ -0,0 +1,15 @@
++-- Rollback for Task 3: Atomic IP + Account & Temporary Account-Wide Login Lockout
++-- Revert API code to pre-Task-3 patch BEFORE running this rollback.
++-- Untested against live PostgreSQL in this environment.
++
++BEGIN;
++
++DROP FUNCTION IF EXISTS public.clear_login_lockout_for_user(TEXT);
++DROP FUNCTION IF EXISTS public.reset_login_lockout(TEXT, TEXT);
++DROP FUNCTION IF EXISTS public.record_failed_login(TEXT, TEXT, INTEGER, INTEGER, INTEGER, INTEGER, INTEGER);
++DROP FUNCTION IF EXISTS public.record_failed_login(TEXT, TEXT, INTEGER, INTEGER);
++DROP FUNCTION IF EXISTS public.check_login_lockout(TEXT, TEXT);
++DROP TABLE IF EXISTS public."LoginAccountLockout";
++DROP TABLE IF EXISTS public."LoginAttemptLockout";
++
++COMMIT;
+diff --git a/tests/helpers/phase1MockRpc.ts b/tests/helpers/phase1MockRpc.ts
+new file mode 100644
+index 0000000..c6804f6
+--- /dev/null
++++ b/tests/helpers/phase1MockRpc.ts
+@@ -0,0 +1,208 @@
++import { v4 as uuidv4 } from 'uuid';
++
++export interface MockRpcState {
++  otps: Map<string, any>;
++  loginIpAttempts?: Map<string, { failedAttempts: number; lockoutUntil: number | null }>;
++  loginAcctAttempts?: Map<string, { windowStart: number; failedAttempts: number; lockoutUntil: number | null }>;
++  otpUserWindows?: Map<string, { windowStart: number; issues: number; attempts: number }>;
++}
++
++export function seedApprovedDevice(
++  approvedDevices: Map<string, any>,
++  userId: string,
++  deviceIdentifier: string,
++  extra: Record<string, any> = {}
++) {
++  const id = uuidv4();
++  const now = new Date().toISOString();
++  approvedDevices.set(id, {
++    id,
++    userId,
++    deviceIdentifier,
++    deviceName: 'Mock Workstation',
++    deviceType: 'DESKTOP',
++    status: 'APPROVED',
++    lastUsedAt: now,
++    createdAt: now,
++    updatedAt: now,
++    ...extra,
++  });
++  return id;
++}
++
++export function createMockRpc(state: MockRpcState) {
++  const ipAttempts = state.loginIpAttempts || new Map();
++  const acctAttempts = state.loginAcctAttempts || new Map();
++  const otpWindows = state.otpUserWindows || new Map();
++
++  return async (fnName: string, args: Record<string, any> = {}) => {
++    const now = Date.now();
++
++    if (fnName === 'check_login_lockout') {
++      const ipKey = `${args.p_user_id}:${String(args.p_ip_address || 'unknown').trim()}`;
++      const ipRec = ipAttempts.get(ipKey);
++      let ipLocked = false;
++      let ipRetry = 0;
++      let ipCount = 0;
++      let ipUntil: string | null = null;
++      if (ipRec) {
++        if (ipRec.lockoutUntil && ipRec.lockoutUntil <= now) {
++          ipAttempts.delete(ipKey);
++        } else if (ipRec.lockoutUntil && ipRec.lockoutUntil > now) {
++          ipLocked = true;
++          ipRetry = Math.max(1, Math.ceil((ipRec.lockoutUntil - now) / 1000));
++          ipCount = ipRec.failedAttempts;
++          ipUntil = new Date(ipRec.lockoutUntil).toISOString();
++        } else {
++          ipCount = ipRec.failedAttempts;
++        }
++      }
++
++      const acctRec = acctAttempts.get(args.p_user_id);
++      let acctLocked = false;
++      let acctRetry = 0;
++      let acctCount = 0;
++      let acctUntil: string | null = null;
++      if (acctRec) {
++        if ((acctRec.lockoutUntil && acctRec.lockoutUntil <= now) || (!acctRec.lockoutUntil && acctRec.windowStart + 15 * 60_000 <= now)) {
++          acctAttempts.delete(args.p_user_id);
++        } else if (acctRec.lockoutUntil && acctRec.lockoutUntil > now) {
++          acctLocked = true;
++          acctRetry = Math.max(1, Math.ceil((acctRec.lockoutUntil - now) / 1000));
++          acctCount = acctRec.failedAttempts;
++          acctUntil = new Date(acctRec.lockoutUntil).toISOString();
++        } else {
++          acctCount = acctRec.failedAttempts;
++        }
++      }
++
++      if (acctLocked && (!ipLocked || acctRetry > ipRetry)) {
++        return { data: [{ is_locked: true, retry_after_seconds: acctRetry, lockout_until: acctUntil, failed_attempts: ipCount, account_failed_attempts: acctCount, lock_scope: 'account_wide' }], error: null };
++      }
++      if (ipLocked) {
++        return { data: [{ is_locked: true, retry_after_seconds: ipRetry, lockout_until: ipUntil, failed_attempts: ipCount, account_failed_attempts: acctCount, lock_scope: 'ip_and_account' }], error: null };
++      }
++      return { data: [{ is_locked: false, retry_after_seconds: 0, lockout_until: null, failed_attempts: ipCount, account_failed_attempts: acctCount, lock_scope: null }], error: null };
++    }
++
++    if (fnName === 'record_failed_login') {
++      const maxIp = Number(args.p_max_attempts) || 10;
++      const minsIp = Number(args.p_lockout_minutes) || 15;
++      const maxAcct = Number(args.p_account_max_attempts) || 50;
++      const minsAcct = Number(args.p_account_lockout_minutes) || 5;
++      const winAcctMs = (Number(args.p_account_window_minutes) || 15) * 60_000;
++
++      const ipKey = `${args.p_user_id}:${String(args.p_ip_address || 'unknown').trim()}`;
++      let ipRec = ipAttempts.get(ipKey);
++      if (!ipRec || (ipRec.lockoutUntil && ipRec.lockoutUntil <= now)) {
++        ipRec = { failedAttempts: 1, lockoutUntil: 1 >= maxIp ? now + minsIp * 60_000 : null };
++      } else if (!ipRec.lockoutUntil) {
++        ipRec.failedAttempts += 1;
++        if (ipRec.failedAttempts >= maxIp) ipRec.lockoutUntil = now + minsIp * 60_000;
++      }
++      ipAttempts.set(ipKey, ipRec);
++
++      let acctRec = acctAttempts.get(args.p_user_id);
++      if (!acctRec || (acctRec.lockoutUntil && acctRec.lockoutUntil <= now) || (!acctRec.lockoutUntil && acctRec.windowStart + winAcctMs <= now)) {
++        acctRec = { windowStart: now, failedAttempts: 1, lockoutUntil: 1 >= maxAcct ? now + minsAcct * 60_000 : null };
++      } else if (!acctRec.lockoutUntil) {
++        acctRec.failedAttempts += 1;
++        if (acctRec.failedAttempts >= maxAcct) acctRec.lockoutUntil = now + minsAcct * 60_000;
++      }
++      acctAttempts.set(args.p_user_id, acctRec);
++
++      const ipLocked = Boolean(ipRec.lockoutUntil && ipRec.lockoutUntil > now);
++      const acctLocked = Boolean(acctRec.lockoutUntil && acctRec.lockoutUntil > now);
++      const ipRetry = ipLocked ? Math.max(1, Math.ceil((ipRec.lockoutUntil! - now) / 1000)) : 0;
++      const acctRetry = acctLocked ? Math.max(1, Math.ceil((acctRec.lockoutUntil! - now) / 1000)) : 0;
++
++      if (acctLocked && (!ipLocked || acctRetry > ipRetry)) {
++        return { data: [{ failed_attempts: ipRec.failedAttempts, account_failed_attempts: acctRec.failedAttempts, is_locked: true, lock_scope: 'account_wide', lockout_until: new Date(acctRec.lockoutUntil!).toISOString(), retry_after_seconds: acctRetry }], error: null };
++      }
++      if (ipLocked) {
++        return { data: [{ failed_attempts: ipRec.failedAttempts, account_failed_attempts: acctRec.failedAttempts, is_locked: true, lock_scope: 'ip_and_account', lockout_until: new Date(ipRec.lockoutUntil!).toISOString(), retry_after_seconds: ipRetry }], error: null };
++      }
++      return { data: [{ failed_attempts: ipRec.failedAttempts, account_failed_attempts: acctRec.failedAttempts, is_locked: false, lock_scope: null, lockout_until: null, retry_after_seconds: 0 }], error: null };
++    }
++
++    if (fnName === 'reset_login_lockout') {
++      const ipKey = `${args.p_user_id}:${String(args.p_ip_address || 'unknown').trim()}`;
++      ipAttempts.delete(ipKey);
++      return { data: null, error: null };
++    }
++
++    if (fnName === 'clear_login_lockout_for_user') {
++      const prefix = `${args.p_user_id}:`;
++      for (const key of Array.from(ipAttempts.keys())) {
++        if (key.startsWith(prefix)) ipAttempts.delete(key);
++      }
++      acctAttempts.delete(args.p_user_id);
++      return { data: null, error: null };
++    }
++
++    if (fnName === 'check_and_record_otp_issue') {
++      const winKey = `${args.p_user_id}:${args.p_purpose}`;
++      const winMs = (Number(args.p_window_minutes) || 15) * 60_000;
++      const maxIssues = Number(args.p_max_issues) || 5;
++      const maxAttempts = Number(args.p_max_user_attempts) || 10;
++      let w = otpWindows.get(winKey);
++      if (!w || w.windowStart + winMs <= now) {
++        w = { windowStart: now, issues: 0, attempts: 0 };
++      }
++      if (w.attempts >= maxAttempts || w.issues >= maxIssues) {
++        const retry = Math.max(1, Math.ceil((w.windowStart + winMs - now) / 1000));
++        return { data: [{ allowed: false, reason: w.attempts >= maxAttempts ? 'USER_ATTEMPT_LIMIT' : 'USER_ISSUE_LIMIT', retry_after_seconds: retry }], error: null };
++      }
++      w.issues += 1;
++      otpWindows.set(winKey, w);
++      return { data: [{ allowed: true, reason: null, retry_after_seconds: 0 }], error: null };
++    }
++
++    if (fnName === 'verify_and_consume_otp') {
++      const otp = state.otps.get(args.p_otp_id);
++      if (!otp || otp.purpose !== args.p_purpose || (args.p_user_id && otp.userId !== args.p_user_id)) {
++        return { data: [{ outcome: 'NOT_FOUND', otp_id: null, user_id: null, email: null, attempt_number: 0, user_failed_attempts: 0, retry_after_seconds: 0 }], error: null };
++      }
++      if (otp.isUsed) {
++        return { data: [{ outcome: 'ALREADY_USED', otp_id: otp.id, user_id: otp.userId, email: otp.email, attempt_number: otp.attempts || 0, user_failed_attempts: 0, retry_after_seconds: 0 }], error: null };
++      }
++      if (new Date(otp.expiresAt).getTime() < now) {
++        otp.isUsed = true;
++        return { data: [{ outcome: 'EXPIRED', otp_id: otp.id, user_id: otp.userId, email: otp.email, attempt_number: otp.attempts || 0, user_failed_attempts: 0, retry_after_seconds: 0 }], error: null };
++      }
++      const winKey = `${otp.userId}:${otp.purpose}`;
++      const winMs = (Number(args.p_window_minutes) || 15) * 60_000;
++      const maxAttempts = Number(args.p_max_attempts) || 5;
++      const maxUserAttempts = Number(args.p_max_user_attempts) || 10;
++      let w = otpWindows.get(winKey);
++      if (!w || w.windowStart + winMs <= now) {
++        w = { windowStart: now, issues: 0, attempts: 0 };
++      }
++      if (w.attempts >= maxUserAttempts) {
++        const retry = Math.max(1, Math.ceil((w.windowStart + winMs - now) / 1000));
++        return { data: [{ outcome: 'USER_LIMIT_EXCEEDED', otp_id: otp.id, user_id: otp.userId, email: otp.email, attempt_number: otp.attempts || 0, user_failed_attempts: w.attempts, retry_after_seconds: retry }], error: null };
++      }
++      if ((otp.attempts || 0) >= maxAttempts) {
++        otp.isUsed = true;
++        return { data: [{ outcome: 'MAX_ATTEMPTS', otp_id: otp.id, user_id: otp.userId, email: otp.email, attempt_number: otp.attempts, user_failed_attempts: w.attempts, retry_after_seconds: 60 }], error: null };
++      }
++
++      const matchesPrimary = args.p_expected_hash && otp.codeHash === args.p_expected_hash;
++      const matchesLegacy = args.p_legacy_hash && otp.codeHash === args.p_legacy_hash;
++      if (!matchesPrimary && !matchesLegacy) {
++        otp.attempts = (otp.attempts || 0) + 1;
++        w.attempts += 1;
++        otpWindows.set(winKey, w);
++        const locked = otp.attempts >= maxAttempts;
++        if (locked) otp.isUsed = true;
++        return { data: [{ outcome: locked ? 'MAX_ATTEMPTS' : 'INVALID_CODE', otp_id: otp.id, user_id: otp.userId, email: otp.email, attempt_number: otp.attempts, user_failed_attempts: w.attempts, retry_after_seconds: locked ? 60 : 0 }], error: null };
++      }
++
++      otp.attempts = (otp.attempts || 0) + 1;
++      otp.isUsed = true;
++      return { data: [{ outcome: 'OK', otp_id: otp.id, user_id: otp.userId, email: otp.email, attempt_number: otp.attempts, user_failed_attempts: w.attempts, retry_after_seconds: 0 }], error: null };
++    }
++
++    return { data: null, error: { message: `Unknown mock RPC: ${fnName}` } };
++  };
++}
+diff --git a/tests/phase1Vuln001PasswordSync.test.ts b/tests/phase1Vuln001PasswordSync.test.ts
+index 9820f37..58386e7 100644
+--- a/tests/phase1Vuln001PasswordSync.test.ts
++++ b/tests/phase1Vuln001PasswordSync.test.ts
+@@ -10,6 +10,7 @@ import { createApp } from '../api/_server/app';
+ import { config, supabaseAdmin, supabasePublic } from '../api/_server/config/supabase';
+ import { invalidateAuthCache } from '../api/_server/middleware/auth';
+ import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
++import { createMockRpc } from './helpers/phase1MockRpc';
+ 
+ interface MockDbState {
+   users: Map<string, any>;
+@@ -187,6 +188,7 @@ async function withMockedPasswordEnv(fn: (state: MockDbState, capturedOtps: stri
+   const capturedOtps: string[] = [];
+ 
+   const origFrom = supabaseAdmin.from.bind(supabaseAdmin);
++  const origRpc = (supabaseAdmin as any).rpc?.bind(supabaseAdmin);
+   const origUpdateUserById = supabaseAdmin.auth.admin.updateUserById.bind(supabaseAdmin.auth.admin);
+   const origCreateUser = supabaseAdmin.auth.admin.createUser.bind(supabaseAdmin.auth.admin);
+   const origSignIn = supabasePublic.auth.signInWithPassword.bind(supabasePublic.auth);
+@@ -228,6 +230,7 @@ async function withMockedPasswordEnv(fn: (state: MockDbState, capturedOtps: stri
+     }
+     return origFrom(table);
+   };
++  (supabaseAdmin as any).rpc = createMockRpc({ otps: state.otps });
+ 
+   (supabaseAdmin.auth.admin as any).updateUserById = async (uid: string, attrs: any) => {
+     state.updateUserByIdCalls.push({ uid, attrs });
+@@ -264,6 +267,7 @@ async function withMockedPasswordEnv(fn: (state: MockDbState, capturedOtps: stri
+     await fn(state, capturedOtps);
+   } finally {
+     (supabaseAdmin as any).from = origFrom;
++    (supabaseAdmin as any).rpc = origRpc;
+     (supabaseAdmin.auth.admin as any).updateUserById = origUpdateUserById;
+     (supabaseAdmin.auth.admin as any).createUser = origCreateUser;
+     (supabasePublic.auth as any).signInWithPassword = origSignIn;
+diff --git a/tests/phase1Vuln003JwtRevocation.test.ts b/tests/phase1Vuln003JwtRevocation.test.ts
+index c69030b..4b66a5f 100644
+--- a/tests/phase1Vuln003JwtRevocation.test.ts
++++ b/tests/phase1Vuln003JwtRevocation.test.ts
+@@ -8,6 +8,7 @@ import { v4 as uuidv4 } from 'uuid';
+ import { createApp } from '../api/_server/app';
+ import { config, supabaseAdmin } from '../api/_server/config/supabase';
+ import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
++import { createMockRpc } from './helpers/phase1MockRpc';
+ 
+ function createTableQuery(rowsMap: Map<string, any>) {
+   let filters: Array<(r: any) => boolean> = [];
+@@ -153,6 +154,7 @@ async function withMockedAuthEnv(
+   };
+ 
+   const origFrom = supabaseAdmin.from.bind(supabaseAdmin);
++  const origRpc = (supabaseAdmin as any).rpc?.bind(supabaseAdmin);
+   const origCreateTransport = nodemailer.createTransport;
+   const origEnv = {
+     SMTP_HOST: process.env.SMTP_HOST,
+@@ -191,11 +193,13 @@ async function withMockedAuthEnv(
+     }
+     return origFrom(table);
+   };
++  (supabaseAdmin as any).rpc = createMockRpc({ otps: db.otps });
+ 
+   try {
+     await fn(db);
+   } finally {
+     (supabaseAdmin as any).from = origFrom;
++    (supabaseAdmin as any).rpc = origRpc;
+     (nodemailer as any).createTransport = origCreateTransport;
+     process.env.SMTP_HOST = origEnv.SMTP_HOST;
+     process.env.SMTP_USER = origEnv.SMTP_USER;
+diff --git a/tests/phase1Vuln006DeviceBan.test.ts b/tests/phase1Vuln006DeviceBan.test.ts
+index 218a455..00df4ac 100644
+--- a/tests/phase1Vuln006DeviceBan.test.ts
++++ b/tests/phase1Vuln006DeviceBan.test.ts
+@@ -7,6 +7,7 @@ import { v4 as uuidv4 } from 'uuid';
+ import { createApp } from '../api/_server/app';
+ import { supabaseAdmin } from '../api/_server/config/supabase';
+ import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
++import { createMockRpc } from './helpers/phase1MockRpc';
+ 
+ interface DeviceTestState {
+   users: Map<string, any>;
+@@ -144,7 +145,9 @@ test('VULN-006: Device ban enforcement cannot be bypassed via header omission or
+   };
+ 
+   const originalFrom = supabaseAdmin.from;
++  const originalRpc = (supabaseAdmin as any).rpc;
+   (supabaseAdmin as any).from = createMockDb(state);
++  (supabaseAdmin as any).rpc = createMockRpc({ otps: state.otps });
+ 
+   const app = createApp();
+   const server = http.createServer(app);
+@@ -371,6 +374,7 @@ test('VULN-006: Device ban enforcement cannot be bypassed via header omission or
+     });
+   } finally {
+     (supabaseAdmin as any).from = originalFrom;
++    (supabaseAdmin as any).rpc = originalRpc;
+     await new Promise<void>((resolve) => {
+       if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
+       server.close(() => resolve());
+diff --git a/tests/task3AccountLockout.test.ts b/tests/task3AccountLockout.test.ts
+new file mode 100644
+index 0000000..c857d1e
+--- /dev/null
++++ b/tests/task3AccountLockout.test.ts
+@@ -0,0 +1,253 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import http from 'node:http';
++import path from 'node:path';
++import bcrypt from 'bcryptjs';
++import jwt from 'jsonwebtoken';
++import { v4 as uuidv4 } from 'uuid';
++import { createApp } from '../api/_server/app';
++import { config, supabaseAdmin } from '../api/_server/config/supabase';
++import { getClientIp } from '../api/_server/routes/auth';
++import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
++import { createMockRpc } from './helpers/phase1MockRpc';
++
++const projectRoot = process.cwd();
++
++test('Task 3 SQL migration & rollback satisfy security, idempotency, and lock rules', () => {
++  const sql = fs.readFileSync(
++    path.join(projectRoot, 'supabase/migrations/20261222_task3_account_lockout.sql'),
++    'utf-8'
++  );
++  const rollback = fs.readFileSync(
++    path.join(projectRoot, 'supabase/migrations/ROLLBACK_20261222_task3_account_lockout.sql'),
++    'utf-8'
++  );
++
++  // Idempotency
++  assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS public."LoginAttemptLockout"'));
++  assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS public."LoginAccountLockout"'));
++  assert.ok(sql.includes('CREATE INDEX IF NOT EXISTS "LoginAttemptLockout_lockoutUntil_idx"'));
++  assert.ok(sql.includes('CREATE INDEX IF NOT EXISTS "LoginAccountLockout_lockoutUntil_idx"'));
++
++  // RLS enabled + privileges restricted on tables
++  assert.ok(sql.includes('ALTER TABLE public."LoginAttemptLockout" ENABLE ROW LEVEL SECURITY;'));
++  assert.ok(sql.includes('ALTER TABLE public."LoginAccountLockout" ENABLE ROW LEVEL SECURITY;'));
++  assert.ok(sql.includes('REVOKE ALL ON TABLE public."LoginAttemptLockout" FROM PUBLIC, anon, authenticated;'));
++  assert.ok(sql.includes('REVOKE ALL ON TABLE public."LoginAccountLockout" FROM PUBLIC, anon, authenticated;'));
++  assert.ok(sql.includes('GRANT ALL ON TABLE public."LoginAttemptLockout" TO service_role;'));
++  assert.ok(sql.includes('GRANT ALL ON TABLE public."LoginAccountLockout" TO service_role;'));
++
++  // All 4 SECURITY DEFINER functions set safe search_path & restrict EXECUTE to service_role
++  const fnDefs = sql.match(/SECURITY DEFINER/g) || [];
++  const searchPaths = sql.match(/SET search_path = public, pg_temp/g) || [];
++  assert.equal(fnDefs.length, 4, 'Expected 4 SECURITY DEFINER functions');
++  assert.equal(searchPaths.length, 4, 'Every SECURITY DEFINER function must set search_path = public, pg_temp');
++
++  for (const sig of [
++    'public.check_login_lockout(TEXT, TEXT)',
++    'public.record_failed_login(TEXT, TEXT, INTEGER, INTEGER, INTEGER, INTEGER, INTEGER)',
++    'public.reset_login_lockout(TEXT, TEXT)',
++    'public.clear_login_lockout_for_user(TEXT)',
++  ]) {
++    assert.ok(sql.includes(`REVOKE ALL ON FUNCTION ${sig} FROM PUBLIC, anon, authenticated;`), `Revoke missing for ${sig}`);
++    assert.ok(sql.includes(`GRANT EXECUTE ON FUNCTION ${sig} TO service_role;`), `Grant missing for ${sig}`);
++    assert.ok(rollback.includes(`DROP FUNCTION IF EXISTS ${sig};`), `Rollback drop missing for ${sig}`);
++  }
++
++  // Atomic first-attempt upsert and rollback table drops
++  assert.ok(sql.includes('ON CONFLICT ("userId", "ipAddress") DO UPDATE'));
++  assert.ok(sql.includes('ON CONFLICT ("userId") DO UPDATE'));
++  assert.ok(rollback.includes('DROP TABLE IF EXISTS public."LoginAccountLockout";'));
++  assert.ok(rollback.includes('DROP TABLE IF EXISTS public."LoginAttemptLockout";'));
++});
++
++test('getClientIp prevents header spoofing and trusts validated Vercel edge IP only when VERCEL=1', () => {
++  const prevVercel = process.env.VERCEL;
++  try {
++    delete process.env.VERCEL;
++    assert.equal(
++      getClientIp({
++        headers: {
++          'x-vercel-forwarded-for': '198.51.100.7',
++          'x-forwarded-for': '198.51.100.8',
++          'x-real-ip': '198.51.100.9',
++        },
++        ip: '::ffff:203.0.113.10',
++        socket: { remoteAddress: '127.0.0.1' },
++      } as any),
++      '203.0.113.10',
++      'Outside Vercel, spoofed proxy headers must be ignored and IPv4-mapped IPv6 normalized'
++    );
++
++    process.env.VERCEL = '1';
++    assert.equal(
++      getClientIp({
++        headers: {
++          'x-vercel-forwarded-for': '198.51.100.42, 10.0.0.1',
++          'x-forwarded-for': '192.0.2.99',
++        },
++        ip: '10.0.0.2',
++        socket: { remoteAddress: '10.0.0.2' },
++      } as any),
++      '198.51.100.42',
++      'On Vercel, authoritative x-vercel-forwarded-for must take precedence'
++    );
++
++    assert.equal(
++      getClientIp({
++        headers: {
++          'x-vercel-forwarded-for': 'not-an-ip',
++          'x-real-ip': '198.51.100.55',
++        },
++        ip: '10.0.0.2',
++        socket: { remoteAddress: '10.0.0.2' },
++      } as any),
++      '198.51.100.55',
++      'Invalid x-vercel-forwarded-for falls back to validated x-real-ip'
++    );
++  } finally {
++    if (prevVercel === undefined) delete process.env.VERCEL;
++    else process.env.VERCEL = prevVercel;
++  }
++});
++
++test('Password reset calls clear_login_lockout_for_user after success and clears IP + account-wide locks', async () => {
++  const userId = '11111111-1111-4111-8111-111111111111';
++  const tokenId = uuidv4();
++  const pwdHash = await bcrypt.hash('OldPass#2026!', 10);
++  const users = new Map<string, any>([
++    [
++      userId,
++      {
++        id: userId,
++        email: 'locktest@mtslab.test',
++        name: 'Lock Test',
++        role: 'TECHNICIAN',
++        password: pwdHash,
++        supabaseUid: null,
++        isActive: true,
++        accountStatus: 'ACTIVE',
++        twoFactorEnabled: false,
++        tokenVersion: 1,
++        deletedAt: null,
++      },
++    ],
++  ]);
++  const otps = new Map<string, any>([
++    [
++      tokenId,
++      {
++        id: tokenId,
++        userId,
++        email: 'locktest@mtslab.test',
++        codeHash: 'reset-hash',
++        purpose: 'PASSWORD_RESET_TOKEN',
++        expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
++        isUsed: false,
++      },
++    ],
++  ]);
++  const loginIpAttempts = new Map<string, { failedAttempts: number; lockoutUntil: number | null }>([
++    [`${userId}:127.0.0.1`, { failedAttempts: 10, lockoutUntil: Date.now() + 15 * 60 * 1000 }],
++  ]);
++  const loginAcctAttempts = new Map<string, { windowStart: number; failedAttempts: number; lockoutUntil: number | null }>([
++    [userId, { windowStart: Date.now(), failedAttempts: 50, lockoutUntil: Date.now() + 5 * 60 * 1000 }],
++  ]);
++
++  const origFrom = supabaseAdmin.from.bind(supabaseAdmin);
++  const origRpc = (supabaseAdmin as any).rpc?.bind(supabaseAdmin);
++  const rpcCalls: string[] = [];
++
++  (supabaseAdmin as any).from = (table: string) => {
++    const store =
++      table === 'User'
++        ? users
++        : table === 'OTPVerification'
++          ? otps
++          : new Map<string, any>();
++    let filters: Array<(r: any) => boolean> = [];
++    let updatePayload: any = null;
++    const matchRows = () => Array.from(store.values()).filter((r) => filters.every((f) => f(r)));
++    const chain: any = {
++      select: () => chain,
++      eq: (col: string, val: any) => {
++        filters.push((r) => r[col] === val);
++        return chain;
++      },
++      is: (col: string, val: any) => {
++        filters.push((r) => (val === null ? r[col] == null : r[col] === val));
++        return chain;
++      },
++      update: (payload: any) => {
++        updatePayload = payload;
++        return chain;
++      },
++      delete: () => ({ eq: async () => ({ data: [], error: null }) }),
++      insert: async (rows: any) => ({ data: Array.isArray(rows) ? rows : [rows], error: null }),
++      limit: async () => {
++        const rows = matchRows();
++        return { data: rows, error: null };
++      },
++      maybeSingle: async () => {
++        const rows = matchRows();
++        return { data: rows[0] || null, error: null };
++      },
++      single: async () => {
++        const rows = matchRows();
++        return { data: rows[0] || null, error: rows[0] ? null : { code: 'PGRST116' } };
++      },
++      then: (resolve: any, reject: any) => {
++        const rows = matchRows();
++        if (updatePayload) {
++          for (const r of rows) Object.assign(r, updatePayload);
++        }
++        return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
++      },
++    };
++    return chain;
++  };
++
++  const baseRpc = createMockRpc({ otps, loginIpAttempts, loginAcctAttempts });
++  (supabaseAdmin as any).rpc = async (fnName: string, args: Record<string, any> = {}) => {
++    rpcCalls.push(fnName);
++    return baseRpc(fnName, args);
++  };
++
++  const app = createApp();
++  const server = http.createServer(app);
++  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
++  const port = (server.address() as any).port;
++
++  try {
++    resetRateLimitBuckets();
++    const resetToken = jwt.sign(
++      { userId, email: 'locktest@mtslab.test', tokenId, purpose: 'RESET_PASSWORD' },
++      config.jwtSecret,
++      { expiresIn: '10m' }
++    );
++
++    const res = await fetch(`http://127.0.0.1:${port}/api/auth/reset-password`, {
++      method: 'POST',
++      headers: { 'Content-Type': 'application/json' },
++      body: JSON.stringify({
++        resetToken,
++        email: 'locktest@mtslab.test',
++        newPassword: 'NewStrongPassword#2026!',
++      }),
++    });
++
++    assert.equal(res.status, 200);
++    assert.ok(rpcCalls.includes('clear_login_lockout_for_user'), 'Password reset must call clear_login_lockout_for_user');
++    assert.equal(loginIpAttempts.size, 0, 'Per-IP lockout must be cleared');
++    assert.equal(loginAcctAttempts.size, 0, 'Account-wide lockout must be cleared');
++  } finally {
++    (supabaseAdmin as any).from = origFrom;
++    (supabaseAdmin as any).rpc = origRpc;
++    resetRateLimitBuckets();
++    await new Promise<void>((resolve) => {
++      if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
++      server.close(() => resolve());
++    });
++  }
++});

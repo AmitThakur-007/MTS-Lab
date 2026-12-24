@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -31,6 +31,13 @@ interface RecordPaymentModalProps {
   onPaymentSuccess: () => void;
 }
 
+function generateIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `pay-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
   isOpen,
   onClose,
@@ -42,6 +49,15 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
   const [reference, setReference] = useState<string>('');
   const [paymentType, setPaymentType] = useState<'SETTLEMENT' | 'ADVANCE' | 'PARTIAL'>('SETTLEMENT');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitInFlightRef = useRef(false);
+  const idempotencyKeyRef = useRef<{ signature: string; key: string } | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      idempotencyKeyRef.current = null;
+      submitInFlightRef.current = false;
+    }
+  }, [isOpen, repair?.id]);
 
   if (!repair) return null;
 
@@ -55,12 +71,30 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitInFlightRef.current) {
+      return;
+    }
     const numAmount = parseFloat(amount);
     if (isNaN(numAmount) || numAmount <= 0) {
       return toast.error('Please enter a valid positive payment amount.');
     }
 
+    const signature = JSON.stringify({
+      repairId: repair.id,
+      amount: numAmount,
+      method,
+      reference: reference || null,
+      type: paymentType,
+    });
+    if (!idempotencyKeyRef.current || idempotencyKeyRef.current.signature !== signature) {
+      idempotencyKeyRef.current = {
+        signature,
+        key: generateIdempotencyKey(),
+      };
+    }
+
     try {
+      submitInFlightRef.current = true;
       setIsSubmitting(true);
       const res: any = await api.post('/revenue/payments', {
         repairId: repair.id,
@@ -68,8 +102,10 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
         method,
         reference: reference || null,
         type: paymentType,
+        idempotencyKey: idempotencyKeyRef.current.key,
       });
 
+      idempotencyKeyRef.current = null;
       toast.success(res?.message || 'Payment recorded successfully');
       onPaymentSuccess();
       onClose();
@@ -77,6 +113,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
       console.error('[RECORD PAYMENT ERROR]', err);
       toast.error(err?.response?.data?.error || err?.message || 'Failed to record payment');
     } finally {
+      submitInFlightRef.current = false;
       setIsSubmitting(false);
     }
   };

@@ -331,14 +331,28 @@ test('5. Leadership photo overrides persist in UploadedDocument, expose GET /api
   const originalFrom = supabaseAdmin.from;
   const adminId = '11111111-1111-4111-8111-111111111111';
   const sessionId = '22222222-2222-4222-8222-222222222222';
+  const deviceIdentifier = 'dev-image-delivery-admin';
   const mock = createSupabaseMock({
     UploadedDocument: [],
     AuditLog: [],
+    ApprovedDevice: [
+      {
+        id: '33333333-3333-4333-8333-333333333333',
+        userId: adminId,
+        deviceIdentifier,
+        deviceName: 'Mock Admin Workstation',
+        deviceType: 'DESKTOP',
+        status: 'APPROVED',
+        lastUsedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ],
     Session: [
       {
         id: sessionId,
         userId: adminId,
-        deviceIdentifier: null,
+        deviceIdentifier,
         expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
         isRevoked: false,
         revokedAt: null,
@@ -427,7 +441,10 @@ test('5. Leadership photo overrides persist in UploadedDocument, expose GET /api
 
           // Documents listing should hide internal LEADERSHIP_PHOTO rows by default
           const docsRes = await fetch(`${baseUrl}/api/upload/documents`, {
-            headers: { Authorization: `Bearer ${token}` },
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'x-device-identifier': deviceIdentifier,
+            },
           });
           assert.equal(docsRes.status, 200);
           const docsJson: any = await docsRes.json();
@@ -444,7 +461,10 @@ test('5. Leadership photo overrides persist in UploadedDocument, expose GET /api
 
           const uploadRes = await fetch(`${baseUrl}/api/admin/team/update-photo`, {
             method: 'POST',
-            headers: { Authorization: `Bearer ${token}` },
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'x-device-identifier': deviceIdentifier,
+            },
             body: form,
           });
           assert.equal(uploadRes.status, 503);

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { registerInactivityExpiredHandler } from '@/services/api';
+import { getDeviceIdentifier } from '@/lib/device';
 
 // Configuration
 const INACTIVITY_TIMEOUT_MS    = 2 * 60 * 60 * 1000;   // 2 hours
@@ -68,10 +69,14 @@ export default function InactivityGuard({ children }: InactivityGuardProps) {
 
     try {
       const { refreshToken } = useAuthStore.getState();
+      const deviceId = getDeviceIdentifier();
       await fetch('/api/auth/logout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+        headers: {
+          'Content-Type': 'application/json',
+          ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
+        },
+        body: JSON.stringify({ refreshToken, ...(deviceId ? { deviceIdentifier: deviceId } : {}) }),
         credentials: 'include'
       });
     } catch {}
@@ -93,11 +98,13 @@ export default function InactivityGuard({ children }: InactivityGuardProps) {
 
     try {
       const { token: currentToken } = useAuthStore.getState();
+      const deviceId = getDeviceIdentifier();
       await fetch('/api/auth/activity', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(currentToken ? { Authorization: `Bearer ${currentToken}` } : {})
+          ...(currentToken ? { Authorization: `Bearer ${currentToken}` } : {}),
+          ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
         },
         credentials: 'include'
       });

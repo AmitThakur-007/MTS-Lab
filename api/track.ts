@@ -1,3 +1,4 @@
+import net from 'node:net';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 /**
@@ -42,6 +43,10 @@ const DEV_PUBLIC_SUPABASE_URL = 'https://pirynpugkiurjobrqiqg.supabase.co';
 const DEV_PUBLIC_SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w';
 
+const NEW_SECRET_KEY_RE = /^sb_secret_[A-Za-z0-9_-]{20,}$/;
+const NEW_PUBLISHABLE_KEY_RE = /^sb_publishable_[A-Za-z0-9_-]{20,}$/;
+const JWT_SEGMENT_RE = /^[A-Za-z0-9_-]+$/;
+
 function isPlaceholderValue(val: string): boolean {
   if (!val) return true;
   const lower = val.toLowerCase();
@@ -49,8 +54,48 @@ function isPlaceholderValue(val: string): boolean {
     lower.includes('your-project') ||
     lower.includes('example.com') ||
     lower.includes('placeholder') ||
+    lower.includes('changeme') ||
+    lower.includes('dev-secret') ||
+    (lower.startsWith('mts-lab-') && lower.includes('secret')) ||
     val.includes('...')
   );
+}
+
+function decodeSupabaseJwtRole(token: string): string | null {
+  if (!token || token.startsWith('sb_')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  if (!parts.every((p) => p.length > 0 && JWT_SEGMENT_RE.test(p))) return null;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(Buffer.from(padded, 'base64').toString('utf-8'));
+    return typeof payload?.role === 'string' ? payload.role : null;
+  } catch {
+    return null;
+  }
+}
+
+function isLegacySupabaseJwt(val: string): boolean {
+  if (!val || val.length <= 50 || val.startsWith('sb_')) return false;
+  const parts = val.split('.');
+  if (parts.length !== 3) return false;
+  return parts.every((p) => p.length > 0 && JWT_SEGMENT_RE.test(p));
+}
+
+function isValidSupabaseServerKey(raw: string): boolean {
+  const val = String(raw || '').trim();
+  if (!val || isPlaceholderValue(val)) return false;
+  if (NEW_SECRET_KEY_RE.test(val)) return true;
+  return isLegacySupabaseJwt(val) && decodeSupabaseJwtRole(val) === 'service_role';
+}
+
+function isValidSupabasePublicKey(raw: string): boolean {
+  const val = String(raw || '').trim();
+  if (!val || isPlaceholderValue(val)) return false;
+  if (val.startsWith('sb_secret_')) return false;
+  if (NEW_PUBLISHABLE_KEY_RE.test(val)) return true;
+  return isLegacySupabaseJwt(val) && decodeSupabaseJwtRole(val) === 'anon';
 }
 
 const rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
@@ -62,22 +107,20 @@ const SUPABASE_URL =
       : DEV_PUBLIC_SUPABASE_URL;
 
 const rawServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-const SUPABASE_SERVICE_ROLE_KEY =
-  rawServiceRoleKey && !isPlaceholderValue(rawServiceRoleKey) && rawServiceRoleKey.length > 50
-    ? rawServiceRoleKey
-    : undefined;
+const SUPABASE_SERVICE_ROLE_KEY = isValidSupabaseServerKey(rawServiceRoleKey)
+  ? rawServiceRoleKey
+  : undefined;
 
 const rawAnonKey = (
   process.env.SUPABASE_ANON_KEY ||
   process.env.VITE_SUPABASE_ANON_KEY ||
   ''
 ).trim();
-const SUPABASE_ANON_KEY =
-  rawAnonKey && !isPlaceholderValue(rawAnonKey) && rawAnonKey.length >= 50
-    ? rawAnonKey
-    : isProductionRuntime
-      ? ''
-      : DEV_PUBLIC_SUPABASE_ANON_KEY;
+const SUPABASE_ANON_KEY = isValidSupabasePublicKey(rawAnonKey)
+  ? rawAnonKey
+  : isProductionRuntime
+    ? ''
+    : DEV_PUBLIC_SUPABASE_ANON_KEY;
 
 const isTrackConfigValid = Boolean(
   SUPABASE_URL && (SUPABASE_SERVICE_ROLE_KEY || (!isProductionRuntime && SUPABASE_ANON_KEY))
@@ -88,6 +131,15 @@ const TRACK_FETCH_TIMEOUT_MS = 8_000;
 async function resilientTrackFetch(url: any, options: any = {}): Promise<Response> {
   const method = String(options?.method || 'GET').toUpperCase();
   const maxAttempts = method === 'GET' || method === 'HEAD' ? 2 : 1;
+  let safeOptions = options;
+  if (options?.headers) {
+    const headers = new Headers(options.headers);
+    const auth = headers.get('authorization');
+    if (auth && /^Bearer\s+sb_(?:publishable|secret)_/i.test(auth.trim())) {
+      headers.delete('authorization');
+      safeOptions = { ...options, headers };
+    }
+  }
   let lastError: unknown;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -98,7 +150,7 @@ async function resilientTrackFetch(url: any, options: any = {}): Promise<Respons
     }
 
   try {
-      const response = await fetch(url, { ...options, signal: controller.signal });
+      const response = await fetch(url, { ...safeOptions, signal: controller.signal });
       if (attempt < maxAttempts - 1 && [408, 429, 502, 503, 504].includes(response.status)) {
         try {
           await response.arrayBuffer();
@@ -234,7 +286,7 @@ function normalizeDeviceBrand(rawBrand?: string | null): string {
   return cleaned;
 }
 
-// --- Sliding-Window Rate Limiter ---
+// --- Shared Atomic PostgreSQL Rate Limiter (with bounded per-instance degraded fallback) ---
 interface RateBucket {
   timestamps: number[];
 }
@@ -246,6 +298,7 @@ const MAX_RATE_ENTRIES = 2000;
 
 const ipBuckets = new Map<string, RateBucket>();
 const pairFailureBuckets = new Map<string, RateBucket>();
+let lastDegradedWarnAt = 0;
 
 function pruneBucketMap(map: Map<string, RateBucket>, windowMs: number, now: number) {
   if (map.size <= MAX_RATE_ENTRIES) return;
@@ -257,49 +310,155 @@ function pruneBucketMap(map: Map<string, RateBucket>, windowMs: number, now: num
   }
 }
 
-function extractClientIp(headers?: Record<string, string | string[] | undefined>, fallbackIp?: string): string {
-  const xff = headers?.['x-forwarded-for'];
-  const firstForwarded = Array.isArray(xff) ? xff[0] : typeof xff === 'string' ? xff.split(',')[0] : '';
-  const xri = headers?.['x-real-ip'];
-  const realIp = Array.isArray(xri) ? xri[0] : typeof xri === 'string' ? xri : '';
-  return (firstForwarded || realIp || fallbackIp || 'unknown').trim().slice(0, 64);
+function normalizeIpCandidate(raw: unknown): string {
+  const cleaned = String(raw || '').trim().replace(/%[^%]+$/, '');
+  return cleaned.toLowerCase().startsWith('::ffff:') ? cleaned.slice(7) : cleaned;
 }
 
-function checkRateLimit(ip: string, repairKey: string, now = Date.now()): { allowed: boolean; retryAfterSec?: number } {
-  pruneBucketMap(ipBuckets, IP_WINDOW_MS, now);
-  pruneBucketMap(pairFailureBuckets, PAIR_WINDOW_MS, now);
-
-  const ipBucket = ipBuckets.get(ip) || { timestamps: [] };
-  ipBucket.timestamps = ipBucket.timestamps.filter((t) => now - t < IP_WINDOW_MS);
-  if (ipBucket.timestamps.length >= IP_MAX_REQUESTS) {
-    const oldest = ipBucket.timestamps[0];
-    const retryAfterSec = Math.max(1, Math.ceil((IP_WINDOW_MS - (now - oldest)) / 1000));
-    ipBuckets.set(ip, ipBucket);
-    return { allowed: false, retryAfterSec };
-  }
-
-  const pairKey = `${ip}:${repairKey.toUpperCase()}`;
-  const pairBucket = pairFailureBuckets.get(pairKey);
-  if (pairBucket) {
-    pairBucket.timestamps = pairBucket.timestamps.filter((t) => now - t < PAIR_WINDOW_MS);
-    if (pairBucket.timestamps.length >= PAIR_MAX_FAILURES) {
-      const oldest = pairBucket.timestamps[0];
-      const retryAfterSec = Math.max(1, Math.ceil((PAIR_WINDOW_MS - (now - oldest)) / 1000));
-      return { allowed: false, retryAfterSec };
+function extractClientIp(headers?: Record<string, string | string[] | undefined>, fallbackIp?: string): string {
+  if (process.env.VERCEL === '1') {
+    const vff = headers?.['x-vercel-forwarded-for'];
+    const rawVff = Array.isArray(vff) ? vff[0] : vff;
+    if (typeof rawVff === 'string' && rawVff.trim()) {
+      const edgeIp = normalizeIpCandidate(rawVff.split(',')[0] || '');
+      if (net.isIP(edgeIp) !== 0) return edgeIp.slice(0, 64);
+    }
+    const xri = headers?.['x-real-ip'];
+    const rawRealIp = Array.isArray(xri) ? xri[0] : xri;
+    if (typeof rawRealIp === 'string' && rawRealIp.trim()) {
+      const edgeRealIp = normalizeIpCandidate(rawRealIp);
+      if (net.isIP(edgeRealIp) !== 0) return edgeRealIp.slice(0, 64);
     }
   }
 
-  ipBucket.timestamps.push(now);
-  ipBuckets.set(ip, ipBucket);
+  if (fallbackIp && typeof fallbackIp === 'string' && fallbackIp.trim()) {
+    const normalized = normalizeIpCandidate(fallbackIp);
+    if (net.isIP(normalized) !== 0) return normalized.slice(0, 64);
+  }
+
+  return 'unknown';
+}
+
+function warnDegradedFallback(bucket: string, err: unknown) {
+  const now = Date.now();
+  if (now - lastDegradedWarnAt < 60_000) return;
+  lastDegradedWarnAt = now;
+  const code = err && typeof err === 'object' ? String((err as any).code || 'UNKNOWN').slice(0, 40) : 'UNKNOWN';
+  const message =
+    err && typeof err === 'object' ? String((err as any).message || 'RPC unavailable').slice(0, 200) : String(err || 'RPC unavailable').slice(0, 200);
+  console.warn('[TRACK PUBLIC RATE LIMIT DEGRADED FALLBACK]', { bucket, code, message });
+}
+
+function checkLocalRateLimitFallback(
+  map: Map<string, RateBucket>,
+  key: string,
+  maxRequests: number,
+  windowMs: number,
+  checkOnly: boolean,
+  now = Date.now()
+): { allowed: boolean; retryAfterSec?: number } {
+  pruneBucketMap(map, windowMs, now);
+  const bucket = map.get(key) || { timestamps: [] };
+  bucket.timestamps = bucket.timestamps.filter((t) => now - t < windowMs);
+  if (bucket.timestamps.length >= maxRequests) {
+    const oldest = bucket.timestamps[0] || now;
+    const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000));
+    map.set(key, bucket);
+    return { allowed: false, retryAfterSec };
+  }
+  if (!checkOnly) {
+    bucket.timestamps.push(now);
+    map.set(key, bucket);
+  }
   return { allowed: true };
 }
 
-function recordFailedAttempt(ip: string, repairKey: string, now = Date.now()) {
+async function consumeTrackRateLimitRpc(
+  supabase: SupabaseClient,
+  bucket: string,
+  key: string,
+  maxRequests: number,
+  windowMs: number,
+  checkOnly: boolean,
+  fallbackMap: Map<string, RateBucket>,
+  nowMs: number
+): Promise<{ allowed: boolean; retryAfterSec?: number }> {
+  try {
+    const { data, error } = await (supabase as any).rpc('consume_shared_rate_limit', {
+      p_bucket: bucket,
+      p_key: key,
+      p_max_requests: maxRequests,
+      p_window_ms: windowMs,
+      p_check_only: checkOnly,
+      p_dup_hash: null,
+      p_dup_window_ms: 0,
+    });
+    if (!error && data) {
+      const row = Array.isArray(data) ? data[0] : data;
+      if (row && typeof row.allowed === 'boolean') {
+        return {
+          allowed: row.allowed,
+          retryAfterSec: row.allowed ? undefined : Math.max(1, Number(row.retry_after_seconds) || 1),
+        };
+      }
+    }
+    warnDegradedFallback(bucket, error || 'Invalid consume_shared_rate_limit response');
+  } catch (ex) {
+    warnDegradedFallback(bucket, ex);
+  }
+  return checkLocalRateLimitFallback(fallbackMap, key, maxRequests, windowMs, checkOnly, nowMs);
+}
+
+async function checkRateLimit(
+  supabase: SupabaseClient,
+  ip: string,
+  repairKey: string,
+  now = Date.now()
+): Promise<{ allowed: boolean; retryAfterSec?: number }> {
   const pairKey = `${ip}:${repairKey.toUpperCase()}`;
-  const pairBucket = pairFailureBuckets.get(pairKey) || { timestamps: [] };
-  pairBucket.timestamps = pairBucket.timestamps.filter((t) => now - t < PAIR_WINDOW_MS);
-  pairBucket.timestamps.push(now);
-  pairFailureBuckets.set(pairKey, pairBucket);
+  const pairCheck = await consumeTrackRateLimitRpc(
+    supabase,
+    'track-pair-failure',
+    pairKey,
+    PAIR_MAX_FAILURES,
+    PAIR_WINDOW_MS,
+    true,
+    pairFailureBuckets,
+    now
+  );
+  if (!pairCheck.allowed) {
+    return pairCheck;
+  }
+
+  return consumeTrackRateLimitRpc(
+    supabase,
+    'track-ip',
+    ip,
+    IP_MAX_REQUESTS,
+    IP_WINDOW_MS,
+    false,
+    ipBuckets,
+    now
+  );
+}
+
+async function recordFailedAttempt(
+  supabase: SupabaseClient,
+  ip: string,
+  repairKey: string,
+  now = Date.now()
+): Promise<void> {
+  const pairKey = `${ip}:${repairKey.toUpperCase()}`;
+  await consumeTrackRateLimitRpc(
+    supabase,
+    'track-pair-failure',
+    pairKey,
+    PAIR_MAX_FAILURES,
+    PAIR_WINDOW_MS,
+    false,
+    pairFailureBuckets,
+    now
+  );
 }
 
 // --- Timezone & Delivery Expiration Utilities ---
@@ -866,9 +1025,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       });
     }
 
-    const ip = extractClientIp(req.headers, req.ip || req.socket?.remoteAddress);
+    const ip = extractClientIp(req.headers, req.socket?.remoteAddress || req.ip);
     const now = new Date();
-    const rate = checkRateLimit(ip, cleanRepairNumber, now.getTime());
+    const rate = await checkRateLimit(supabase, ip, cleanRepairNumber, now.getTime());
     if (!rate.allowed) {
       if (rate.retryAfterSec) {
         res.setHeader('Retry-After', String(rate.retryAfterSec));
@@ -925,7 +1084,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
 
     if (candidates.length === 0) {
-      recordFailedAttempt(ip, cleanRepairNumber, now.getTime());
+      await recordFailedAttempt(supabase, ip, cleanRepairNumber, now.getTime());
       return res.status(404).json({
         success: false,
         code: 'REPAIR_NOT_FOUND',
@@ -984,7 +1143,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
 
     if (allVerifiedMatches.length === 0) {
-      recordFailedAttempt(ip, cleanRepairNumber, now.getTime());
+      await recordFailedAttempt(supabase, ip, cleanRepairNumber, now.getTime());
       return res.status(404).json({
         success: false,
         code: 'REPAIR_NOT_FOUND',

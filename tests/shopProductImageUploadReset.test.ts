@@ -41,7 +41,21 @@ function createInMemorySupabaseStub(
     ShopEnquiry: [],
     ShopSettings: [],
     ShopRedirect: [],
-    ApprovedDevice: [],
+    ApprovedDevice: testSession.deviceIdentifier
+      ? [
+          {
+            id: '33333333-3333-4333-8333-333333333333',
+            userId: testAdminUser.id,
+            deviceIdentifier: testSession.deviceIdentifier,
+            deviceName: 'Mock Shop Admin Workstation',
+            deviceType: 'DESKTOP',
+            status: 'APPROVED',
+            lastUsedAt: new Date().toISOString(),
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+        ]
+      : [],
     AuditLog: [],
   };
 
@@ -289,10 +303,11 @@ test('Shop Product Image Upload Reset Fix — Realtime Isolation, Modal Draft Pe
       deletedAt: null,
       tokenVersion: 1,
     };
+    const deviceIdentifier = 'dev-shop-admin';
     const adminSession = {
       id: adminSessionId,
       userId: adminUser.id,
-      deviceIdentifier: null,
+      deviceIdentifier,
       isRevoked: false,
       revokedAt: null,
       expiresAt: new Date(Date.now() + 3600_000).toISOString(),
@@ -325,7 +340,10 @@ test('Shop Product Image Upload Reset Fix — Realtime Isolation, Modal Draft Pe
       config.jwtSecret,
       { expiresIn: '1h' }
     );
-    const authHeaders = { Authorization: `Bearer ${token}` };
+    const authHeaders = {
+      Authorization: `Bearer ${token}`,
+      'x-device-identifier': deviceIdentifier,
+    };
 
     try {
       // --- Test I (Security & Validation): unauthenticated, wrong mime, and spoofed magic bytes ---

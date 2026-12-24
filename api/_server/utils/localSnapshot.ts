@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { isValidSupabaseServerKey } from './supabaseKeys';
 
 /**
  * Reliably detects serverless / Vercel execution environments without trusting
@@ -59,8 +60,7 @@ export function isMissingSchemaError(err: unknown): boolean {
 export function isDevPermissionFallbackError(err: unknown): boolean {
   if (!isLocalSnapshotEnabled()) return false;
   const rawServiceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  const hasValidServiceKey =
-    rawServiceKey.length > 50 && !rawServiceKey.toLowerCase().includes('placeholder');
+  const hasValidServiceKey = isValidSupabaseServerKey(rawServiceKey);
   if (hasValidServiceKey) return false;
   if (!err || typeof err !== 'object') return false;
 

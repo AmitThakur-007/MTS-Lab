@@ -139,7 +139,7 @@ async function withMockedAuthUsers(fn: () => Promise<void>) {
             data: {
               id: entry[1],
               userId: entry[0],
-              deviceIdentifier: null,
+              deviceIdentifier: `mock-dev-${entry[0]}`,
               expiresAt: new Date(Date.now() + 3600_000).toISOString(),
               isRevoked: false,
               revokedAt: null,
@@ -151,13 +151,24 @@ async function withMockedAuthUsers(fn: () => Promise<void>) {
       return chain;
     }
     if (table === 'ApprovedDevice') {
+      let devUserId = '';
+      let devId = '';
       const devChain: any = {
         select: () => devChain,
-        eq: () => devChain,
+        eq: (col: string, val: any) => {
+          if (col === 'userId') devUserId = String(val);
+          if (col === 'deviceIdentifier') devId = String(val);
+          return devChain;
+        },
         is: () => devChain,
         update: () => devChain,
         limit: async () => ({ data: [], error: null }),
-        maybeSingle: async () => ({ data: null, error: null }),
+        maybeSingle: async () => ({
+          data: devUserId && devId === `mock-dev-${devUserId}`
+            ? { id: `dev-${devUserId}`, userId: devUserId, deviceIdentifier: devId, status: 'APPROVED' }
+            : null,
+          error: null,
+        }),
       };
       return devChain;
     }
@@ -228,7 +239,7 @@ test('Phase 2 Security Remediation — Comprehensive Verification Suite', async 
       await withMockedAuthUsers(async () => {
         const adminToken = makeToken('ADMIN', '11111111-1111-4111-8111-111111111111');
         const staffRes = await fetch(`${baseUrl}/api/events/recent?since=${Date.now() - 10_000}`, {
-          headers: { Authorization: `Bearer ${adminToken}` },
+          headers: { Authorization: `Bearer ${adminToken}`, 'x-device-identifier': 'mock-dev-11111111-1111-4111-8111-111111111111' },
         });
         assert.equal(staffRes.status, 200);
         const staffBody = (await staffRes.json()) as any;
@@ -288,6 +299,7 @@ test('Phase 2 Security Remediation — Comprehensive Verification Suite', async 
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${techToken}`,
+            'x-device-identifier': 'mock-dev-22222222-2222-4222-8222-222222222222',
           },
           body: JSON.stringify({ ids: ['11111111-1111-4111-8111-111111111111'] }),
         });
@@ -299,6 +311,7 @@ test('Phase 2 Security Remediation — Comprehensive Verification Suite', async 
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${adminToken}`,
+            'x-device-identifier': 'mock-dev-11111111-1111-4111-8111-111111111111',
           },
           body: JSON.stringify({
             name: 'Attempted Escalation',
@@ -360,7 +373,18 @@ test('Phase 2 Security Remediation — Comprehensive Verification Suite', async 
       const authRouteSrc = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
       assert.ok(authRouteSrc.includes('crypto.randomInt(100000, 1000000)'), 'Must generate OTPs via CSPRNG randomInt');
       assert.ok(!authRouteSrc.includes('Math.random() * 900000'), 'Must not use Math.random for OTP generation');
-      assert.ok(authRouteSrc.includes('currentAttempts >= 5'), 'Must enforce 2FA verification attempt limits');
+      const task2MigrationSrc = fs.readFileSync(
+        path.join(projectRoot, 'supabase/migrations/20261222_task2_otp_atomic_hmac.sql'),
+        'utf-8'
+      );
+      assert.ok(
+        authRouteSrc.includes("rpc('verify_and_consume_otp'") && authRouteSrc.includes('p_max_attempts: 5'),
+        'Must enforce 2FA verification 5-attempt limit via verify_and_consume_otp RPC'
+      );
+      assert.ok(
+        task2MigrationSrc.includes('p_max_attempts INTEGER DEFAULT 5') && task2MigrationSrc.includes("'MAX_ATTEMPTS'"),
+        'Migration SQL must enforce 5-attempt limit atomically in verify_and_consume_otp'
+      );
       assert.ok(authRouteSrc.includes('2fa-resend'), 'Must enforce 2FA resend throttling');
       assert.ok(authRouteSrc.includes('checkRateLimit'), 'Must rate-limit auth endpoints');
       assert.ok(authRouteSrc.includes('hashRefreshToken(resetTokenId)'), 'Must persist reset tokens in DB');

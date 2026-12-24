@@ -8,6 +8,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { createApp } from '../api/_server/app';
 import { supabaseAdmin } from '../api/_server/config/supabase';
 import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
+import { createMockRpc, seedApprovedDevice } from './helpers/phase1MockRpc';
 
 const projectRoot = process.cwd();
 
@@ -219,7 +220,12 @@ test('VULN-008: Scoped HttpOnly cookies and CSRF Origin/Referer/Header protectio
     deletedAt: null,
   });
 
+  seedApprovedDevice(approvedDevices, userId, 'csrf-dev');
+
   const origFrom = supabaseAdmin.from.bind(supabaseAdmin);
+  const origRpc = (supabaseAdmin as any).rpc?.bind(supabaseAdmin);
+  const mockRpc = createMockRpc({ otps: new Map() });
+  (supabaseAdmin as any).rpc = mockRpc;
   (supabaseAdmin as any).from = (table: string) => {
     if (table === 'User') return createTableQuery(users);
     if (table === 'Session') return createTableQuery(sessions);
@@ -248,6 +254,7 @@ test('VULN-008: Scoped HttpOnly cookies and CSRF Origin/Referer/Header protectio
         'Content-Type': 'application/json',
         Origin: baseUrl,
         'X-Requested-With': 'XMLHttpRequest',
+        'x-device-identifier': 'csrf-dev',
       },
       body: JSON.stringify({ email: 'csrf-test@mtslab.test', password: 'CsrfPass#2026!', deviceIdentifier: 'csrf-dev' }),
     });
@@ -323,6 +330,7 @@ test('VULN-008: Scoped HttpOnly cookies and CSRF Origin/Referer/Header protectio
     assert.ok(refreshedJson.token, 'Silent cookie refresh must return fresh in-memory access JWT');
   } finally {
     (supabaseAdmin as any).from = origFrom;
+    if (origRpc) (supabaseAdmin as any).rpc = origRpc;
     resetRateLimitBuckets();
     await new Promise<void>((resolve) => {
       if (typeof server.closeAllConnections === 'function') server.closeAllConnections();

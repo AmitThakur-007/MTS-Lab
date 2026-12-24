@@ -33,37 +33,40 @@ test('Scenario 1: Email exists in Staff Management -> Recovery process may proce
   assert.ok(authRoute.includes("to: user.email"), 'Sends recovery email to database-verified staff address');
 });
 
-test('Scenario 2: Email does not exist in Staff Management -> Show invalid email; no code generated or sent', () => {
+test('Scenario 2: Email does not exist in Staff Management -> Uniform response; no code generated or sent', () => {
   const authRoute = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
-  const expectedMsg = 'Invalid email address. Please enter the email registered with your staff account.';
-  assert.ok(authRoute.includes(expectedMsg), 'Backend returns exact invalid staff email validation message');
-  assert.ok(authRoute.includes('INVALID_STAFF_EMAIL_MESSAGE'), 'Constant INVALID_STAFF_EMAIL_MESSAGE is defined');
-  
-  // Verify that if !user, returns HTTP 400 with INVALID_STAFF_EMAIL_MESSAGE before any OTP or email
+  const uniformMsg = 'If an account exists for this email address, password-reset instructions will be sent shortly. Please check your inbox and spam folder.';
+  assert.ok(authRoute.includes(uniformMsg), 'Backend returns uniform anti-enumeration recovery message');
+  assert.ok(authRoute.includes('UNIFORM_FORGOT_PASSWORD_MESSAGE'), 'Constant UNIFORM_FORGOT_PASSWORD_MESSAGE is defined');
+
+  // Verify that if !user, returns uniform response before any OTP or email
   const forgotRoute = authRoute.slice(authRoute.indexOf("router.post('/forgot-password'"));
   const unregisteredCheckIdx = forgotRoute.indexOf('if (!user)');
   const insertOtpIdx = forgotRoute.indexOf("supabaseAdmin.from('OTPVerification').insert");
   const sendEmailIdx = forgotRoute.indexOf("sendEmail({");
   assert.ok(unregisteredCheckIdx !== -1, 'Checks if user exists in staff table');
-  assert.ok(unregisteredCheckIdx < insertOtpIdx, 'Rejects unregistered email before OTP insertion');
-  assert.ok(unregisteredCheckIdx < sendEmailIdx, 'Rejects unregistered email before sendEmail');
+  assert.ok(unregisteredCheckIdx < insertOtpIdx, 'Does not insert OTP for unregistered email');
+  assert.ok(unregisteredCheckIdx < sendEmailIdx, 'Does not invoke sendEmail for unregistered email');
+  assert.ok(forgotRoute.includes('sendUniformResponse(normalizedEmail, syntheticTicketId)'), 'Returns uniform HTTP 200 response for unregistered email');
 
-  // Verify frontend ForgotPassword displays exact message and does not advance to OTP
+  // Verify frontend ForgotPassword uses generic privacy notice
   const forgotPage = fs.readFileSync(path.join(projectRoot, 'src/pages/ForgotPassword.tsx'), 'utf-8');
-  assert.ok(forgotPage.includes(expectedMsg), 'Frontend includes exact invalid staff email message');
+  assert.ok(forgotPage.includes(uniformMsg), 'Frontend includes generic privacy notice');
+  assert.ok(forgotPage.includes('MANDATORY_PRIVACY_NOTICE'), 'Frontend uses MANDATORY_PRIVACY_NOTICE');
   assert.ok(forgotPage.includes('recovery-email-error'), 'Error is associated with email input');
 });
 
-test('Scenario 3: Email exists only in customer records -> Reject; no code sent', () => {
+test('Scenario 3: Email exists only in customer records -> Uniform response; no code sent', () => {
   const authRoute = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
   const forgotRoute = authRoute.slice(authRoute.indexOf("router.post('/forgot-password'"));
-  
+
   // Forgot password endpoint must NOT query Customer table
   assert.ok(!forgotRoute.includes(".from('Customer')"), 'Must never query Customer table for staff password recovery');
-  
-  // If user role is CUSTOMER, must strictly reject with INVALID_STAFF_EMAIL_MESSAGE
-  assert.ok(authRoute.includes("normalizedRole === 'CUSTOMER'"), 'Rejects customer role');
-  assert.ok(authRoute.includes("error: INVALID_STAFF_EMAIL_MESSAGE"), 'Rejects non-staff with invalid email message');
+
+  // If user role is CUSTOMER, must log denial and return uniform response without sending a code
+  assert.ok(authRoute.includes("normalizedRole === 'CUSTOMER'"), 'Blocks customer role');
+  assert.ok(authRoute.includes("action: 'PASSWORD_RESET_ATTEMPT_NON_STAFF'"), 'Audits non-staff recovery attempt');
+  assert.ok(forgotRoute.includes('return await sendUniformResponse(normalizedEmail, syntheticTicketId);'), 'Returns uniform response for non-staff account');
 });
 
 test('Scenario 4: Email exists only in repair records -> Reject; no code sent', () => {
@@ -110,39 +113,50 @@ test('Scenario 8: Staff account is disabled or ineligible -> Reject according to
   assert.ok(authRoute.includes("user.deletedAt"), 'Checks soft-deleted status');
 });
 
-test('Scenario 9: Email provider fails -> Show safe error; no false success', () => {
+test('Scenario 9: Email provider fails -> Invalidate OTP, audit failure, return uniform response', () => {
   const authRoute = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
   const forgotRoute = authRoute.slice(authRoute.indexOf("router.post('/forgot-password'"));
-  
-  // On email failure (!emailResult), must NOT return success
+
+  // On email failure (!emailResult), must invalidate OTP, log failure, and return uniform response (no email discovery oracle)
   assert.ok(forgotRoute.includes('if (!emailResult)'), 'Checks emailResult status');
   assert.ok(forgotRoute.includes(".update({ isUsed: true }).eq('id', otpId)"), 'Invalidates OTP challenge on email failure');
-  assert.ok(forgotRoute.includes('status(502)'), 'Returns HTTP 502 Bad Gateway / Service error');
-  assert.ok(forgotRoute.includes('Unable to deliver recovery email'), 'Returns safe error message without leaking SMTP credentials');
+  assert.ok(forgotRoute.includes("action: 'OTP_DELIVERY_FAILED'"), 'Logs OTP_DELIVERY_FAILED audit event');
+  assert.ok(forgotRoute.includes('return await sendUniformResponse(normalizedEmail, syntheticTicketId);'), 'Returns uniform response to avoid disclosing account existence on SMTP failure');
 });
 
-test('Scenario 10: Recovery code is expired -> Reject verification', () => {
+test('Scenario 10: Recovery code is expired -> Reject with uniform response (atomic RPC)', () => {
   const authRoute = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
-  assert.ok(authRoute.includes('new Date(otp.expiresAt).getTime() < Date.now()'), 'Checks expiration timestamp');
-  assert.ok(authRoute.includes('Recovery code has expired. Please request a new one.'), 'Returns expiration error');
+  const task2Sql = fs.readFileSync(path.join(projectRoot, 'supabase/migrations/20261222_task2_otp_atomic_hmac.sql'), 'utf-8');
+  const verifyRoute = authRoute.slice(authRoute.indexOf("router.post('/verify-otp'"));
+  assert.ok(verifyRoute.includes("rpc('verify_and_consume_otp'"), 'Delegates verification to atomic PostgreSQL RPC');
+  assert.ok(task2Sql.includes("'EXPIRED'"), 'RPC rejects expired OTP codes');
+  assert.ok(verifyRoute.includes("const UNIFORM_VERIFY_ERROR = 'Invalid or expired recovery code.'"), 'Returns uniform error to prevent ticket/email discovery');
 });
 
-test('Scenario 11: Recovery code is incorrect -> Reject verification', () => {
+test('Scenario 11: Recovery code is incorrect -> Reject with uniform response (atomic RPC)', () => {
   const authRoute = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
-  assert.ok(authRoute.includes('if (otp.codeHash !== inputHash)'), 'Compares input hash to stored hash');
-  assert.ok(authRoute.includes('Incorrect recovery code. Please check your email and try again.'), 'Returns incorrect code error');
+  const task2Sql = fs.readFileSync(path.join(projectRoot, 'supabase/migrations/20261222_task2_otp_atomic_hmac.sql'), 'utf-8');
+  const verifyRoute = authRoute.slice(authRoute.indexOf("router.post('/verify-otp'"));
+  assert.ok(verifyRoute.includes("hashOtpCode(cleanCode, 'PASSWORD_RESET')"), 'Hashes recovery code with HMAC');
+  assert.ok(task2Sql.includes('p_expected_hash'), 'RPC verifies expected hash under row lock');
+  assert.ok(verifyRoute.includes('return await sendUniformVerifyError();'), 'Uses uniform error and timing floor');
 });
 
-test('Scenario 12: Recovery code is reused -> Reject verification', () => {
+test('Scenario 12: Recovery code is reused -> Reject with uniform response (atomic RPC)', () => {
   const authRoute = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
-  assert.ok(authRoute.includes('if (otp.isUsed)'), 'Checks if OTP is already consumed');
-  assert.ok(authRoute.includes('This recovery code has already been used. Please request a new one.'), 'Returns reuse rejection error');
+  const task2Sql = fs.readFileSync(path.join(projectRoot, 'supabase/migrations/20261222_task2_otp_atomic_hmac.sql'), 'utf-8');
+  const verifyRoute = authRoute.slice(authRoute.indexOf("router.post('/verify-otp'"));
+  assert.ok(task2Sql.includes("'ALREADY_USED'"), 'RPC rejects already-consumed codes under row lock');
+  assert.ok(verifyRoute.includes("if (!vResult || outcome !== 'OK')"), 'Rejects all non-OK RPC outcomes uniformly');
 });
 
-test('Scenario 13: Too many verification attempts -> Temporarily block or rate-limit', () => {
+test('Scenario 13: Too many verification attempts -> Atomically lock and return uniform response', () => {
   const authRoute = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
-  assert.ok(authRoute.includes('currentAttempts >= 5') || authRoute.includes('updatedAttempts >= 5'), 'Enforces 5 attempt maximum');
-  assert.ok(authRoute.includes('Maximum verification attempts exceeded. Please request a new recovery code.'), 'Returns lockout error');
+  const task2Sql = fs.readFileSync(path.join(projectRoot, 'supabase/migrations/20261222_task2_otp_atomic_hmac.sql'), 'utf-8');
+  const verifyRoute = authRoute.slice(authRoute.indexOf("router.post('/verify-otp'"));
+  assert.ok(verifyRoute.includes('p_max_attempts: 5'), 'Enforces 5-attempt per-code cap via RPC');
+  assert.ok(verifyRoute.includes('p_max_user_attempts: 10'), 'Enforces cross-code per-user attempt cap via RPC');
+  assert.ok(task2Sql.includes("'MAX_ATTEMPTS'") && task2Sql.includes("'USER_LIMIT_EXCEEDED'"), 'RPC returns lockout outcomes atomically');
 });
 
 test('Scenario 14: Password reset succeeds -> Update password securely, invalidate recovery code, and revoke sessions', () => {

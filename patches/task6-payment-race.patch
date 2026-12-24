@@ -1,0 +1,4117 @@
+diff --git a/supabase/migrations/20261223_task6_payment_race.sql b/supabase/migrations/20261223_task6_payment_race.sql
+new file mode 100644
+index 0000000..88f1f96
+--- /dev/null
++++ b/supabase/migrations/20261223_task6_payment_race.sql
+@@ -0,0 +1,919 @@
++-- Task 6: Atomic Repair Payment Locking, Idempotency Key & Safe Repair Writers
++-- Additive, idempotent migration. Apply BEFORE deploying updated API code.
++-- Untested against live PostgreSQL in this environment (no local psql available).
++--
++-- What this migration does:
++--   1. Adds nullable "idempotencyKey" TEXT to public."Payment" with a partial
++--      unique index (WHERE "idempotencyKey" IS NOT NULL) so legacy rows and
++--      old browser tabs sending no key continue to work unchanged.
++--   2. Adds service_role-only SECURITY DEFINER RPCs (SET search_path = public, pg_temp):
++--        - public.record_repair_payment(...)
++--        - public.create_repair_with_payment(...)
++--        - public.update_repair_locked(...)
++--        - public.delete_repairs_locked(...)
++--   3. Always locks public."Repair" FOR UPDATE (sorted ORDER BY "id" for bulk
++--      deletes to prevent deadlocks) before reading/writing Payment totals or
++--      recomputing paymentStatus.
++--   4. Preserves existing rounding (round half away from zero to 2 decimals for
++--      positive amounts), status calculation, overpayment allowance, and 10s
++--      duplicate guard (for keyless requests from old browser tabs).
++
++BEGIN;
++
++-- 1. Idempotency key column + partial unique index (NULL allowed for legacy/old tabs)
++ALTER TABLE public."Payment"
++  ADD COLUMN IF NOT EXISTS "idempotencyKey" TEXT;
++
++CREATE UNIQUE INDEX IF NOT EXISTS "Payment_idempotencyKey_key"
++  ON public."Payment" ("idempotencyKey")
++  WHERE "idempotencyKey" IS NOT NULL;
++
++-- Ensure existing RLS remains enforced on Payment (idempotent no-op if already enabled)
++ALTER TABLE public."Payment" ENABLE ROW LEVEL SECURITY;
++
++-- 2. Atomic payment recorder: locks Repair row FOR UPDATE, enforces idempotency key
++--    (replay on identical repair+amount, conflict on different repair or amount),
++--    keeps legacy 10s duplicate guard for keyless requests, inserts Payment and
++--    updates Repair.totalPaid / paymentStatus / advancePaid in one transaction.
++CREATE OR REPLACE FUNCTION public.record_repair_payment(
++  p_repair_id TEXT,
++  p_payment_id TEXT,
++  p_amount DOUBLE PRECISION,
++  p_method TEXT,
++  p_reference TEXT DEFAULT NULL,
++  p_type TEXT DEFAULT 'SETTLEMENT',
++  p_idempotency_key TEXT DEFAULT NULL,
++  p_created_at TIMESTAMPTZ DEFAULT NULL
++)
++RETURNS TABLE (
++  outcome TEXT,
++  payment_id TEXT,
++  repair_id TEXT,
++  repair_number TEXT,
++  customer_name TEXT,
++  amount DOUBLE PRECISION,
++  method TEXT,
++  reference TEXT,
++  previous_total_paid DOUBLE PRECISION,
++  new_total_paid DOUBLE PRECISION,
++  payment_status TEXT,
++  created_at TIMESTAMPTZ
++)
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++SET TimeZone = 'UTC'
++AS $$
++DECLARE
++  v_now TIMESTAMPTZ := COALESCE(p_created_at, NOW());
++  v_idem_key TEXT := NULLIF(BTRIM(COALESCE(p_idempotency_key, '')), '');
++  v_method TEXT := UPPER(BTRIM(COALESCE(p_method, 'CASH')));
++  v_type TEXT := UPPER(BTRIM(COALESCE(p_type, 'SETTLEMENT')));
++  v_ref TEXT := NULLIF(BTRIM(COALESCE(p_reference, '')), '');
++  v_amount DOUBLE PRECISION;
++  v_repair public."Repair"%ROWTYPE;
++  v_existing_payment public."Payment"%ROWTYPE;
++  v_replay_repair public."Repair"%ROWTYPE;
++  v_current_paid DOUBLE PRECISION;
++  v_current_est DOUBLE PRECISION;
++  v_new_total_paid DOUBLE PRECISION;
++  v_new_status TEXT;
++  v_new_advance_paid DOUBLE PRECISION;
++  v_dup_exists BOOLEAN := FALSE;
++BEGIN
++  -- Input validation
++  IF p_repair_id IS NULL OR BTRIM(p_repair_id) = '' OR p_payment_id IS NULL OR BTRIM(p_payment_id) = '' THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::TEXT, p_repair_id, NULL::TEXT, NULL::TEXT,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TEXT, NULL::DOUBLE PRECISION,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  IF p_amount IS NULL OR p_amount <> p_amount OR p_amount <= 0 OR p_amount > 100000000 THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::TEXT, p_repair_id, NULL::TEXT, NULL::TEXT,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TEXT, NULL::DOUBLE PRECISION,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  IF v_method NOT IN ('CASH', 'ESEWA', 'KHALTI', 'BANK', 'BANK_TRANSFER', 'CARD', 'OTHER') THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::TEXT, p_repair_id, NULL::TEXT, NULL::TEXT,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TEXT, NULL::DOUBLE PRECISION,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  IF v_type NOT IN ('SETTLEMENT', 'ADVANCE', 'PARTIAL') THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::TEXT, p_repair_id, NULL::TEXT, NULL::TEXT,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TEXT, NULL::DOUBLE PRECISION,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  IF (v_idem_key IS NOT NULL AND LENGTH(v_idem_key) > 128)
++     OR (v_ref IS NOT NULL AND LENGTH(v_ref) > 120) THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::TEXT, p_repair_id, NULL::TEXT, NULL::TEXT,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TEXT, NULL::DOUBLE PRECISION,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  -- Matches roundFinancial(value, 2) half-away-from-zero for positive values
++  v_amount := ROUND((p_amount)::numeric, 2)::double precision;
++  IF v_amount <= 0 THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::TEXT, p_repair_id, NULL::TEXT, NULL::TEXT,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TEXT, NULL::DOUBLE PRECISION,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  -- Fast-path idempotency check for sequential retries
++  IF v_idem_key IS NOT NULL THEN
++    SELECT * INTO v_existing_payment
++    FROM public."Payment"
++    WHERE "idempotencyKey" = v_idem_key
++    LIMIT 1;
++
++    IF FOUND THEN
++      IF v_existing_payment."repairId" <> p_repair_id
++         OR ROUND((v_existing_payment."amount")::numeric, 2)::double precision <> v_amount THEN
++        RETURN QUERY SELECT
++          'IDEMPOTENCY_CONFLICT'::TEXT,
++          v_existing_payment."id",
++          NULL::TEXT,
++          NULL::TEXT,
++          NULL::TEXT,
++          ROUND((v_existing_payment."amount")::numeric, 2)::double precision,
++          v_existing_payment."method",
++          v_existing_payment."reference",
++          NULL::DOUBLE PRECISION,
++          NULL::DOUBLE PRECISION,
++          NULL::TEXT,
++          v_existing_payment."createdAt"::TIMESTAMPTZ;
++        RETURN;
++      END IF;
++
++      SELECT * INTO v_replay_repair
++      FROM public."Repair"
++      WHERE "id" = v_existing_payment."repairId";
++
++      RETURN QUERY SELECT
++        'IDEMPOTENT_REPLAY'::TEXT,
++        v_existing_payment."id",
++        v_existing_payment."repairId",
++        v_replay_repair."repairNumber",
++        v_replay_repair."customerName",
++        ROUND((v_existing_payment."amount")::numeric, 2)::double precision,
++        v_existing_payment."method",
++        v_existing_payment."reference",
++        COALESCE(v_replay_repair."totalPaid", 0)::double precision,
++        COALESCE(v_replay_repair."totalPaid", 0)::double precision,
++        COALESCE(v_replay_repair."paymentStatus", 'UNPAID'),
++        v_existing_payment."createdAt"::TIMESTAMPTZ;
++      RETURN;
++    END IF;
++  END IF;
++
++  -- Lock Repair row FOR UPDATE to serialize concurrent payments, edits, and deletes
++  SELECT * INTO v_repair
++  FROM public."Repair"
++  WHERE "id" = p_repair_id
++  FOR UPDATE;
++
++  IF NOT FOUND THEN
++    RETURN QUERY SELECT
++      'NOT_FOUND'::TEXT, NULL::TEXT, p_repair_id, NULL::TEXT, NULL::TEXT,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TEXT, NULL::DOUBLE PRECISION,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  -- Preserve existing 10-second duplicate submission guard for keyless requests (old tabs)
++  IF v_idem_key IS NULL THEN
++    SELECT EXISTS (
++      SELECT 1
++      FROM public."Payment" p
++      WHERE p."repairId" = p_repair_id
++        AND p."createdAt" >= (v_now - INTERVAL '10 seconds')
++        AND ROUND((p."amount")::numeric, 2)::double precision = v_amount
++        AND UPPER(BTRIM(COALESCE(p."method", 'CASH'))) = v_method
++        AND (v_ref IS NULL OR BTRIM(COALESCE(p."reference", '')) = v_ref)
++    ) INTO v_dup_exists;
++
++    IF v_dup_exists THEN
++      RETURN QUERY SELECT
++        'DUPLICATE_10S'::TEXT, NULL::TEXT, p_repair_id, v_repair."repairNumber",
++        v_repair."customerName", v_amount, v_method, v_ref,
++        COALESCE(v_repair."totalPaid", 0)::double precision,
++        COALESCE(v_repair."totalPaid", 0)::double precision,
++        COALESCE(v_repair."paymentStatus", 'UNPAID'),
++        NULL::TIMESTAMPTZ;
++      RETURN;
++    END IF;
++  END IF;
++
++  -- Compute totals and status using exact existing rules
++  v_current_paid := COALESCE(v_repair."totalPaid", 0)::double precision;
++  v_current_est := COALESCE(v_repair."estimatedCost", 0)::double precision;
++  v_new_total_paid := ROUND((v_current_paid + v_amount)::numeric, 2)::double precision;
++  v_new_status := CASE
++    WHEN v_new_total_paid >= v_current_est AND v_current_est > 0 THEN 'PAID'
++    WHEN v_new_total_paid > 0 THEN 'PARTIAL'
++    ELSE 'UNPAID'
++  END;
++  v_new_advance_paid := CASE
++    WHEN v_type = 'ADVANCE' AND COALESCE(v_repair."advancePaid", 0) = 0 THEN v_amount
++    ELSE v_repair."advancePaid"
++  END;
++
++  -- Insert Payment row; catch concurrent same-key race cleanly
++  BEGIN
++    INSERT INTO public."Payment" (
++      "id", "repairId", "amount", "method", "reference", "idempotencyKey", "createdAt"
++    ) VALUES (
++      p_payment_id, p_repair_id, v_amount, v_method, v_ref, v_idem_key, v_now
++    );
++  EXCEPTION WHEN unique_violation THEN
++    IF v_idem_key IS NULL THEN
++      RAISE;
++    END IF;
++
++    SELECT * INTO v_existing_payment
++    FROM public."Payment"
++    WHERE "idempotencyKey" = v_idem_key
++    LIMIT 1;
++
++    IF NOT FOUND THEN
++      RAISE;
++    END IF;
++
++    IF v_existing_payment."repairId" <> p_repair_id
++       OR ROUND((v_existing_payment."amount")::numeric, 2)::double precision <> v_amount THEN
++      RETURN QUERY SELECT
++        'IDEMPOTENCY_CONFLICT'::TEXT,
++        v_existing_payment."id",
++        NULL::TEXT,
++        NULL::TEXT,
++        NULL::TEXT,
++        ROUND((v_existing_payment."amount")::numeric, 2)::double precision,
++        v_existing_payment."method",
++        v_existing_payment."reference",
++        NULL::DOUBLE PRECISION,
++        NULL::DOUBLE PRECISION,
++        NULL::TEXT,
++        v_existing_payment."createdAt"::TIMESTAMPTZ;
++      RETURN;
++    END IF;
++
++    SELECT * INTO v_replay_repair
++    FROM public."Repair"
++    WHERE "id" = v_existing_payment."repairId";
++
++    RETURN QUERY SELECT
++      'IDEMPOTENT_REPLAY'::TEXT,
++      v_existing_payment."id",
++      v_existing_payment."repairId",
++      v_replay_repair."repairNumber",
++      v_replay_repair."customerName",
++      ROUND((v_existing_payment."amount")::numeric, 2)::double precision,
++      v_existing_payment."method",
++      v_existing_payment."reference",
++      COALESCE(v_replay_repair."totalPaid", 0)::double precision,
++      COALESCE(v_replay_repair."totalPaid", 0)::double precision,
++      COALESCE(v_replay_repair."paymentStatus", 'UNPAID'),
++      v_existing_payment."createdAt"::TIMESTAMPTZ;
++    RETURN;
++  END;
++
++  -- Update Repair row inside the same transaction
++  UPDATE public."Repair"
++  SET "totalPaid" = v_new_total_paid,
++      "paymentStatus" = v_new_status,
++      "advancePaid" = v_new_advance_paid,
++      "updatedAt" = v_now
++  WHERE "id" = p_repair_id;
++
++  RETURN QUERY SELECT
++    'RECORDED'::TEXT,
++    p_payment_id,
++    p_repair_id,
++    v_repair."repairNumber",
++    v_repair."customerName",
++    v_amount,
++    v_method,
++    v_ref,
++    v_current_paid,
++    v_new_total_paid,
++    v_new_status,
++    v_now;
++END;
++$$;
++
++-- 3. Atomic Repair creation (+ optional intake advance Payment via record_repair_payment).
++--    p_create_payment_row = FALSE preserves existing Excel-import / courier-in behavior
++--    while keeping all Repair creation writers routed through the same SQL function.
++--    Dynamic INSERT is restricted to an explicit column allowlist intersected with
++--    pg_attribute, with all identifiers quoted via %I and all values parameterized via USING.
++CREATE OR REPLACE FUNCTION public.create_repair_with_payment(
++  p_repair JSONB,
++  p_payment_id TEXT DEFAULT NULL,
++  p_payment_method TEXT DEFAULT 'CASH',
++  p_payment_reference TEXT DEFAULT 'Intake Advance Deposit',
++  p_create_payment_row BOOLEAN DEFAULT TRUE
++)
++RETURNS TABLE (
++  repair JSONB,
++  payment_id TEXT,
++  payment_created BOOLEAN
++)
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++SET TimeZone = 'UTC'
++AS $$
++DECLARE
++  v_now TIMESTAMPTZ := NOW();
++  v_payload JSONB;
++  v_row public."Repair"%ROWTYPE;
++  v_adv DOUBLE PRECISION;
++  v_est DOUBLE PRECISION;
++  v_pay_id TEXT;
++  v_pay_result RECORD;
++  v_payment_created BOOLEAN := FALSE;
++  v_created_at TIMESTAMPTZ;
++  v_cols TEXT;
++  v_vals TEXT;
++  v_allowed_insert_cols CONSTANT TEXT[] := ARRAY[
++    'id', 'repairNumber', 'customerId', 'customerName', 'customerPhone',
++    'customerEmail', 'customerAddress', 'deviceBrand', 'deviceModel',
++    'imeiNumber', 'deviceColor', 'deviceCondition', 'conditionNotes',
++    'problemDescription', 'accessoriesReceived', 'estimatedCost', 'advancePaid',
++    'totalPaid', 'paymentStatus', 'status', 'priority', 'technicianId',
++    'assignedAt', 'assignedById', 'assignedByName', 'branchId',
++    'expectedCompletionDate', 'remarks', 'receivingMethod', 'isCourierIn',
++    'courierCompany', 'courierTrackingNumber', 'courierDate', 'courierReceivedDate',
++    'courierInPickupDate', 'courierInStatus', 'courierStatus', 'courierInCharge',
++    'courierInPaymentStatus', 'courierArchived', 'senderName', 'senderPhone',
++    'senderWhatsapp', 'originDistrict', 'originAddress', 'courierNotes',
++    'hasBatteryWarranty', 'batteryWarrantyPeriod', 'batteryType', 'batteryHealth',
++    'batterySerial', 'batteryWarrantyExpiry', 'warrantyTerms',
++    'createdById', 'createdAt', 'updatedAt'
++  ];
++BEGIN
++  IF p_repair IS NULL OR jsonb_typeof(p_repair) <> 'object' THEN
++    RAISE EXCEPTION 'p_repair must be a non-null JSON object';
++  END IF;
++
++  v_payload := p_repair;
++  IF NULLIF(BTRIM(COALESCE(v_payload->>'id', '')), '') IS NULL THEN
++    RAISE EXCEPTION 'Repair id is required';
++  END IF;
++
++  v_est := GREATEST(0, COALESCE((v_payload->>'estimatedCost')::double precision, 0));
++  v_adv := GREATEST(0, COALESCE((v_payload->>'advancePaid')::double precision, 0));
++  v_created_at := COALESCE(NULLIF(v_payload->>'createdAt', '')::TIMESTAMPTZ, v_now);
++
++  IF p_create_payment_row THEN
++    -- Insert with totalPaid=0, UNPAID; record_repair_payment sets both atomically with Payment row
++    v_payload := v_payload || jsonb_build_object(
++      'totalPaid', 0,
++      'paymentStatus', 'UNPAID'
++    );
++  ELSE
++    -- Preserve caller behavior (e.g., Excel import / courier-in) without creating Payment rows
++    v_payload := v_payload || jsonb_build_object(
++      'totalPaid', v_adv,
++      'paymentStatus', CASE
++        WHEN v_adv > 0 AND v_est > 0 AND v_adv >= v_est THEN 'PAID'
++        WHEN v_adv > 0 THEN 'PARTIAL'
++        ELSE 'UNPAID'
++      END
++    );
++  END IF;
++
++  IF NOT (v_payload ? 'createdAt') OR NULLIF(v_payload->>'createdAt', '') IS NULL THEN
++    v_payload := v_payload || jsonb_build_object('createdAt', v_created_at);
++  END IF;
++  IF NOT (v_payload ? 'updatedAt') OR NULLIF(v_payload->>'updatedAt', '') IS NULL THEN
++    v_payload := v_payload || jsonb_build_object('updatedAt', v_now);
++  END IF;
++
++  v_row := jsonb_populate_record(NULL::public."Repair", v_payload);
++
++  -- Only insert allowlisted columns that exist on public."Repair" and are present in v_payload
++  -- so omitted columns keep their PostgreSQL DEFAULT values and unexpected columns are rejected.
++  SELECT
++    string_agg(format('%I', a.attname), ', ' ORDER BY a.attnum),
++    string_agg(format('($1).%I', a.attname), ', ' ORDER BY a.attnum)
++  INTO v_cols, v_vals
++  FROM pg_attribute a
++  WHERE a.attrelid = 'public."Repair"'::regclass
++    AND a.attnum > 0
++    AND NOT a.attisdropped
++    AND a.attname = ANY(v_allowed_insert_cols)
++    AND (v_payload ? a.attname);
++
++  IF v_cols IS NULL THEN
++    RAISE EXCEPTION 'No valid Repair columns provided';
++  END IF;
++
++  EXECUTE format('INSERT INTO public."Repair" (%s) VALUES (%s)', v_cols, v_vals)
++  USING v_row;
++
++  IF p_create_payment_row AND v_adv > 0 THEN
++    v_pay_id := COALESCE(NULLIF(BTRIM(COALESCE(p_payment_id, '')), ''), gen_random_uuid()::TEXT);
++    SELECT * INTO v_pay_result
++    FROM public.record_repair_payment(
++      v_row."id",
++      v_pay_id,
++      v_adv,
++      COALESCE(NULLIF(BTRIM(COALESCE(p_payment_method, '')), ''), 'CASH'),
++      COALESCE(NULLIF(BTRIM(COALESCE(p_payment_reference, '')), ''), 'Intake Advance Deposit'),
++      'ADVANCE',
++      'intake:' || v_row."id",
++      v_created_at
++    );
++
++    IF v_pay_result.outcome <> 'RECORDED' THEN
++      RAISE EXCEPTION 'Failed to record intake advance payment: %', COALESCE(v_pay_result.outcome, 'UNKNOWN');
++    END IF;
++
++    v_payment_created := TRUE;
++  END IF;
++
++  SELECT * INTO v_row FROM public."Repair" WHERE "id" = v_row."id";
++  RETURN QUERY SELECT to_jsonb(v_row), v_pay_id, v_payment_created;
++END;
++$$;
++
++-- 4. Atomic locked Repair update: prevents stale PATCH /repairs/:id from
++--    overwriting totalPaid or computing paymentStatus from stale totals.
++--    Dynamic UPDATE is restricted to an explicit column allowlist (excluding
++--    id, repairNumber, createdAt, createdById, and totalPaid), intersected with
++--    pg_attribute, with identifiers quoted via %I and values parameterized via USING.
++CREATE OR REPLACE FUNCTION public.update_repair_locked(
++  p_repair_id TEXT,
++  p_patch JSONB,
++  p_recompute_payment_status BOOLEAN DEFAULT FALSE
++)
++RETURNS TABLE (
++  repair JSONB
++)
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++SET TimeZone = 'UTC'
++AS $$
++DECLARE
++  v_existing public."Repair"%ROWTYPE;
++  v_updated public."Repair"%ROWTYPE;
++  v_clean_patch JSONB;
++  v_next_est DOUBLE PRECISION;
++  v_next_paid DOUBLE PRECISION;
++  v_set_clause TEXT;
++  v_allowed_update_cols CONSTANT TEXT[] := ARRAY[
++    'customerId', 'customerName', 'customerPhone', 'customerEmail', 'customerAddress',
++    'deviceBrand', 'deviceModel', 'imeiNumber', 'deviceColor', 'deviceCondition',
++    'conditionNotes', 'problemDescription', 'accessoriesReceived',
++    'estimatedCost', 'advancePaid', 'paymentStatus',
++    'status', 'priority', 'priorityUpdatedAt', 'technicianId', 'branchId',
++    'expectedCompletionDate', 'remarks', 'partsUsed', 'repairImages',
++    'managerUpdatedAt', 'managerUpdatedBy', 'receivingMethod', 'isCourierIn',
++    'courierCompany', 'courierTrackingNumber', 'courierDate', 'courierReceivedDate',
++    'courierInPickupDate', 'courierInStatus', 'courierStatus', 'courierInCharge',
++    'courierInPaymentStatus', 'courierNotes', 'senderName', 'senderPhone',
++    'senderWhatsapp', 'originDistrict', 'originAddress', 'isCourierOut',
++    'returnCourierCompany', 'returnCourierTrackingNumber', 'returnCourierDispatchDate',
++    'courierOutDeliveredDate', 'courierOutStatus', 'courierOutCharge',
++    'courierOutPaymentStatus', 'destinationDistrict', 'destinationAddress',
++    'receiverName', 'receiverPhone', 'receiverWhatsapp', 'returnCourierNotes',
++    'isReturnCourierDispatched', 'returnCourierDispatchedAt',
++    'returnCourierDispatchedById', 'returnCourierDispatchedByName',
++    'courierArchived', 'assignedAt', 'assignedById', 'assignedByName',
++    'hasBatteryWarranty', 'batteryWarrantyPeriod', 'batteryType', 'batteryHealth',
++    'batterySerial', 'batteryWarrantyExpiry', 'warrantyTerms', 'updatedAt'
++  ];
++BEGIN
++  IF p_repair_id IS NULL OR BTRIM(p_repair_id) = '' THEN
++    RETURN;
++  END IF;
++
++  SELECT * INTO v_existing
++  FROM public."Repair"
++  WHERE "id" = p_repair_id
++  FOR UPDATE;
++
++  IF NOT FOUND THEN
++    RETURN;
++  END IF;
++
++  -- Explicitly strip immutable and ledger-owned columns before populating record
++  v_clean_patch := COALESCE(p_patch, '{}'::jsonb) - 'id' - 'repairNumber' - 'createdAt' - 'createdById' - 'totalPaid';
++  IF jsonb_typeof(v_clean_patch) <> 'object' THEN
++    RAISE EXCEPTION 'p_patch must be a JSON object';
++  END IF;
++
++  v_updated := jsonb_populate_record(v_existing, v_clean_patch);
++
++  IF p_recompute_payment_status THEN
++    -- Always derive paid amount from the locked Repair row totalPaid so stale edits
++    -- (including old tabs sending advancePaid) cannot downgrade paymentStatus.
++    v_next_est := COALESCE(v_updated."estimatedCost", 0)::double precision;
++    v_next_paid := COALESCE(v_existing."totalPaid", v_existing."advancePaid", 0)::double precision;
++
++    IF v_next_paid <= 0 THEN
++      v_updated."paymentStatus" := 'UNPAID';
++    ELSIF v_next_est > 0 AND v_next_paid >= v_next_est THEN
++      v_updated."paymentStatus" := 'PAID';
++    ELSE
++      v_updated."paymentStatus" := 'PARTIAL';
++    END IF;
++
++    v_clean_patch := v_clean_patch || jsonb_build_object('paymentStatus', v_updated."paymentStatus");
++  END IF;
++
++  IF NOT (v_clean_patch ? 'updatedAt') OR v_updated."updatedAt" IS NULL THEN
++    v_updated."updatedAt" := NOW();
++    v_clean_patch := v_clean_patch || jsonb_build_object('updatedAt', v_updated."updatedAt");
++  END IF;
++
++  -- Build parameterized SET list strictly from allowlisted real public."Repair" columns
++  SELECT string_agg(format('%I = ($1).%I', a.attname, a.attname), ', ' ORDER BY a.attnum)
++  INTO v_set_clause
++  FROM pg_attribute a
++  WHERE a.attrelid = 'public."Repair"'::regclass
++    AND a.attnum > 0
++    AND NOT a.attisdropped
++    AND a.attname = ANY(v_allowed_update_cols)
++    AND (v_clean_patch ? a.attname);
++
++  IF v_set_clause IS NOT NULL THEN
++    EXECUTE format('UPDATE public."Repair" SET %s WHERE "id" = $2', v_set_clause)
++    USING v_updated, p_repair_id;
++  END IF;
++
++  SELECT * INTO v_updated FROM public."Repair" WHERE "id" = p_repair_id;
++  RETURN QUERY SELECT to_jsonb(v_updated);
++END;
++$$;
++
++-- 5. Atomic locked delete for single/bulk Repair deletion and batch intake rollback.
++--    Locks Repair rows in sorted id order to prevent deadlocks and Payment orphan races.
++CREATE OR REPLACE FUNCTION public.delete_repairs_locked(
++  p_repair_ids TEXT[]
++)
++RETURNS TABLE (
++  deleted_count INTEGER,
++  deleted_ids TEXT[]
++)
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++SET TimeZone = 'UTC'
++AS $$
++DECLARE
++  v_ids TEXT[];
++  v_deleted_ids TEXT[];
++BEGIN
++  IF p_repair_ids IS NULL OR array_length(p_repair_ids, 1) IS NULL THEN
++    RETURN QUERY SELECT 0, ARRAY[]::TEXT[];
++    RETURN;
++  END IF;
++
++  SELECT ARRAY_AGG(DISTINCT x ORDER BY x)
++  INTO v_ids
++  FROM UNNEST(p_repair_ids) AS x
++  WHERE x IS NOT NULL AND BTRIM(x) <> '';
++
++  IF v_ids IS NULL OR array_length(v_ids, 1) IS NULL THEN
++    RETURN QUERY SELECT 0, ARRAY[]::TEXT[];
++    RETURN;
++  END IF;
++
++  -- Lock matching Repair rows in deterministic sorted order to prevent deadlocks
++  PERFORM 1
++  FROM public."Repair"
++  WHERE "id" = ANY(v_ids)
++  ORDER BY "id"
++  FOR UPDATE;
++
++  DELETE FROM public."RepairLog" WHERE "repairId" = ANY(v_ids);
++  DELETE FROM public."TechnicianNote" WHERE "repairId" = ANY(v_ids);
++  DELETE FROM public."Payment" WHERE "repairId" = ANY(v_ids);
++
++  -- Preserve independent BatteryWarranty Hub records
++  UPDATE public."BatteryWarranty"
++  SET "repairId" = NULL,
++      "updatedAt" = NOW()
++  WHERE "repairId" = ANY(v_ids);
++
++  WITH deleted AS (
++    DELETE FROM public."Repair"
++    WHERE "id" = ANY(v_ids)
++    RETURNING "id"
++  )
++  SELECT COALESCE(ARRAY_AGG("id" ORDER BY "id"), ARRAY[]::TEXT[])
++  INTO v_deleted_ids
++  FROM deleted;
++
++  RETURN QUERY SELECT COALESCE(array_length(v_deleted_ids, 1), 0), v_deleted_ids;
++END;
++$$;
++
++-- 5.5 Append-only payment adjustment RPC (SUPER_ADMIN / ADMIN only via API).
++--     Never modifies or deletes existing Payment rows; always inserts a new signed
++--     Payment adjustment row while locking Repair FOR UPDATE. Requires a non-empty
++--     reason and idempotency key, and rejects any adjustment that would drop totalPaid < 0.
++--     Zero dynamic SQL (no EXECUTE).
++CREATE OR REPLACE FUNCTION public.record_repair_payment_adjustment(
++  p_repair_id TEXT,
++  p_payment_id TEXT,
++  p_amount DOUBLE PRECISION,
++  p_method TEXT DEFAULT 'OTHER',
++  p_reason TEXT DEFAULT NULL,
++  p_idempotency_key TEXT DEFAULT NULL,
++  p_created_at TIMESTAMPTZ DEFAULT NULL
++)
++RETURNS TABLE (
++  outcome TEXT,
++  payment_id TEXT,
++  repair_id TEXT,
++  repair_number TEXT,
++  customer_name TEXT,
++  amount DOUBLE PRECISION,
++  method TEXT,
++  reference TEXT,
++  previous_total_paid DOUBLE PRECISION,
++  new_total_paid DOUBLE PRECISION,
++  payment_status TEXT,
++  created_at TIMESTAMPTZ
++)
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public, pg_temp
++SET TimeZone = 'UTC'
++AS $$
++DECLARE
++  v_now TIMESTAMPTZ := COALESCE(p_created_at, NOW());
++  v_idem_key TEXT := NULLIF(BTRIM(COALESCE(p_idempotency_key, '')), '');
++  v_reason TEXT := NULLIF(BTRIM(COALESCE(p_reason, '')), '');
++  v_method TEXT := UPPER(BTRIM(COALESCE(p_method, 'OTHER')));
++  v_ref TEXT;
++  v_amount DOUBLE PRECISION;
++  v_repair public."Repair"%ROWTYPE;
++  v_existing_payment public."Payment"%ROWTYPE;
++  v_replay_repair public."Repair"%ROWTYPE;
++  v_current_paid DOUBLE PRECISION;
++  v_current_est DOUBLE PRECISION;
++  v_new_total_paid DOUBLE PRECISION;
++  v_new_status TEXT;
++BEGIN
++  IF p_repair_id IS NULL OR BTRIM(p_repair_id) = ''
++     OR p_payment_id IS NULL OR BTRIM(p_payment_id) = ''
++     OR v_reason IS NULL OR LENGTH(v_reason) > 500
++     OR v_idem_key IS NULL OR LENGTH(v_idem_key) > 128 THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::TEXT, p_repair_id, NULL::TEXT, NULL::TEXT,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TEXT, NULL::DOUBLE PRECISION,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  IF p_amount IS NULL OR p_amount <> p_amount OR p_amount = 0 OR ABS(p_amount) > 100000000 THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::TEXT, p_repair_id, NULL::TEXT, NULL::TEXT,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TEXT, NULL::DOUBLE PRECISION,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  IF v_method NOT IN ('CASH', 'ESEWA', 'KHALTI', 'BANK', 'BANK_TRANSFER', 'CARD', 'OTHER') THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::TEXT, p_repair_id, NULL::TEXT, NULL::TEXT,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TEXT, NULL::DOUBLE PRECISION,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  -- Matches roundFinancial(value, 2) half-away-from-zero for both positive and negative values
++  v_amount := ROUND((p_amount)::numeric, 2)::double precision;
++  IF v_amount = 0 THEN
++    RETURN QUERY SELECT
++      'INVALID_INPUT'::TEXT, NULL::TEXT, p_repair_id, NULL::TEXT, NULL::TEXT,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TEXT, NULL::DOUBLE PRECISION,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  v_ref := LEFT('ADJ: ' || v_reason, 120);
++
++  -- Fast-path idempotency check
++  SELECT * INTO v_existing_payment
++  FROM public."Payment"
++  WHERE "idempotencyKey" = v_idem_key
++  LIMIT 1;
++
++  IF FOUND THEN
++    IF v_existing_payment."repairId" <> p_repair_id
++       OR ROUND((v_existing_payment."amount")::numeric, 2)::double precision <> v_amount THEN
++      RETURN QUERY SELECT
++        'IDEMPOTENCY_CONFLICT'::TEXT,
++        v_existing_payment."id",
++        NULL::TEXT, NULL::TEXT, NULL::TEXT,
++        ROUND((v_existing_payment."amount")::numeric, 2)::double precision,
++        v_existing_payment."method",
++        v_existing_payment."reference",
++        NULL::DOUBLE PRECISION, NULL::DOUBLE PRECISION, NULL::TEXT,
++        v_existing_payment."createdAt"::TIMESTAMPTZ;
++      RETURN;
++    END IF;
++
++    SELECT * INTO v_replay_repair
++    FROM public."Repair"
++    WHERE "id" = v_existing_payment."repairId";
++
++    RETURN QUERY SELECT
++      'IDEMPOTENT_REPLAY'::TEXT,
++      v_existing_payment."id",
++      v_existing_payment."repairId",
++      v_replay_repair."repairNumber",
++      v_replay_repair."customerName",
++      ROUND((v_existing_payment."amount")::numeric, 2)::double precision,
++      v_existing_payment."method",
++      v_existing_payment."reference",
++      COALESCE(v_replay_repair."totalPaid", 0)::double precision,
++      COALESCE(v_replay_repair."totalPaid", 0)::double precision,
++      COALESCE(v_replay_repair."paymentStatus", 'UNPAID'),
++      v_existing_payment."createdAt"::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  -- Lock Repair row FOR UPDATE
++  SELECT * INTO v_repair
++  FROM public."Repair"
++  WHERE "id" = p_repair_id
++  FOR UPDATE;
++
++  IF NOT FOUND THEN
++    RETURN QUERY SELECT
++      'NOT_FOUND'::TEXT, NULL::TEXT, p_repair_id, NULL::TEXT, NULL::TEXT,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TEXT, NULL::DOUBLE PRECISION,
++      NULL::DOUBLE PRECISION, NULL::TEXT, NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  -- Re-check idempotency key after acquiring the Repair lock and before the
++  -- below-zero guard so a concurrent duplicate of a valid negative adjustment
++  -- returns IDEMPOTENT_REPLAY (or IDEMPOTENCY_CONFLICT) instead of WOULD_GO_NEGATIVE.
++  SELECT * INTO v_existing_payment
++  FROM public."Payment"
++  WHERE "idempotencyKey" = v_idem_key
++  LIMIT 1;
++
++  IF FOUND THEN
++    IF v_existing_payment."repairId" <> p_repair_id
++       OR ROUND((v_existing_payment."amount")::numeric, 2)::double precision <> v_amount THEN
++      RETURN QUERY SELECT
++        'IDEMPOTENCY_CONFLICT'::TEXT,
++        v_existing_payment."id",
++        NULL::TEXT, NULL::TEXT, NULL::TEXT,
++        ROUND((v_existing_payment."amount")::numeric, 2)::double precision,
++        v_existing_payment."method",
++        v_existing_payment."reference",
++        NULL::DOUBLE PRECISION, NULL::DOUBLE PRECISION, NULL::TEXT,
++        v_existing_payment."createdAt"::TIMESTAMPTZ;
++      RETURN;
++    END IF;
++
++    RETURN QUERY SELECT
++      'IDEMPOTENT_REPLAY'::TEXT,
++      v_existing_payment."id",
++      v_existing_payment."repairId",
++      v_repair."repairNumber",
++      v_repair."customerName",
++      ROUND((v_existing_payment."amount")::numeric, 2)::double precision,
++      v_existing_payment."method",
++      v_existing_payment."reference",
++      COALESCE(v_repair."totalPaid", 0)::double precision,
++      COALESCE(v_repair."totalPaid", 0)::double precision,
++      COALESCE(v_repair."paymentStatus", 'UNPAID'),
++      v_existing_payment."createdAt"::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  v_current_paid := COALESCE(v_repair."totalPaid", 0)::double precision;
++  v_current_est := COALESCE(v_repair."estimatedCost", 0)::double precision;
++  v_new_total_paid := ROUND((v_current_paid + v_amount)::numeric, 2)::double precision;
++
++  IF v_new_total_paid < 0 THEN
++    RETURN QUERY SELECT
++      'WOULD_GO_NEGATIVE'::TEXT, NULL::TEXT, p_repair_id,
++      v_repair."repairNumber", v_repair."customerName",
++      v_amount, v_method, v_ref,
++      v_current_paid, v_current_paid,
++      COALESCE(v_repair."paymentStatus", 'UNPAID'),
++      NULL::TIMESTAMPTZ;
++    RETURN;
++  END IF;
++
++  v_new_status := CASE
++    WHEN v_new_total_paid >= v_current_est AND v_current_est > 0 THEN 'PAID'
++    WHEN v_new_total_paid > 0 THEN 'PARTIAL'
++    ELSE 'UNPAID'
++  END;
++
++  BEGIN
++    INSERT INTO public."Payment" (
++      "id", "repairId", "amount", "method", "reference", "idempotencyKey", "createdAt"
++    ) VALUES (
++      p_payment_id, p_repair_id, v_amount, v_method, v_ref, v_idem_key, v_now
++    );
++  EXCEPTION WHEN unique_violation THEN
++    SELECT * INTO v_existing_payment
++    FROM public."Payment"
++    WHERE "idempotencyKey" = v_idem_key
++    LIMIT 1;
++
++    IF NOT FOUND THEN
++      RAISE;
++    END IF;
++
++    IF v_existing_payment."repairId" <> p_repair_id
++       OR ROUND((v_existing_payment."amount")::numeric, 2)::double precision <> v_amount THEN
++      RETURN QUERY SELECT
++        'IDEMPOTENCY_CONFLICT'::TEXT,
++        v_existing_payment."id",
++        NULL::TEXT, NULL::TEXT, NULL::TEXT,
++        ROUND((v_existing_payment."amount")::numeric, 2)::double precision,
++        v_existing_payment."method",
++        v_existing_payment."reference",
++        NULL::DOUBLE PRECISION, NULL::DOUBLE PRECISION, NULL::TEXT,
++        v_existing_payment."createdAt"::TIMESTAMPTZ;
++      RETURN;
++    END IF;
++
++    SELECT * INTO v_replay_repair
++    FROM public."Repair"
++    WHERE "id" = v_existing_payment."repairId";
++
++    RETURN QUERY SELECT
++      'IDEMPOTENT_REPLAY'::TEXT,
++      v_existing_payment."id",
++      v_existing_payment."repairId",
++      v_replay_repair."repairNumber",
++      v_replay_repair."customerName",
++      ROUND((v_existing_payment."amount")::numeric, 2)::double precision,
++      v_existing_payment."method",
++      v_existing_payment."reference",
++      COALESCE(v_replay_repair."totalPaid", 0)::double precision,
++      COALESCE(v_replay_repair."totalPaid", 0)::double precision,
++      COALESCE(v_replay_repair."paymentStatus", 'UNPAID'),
++      v_existing_payment."createdAt"::TIMESTAMPTZ;
++    RETURN;
++  END;
++
++  UPDATE public."Repair"
++  SET "totalPaid" = v_new_total_paid,
++      "paymentStatus" = v_new_status,
++      "updatedAt" = v_now
++  WHERE "id" = p_repair_id;
++
++  RETURN QUERY SELECT
++    'RECORDED'::TEXT,
++    p_payment_id,
++    p_repair_id,
++    v_repair."repairNumber",
++    v_repair."customerName",
++    v_amount,
++    v_method,
++    v_ref,
++    v_current_paid,
++    v_new_total_paid,
++    v_new_status,
++    v_now;
++END;
++$$;
++
++-- 6. Strict least-privilege permissions: service_role ONLY
++REVOKE ALL ON FUNCTION public.record_repair_payment(TEXT, TEXT, DOUBLE PRECISION, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
++GRANT EXECUTE ON FUNCTION public.record_repair_payment(TEXT, TEXT, DOUBLE PRECISION, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ) TO service_role;
++
++REVOKE ALL ON FUNCTION public.record_repair_payment_adjustment(TEXT, TEXT, DOUBLE PRECISION, TEXT, TEXT, TEXT, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
++GRANT EXECUTE ON FUNCTION public.record_repair_payment_adjustment(TEXT, TEXT, DOUBLE PRECISION, TEXT, TEXT, TEXT, TIMESTAMPTZ) TO service_role;
++
++REVOKE ALL ON FUNCTION public.create_repair_with_payment(JSONB, TEXT, TEXT, TEXT, BOOLEAN) FROM PUBLIC, anon, authenticated;
++GRANT EXECUTE ON FUNCTION public.create_repair_with_payment(JSONB, TEXT, TEXT, TEXT, BOOLEAN) TO service_role;
++
++REVOKE ALL ON FUNCTION public.update_repair_locked(TEXT, JSONB, BOOLEAN) FROM PUBLIC, anon, authenticated;
++GRANT EXECUTE ON FUNCTION public.update_repair_locked(TEXT, JSONB, BOOLEAN) TO service_role;
++
++REVOKE ALL ON FUNCTION public.delete_repairs_locked(TEXT[]) FROM PUBLIC, anon, authenticated;
++GRANT EXECUTE ON FUNCTION public.delete_repairs_locked(TEXT[]) TO service_role;
++
++COMMIT;
+diff --git a/supabase/migrations/ROLLBACK_20261223_task6_payment_race.sql b/supabase/migrations/ROLLBACK_20261223_task6_payment_race.sql
+new file mode 100644
+index 0000000..7c13816
+--- /dev/null
++++ b/supabase/migrations/ROLLBACK_20261223_task6_payment_race.sql
+@@ -0,0 +1,20 @@
++-- Rollback for Task 6: Atomic Repair Payment Locking & Idempotency Key
++-- Revert API/frontend code to pre-Task-6 version FIRST, then run this rollback SQL.
++-- Untested against live PostgreSQL in this environment.
++--
++-- Note: Dropping "idempotencyKey" discards stored idempotency keys (payment rows
++-- themselves are preserved). If you want to keep historical keys for audit,
++-- comment out the ALTER TABLE ... DROP COLUMN line.
++
++BEGIN;
++
++DROP FUNCTION IF EXISTS public.delete_repairs_locked(TEXT[]);
++DROP FUNCTION IF EXISTS public.update_repair_locked(TEXT, JSONB, BOOLEAN);
++DROP FUNCTION IF EXISTS public.create_repair_with_payment(JSONB, TEXT, TEXT, TEXT, BOOLEAN);
++DROP FUNCTION IF EXISTS public.record_repair_payment_adjustment(TEXT, TEXT, DOUBLE PRECISION, TEXT, TEXT, TEXT, TIMESTAMPTZ);
++DROP FUNCTION IF EXISTS public.record_repair_payment(TEXT, TEXT, DOUBLE PRECISION, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ);
++
++DROP INDEX IF EXISTS public."Payment_idempotencyKey_key";
++ALTER TABLE public."Payment" DROP COLUMN IF EXISTS "idempotencyKey";
++
++COMMIT;
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+index 2a75136..26a2e27 100644
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -611,13 +611,14 @@ model TechnicianNote {
+ }
+ 
+ model Payment {
+-  id        String   @id @default(uuid())
+-  repairId  String
+-  amount    Float
+-  method    String
+-  reference String?
+-  createdAt DateTime @default(now())
+-  repair    Repair   @relation(fields: [repairId], references: [id])
++  id             String   @id @default(uuid())
++  repairId       String
++  amount         Float
++  method         String
++  reference      String?
++  idempotencyKey String?  @unique
++  createdAt      DateTime @default(now())
++  repair         Repair   @relation(fields: [repairId], references: [id])
+ }
+ 
+ model AuditLog {
+diff --git a/api/_server/services/paymentService.ts b/api/_server/services/paymentService.ts
+new file mode 100644
+index 0000000..a4a6365
+--- /dev/null
++++ b/api/_server/services/paymentService.ts
+@@ -0,0 +1,418 @@
++import { v4 as uuidv4 } from 'uuid';
++import { supabaseAdmin } from '../config/supabase';
++import { logAudit } from './auditService';
++import { financialStorage, FinancialActor } from './financialStorage';
++import { broadcastServerChange } from './realtimeSync';
++import { formatNPR, roundFinancial } from '../../../src/lib/format';
++import { isValidUuid } from '../utils/securityHelpers';
++
++export const ALLOWED_PAYMENT_METHODS = new Set([
++  'CASH',
++  'ESEWA',
++  'KHALTI',
++  'BANK',
++  'BANK_TRANSFER',
++  'CARD',
++  'OTHER',
++]);
++
++export const ALLOWED_PAYMENT_TYPES = new Set(['SETTLEMENT', 'ADVANCE', 'PARTIAL']);
++
++export interface RecordRepairPaymentInput {
++  repairId: unknown;
++  amount: unknown;
++  method?: unknown;
++  reference?: unknown;
++  notes?: unknown;
++  type?: unknown;
++  rawIdempotencyKey?: unknown;
++  actorUser: {
++    id: string;
++    name: string;
++    role: string;
++  };
++  financialActor?: FinancialActor;
++}
++
++export interface RecordRepairPaymentResult {
++  status: number;
++  body: Record<string, any>;
++  outcome?: 'RECORDED' | 'IDEMPOTENT_REPLAY';
++  storedPayment?: {
++    id: string;
++    repairId: string;
++    amount: number;
++    method: string;
++    reference: string | null;
++    newTotalPaid: number;
++    paymentStatus: string;
++  };
++  notes?: string | null;
++}
++
++export async function recordRepairPaymentAtomic(
++  input: RecordRepairPaymentInput
++): Promise<RecordRepairPaymentResult> {
++  const { repairId, amount, method, reference, notes, type, rawIdempotencyKey, actorUser, financialActor } = input;
++
++  if (typeof repairId !== 'string' || !isValidUuid(repairId)) {
++    return { status: 400, body: { error: 'Valid repair UUID is required.' } };
++  }
++
++  if (amount === undefined || amount === null || amount === '' || typeof amount === 'boolean') {
++    return { status: 400, body: { error: 'Payment amount must be a valid finite number.' } };
++  }
++  const rawPayAmount = Number(amount);
++  if (!Number.isFinite(rawPayAmount) || rawPayAmount <= 0 || rawPayAmount > 100_000_000) {
++    return { status: 400, body: { error: 'Payment amount must be greater than 0 and within valid financial bounds.' } };
++  }
++  const payAmount = roundFinancial(rawPayAmount, 2);
++
++  const normalizedMethod = String(method || 'CASH').trim().toUpperCase();
++  if (!ALLOWED_PAYMENT_METHODS.has(normalizedMethod)) {
++    return { status: 400, body: { error: 'Unsupported payment method.' } };
++  }
++
++  const normalizedType = type ? String(type).trim().toUpperCase() : 'SETTLEMENT';
++  if (!ALLOWED_PAYMENT_TYPES.has(normalizedType)) {
++    return { status: 400, body: { error: 'Invalid payment type.' } };
++  }
++
++  const normalizedRef = reference !== undefined && reference !== null ? String(reference).trim() : null;
++  if (normalizedRef && normalizedRef.length > 120) {
++    return { status: 400, body: { error: 'Payment reference must be 120 characters or fewer.' } };
++  }
++
++  const normalizedNotes = notes !== undefined && notes !== null ? String(notes).trim() : null;
++  if (normalizedNotes && normalizedNotes.length > 500) {
++    return { status: 400, body: { error: 'Payment notes must be 500 characters or fewer.' } };
++  }
++
++  let normalizedIdempotencyKey: string | null = null;
++  if (rawIdempotencyKey !== undefined && rawIdempotencyKey !== null && rawIdempotencyKey !== '') {
++    if (typeof rawIdempotencyKey !== 'string') {
++      return { status: 400, body: { error: 'Idempotency key must be a string.' } };
++    }
++    const trimmedKey = rawIdempotencyKey.trim();
++    if (trimmedKey.length > 128) {
++      return { status: 400, body: { error: 'Idempotency key must be 128 characters or fewer.' } };
++    }
++    normalizedIdempotencyKey = trimmedKey || null;
++  }
++
++  const paymentId = uuidv4();
++  const nowIso = new Date().toISOString();
++  const { data: rpcRows, error: rpcErr } = await supabaseAdmin.rpc('record_repair_payment', {
++    p_repair_id: repairId,
++    p_payment_id: paymentId,
++    p_amount: payAmount,
++    p_method: normalizedMethod,
++    p_reference: normalizedRef || null,
++    p_type: normalizedType,
++    p_idempotency_key: normalizedIdempotencyKey,
++    p_created_at: nowIso,
++  });
++
++  if (rpcErr) {
++    console.error('[RECORD PAYMENT RPC ERROR]', rpcErr);
++    return {
++      status: 503,
++      body: { error: 'Payment service temporarily unavailable. Please retry safely.' },
++    };
++  }
++
++  const rpcResult: any = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
++  const outcome = rpcResult?.outcome;
++
++  if (!rpcResult || !outcome) {
++    return { status: 503, body: { error: 'Payment service returned an unexpected response.' } };
++  }
++
++  if (outcome === 'INVALID_INPUT') {
++    return { status: 400, body: { error: 'Invalid payment request.' } };
++  }
++
++  if (outcome === 'NOT_FOUND') {
++    return { status: 404, body: { error: 'Repair record not found.' } };
++  }
++
++  if (outcome === 'DUPLICATE_10S') {
++    return {
++      status: 409,
++      body: { error: 'Duplicate payment submission detected. Please wait a few seconds before retrying.' },
++    };
++  }
++
++  if (outcome === 'IDEMPOTENCY_CONFLICT') {
++    return {
++      status: 409,
++      body: { error: 'Idempotency key has already been used for a different repair or payment amount.' },
++    };
++  }
++
++  if (outcome !== 'RECORDED' && outcome !== 'IDEMPOTENT_REPLAY') {
++    return { status: 503, body: { error: 'Payment service returned an unexpected outcome.' } };
++  }
++
++  const storedPaymentId = String(rpcResult.payment_id || paymentId);
++  const storedAmount = roundFinancial(Number(rpcResult.amount ?? payAmount), 2);
++  const storedMethod = String(rpcResult.method || normalizedMethod);
++  const storedRef = rpcResult.reference !== undefined ? rpcResult.reference : (normalizedRef || null);
++  const previousTotalPaid = Number(rpcResult.previous_total_paid || 0);
++  const newTotalPaid = roundFinancial(Number(rpcResult.new_total_paid || 0), 2);
++  const newPaymentStatus = String(rpcResult.payment_status || 'UNPAID');
++  const repairNumber = rpcResult.repair_number || '';
++  const customerName = rpcResult.customer_name || '';
++
++  if (outcome === 'RECORDED') {
++    await logAudit({
++      userId: actorUser.id,
++      userName: actorUser.name,
++      userRole: actorUser.role,
++      action: 'PAYMENT_RECORDED',
++      resource: 'Repair',
++      resourceId: repairId,
++      details: {
++        repairNumber,
++        customerName,
++        paymentAmount: storedAmount,
++        previousTotalPaid,
++        newTotalPaid,
++        method: storedMethod,
++        type: normalizedType,
++        reference: storedRef,
++        notes: normalizedNotes,
++        paymentStatus: newPaymentStatus,
++      },
++    });
++
++    await financialStorage.recordPaymentAudit(
++      {
++        paymentId: storedPaymentId,
++        repairId,
++        repairNumber,
++        amount: storedAmount,
++        method: storedMethod,
++        previousTotalPaid,
++        newTotalPaid,
++        paymentStatus: newPaymentStatus,
++        notes: normalizedNotes,
++      },
++      financialActor
++    );
++
++    broadcastServerChange('repair', 'UPDATE', repairId, {
++      totalPaid: newTotalPaid,
++      paymentStatus: newPaymentStatus,
++    });
++  }
++
++  const storedPayment = {
++    id: storedPaymentId,
++    repairId,
++    amount: storedAmount,
++    method: storedMethod,
++    reference: storedRef,
++    newTotalPaid,
++    paymentStatus: newPaymentStatus,
++  };
++
++  return {
++    status: 200,
++    outcome,
++    storedPayment,
++    notes: normalizedNotes,
++    body: {
++      success: true,
++      message: `Payment of ${formatNPR(storedAmount)} recorded successfully for ${repairNumber}.`,
++      payment: storedPayment,
++    },
++  };
++}
++
++export interface RecordRepairPaymentAdjustmentInput {
++  repairId: unknown;
++  amount: unknown;
++  method?: unknown;
++  reason: unknown;
++  rawIdempotencyKey: unknown;
++  actorUser: {
++    id: string;
++    name: string;
++    role: string;
++  };
++  financialActor?: FinancialActor;
++}
++
++export async function recordRepairPaymentAdjustmentAtomic(
++  input: RecordRepairPaymentAdjustmentInput
++): Promise<RecordRepairPaymentResult> {
++  const { repairId, amount, method, reason, rawIdempotencyKey, actorUser, financialActor } = input;
++
++  if (typeof repairId !== 'string' || !isValidUuid(repairId)) {
++    return { status: 400, body: { error: 'Valid repair UUID is required.' } };
++  }
++
++  if (amount === undefined || amount === null || amount === '' || typeof amount === 'boolean') {
++    return { status: 400, body: { error: 'Adjustment amount must be a valid finite non-zero number.' } };
++  }
++  const rawAdjAmount = Number(amount);
++  if (!Number.isFinite(rawAdjAmount) || rawAdjAmount === 0 || Math.abs(rawAdjAmount) > 100_000_000) {
++    return { status: 400, body: { error: 'Adjustment amount must be non-zero and within valid financial bounds.' } };
++  }
++  const adjAmount = roundFinancial(rawAdjAmount, 2);
++  if (adjAmount === 0) {
++    return { status: 400, body: { error: 'Adjustment amount must be non-zero after rounding to 2 decimals.' } };
++  }
++
++  const normalizedMethod = String(method || 'OTHER').trim().toUpperCase();
++  if (!ALLOWED_PAYMENT_METHODS.has(normalizedMethod)) {
++    return { status: 400, body: { error: 'Unsupported payment method.' } };
++  }
++
++  if (typeof reason !== 'string' || !reason.trim()) {
++    return { status: 400, body: { error: 'A clear reason is required for payment adjustments.' } };
++  }
++  const normalizedReason = reason.trim();
++  if (normalizedReason.length > 500) {
++    return { status: 400, body: { error: 'Adjustment reason must be 500 characters or fewer.' } };
++  }
++
++  if (typeof rawIdempotencyKey !== 'string' || !rawIdempotencyKey.trim()) {
++    return { status: 400, body: { error: 'An idempotency key is required for payment adjustments.' } };
++  }
++  const normalizedIdempotencyKey = rawIdempotencyKey.trim();
++  if (normalizedIdempotencyKey.length > 128) {
++    return { status: 400, body: { error: 'Idempotency key must be 128 characters or fewer.' } };
++  }
++
++  const paymentId = uuidv4();
++  const nowIso = new Date().toISOString();
++  const { data: rpcRows, error: rpcErr } = await supabaseAdmin.rpc('record_repair_payment_adjustment', {
++    p_repair_id: repairId,
++    p_payment_id: paymentId,
++    p_amount: adjAmount,
++    p_method: normalizedMethod,
++    p_reason: normalizedReason,
++    p_idempotency_key: normalizedIdempotencyKey,
++    p_created_at: nowIso,
++  });
++
++  if (rpcErr) {
++    console.error('[PAYMENT ADJUSTMENT RPC ERROR]', rpcErr);
++    return {
++      status: 503,
++      body: { error: 'Payment adjustment service temporarily unavailable. Please retry safely.' },
++    };
++  }
++
++  const rpcResult: any = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
++  const outcome = rpcResult?.outcome;
++
++  if (!rpcResult || !outcome) {
++    return { status: 503, body: { error: 'Payment adjustment service returned an unexpected response.' } };
++  }
++
++  if (outcome === 'INVALID_INPUT') {
++    return { status: 400, body: { error: 'Invalid payment adjustment request.' } };
++  }
++
++  if (outcome === 'NOT_FOUND') {
++    return { status: 404, body: { error: 'Repair record not found.' } };
++  }
++
++  if (outcome === 'WOULD_GO_NEGATIVE') {
++    return {
++      status: 409,
++      body: { error: 'Adjustment would reduce total paid below zero.' },
++    };
++  }
++
++  if (outcome === 'IDEMPOTENCY_CONFLICT') {
++    return {
++      status: 409,
++      body: { error: 'Idempotency key has already been used for a different repair or adjustment amount.' },
++    };
++  }
++
++  if (outcome !== 'RECORDED' && outcome !== 'IDEMPOTENT_REPLAY') {
++    return { status: 503, body: { error: 'Payment adjustment service returned an unexpected outcome.' } };
++  }
++
++  const storedPaymentId = String(rpcResult.payment_id || paymentId);
++  const storedAmount = roundFinancial(Number(rpcResult.amount ?? adjAmount), 2);
++  const storedMethod = String(rpcResult.method || normalizedMethod);
++  const storedRef = rpcResult.reference !== undefined ? rpcResult.reference : `ADJ: ${normalizedReason}`.slice(0, 120);
++  const previousTotalPaid = Number(rpcResult.previous_total_paid || 0);
++  const newTotalPaid = roundFinancial(Number(rpcResult.new_total_paid || 0), 2);
++  const newPaymentStatus = String(rpcResult.payment_status || 'UNPAID');
++  const repairNumber = rpcResult.repair_number || '';
++  const customerName = rpcResult.customer_name || '';
++
++  if (outcome === 'RECORDED') {
++    await logAudit({
++      userId: actorUser.id,
++      userName: actorUser.name,
++      userRole: actorUser.role,
++      action: 'PAYMENT_ADJUSTED',
++      resource: 'Repair',
++      resourceId: repairId,
++      details: {
++        repairNumber,
++        customerName,
++        adjustmentAmount: storedAmount,
++        previousTotalPaid,
++        newTotalPaid,
++        method: storedMethod,
++        reason: normalizedReason,
++        reference: storedRef,
++        idempotencyKey: normalizedIdempotencyKey,
++        paymentId: storedPaymentId,
++        paymentStatus: newPaymentStatus,
++      },
++    });
++
++    await financialStorage.recordPaymentAudit(
++      {
++        paymentId: storedPaymentId,
++        repairId,
++        repairNumber,
++        amount: storedAmount,
++        method: storedMethod,
++        previousTotalPaid,
++        newTotalPaid,
++        paymentStatus: newPaymentStatus,
++        notes: `[ADJUSTMENT] ${normalizedReason}`,
++      },
++      financialActor
++    );
++
++    broadcastServerChange('repair', 'UPDATE', repairId, {
++      totalPaid: newTotalPaid,
++      paymentStatus: newPaymentStatus,
++    });
++  }
++
++  const storedPayment = {
++    id: storedPaymentId,
++    repairId,
++    amount: storedAmount,
++    method: storedMethod,
++    reference: storedRef,
++    newTotalPaid,
++    paymentStatus: newPaymentStatus,
++  };
++
++  return {
++    status: 200,
++    outcome,
++    storedPayment,
++    notes: normalizedReason,
++    body: {
++      success: true,
++      message: `Payment adjustment of ${formatNPR(storedAmount)} recorded successfully for ${repairNumber}.`,
++      adjustment: storedPayment,
++      payment: storedPayment,
++    },
++  };
++}
+diff --git a/api/_server/routes/revenue.ts b/api/_server/routes/revenue.ts
+index 84ec52f..fa7a8c9 100644
+--- a/api/_server/routes/revenue.ts
++++ b/api/_server/routes/revenue.ts
+@@ -5,6 +5,7 @@ import { authenticate, AuthRequest } from '../middleware/auth';
+ import { authorize, normalizeRole } from '../middleware/rbac';
+ import { logAudit } from '../services/auditService';
+ import { broadcastServerChange } from '../services/realtimeSync';
++import { recordRepairPaymentAtomic } from '../services/paymentService';
+ import { initializeDamageStorage, queryDamageRecords } from '../services/damageStorage';
+ import { financialStorage, getCurrentNepalMonth } from '../services/financialStorage';
+ import { matchesBrandFilter, matchesDeviceSearchQuery, normalizeDeviceBrand } from '../../../src/lib/deviceBrands';
+@@ -1278,175 +1279,32 @@ router.post('/payments', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async
+       return res.status(401).json({ error: 'Unauthorized' });
+     }
+ 
+-    const { repairId, amount, method, reference, notes, type } = req.body || {};
++    const { repairId, amount, method, reference, notes, type, idempotencyKey: bodyIdempotencyKey } = req.body || {};
++    const headerIdempotencyKey =
++      typeof req.get === 'function' ? req.get('Idempotency-Key') : (req.headers?.['idempotency-key'] as unknown);
++    const rawIdempotencyKey = bodyIdempotencyKey !== undefined ? bodyIdempotencyKey : headerIdempotencyKey;
+ 
+-    if (!isUuid(repairId)) {
+-      return res.status(400).json({ error: 'Valid repair UUID is required.' });
+-    }
+-
+-    if (amount === undefined || amount === null || amount === '' || typeof amount === 'boolean') {
+-      return res.status(400).json({ error: 'Payment amount must be a valid finite number.' });
+-    }
+-    const rawPayAmount = Number(amount);
+-    if (!Number.isFinite(rawPayAmount) || rawPayAmount <= 0 || rawPayAmount > 100_000_000) {
+-      return res.status(400).json({ error: 'Payment amount must be greater than 0 and within valid financial bounds.' });
+-    }
+-    const payAmount = roundFinancial(rawPayAmount, 2);
+-
+-    const normalizedMethod = String(method || 'CASH').trim().toUpperCase();
+-    if (!ALLOWED_PAYMENT_METHODS.has(normalizedMethod)) {
+-      return res.status(400).json({ error: 'Unsupported payment method.' });
+-    }
+-
+-    const normalizedType = type ? String(type).trim().toUpperCase() : 'SETTLEMENT';
+-    if (!ALLOWED_PAYMENT_TYPES.has(normalizedType)) {
+-      return res.status(400).json({ error: 'Invalid payment type.' });
+-    }
+-
+-    const normalizedRef = reference !== undefined && reference !== null ? String(reference).trim() : null;
+-    if (normalizedRef && normalizedRef.length > 120) {
+-      return res.status(400).json({ error: 'Payment reference must be 120 characters or fewer.' });
+-    }
+-
+-    const normalizedNotes = notes !== undefined && notes !== null ? String(notes).trim() : null;
+-    if (normalizedNotes && normalizedNotes.length > 500) {
+-      return res.status(400).json({ error: 'Payment notes must be 500 characters or fewer.' });
+-    }
+-
+-    // 1. Fetch current repair
+-    const { data: repair, error: fetchErr } = await supabaseAdmin
+-      .from('Repair')
+-      .select('*')
+-      .eq('id', repairId)
+-      .single();
+-
+-    if (fetchErr || !repair) {
+-      return res.status(404).json({ error: 'Repair record not found.' });
+-    }
+-
+-    // Duplicate/concurrent payment guard (10s window)
+-    const tenSecondsAgoIso = new Date(Date.now() - 10_000).toISOString();
+-    const { data: recentMatchingPayments } = await supabaseAdmin
+-      .from('Payment')
+-      .select('id, amount, method, reference, createdAt')
+-      .eq('repairId', repairId)
+-      .gte('createdAt', tenSecondsAgoIso);
+-
+-    if (
+-      Array.isArray(recentMatchingPayments) &&
+-      recentMatchingPayments.some(
+-        (p: any) =>
+-          roundFinancial(Number(p.amount || 0), 2) === payAmount &&
+-          String(p.method || 'CASH').trim().toUpperCase() === normalizedMethod &&
+-          (!normalizedRef || String(p.reference || '').trim() === normalizedRef)
+-      )
+-    ) {
+-      return res.status(409).json({
+-        error: 'Duplicate payment submission detected. Please wait a few seconds before retrying.',
+-      });
+-    }
+-
+-    const currentTotalPaid = Number(repair.totalPaid || 0);
+-    const currentEstCost = Number(repair.estimatedCost || 0);
+-    const newTotalPaid = roundFinancial(currentTotalPaid + payAmount, 2);
+-    const newPaymentStatus =
+-      newTotalPaid >= currentEstCost && currentEstCost > 0 ? 'PAID' : newTotalPaid > 0 ? 'PARTIAL' : 'UNPAID';
+-
+-    // 2. Insert into Payment table (atomic step 1: abort if payment ledger insert fails)
+-    const paymentId = uuidv4();
+-    const { error: payInsertErr } = await supabaseAdmin
+-      .from('Payment')
+-      .insert({
+-        id: paymentId,
+-        repairId,
+-        amount: payAmount,
+-        method: normalizedMethod,
+-        reference: normalizedRef || null,
+-        createdAt: new Date().toISOString(),
+-      });
+-
+-    if (payInsertErr) {
+-      console.error('[PAYMENT INSERT ERROR]', payInsertErr);
+-      return res.status(500).json({ error: 'Failed to persist payment ledger entry: ' + payInsertErr.message });
+-    }
+-
+-    // 3. Update Repair table (rollback Payment row if Repair update fails)
+-    const updatePayload: any = {
+-      totalPaid: newTotalPaid,
+-      paymentStatus: newPaymentStatus,
+-      updatedAt: new Date().toISOString(),
+-    };
+-
+-    if (normalizedType === 'ADVANCE' && Number(repair.advancePaid || 0) === 0) {
+-      updatePayload.advancePaid = payAmount;
+-    }
+-
+-    const { error: repairUpdateErr } = await supabaseAdmin
+-      .from('Repair')
+-      .update(updatePayload)
+-      .eq('id', repairId);
+-
+-    if (repairUpdateErr) {
+-      await supabaseAdmin.from('Payment').delete().eq('id', paymentId);
+-      return res.status(500).json({ error: 'Failed to update repair payment status: ' + repairUpdateErr.message });
+-    }
+-
+-    // 4. Authoritative Audit Logs (Global + Financial Audit Trail)
+-    await logAudit({
+-      userId: currentUser.id,
+-      userName: currentUser.name,
+-      userRole: currentUser.role,
+-      action: 'PAYMENT_RECORDED',
+-      resource: 'Repair',
+-      resourceId: repairId,
+-      details: {
+-        repairNumber: repair.repairNumber,
+-        customerName: repair.customerName,
+-        paymentAmount: payAmount,
+-        previousTotalPaid: currentTotalPaid,
+-        newTotalPaid,
+-        method: normalizedMethod,
+-        type: normalizedType,
+-        reference: normalizedRef,
+-        notes: normalizedNotes,
+-        paymentStatus: newPaymentStatus,
+-      },
+-    });
+-
+-    await financialStorage.recordPaymentAudit(
+-      {
+-        paymentId,
+-        repairId,
+-        repairNumber: repair.repairNumber,
+-        amount: payAmount,
+-        method: normalizedMethod,
+-        previousTotalPaid: currentTotalPaid,
+-        newTotalPaid,
+-        paymentStatus: newPaymentStatus,
+-        notes: normalizedNotes,
++    // Delegates to record_repair_payment RPC + logAudit + financialStorage.recordPaymentAudit + realtime broadcast
++    const result = await recordRepairPaymentAtomic({
++      repairId,
++      amount,
++      method,
++      reference,
++      notes,
++      type,
++      rawIdempotencyKey,
++      actorUser: {
++        id: currentUser.id,
++        name: currentUser.name,
++        role: currentUser.role,
+       },
+-      getActor(req)
+-    );
+-
+-    // 5. Broadcast real-time change
+-    broadcastServerChange('repair', 'UPDATE', repairId, {
+-      totalPaid: newTotalPaid,
+-      paymentStatus: newPaymentStatus,
++      financialActor: getActor(req),
+     });
+ 
+-    return res.json({
+-      success: true,
+-      message: `Payment of ${formatNPR(payAmount)} recorded successfully for ${repair.repairNumber}.`,
+-      payment: {
+-        id: paymentId,
+-        repairId,
+-        amount: payAmount,
+-        method: normalizedMethod,
+-        reference: normalizedRef,
+-        newTotalPaid,
+-        paymentStatus: newPaymentStatus,
+-      },
+-    });
++    if (result.status === 409) {
++      return res.status(409).json(result.body);
++    }
++    return res.status(result.status).json(result.body);
+   } catch (err: any) {
+     console.error('[RECORD PAYMENT ERROR]', err);
+     return res.status(500).json({ error: 'Failed to record payment.' });
+@@ -1499,15 +1357,19 @@ router.get('/transactions', authenticate, async (req: AuthRequest, res: Response
+           (recordedPaymentTotalsByRepair.get(p.repairId) || 0) + amt
+         );
+       }
++      const isAdjustment = amt < 0 || String(p.reference || '').startsWith('ADJ:');
++      const deviceLabel = rep ? formatDeviceName(rep.deviceBrand, rep.deviceModel).fullName : 'Repair Service';
+       ledger.push({
+         id: p.id,
+         date: p.createdAt,
+         nepalDate: toNepalDate(p.createdAt),
+-        type: 'PAYMENT_RECEIVED',
++        type: isAdjustment ? 'PAYMENT_ADJUSTMENT' : 'PAYMENT_RECEIVED',
+         repairNumber: rep ? rep.repairNumber : 'REPAIR-DIRECT',
+         customerName: rep ? rep.customerName : 'Walk-in Customer',
+         customerPhone: rep ? rep.customerPhone : '',
+-        description: `Customer payment for ${rep ? formatDeviceName(rep.deviceBrand, rep.deviceModel).fullName : 'Repair Service'}`,
++        description: isAdjustment
++          ? `Payment adjustment for ${deviceLabel}`
++          : `Customer payment for ${deviceLabel}`,
+         amount: amt,
+         method: p.method || 'CASH',
+         reference: p.reference || 'N/A',
+diff --git a/api/_server/routes/repairs.ts b/api/_server/routes/repairs.ts
+index 61436ba..0814e97 100644
+--- a/api/_server/routes/repairs.ts
++++ b/api/_server/routes/repairs.ts
+@@ -38,6 +38,8 @@ import {
+   normalizeDeviceBrandOrDefault,
+ } from '../../../src/lib/deviceBrands';
+ import { formatDeviceName } from '../../../src/lib/device';
++import { formatNPR, roundFinancial } from '../../../src/lib/format';
++import { recordRepairPaymentAdjustmentAtomic, recordRepairPaymentAtomic } from '../services/paymentService';
+ import { isValidUuid, sanitizePostgrestLikeTerm, sanitizePostgrestTerm } from '../utils/securityHelpers';
+ 
+ const router = Router();
+@@ -45,6 +47,11 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10
+ 
+ export const ALLOWED_SMS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'];
+ const FRONT_DESK_OPS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'];
++// Strictly matches roles currently allowed to record repair payments via PATCH /api/repairs/:id
++// (normalizeRole maps HEAD_TECHNICIAN and LEADTECHNICIAN to LEAD_TECHNICIAN; excludes USER,
++// CUSTOMER, INVENTORY_MANAGER, ACCOUNTANT, TECHNICIAN, TECHNICAL_ASSISTANT).
++const REPAIR_COUNTER_PAYMENT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN'];
++const REPAIR_PAYMENT_ADJUSTMENT_ROLES = ['SUPER_ADMIN', 'ADMIN'];
+ const REPAIR_EXPORT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'];
+ const OPS_REPAIR_VIEW_ROLES = [
+   'SUPER_ADMIN',
+@@ -1276,11 +1283,15 @@ router.post('/import/confirm', authenticate, authorize(FRONT_DESK_OPS_ROLES), as
+         updatedAt: nowIso,
+       };
+ 
+-      const { data: created, error: insertErr } = await supabaseAdmin
+-        .from('Repair')
+-        .insert([newRepair])
+-        .select('*')
+-        .single();
++      const { data: importRpcRows, error: insertErr } = await supabaseAdmin.rpc('create_repair_with_payment', {
++        p_repair: newRepair,
++        p_payment_id: null,
++        p_payment_method: 'CASH',
++        p_payment_reference: null,
++        p_create_payment_row: false,
++      });
++      const importRpcRow: any = Array.isArray(importRpcRows) ? importRpcRows[0] : importRpcRows;
++      const created = importRpcRow?.repair || null;
+ 
+       if (!insertErr && created) {
+         importedRepairs.push(created);
+@@ -1331,18 +1342,9 @@ router.post('/bulk-delete', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), a
+     if (!ids || !Array.isArray(ids) || ids.length === 0) {
+       return res.status(400).json({ error: 'No repair IDs specified.' });
+     }
+-    await supabaseAdmin.from('RepairLog').delete().in('repairId', ids);
+-    await supabaseAdmin.from('TechnicianNote').delete().in('repairId', ids);
+-    await supabaseAdmin.from('Payment').delete().in('repairId', ids);
+-
+-    // CRITICAL DATA RETENTION: Preserve associated Battery Warranty Hub records independently.
+-    // Detach repairId so warranty records and their claim histories remain available in the Battery Warranty Hub.
+-    await supabaseAdmin
+-      .from('BatteryWarranty')
+-      .update({ repairId: null, updatedAt: new Date().toISOString() })
+-      .in('repairId', ids);
+-
+-    const { error } = await supabaseAdmin.from('Repair').delete().in('id', ids);
++    const { error } = await supabaseAdmin.rpc('delete_repairs_locked', {
++      p_repair_ids: ids,
++    });
+     if (error) {
+       return res.status(500).json({ error: 'Failed to bulk delete repairs.' });
+     }
+@@ -1672,30 +1674,24 @@ router.post('/', authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req: Auth
+       updatedAt: new Date().toISOString(),
+     };
+ 
+-    const { data: created, error } = await supabaseAdmin.from('Repair').insert([newRepair]).select('*').single();
++    const intakePaymentId = advPaidNum > 0 ? uuidv4() : null;
++    const { data: createRpcRows, error } = await supabaseAdmin.rpc('create_repair_with_payment', {
++      p_repair: newRepair,
++      p_payment_id: intakePaymentId,
++      p_payment_method: normalizedPaymentMethod,
++      p_payment_reference: 'Intake Advance Deposit',
++      p_create_payment_row: true,
++    });
++    const createRpcRow: any = Array.isArray(createRpcRows) ? createRpcRows[0] : createRpcRows;
++    const created = createRpcRow?.repair || null;
+ 
+-    if (error) {
++    if (error || !created) {
+       console.error('[REPAIR CREATE ERROR]', error);
+       return res.status(500).json({ error: 'Failed to create repair ticket.' });
+     }
+ 
+-    if (advPaidNum > 0) {
+-      const paymentId = uuidv4();
+-      const { error: payErr } = await supabaseAdmin.from('Payment').insert([
+-        {
+-          id: paymentId,
+-          repairId: created.id,
+-          amount: advPaidNum,
+-          method: normalizedPaymentMethod,
+-          reference: 'Intake Advance Deposit',
+-          createdAt: new Date().toISOString(),
+-        },
+-      ]);
+-      if (payErr) {
+-        console.warn('[INTAKE ADVANCE PAYMENT INSERT WARN]', payErr);
+-      } else {
+-        await broadcastServerChange('Payment', 'CREATE', paymentId);
+-      }
++    if (createRpcRow?.payment_created && createRpcRow?.payment_id) {
++      await broadcastServerChange('Payment', 'CREATE', createRpcRow.payment_id);
+     }
+ 
+     if (isWarrantyExplicit) {
+@@ -2015,37 +2011,29 @@ const handleBatchRepairIntake = async (req: AuthRequest, res: Response) => {
+         updatedAt: new Date().toISOString(),
+       };
+ 
+-      const { data: created, error: insertErr } = await supabaseAdmin.from('Repair').insert([newRepair]).select('*').single();
++      const batchPaymentId = advPaidNum > 0 ? uuidv4() : null;
++      const { data: batchRpcRows, error: insertErr } = await supabaseAdmin.rpc('create_repair_with_payment', {
++        p_repair: newRepair,
++        p_payment_id: batchPaymentId,
++        p_payment_method: normalizedPaymentMethod,
++        p_payment_reference: 'Intake Advance Deposit',
++        p_create_payment_row: true,
++      });
++      const batchRpcRow: any = Array.isArray(batchRpcRows) ? batchRpcRows[0] : batchRpcRows;
++      const created = batchRpcRow?.repair || null;
+ 
+       if (insertErr || !created) {
+         console.error(`[BATCH REPAIR DEVICE ${i + 1} INSERT ERROR]`, insertErr);
+         // Rollback any repairs created in this transaction
+         if (createdRepairs.length > 0) {
+           const insertedIds = createdRepairs.map((r: any) => r.id);
+-          await supabaseAdmin.from('Payment').delete().in('repairId', insertedIds);
+-          await supabaseAdmin.from('RepairLog').delete().in('repairId', insertedIds);
+-          await supabaseAdmin.from('Repair').delete().in('id', insertedIds);
++          await supabaseAdmin.rpc('delete_repairs_locked', { p_repair_ids: insertedIds });
+         }
+         return res.status(500).json({ error: `Failed to create repair ticket for device #${i + 1} (${dev.deviceModel}). Batch rolled back.` });
+       }
+ 
+-      if (advPaidNum > 0) {
+-        const paymentId = uuidv4();
+-        const { error: payErr } = await supabaseAdmin.from('Payment').insert([
+-          {
+-            id: paymentId,
+-            repairId: created.id,
+-            amount: advPaidNum,
+-            method: normalizedPaymentMethod,
+-            reference: 'Intake Advance Deposit',
+-            createdAt: new Date().toISOString(),
+-          },
+-        ]);
+-        if (payErr) {
+-          console.warn('[BATCH INTAKE ADVANCE PAYMENT INSERT WARN]', payErr);
+-        } else {
+-          await broadcastServerChange('Payment', 'CREATE', paymentId);
+-        }
++      if (batchRpcRow?.payment_created && batchRpcRow?.payment_id) {
++        await broadcastServerChange('Payment', 'CREATE', batchRpcRow.payment_id);
+       }
+ 
+       if (isWarrantyExplicit) {
+@@ -2134,9 +2122,7 @@ const handleBatchRepairIntake = async (req: AuthRequest, res: Response) => {
+     if (createdRepairs.length > 0) {
+       try {
+         const insertedIds = createdRepairs.map((r: any) => r.id);
+-        await supabaseAdmin.from('Payment').delete().in('repairId', insertedIds);
+-        await supabaseAdmin.from('RepairLog').delete().in('repairId', insertedIds);
+-        await supabaseAdmin.from('Repair').delete().in('id', insertedIds);
++        await supabaseAdmin.rpc('delete_repairs_locked', { p_repair_ids: insertedIds });
+       } catch (rollbackErr) {
+         console.error('[ROLLBACK EXCEPTION]', rollbackErr);
+       }
+@@ -2284,27 +2270,38 @@ const handleRepairUpdate = async (req: AuthRequest, res: Response) => {
+       delete updateData.assignedAt;
+       delete updateData.assignedById;
+       delete updateData.assignedByName;
++    } else if (rawBody.totalPaid !== undefined) {
++      // Stop stale PATCH/PUT requests (including old browser tabs) from overwriting totalPaid.
++      // Reject attempts that actually change totalPaid so old payment tabs fail loudly instead of
++      // pretending a payment was recorded; strip unchanged echoed values (e.g. old EditRepairModal).
++      const rawTotalPaid = rawBody.totalPaid;
++      const existingTotalPaid = roundFinancial(Math.max(0, Number(existingRepair.totalPaid ?? 0)), 2);
++      const parsedTotalPaid =
++        rawTotalPaid === null || rawTotalPaid === '' || typeof rawTotalPaid === 'boolean'
++          ? NaN
++          : Number(rawTotalPaid);
++      if (
++        rawTotalPaid !== null &&
++        rawTotalPaid !== '' &&
++        (!Number.isFinite(parsedTotalPaid) || roundFinancial(Math.max(0, parsedTotalPaid), 2) !== existingTotalPaid)
++      ) {
++        return res.status(409).json({
++          error: 'Payment totals cannot be overwritten through repair edits. Please refresh the page and use Record Payment.',
++        });
++      }
++      delete updateData.totalPaid;
+     }
+ 
++    // Always strip totalPaid so PATCH/PUT can never clobber concurrent Payment writes
++    delete updateData.totalPaid;
++
+     if (updateData.estimatedCost !== undefined) updateData.estimatedCost = Math.max(0, parseFloat(updateData.estimatedCost) || 0);
+     if (updateData.advancePaid !== undefined) updateData.advancePaid = Math.max(0, parseFloat(updateData.advancePaid) || 0);
+-    if (updateData.totalPaid !== undefined) updateData.totalPaid = Math.max(0, parseFloat(updateData.totalPaid) || 0);
+ 
+-    // Keep paymentStatus synchronized when costs/payments change without explicit override
+-    if (
++    // Keep paymentStatus synchronized inside the locked PostgreSQL transaction when costs/advance change without explicit override
++    const shouldRecomputePaymentStatus =
+       updateData.paymentStatus === undefined &&
+-      (updateData.estimatedCost !== undefined || updateData.totalPaid !== undefined || updateData.advancePaid !== undefined)
+-    ) {
+-      const nextEst = updateData.estimatedCost ?? Number(existingRepair.estimatedCost || 0);
+-      const nextPaid = updateData.totalPaid ?? updateData.advancePaid ?? Number(existingRepair.totalPaid ?? existingRepair.advancePaid ?? 0);
+-      if (nextPaid <= 0) {
+-        updateData.paymentStatus = 'UNPAID';
+-      } else if (nextEst > 0 && nextPaid >= nextEst) {
+-        updateData.paymentStatus = 'PAID';
+-      } else {
+-        updateData.paymentStatus = 'PARTIAL';
+-      }
+-    }
++      (updateData.estimatedCost !== undefined || updateData.advancePaid !== undefined);
+ 
+     if (rawBody.hasBatteryWarranty !== undefined) {
+       const isWarranty = rawBody.hasBatteryWarranty === true || rawBody.hasBatteryWarranty === 'true';
+@@ -2317,18 +2314,23 @@ const handleRepairUpdate = async (req: AuthRequest, res: Response) => {
+ 
+     updateData.updatedAt = new Date().toISOString();
+ 
+-    const { data: updated, error } = await supabaseAdmin
+-      .from('Repair')
+-      .update(updateData)
+-      .eq('id', id)
+-      .select('*')
+-      .single();
++    const { data: updateRpcRows, error } = await supabaseAdmin.rpc('update_repair_locked', {
++      p_repair_id: id,
++      p_patch: updateData,
++      p_recompute_payment_status: shouldRecomputePaymentStatus,
++    });
++    const updateRpcRow: any = Array.isArray(updateRpcRows) ? updateRpcRows[0] : updateRpcRows;
++    const updated = updateRpcRow?.repair || null;
+ 
+     if (error) {
+       console.error('[REPAIR UPDATE ERROR]', error);
+       return res.status(400).json({ error: error.message });
+     }
+ 
++    if (!updated) {
++      return res.status(404).json({ error: 'Repair ticket not found.' });
++    }
++
+     if (rawBody.hasBatteryWarranty !== undefined || updated.hasBatteryWarranty !== undefined) {
+       await syncBatteryWarrantyFromRepair({ ...updated, ...rawBody, id, repairNumber: updated.repairNumber }, req.user);
+     }
+@@ -2396,8 +2398,7 @@ const handleRepairUpdate = async (req: AuthRequest, res: Response) => {
+     const statusChanged = rawBody.status && String(rawBody.status).trim() !== String(existingRepair.status || '').trim();
+     const priorityChanged = newPriority && newPriority !== oldPriority;
+     const paymentChanged = (updateData.estimatedCost !== undefined && updateData.estimatedCost !== existingRepair.estimatedCost) ||
+-                          (updateData.advancePaid !== undefined && updateData.advancePaid !== existingRepair.advancePaid) ||
+-                          (updateData.totalPaid !== undefined && updateData.totalPaid !== existingRepair.totalPaid);
++                          (updateData.advancePaid !== undefined && updateData.advancePaid !== existingRepair.advancePaid);
+ 
+     if (statusChanged) {
+       if (isRepairedStatusEligible(updated.status)) {
+@@ -3320,18 +3321,9 @@ router.post('/:id/re-problem', authenticate, authorize(FRONT_DESK_OPS_ROLES), as
+ router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (req: AuthRequest, res: Response) => {
+   try {
+     const { id } = req.params;
+-    await supabaseAdmin.from('RepairLog').delete().eq('repairId', id);
+-    await supabaseAdmin.from('TechnicianNote').delete().eq('repairId', id);
+-    await supabaseAdmin.from('Payment').delete().eq('repairId', id);
+-
+-    // CRITICAL DATA RETENTION: Preserve associated Battery Warranty Hub records independently.
+-    // Detach repairId so warranty records and their claim histories remain available in the Battery Warranty Hub.
+-    await supabaseAdmin
+-      .from('BatteryWarranty')
+-      .update({ repairId: null, updatedAt: new Date().toISOString() })
+-      .eq('repairId', id);
+-
+-    const { error } = await supabaseAdmin.from('Repair').delete().eq('id', id);
++    const { error } = await supabaseAdmin.rpc('delete_repairs_locked', {
++      p_repair_ids: [id],
++    });
+ 
+     if (error) {
+       return res.status(500).json({ error: 'Failed to delete repair.' });
+@@ -3345,6 +3337,193 @@ router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (
+   }
+ });
+ 
++// ----------------------------------------------------
++// 18.5 POST /:id/payments — Counter Payment Recording (WorkorderDrawer & RepairRecordDetail)
++// Narrow check matching roles already allowed to take payments on those screens via PATCH /:id.
++// Does NOT grant any access to /api/revenue/* analytics or reports.
++// ----------------------------------------------------
++router.post('/:id/payments', authenticate, authorize(REPAIR_COUNTER_PAYMENT_ROLES), async (req: AuthRequest, res: Response) => {
++  try {
++    const currentUser = req.user;
++    if (!currentUser) {
++      return res.status(401).json({ error: 'Unauthorized' });
++    }
++
++    const { id } = req.params;
++    const role = normalizeRole(currentUser.role);
++
++    if (!isValidUuid(id)) {
++      return res.status(400).json({ error: 'Valid repair UUID is required.' });
++    }
++
++    // Match existing PATCH /:id rule: technicians (including LEAD_TECHNICIAN) cannot modify CANCELLED repairs
++    const { data: existingRepair, error: preFetchErr } = await supabaseAdmin
++      .from('Repair')
++      .select('id, status, remarks')
++      .eq('id', id)
++      .single();
++
++    if (preFetchErr || !existingRepair) {
++      return res.status(404).json({ error: 'Repair ticket not found.' });
++    }
++
++    if (String(existingRepair.status || '').toUpperCase().trim() === 'CANCELLED' && role === 'LEAD_TECHNICIAN') {
++      logAuditFromRequest(req, {
++        action: 'UNAUTHORIZED_REPAIR_UPDATE',
++        resource: 'Repair',
++        resourceId: id,
++        status: 'DENIED',
++        details: { reason: 'Cancelled repairs cannot be modified by technicians.' },
++      }).catch(() => {});
++      return res.status(403).json({ error: 'Access denied: Cancelled repairs cannot be modified by technicians.' });
++    }
++
++    const { amount, method, reference, notes, type, idempotencyKey: bodyIdempotencyKey } = req.body || {};
++    const headerIdempotencyKey =
++      typeof req.get === 'function' ? req.get('Idempotency-Key') : (req.headers?.['idempotency-key'] as unknown);
++    const rawIdempotencyKey = bodyIdempotencyKey !== undefined ? bodyIdempotencyKey : headerIdempotencyKey;
++
++    const result = await recordRepairPaymentAtomic({
++      repairId: id,
++      amount,
++      method,
++      reference,
++      notes,
++      type,
++      rawIdempotencyKey,
++      actorUser: {
++        id: currentUser.id,
++        name: currentUser.name,
++        role: currentUser.role,
++      },
++      financialActor: {
++        id: currentUser.id,
++        name: currentUser.name,
++        role: currentUser.role,
++      },
++    });
++
++    if (result.status !== 200) {
++      return res.status(result.status).json(result.body);
++    }
++
++    let latestRepair: any = null;
++    if (result.outcome === 'RECORDED' && result.notes && result.storedPayment) {
++      const paymentLine = `[Payment ${new Date().toISOString()}]: ${formatNPR(result.storedPayment.amount)} — ${result.notes}`;
++      const nextRemarks = `${existingRepair.remarks || ''}\n${paymentLine}`.trim();
++      const { data: remarkRows } = await supabaseAdmin.rpc('update_repair_locked', {
++        p_repair_id: id,
++        p_patch: { remarks: nextRemarks, updatedAt: new Date().toISOString() },
++        p_recompute_payment_status: false,
++      });
++      const remarkRow: any = Array.isArray(remarkRows) ? remarkRows[0] : remarkRows;
++      latestRepair = remarkRow?.repair || null;
++    }
++
++    if (!latestRepair) {
++      const { data: refetched } = await supabaseAdmin
++        .from('Repair')
++        .select('*')
++        .eq('id', id)
++        .single();
++      latestRepair = refetched || null;
++    }
++
++    return res.status(200).json({
++      ...result.body,
++      repair: latestRepair,
++    });
++  } catch (err: any) {
++    console.error('[COUNTER RECORD PAYMENT ERROR]', err);
++    return res.status(500).json({ error: 'Failed to record payment.' });
++  }
++});
++
++// ----------------------------------------------------
++// 18.6 POST /:id/payments/adjustment — Admin-Only Append-Only Payment Adjustment
++// Strictly restricted to SUPER_ADMIN and ADMIN. Never edits or deletes prior Payment rows.
++// ----------------------------------------------------
++router.post('/:id/payments/adjustment', authenticate, authorize(REPAIR_PAYMENT_ADJUSTMENT_ROLES), async (req: AuthRequest, res: Response) => {
++  try {
++    const currentUser = req.user;
++    if (!currentUser) {
++      return res.status(401).json({ error: 'Unauthorized' });
++    }
++
++    const { id } = req.params;
++    if (!isValidUuid(id)) {
++      return res.status(400).json({ error: 'Valid repair UUID is required.' });
++    }
++
++    const { data: existingRepair, error: preFetchErr } = await supabaseAdmin
++      .from('Repair')
++      .select('id, remarks')
++      .eq('id', id)
++      .single();
++
++    if (preFetchErr || !existingRepair) {
++      return res.status(404).json({ error: 'Repair ticket not found.' });
++    }
++
++    const { amount, method, reason, idempotencyKey: bodyIdempotencyKey } = req.body || {};
++    const headerIdempotencyKey =
++      typeof req.get === 'function' ? req.get('Idempotency-Key') : (req.headers?.['idempotency-key'] as unknown);
++    const rawIdempotencyKey = bodyIdempotencyKey !== undefined ? bodyIdempotencyKey : headerIdempotencyKey;
++
++    const result = await recordRepairPaymentAdjustmentAtomic({
++      repairId: id,
++      amount,
++      method,
++      reason,
++      rawIdempotencyKey,
++      actorUser: {
++        id: currentUser.id,
++        name: currentUser.name,
++        role: currentUser.role,
++      },
++      financialActor: {
++        id: currentUser.id,
++        name: currentUser.name,
++        role: currentUser.role,
++      },
++    });
++
++    if (result.status !== 200) {
++      return res.status(result.status).json(result.body);
++    }
++
++    let latestRepair: any = null;
++    if (result.outcome === 'RECORDED' && result.notes && result.storedPayment) {
++      const adjLine = `[Payment Adjustment ${new Date().toISOString()}]: ${formatNPR(result.storedPayment.amount)} — ${result.notes}`;
++      const nextRemarks = `${existingRepair.remarks || ''}\n${adjLine}`.trim();
++      const { data: remarkRows } = await supabaseAdmin.rpc('update_repair_locked', {
++        p_repair_id: id,
++        p_patch: { remarks: nextRemarks, updatedAt: new Date().toISOString() },
++        p_recompute_payment_status: false,
++      });
++      const remarkRow: any = Array.isArray(remarkRows) ? remarkRows[0] : remarkRows;
++      latestRepair = remarkRow?.repair || null;
++    }
++
++    if (!latestRepair) {
++      const { data: refetched } = await supabaseAdmin
++        .from('Repair')
++        .select('*')
++        .eq('id', id)
++        .single();
++      latestRepair = refetched || null;
++    }
++
++    return res.status(200).json({
++      ...result.body,
++      repair: latestRepair,
++    });
++  } catch (err: any) {
++    console.error('[PAYMENT ADJUSTMENT ERROR]', err);
++    return res.status(500).json({ error: 'Failed to record payment adjustment.' });
++  }
++});
++
+ // ----------------------------------------------------
+ // 19. POST /:id/transfer-request — Technician Transfer Request
+ // ----------------------------------------------------
+diff --git a/api/_server/routes/couriers.ts b/api/_server/routes/couriers.ts
+index a7da80c..e176522 100644
+--- a/api/_server/routes/couriers.ts
++++ b/api/_server/routes/couriers.ts
+@@ -632,15 +632,27 @@ router.post('/incoming', authenticate, async (req: AuthRequest, res: Response) =
+       newRepairPayload.courierInCharge = parsedCharge;
+     }
+ 
+-    const { data: createdRepair, error: createErr } = await supabaseAdmin
+-      .from('Repair')
+-      .insert([newRepairPayload])
+-      .select(COURIER_RECORD_COLUMNS)
+-      .single();
++    const { data: rpcRows, error: createErr } = await supabaseAdmin.rpc('create_repair_with_payment', {
++      p_repair: newRepairPayload,
++      p_payment_id: null,
++      p_payment_method: 'CASH',
++      p_payment_reference: null,
++      p_create_payment_row: false,
++    });
+ 
+-    if (createErr) {
++    const rpcRow: any = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
++    const rawCreatedRepair = rpcRow?.repair || null;
++
++    if (createErr || !rawCreatedRepair) {
+       console.error('[COURIER INCOMING CREATE ERROR]', createErr);
+-      return res.status(500).json({ error: createErr.message || 'Failed to create repair from courier intake.' });
++      return res.status(500).json({ error: createErr?.message || 'Failed to create repair from courier intake.' });
++    }
++
++    const createdRepair: Record<string, any> = {};
++    for (const col of COURIER_RECORD_COLUMNS.split(',').map((c) => c.trim()).filter(Boolean)) {
++      if (col in rawCreatedRepair) {
++        createdRepair[col] = rawCreatedRepair[col];
++      }
+     }
+ 
+     try {
+diff --git a/src/components/revenue/RecordPaymentModal.tsx b/src/components/revenue/RecordPaymentModal.tsx
+index e496f19..0f999d0 100644
+--- a/src/components/revenue/RecordPaymentModal.tsx
++++ b/src/components/revenue/RecordPaymentModal.tsx
+@@ -1,4 +1,4 @@
+-import React, { useState } from 'react';
++import React, { useEffect, useRef, useState } from 'react';
+ import {
+   Dialog,
+   DialogContent,
+@@ -31,6 +31,13 @@ interface RecordPaymentModalProps {
+   onPaymentSuccess: () => void;
+ }
+ 
++function generateIdempotencyKey(): string {
++  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
++    return crypto.randomUUID();
++  }
++  return `pay-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
++}
++
+ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
+   isOpen,
+   onClose,
+@@ -42,6 +49,15 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
+   const [reference, setReference] = useState<string>('');
+   const [paymentType, setPaymentType] = useState<'SETTLEMENT' | 'ADVANCE' | 'PARTIAL'>('SETTLEMENT');
+   const [isSubmitting, setIsSubmitting] = useState(false);
++  const submitInFlightRef = useRef(false);
++  const idempotencyKeyRef = useRef<{ signature: string; key: string } | null>(null);
++
++  useEffect(() => {
++    if (!isOpen) {
++      idempotencyKeyRef.current = null;
++      submitInFlightRef.current = false;
++    }
++  }, [isOpen, repair?.id]);
+ 
+   if (!repair) return null;
+ 
+@@ -55,12 +71,30 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
+ 
+   const handleSubmit = async (e: React.FormEvent) => {
+     e.preventDefault();
++    if (submitInFlightRef.current) {
++      return;
++    }
+     const numAmount = parseFloat(amount);
+     if (isNaN(numAmount) || numAmount <= 0) {
+       return toast.error('Please enter a valid positive payment amount.');
+     }
+ 
++    const signature = JSON.stringify({
++      repairId: repair.id,
++      amount: numAmount,
++      method,
++      reference: reference || null,
++      type: paymentType,
++    });
++    if (!idempotencyKeyRef.current || idempotencyKeyRef.current.signature !== signature) {
++      idempotencyKeyRef.current = {
++        signature,
++        key: generateIdempotencyKey(),
++      };
++    }
++
+     try {
++      submitInFlightRef.current = true;
+       setIsSubmitting(true);
+       const res: any = await api.post('/revenue/payments', {
+         repairId: repair.id,
+@@ -68,8 +102,10 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
+         method,
+         reference: reference || null,
+         type: paymentType,
++        idempotencyKey: idempotencyKeyRef.current.key,
+       });
+ 
++      idempotencyKeyRef.current = null;
+       toast.success(res?.message || 'Payment recorded successfully');
+       onPaymentSuccess();
+       onClose();
+@@ -77,6 +113,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
+       console.error('[RECORD PAYMENT ERROR]', err);
+       toast.error(err?.response?.data?.error || err?.message || 'Failed to record payment');
+     } finally {
++      submitInFlightRef.current = false;
+       setIsSubmitting(false);
+     }
+   };
+diff --git a/src/components/revenue/FinancialTransactionsJournal.tsx b/src/components/revenue/FinancialTransactionsJournal.tsx
+index 02b8878..efa9ef1 100644
+--- a/src/components/revenue/FinancialTransactionsJournal.tsx
++++ b/src/components/revenue/FinancialTransactionsJournal.tsx
+@@ -243,8 +243,8 @@ export const FinancialTransactionsJournal: React.FC = () => {
+                       <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 break-words">{tx.customerName}</div>
+                     </div>
+                     <div className="text-right shrink-0">
+-                      <div className="font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm tabular-nums whitespace-nowrap">
+-                        +{formatNPR(tx.amount)}
++                      <div className={`font-mono font-black text-sm tabular-nums whitespace-nowrap ${tx.amount < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
++                        {tx.amount < 0 ? formatNPR(tx.amount) : `+${formatNPR(tx.amount)}`}
+                       </div>
+                       <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
+                         {tx.nepalDate || tx.date?.slice(0, 10)}
+@@ -257,7 +257,14 @@ export const FinancialTransactionsJournal: React.FC = () => {
+                       <Badge className="h-auto min-h-5 bg-slate-900 dark:bg-slate-800 text-white font-bold text-[10px] uppercase border-none px-2 py-0.5 shadow-none">
+                         {tx.method}
+                       </Badge>
+-                      <Badge variant="outline" className="h-auto bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 text-[9px] font-bold px-1.5 py-0">
++                      <Badge
++                        variant="outline"
++                        className={`h-auto text-[9px] font-bold px-1.5 py-0 ${
++                          tx.type === 'PAYMENT_ADJUSTMENT'
++                            ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
++                            : 'bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
++                        }`}
++                      >
+                         {tx.type}
+                       </Badge>
+                     </div>
+@@ -313,7 +320,14 @@ export const FinancialTransactionsJournal: React.FC = () => {
+                         <Tooltip content={tx.description} side="top" maxWidth="320px">
+                           <p className="text-slate-800 dark:text-slate-200 font-medium truncate">{tx.description}</p>
+                         </Tooltip>
+-                        <Badge variant="outline" className="h-auto bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 text-[9px] font-bold px-1.5 py-0 mt-0.5">
++                        <Badge
++                          variant="outline"
++                          className={`h-auto text-[9px] font-bold px-1.5 py-0 mt-0.5 ${
++                            tx.type === 'PAYMENT_ADJUSTMENT'
++                              ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
++                              : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
++                          }`}
++                        >
+                           {tx.type}
+                         </Badge>
+                       </td>
+@@ -327,8 +341,8 @@ export const FinancialTransactionsJournal: React.FC = () => {
+                           <span className="block truncate">{tx.reference || '—'}</span>
+                         </Tooltip>
+                       </td>
+-                      <td className={`${isCollapsed ? 'px-3.5 xl:px-5' : 'px-2.5 xl:px-4'} py-3.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm whitespace-nowrap tabular-nums`}>
+-                        +{formatNPR(tx.amount)}
++                      <td className={`${isCollapsed ? 'px-3.5 xl:px-5' : 'px-2.5 xl:px-4'} py-3.5 text-right font-mono font-black text-sm whitespace-nowrap tabular-nums ${tx.amount < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
++                        {tx.amount < 0 ? formatNPR(tx.amount) : `+${formatNPR(tx.amount)}`}
+                       </td>
+                     </tr>
+                   ))}
+diff --git a/src/components/repair/WorkorderDrawer.tsx b/src/components/repair/WorkorderDrawer.tsx
+index 403d285..5603419 100644
+--- a/src/components/repair/WorkorderDrawer.tsx
++++ b/src/components/repair/WorkorderDrawer.tsx
+@@ -1,4 +1,4 @@
+-import React, { useEffect, useMemo, useState } from 'react';
++import React, { useEffect, useMemo, useRef, useState } from 'react';
+ import { Link } from 'react-router-dom';
+ import {
+   Phone,
+@@ -147,6 +147,21 @@ export interface WorkorderDrawerProps {
+   onOpenCancelModal: (repair: any) => void;
+ }
+ 
++function generatePaymentIdempotencyKey(): string {
++  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
++    return crypto.randomUUID();
++  }
++  return `pay-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
++}
++
++function inferPaymentMethodFromNote(note: string): string {
++  if (/esewa/i.test(note)) return 'ESEWA';
++  if (/khalti/i.test(note)) return 'KHALTI';
++  if (/fonepay|bank/i.test(note)) return 'BANK_TRANSFER';
++  if (/card/i.test(note)) return 'CARD';
++  return 'CASH';
++}
++
+ export function WorkorderDrawer({
+   open,
+   onOpenChange,
+@@ -171,11 +186,13 @@ export function WorkorderDrawer({
+   const [submittingPayment, setSubmittingPayment] = useState(false);
+   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+   const [showThermalPreview, setShowThermalPreview] = useState(false);
++  const submitInFlightRef = useRef(false);
++  const idempotencyKeyRef = useRef<{ signature: string; key: string } | null>(null);
+ 
+   const normalizedRole = String(userRole || '').toUpperCase().trim();
+   const isRestrictedBasicTech = ['TECHNICIAN', 'TECHNICAL_ASSISTANT'].includes(normalizedRole);
+   const canManageAssignment = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN'].includes(normalizedRole);
+-  const canManagePayments = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'].includes(normalizedRole);
++  const canManagePayments = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(normalizedRole);
+   const canSendSms = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(normalizedRole);
+   const canEditJob = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(normalizedRole);
+ 
+@@ -184,6 +201,8 @@ export function WorkorderDrawer({
+     setShowPaymentForm(false);
+     setShowThermalPreview(false);
+     setNoteText('');
++    idempotencyKeyRef.current = null;
++    submitInFlightRef.current = false;
+   }, [initialRepair?.id, open]);
+ 
+   useEffect(() => {
+@@ -323,38 +342,61 @@ export function WorkorderDrawer({
+ 
+   const handleRecordPayment = async (e: React.FormEvent) => {
+     e.preventDefault();
++    if (!repair?.id || submitInFlightRef.current) return;
+     const amountNum = parseFloat(paymentAmount);
+     if (!Number.isFinite(amountNum) || amountNum <= 0) {
+       toast.error('Please enter a valid payment amount greater than 0');
+       return;
+     }
++
++    const trimmedNote = paymentNote.trim();
++    const method = inferPaymentMethodFromNote(trimmedNote);
++    const reference = trimmedNote ? trimmedNote.slice(0, 120) : null;
++    const notes = trimmedNote ? trimmedNote.slice(0, 500) : null;
++    const type = balanceDue > 0 && amountNum >= balanceDue ? 'SETTLEMENT' : 'PARTIAL';
++    const signature = JSON.stringify({
++      repairId: repair.id,
++      amount: amountNum,
++      method,
++      reference,
++      notes,
++      type,
++    });
++    if (!idempotencyKeyRef.current || idempotencyKeyRef.current.signature !== signature) {
++      idempotencyKeyRef.current = {
++        signature,
++        key: generatePaymentIdempotencyKey(),
++      };
++    }
++
++    submitInFlightRef.current = true;
+     setSubmittingPayment(true);
+     try {
+-      const newTotalPaid = totPaid + amountNum;
+-      const newPaymentStatus =
+-        estCost > 0 && newTotalPaid >= estCost ? 'PAID' : newTotalPaid > 0 ? 'PARTIAL' : 'UNPAID';
+-
+-      const updated = await api.patch(`/repairs/${repair.id}`, {
+-        totalPaid: newTotalPaid,
+-        advancePaid: advPaid > 0 ? advPaid : newTotalPaid,
+-        paymentStatus: newPaymentStatus,
+-        remarks: paymentNote.trim()
+-          ? `${repair.remarks || ''}\n[Payment ${formatNepalDateTime(new Date())}]: ${formatNPR(amountNum)} — ${paymentNote.trim()}`.trim()
+-          : repair.remarks,
++      const res: any = await api.post(`/repairs/${repair.id}/payments`, {
++        amount: amountNum,
++        method,
++        reference,
++        notes,
++        type,
++        idempotencyKey: idempotencyKeyRef.current.key,
+       });
+ 
+-      const nextRecord = updated?.repair || updated;
+-      await syncRepairToRtdb(nextRecord).catch(() => {});
+-      setRepair(nextRecord);
+-      useRepairCache.getState().updateRepair(repair.id, nextRecord);
+-      onRepairUpdated(nextRecord);
++      const nextRecord = res?.repair || (await api.get(`/repairs/${repair.id}`));
++      idempotencyKeyRef.current = null;
++      if (nextRecord?.id) {
++        await syncRepairToRtdb(nextRecord).catch(() => {});
++        setRepair(nextRecord);
++        useRepairCache.getState().updateRepair(repair.id, nextRecord);
++        onRepairUpdated(nextRecord);
++      }
+       setPaymentAmount('');
+       setPaymentNote('');
+       setShowPaymentForm(false);
+       toast.success(`Recorded ${formatNPR(amountNum)} payment`);
+     } catch (err: any) {
+-      toast.error(err?.message || 'Failed to record payment');
++      toast.error(err?.response?.data?.error || err?.message || 'Failed to record payment');
+     } finally {
++      submitInFlightRef.current = false;
+       setSubmittingPayment(false);
+     }
+   };
+diff --git a/src/components/repair/RepairRecordDetail.tsx b/src/components/repair/RepairRecordDetail.tsx
+index c15ef23..7c1480e 100644
+--- a/src/components/repair/RepairRecordDetail.tsx
++++ b/src/components/repair/RepairRecordDetail.tsx
+@@ -1,4 +1,4 @@
+-import React, { useState, useEffect } from 'react';
++import React, { useState, useEffect, useRef } from 'react';
+ import { useNavigate } from 'react-router-dom';
+ import {
+   Smartphone,
+@@ -43,7 +43,8 @@ import { Separator } from '@/components/ui/separator';
+ import { api } from '@/services/api';
+ import { toast } from 'sonner';
+ import { format } from 'date-fns';
+-import { formatNPR } from '@/lib/format';
++import { formatNPR, roundFinancial } from '@/lib/format';
++import { normalizeRole } from '@/lib/roles';
+ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+ import { syncRepairToSupabase as syncRepairToRtdb } from '@/lib/supabase';
+ import DashboardRefreshButton from '@/components/DashboardRefreshButton';
+@@ -85,6 +86,21 @@ export interface RepairRecordDetailProps {
+   onUpdateRepair?: (updated: any) => void;
+ }
+ 
++function generatePaymentIdempotencyKey(): string {
++  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
++    return crypto.randomUUID();
++  }
++  return `pay-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
++}
++
++function inferPaymentMethodFromNote(note: string): string {
++  if (/esewa/i.test(note)) return 'ESEWA';
++  if (/khalti/i.test(note)) return 'KHALTI';
++  if (/fonepay|bank/i.test(note)) return 'BANK_TRANSFER';
++  if (/card/i.test(note)) return 'CARD';
++  return 'CASH';
++}
++
+ export default function RepairRecordDetail({
+   repair: initialRepair,
+   technicians = [],
+@@ -192,6 +208,33 @@ export default function RepairRecordDetail({
+   const [paymentType, setPaymentType] = useState<'ADVANCE' | 'FULL' | 'CUSTOM'>('FULL');
+   const [paymentNote, setPaymentNote] = useState('');
+   const [recordingPayment, setRecordingPayment] = useState(false);
++  const submitInFlightRef = useRef(false);
++  const idempotencyKeyRef = useRef<{ signature: string; key: string } | null>(null);
++
++  useEffect(() => {
++    if (!isPaymentModalOpen) {
++      idempotencyKeyRef.current = null;
++      submitInFlightRef.current = false;
++    }
++  }, [isPaymentModalOpen, repair?.id]);
++
++  // Admin-only Payment Adjustment Modal (SUPER_ADMIN / ADMIN)
++  const [isAdjustmentModalOpen, setIsAdjustmentModalOpen] = useState(false);
++  const [adjustmentAmount, setAdjustmentAmount] = useState('');
++  const [adjustmentMethod, setAdjustmentMethod] = useState('OTHER');
++  const [adjustmentReason, setAdjustmentReason] = useState('');
++  const [adjustmentStep, setAdjustmentStep] = useState<'EDIT' | 'CONFIRM'>('EDIT');
++  const [submittingAdjustment, setSubmittingAdjustment] = useState(false);
++  const adjustmentInFlightRef = useRef(false);
++  const adjustmentIdempotencyKeyRef = useRef<{ signature: string; key: string } | null>(null);
++
++  useEffect(() => {
++    if (!isAdjustmentModalOpen) {
++      adjustmentIdempotencyKeyRef.current = null;
++      adjustmentInFlightRef.current = false;
++      setAdjustmentStep('EDIT');
++    }
++  }, [isAdjustmentModalOpen, repair?.id]);
+ 
+   // Communication Notes with persistent draft autosave
+   const [newNote, setNewNote] = useState('');
+@@ -390,47 +433,163 @@ export default function RepairRecordDetail({
+   };
+ 
+   const handleRecordPayment = async () => {
+-    if (!repair?.id) return;
++    if (!repair?.id || submitInFlightRef.current) return;
+     const amountNum = parseFloat(paymentAmount);
+-    if (isNaN(amountNum) || amountNum <= 0) {
++    if (!Number.isFinite(amountNum) || amountNum <= 0) {
+       toast.error('Please enter a valid payment amount');
+       return;
+     }
++
++    const trimmedNote = paymentNote.trim();
++    const method = inferPaymentMethodFromNote(trimmedNote);
++    const reference = trimmedNote ? trimmedNote.slice(0, 120) : null;
++    const notes = trimmedNote ? trimmedNote.slice(0, 500) : null;
++    const currentEst = repair.estimatedCost != null ? Number(repair.estimatedCost) : (repair.estimated_cost != null ? Number(repair.estimated_cost) : null);
++    const currentAdv = repair.advancePaid != null ? Number(repair.advancePaid) : (repair.advance_paid != null ? Number(repair.advance_paid) : 0);
++    const currentPaid = repair.totalPaid != null ? Number(repair.totalPaid) : (repair.total_paid != null ? Number(repair.total_paid) : currentAdv);
++    const remainingDue = currentEst !== null ? Math.max(0, currentEst - currentPaid) : null;
++    const type = remainingDue !== null && remainingDue > 0 && amountNum >= remainingDue ? 'SETTLEMENT' : 'PARTIAL';
++    const signature = JSON.stringify({
++      repairId: repair.id,
++      amount: amountNum,
++      method,
++      reference,
++      notes,
++      type,
++    });
++    if (!idempotencyKeyRef.current || idempotencyKeyRef.current.signature !== signature) {
++      idempotencyKeyRef.current = {
++        signature,
++        key: generatePaymentIdempotencyKey(),
++      };
++    }
++
++    submitInFlightRef.current = true;
+     setRecordingPayment(true);
+     try {
+-      const currentPaid = Number(repair.totalPaid || repair.advancePaid || 0);
+-      const newTotalPaid = currentPaid + amountNum;
+-      const estCost = repair.estimatedCost != null ? Number(repair.estimatedCost) : null;
+-      let newStatus = repair.paymentStatus || 'PARTIAL';
+-      if (estCost !== null && newTotalPaid >= estCost) {
+-        newStatus = 'PAID';
+-      } else if (newTotalPaid > 0) {
+-        newStatus = 'PARTIAL';
+-      }
+-
+-      const updated = await api.patch(`/repairs/${repair.id}`, {
+-        totalPaid: newTotalPaid,
+-        advancePaid: repair.advancePaid ? Math.max(Number(repair.advancePaid), newTotalPaid) : newTotalPaid,
+-        paymentStatus: newStatus,
+-        remarks: paymentNote.trim() ? `${repair.remarks || ''}\n[Payment Recorded]: ${formatNPR(amountNum)} - ${paymentNote}`.trim() : repair.remarks
++      const res: any = await api.post(`/repairs/${repair.id}/payments`, {
++        amount: amountNum,
++        method,
++        reference,
++        notes,
++        type,
++        idempotencyKey: idempotencyKeyRef.current.key,
+       });
+ 
+-      await syncRepairToRtdb(updated);
+-      setRepair(updated);
+-      if (onUpdateRepair) onUpdateRepair(updated);
+-      if (repair.id) useRepairCache.getState().updateRepair(repair.id, updated);
++      const nextRecord = res?.repair || (await api.get(`/repairs/${repair.id}`));
++      idempotencyKeyRef.current = null;
++      if (nextRecord?.id) {
++        await syncRepairToRtdb(nextRecord);
++        setRepair(nextRecord);
++        if (onUpdateRepair) onUpdateRepair(nextRecord);
++        if (repair.id) useRepairCache.getState().updateRepair(repair.id, nextRecord);
++      }
+       setIsPaymentModalOpen(false);
+       setPaymentAmount('');
+       setPaymentNote('');
+       toast.success(`Payment of ${formatNPR(amountNum)} successfully recorded!`);
+       if (onRefresh) onRefresh();
+     } catch (err: any) {
+-      toast.error(err.message || 'Failed to record payment');
++      toast.error(err?.response?.data?.error || err?.message || 'Failed to record payment');
+     } finally {
++      submitInFlightRef.current = false;
+       setRecordingPayment(false);
+     }
+   };
+ 
++  const handleReviewAdjustment = () => {
++    const parsedDelta = parseFloat(adjustmentAmount);
++    if (!Number.isFinite(parsedDelta) || parsedDelta === 0 || Math.abs(parsedDelta) > 100_000_000) {
++      toast.error('Please enter a non-zero adjustment amount (negative to reduce, positive to add).');
++      return;
++    }
++    const roundedDelta = roundFinancial(parsedDelta, 2);
++    if (roundedDelta === 0) {
++      toast.error('Adjustment amount must be non-zero.');
++      return;
++    }
++    const trimmedReason = adjustmentReason.trim();
++    if (!trimmedReason) {
++      toast.error('A reason is required for payment adjustments.');
++      return;
++    }
++    if (trimmedReason.length > 500) {
++      toast.error('Adjustment reason must be 500 characters or fewer.');
++      return;
++    }
++    const currentAdv = repair.advancePaid != null ? Number(repair.advancePaid) : (repair.advance_paid != null ? Number(repair.advance_paid) : 0);
++    const currentPaid = repair.totalPaid != null ? Number(repair.totalPaid) : (repair.total_paid != null ? Number(repair.total_paid) : currentAdv);
++    const nextTotal = roundFinancial(currentPaid + roundedDelta, 2);
++    if (nextTotal < 0) {
++      toast.error('Adjustment would reduce total paid below zero.');
++      return;
++    }
++    setAdjustmentStep('CONFIRM');
++  };
++
++  const handleConfirmAdjustment = async () => {
++    if (!repair?.id || adjustmentInFlightRef.current) return;
++    const roundedDelta = roundFinancial(parseFloat(adjustmentAmount), 2);
++    const trimmedReason = adjustmentReason.trim();
++    if (!Number.isFinite(roundedDelta) || roundedDelta === 0 || !trimmedReason) {
++      toast.error('Please enter a valid adjustment amount and reason.');
++      setAdjustmentStep('EDIT');
++      return;
++    }
++    const currentAdv = repair.advancePaid != null ? Number(repair.advancePaid) : (repair.advance_paid != null ? Number(repair.advance_paid) : 0);
++    const currentPaid = repair.totalPaid != null ? Number(repair.totalPaid) : (repair.total_paid != null ? Number(repair.total_paid) : currentAdv);
++    if (roundFinancial(currentPaid + roundedDelta, 2) < 0) {
++      toast.error('Adjustment would reduce total paid below zero.');
++      setAdjustmentStep('EDIT');
++      return;
++    }
++
++    const signature = JSON.stringify({
++      repairId: repair.id,
++      amount: roundedDelta,
++      method: adjustmentMethod,
++      reason: trimmedReason,
++    });
++    if (!adjustmentIdempotencyKeyRef.current || adjustmentIdempotencyKeyRef.current.signature !== signature) {
++      adjustmentIdempotencyKeyRef.current = {
++        signature,
++        key: generatePaymentIdempotencyKey(),
++      };
++    }
++
++    adjustmentInFlightRef.current = true;
++    setSubmittingAdjustment(true);
++    try {
++      const res: any = await api.post(`/repairs/${repair.id}/payments/adjustment`, {
++        amount: roundedDelta,
++        method: adjustmentMethod,
++        reason: trimmedReason,
++        idempotencyKey: adjustmentIdempotencyKeyRef.current.key,
++      });
++
++      const nextRecord = res?.repair || (await api.get(`/repairs/${repair.id}`));
++      adjustmentIdempotencyKeyRef.current = null;
++      if (nextRecord?.id) {
++        await syncRepairToRtdb(nextRecord);
++        setRepair(nextRecord);
++        if (onUpdateRepair) onUpdateRepair(nextRecord);
++        if (repair.id) useRepairCache.getState().updateRepair(repair.id, nextRecord);
++      }
++      setIsAdjustmentModalOpen(false);
++      setAdjustmentAmount('');
++      setAdjustmentMethod('OTHER');
++      setAdjustmentReason('');
++      setAdjustmentStep('EDIT');
++      toast.success(`Payment adjustment of ${formatNPR(roundedDelta)} recorded.`);
++      if (onRefresh) onRefresh();
++    } catch (err: any) {
++      toast.error(err?.response?.data?.error || err?.message || 'Failed to record payment adjustment');
++    } finally {
++      adjustmentInFlightRef.current = false;
++      setSubmittingAdjustment(false);
++    }
++  };
++
+   // Roles & flags
+   const isAssigned = Boolean(repair.technicianId);
+   const isCourierDispatched = Boolean(repair.isReturnCourierDispatched || repair.isCourierOut);
+@@ -446,6 +605,7 @@ export default function RepairRecordDetail({
+   );
+   const canSendSms = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(user?.role || '');
+   const canManageRepairs = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(user?.role || '');
++  const canAdjustPayments = ['SUPER_ADMIN', 'ADMIN'].includes(normalizeRole(user?.role));
+ 
+   // Cost calculations
+   const estimatedCost = repair.estimatedCost != null ? Number(repair.estimatedCost) : (repair.estimated_cost != null ? Number(repair.estimated_cost) : null);
+@@ -1064,6 +1224,21 @@ export default function RepairRecordDetail({
+                   <span className="truncate">Record Payment / Advance</span>
+                 </Button>
+               )}
++
++              {canAdjustPayments && (
++                <Button
++                  type="button"
++                  variant="outline"
++                  onClick={() => {
++                    setAdjustmentStep('EDIT');
++                    setIsAdjustmentModalOpen(true);
++                  }}
++                  className="w-full min-h-[44px] sm:min-h-0 h-11 sm:h-9 rounded-2xl border-rose-200 dark:border-rose-800/70 bg-rose-50/60 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-bold text-xs cursor-pointer flex items-center justify-center gap-1.5 min-w-0 transition-all"
++                >
++                  <RotateCcw className="h-3.5 w-3.5 shrink-0" />
++                  <span className="truncate">Adjust Payment (Admin)</span>
++                </Button>
++              )}
+             </CardContent>
+           </div>
+         </Card>
+@@ -1889,6 +2064,178 @@ export default function RepairRecordDetail({
+         </DialogContent>
+       </Dialog>
+ 
++      {/* Admin-Only Payment Adjustment Modal (SUPER_ADMIN / ADMIN) */}
++      {canAdjustPayments && (
++        <Dialog open={isAdjustmentModalOpen} onOpenChange={(open) => !submittingAdjustment && setIsAdjustmentModalOpen(open)}>
++          <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
++            <DialogHeader>
++              <div className="w-12 h-12 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 rounded-2xl flex items-center justify-center mb-1">
++                <RotateCcw className="h-6 w-6 text-rose-600 dark:text-rose-400" />
++              </div>
++              <DialogTitle className="text-xl font-bold text-slate-900 dark:text-slate-100">
++                {adjustmentStep === 'CONFIRM' ? 'Confirm Payment Adjustment' : 'Adjust Payment Total'}
++              </DialogTitle>
++              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
++                Job #{repair.repairNumber} — Appends a new signed ledger row. Existing payment records are never edited or deleted.
++              </DialogDescription>
++            </DialogHeader>
++
++            {(() => {
++              const parsedDelta = parseFloat(adjustmentAmount);
++              const validDelta = Number.isFinite(parsedDelta) && parsedDelta !== 0 ? roundFinancial(parsedDelta, 2) : null;
++              const projectedTotal = validDelta !== null ? roundFinancial(totalPaid + validDelta, 2) : totalPaid;
++              const wouldGoNegative = validDelta !== null && projectedTotal < 0;
++
++              if (adjustmentStep === 'CONFIRM' && validDelta !== null) {
++                return (
++                  <div className="space-y-4">
++                    <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 space-y-2 text-xs">
++                      <div className="flex justify-between gap-2">
++                        <span className="text-slate-600 dark:text-slate-300 font-semibold">Current Total Paid</span>
++                        <span className="font-mono font-bold text-slate-900 dark:text-white">{formatNPR(totalPaid)}</span>
++                      </div>
++                      <div className="flex justify-between gap-2">
++                        <span className="text-slate-600 dark:text-slate-300 font-semibold">Adjustment Delta</span>
++                        <span className={cn('font-mono font-black', validDelta < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400')}>
++                          {validDelta > 0 ? `+${formatNPR(validDelta)}` : formatNPR(validDelta)}
++                        </span>
++                      </div>
++                      <Separator className="my-1" />
++                      <div className="flex justify-between gap-2 text-sm">
++                        <span className="font-extrabold text-slate-900 dark:text-white">New Total Paid</span>
++                        <span className="font-mono font-black text-slate-900 dark:text-white">{formatNPR(projectedTotal)}</span>
++                      </div>
++                      <div className="pt-2 border-t border-amber-200/70 dark:border-amber-800/50 space-y-1">
++                        <div>
++                          <span className="text-slate-500 dark:text-slate-400 font-semibold">Method: </span>
++                          <span className="font-bold text-slate-800 dark:text-slate-200">{adjustmentMethod}</span>
++                        </div>
++                        <div className="break-words">
++                          <span className="text-slate-500 dark:text-slate-400 font-semibold">Reason: </span>
++                          <span className="font-medium text-slate-800 dark:text-slate-200">{adjustmentReason.trim()}</span>
++                        </div>
++                      </div>
++                    </div>
++
++                    <DialogFooter className="gap-2 sm:gap-0">
++                      <Button
++                        type="button"
++                        variant="outline"
++                        onClick={() => setAdjustmentStep('EDIT')}
++                        disabled={submittingAdjustment}
++                        className="mts-btn-secondary h-10 rounded-xl font-bold text-xs"
++                      >
++                        Back
++                      </Button>
++                      <Button
++                        type="button"
++                        onClick={handleConfirmAdjustment}
++                        disabled={submittingAdjustment}
++                        className="h-10 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs px-5 shadow-sm flex items-center gap-1.5"
++                      >
++                        {submittingAdjustment ? (
++                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
++                        ) : (
++                          <Check className="h-3.5 w-3.5" />
++                        )}
++                        <span>Confirm Adjustment</span>
++                      </Button>
++                    </DialogFooter>
++                  </div>
++                );
++              }
++
++              return (
++                <div className="space-y-4">
++                  <div className="mts-surface-secondary p-3.5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200/60 dark:border-slate-800 flex justify-between items-center text-xs">
++                    <div>
++                      <span className="text-slate-500 dark:text-slate-400 block text-[10px] font-bold uppercase tracking-wider">Current Paid</span>
++                      <span className="font-bold font-mono text-emerald-600 dark:text-emerald-400 text-sm">{formatNPR(totalPaid)}</span>
++                    </div>
++                    <div className="text-right">
++                      <span className="text-slate-500 dark:text-slate-400 block text-[10px] font-bold uppercase tracking-wider">New Total</span>
++                      <span className={cn('font-black font-mono text-sm', wouldGoNegative ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white')}>
++                        {formatNPR(projectedTotal)}
++                      </span>
++                    </div>
++                  </div>
++
++                  <div className="space-y-1.5">
++                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
++                      Adjustment Amount (NPR)
++                    </Label>
++                    <Input
++                      type="number"
++                      step="0.01"
++                      placeholder="e.g. -500 to reduce, 500 to add"
++                      value={adjustmentAmount}
++                      onChange={(e) => setAdjustmentAmount(e.target.value)}
++                      className="mts-input-surface h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-sm font-mono font-bold"
++                    />
++                    {wouldGoNegative && (
++                      <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
++                        Total paid cannot go below zero.
++                      </p>
++                    )}
++                  </div>
++
++                  <div className="space-y-1.5">
++                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
++                      Method
++                    </Label>
++                    <Select value={adjustmentMethod} onValueChange={setAdjustmentMethod}>
++                      <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-bold">
++                        <SelectValue placeholder="Select method" />
++                      </SelectTrigger>
++                      <SelectContent>
++                        <SelectItem value="OTHER">Other / Correction</SelectItem>
++                        <SelectItem value="CASH">Cash</SelectItem>
++                        <SelectItem value="ESEWA">eSewa</SelectItem>
++                        <SelectItem value="KHALTI">Khalti</SelectItem>
++                        <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
++                        <SelectItem value="CARD">Card</SelectItem>
++                      </SelectContent>
++                    </Select>
++                  </div>
++
++                  <div className="space-y-1.5">
++                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
++                      Reason (Required)
++                    </Label>
++                    <Textarea
++                      placeholder="Explain why this payment total is being adjusted..."
++                      maxLength={500}
++                      value={adjustmentReason}
++                      onChange={(e) => setAdjustmentReason(e.target.value)}
++                      className="mts-input-surface min-h-[80px] rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs"
++                    />
++                  </div>
++
++                  <DialogFooter className="gap-2 sm:gap-0 mt-2">
++                    <Button
++                      type="button"
++                      variant="outline"
++                      onClick={() => setIsAdjustmentModalOpen(false)}
++                      className="mts-btn-secondary h-10 rounded-xl font-bold text-xs"
++                    >
++                      Cancel
++                    </Button>
++                    <Button
++                      type="button"
++                      onClick={handleReviewAdjustment}
++                      disabled={validDelta === null || wouldGoNegative || !adjustmentReason.trim()}
++                      className="h-10 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs px-5 shadow-sm"
++                    >
++                      Review Adjustment
++                    </Button>
++                  </DialogFooter>
++                </div>
++              );
++            })()}
++          </DialogContent>
++        </Dialog>
++      )}
++
+       {/* Reopen Warranty Modal */}
+       <Dialog open={isReopenDialogOpen} onOpenChange={setIsReopenDialogOpen}>
+         <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
+diff --git a/src/components/repair/EditRepairModal.tsx b/src/components/repair/EditRepairModal.tsx
+index 832ef0d..657bb32 100644
+--- a/src/components/repair/EditRepairModal.tsx
++++ b/src/components/repair/EditRepairModal.tsx
+@@ -379,7 +379,6 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
+     try {
+       const costStr = String(formData.estimatedCost).trim();
+       const advanceStr = String(formData.advancePaid).trim();
+-      const totalStr = String(formData.totalPaid).trim();
+ 
+       const payload: any = {
+         customerName: formData.customerName.trim(),
+@@ -396,7 +395,6 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
+         accessoriesReceived: compileAccessoriesString(),
+         estimatedCost: costStr === '' ? null : Number(costStr),
+         advancePaid: advanceStr === '' ? 0 : Number(advanceStr),
+-        totalPaid: totalStr === '' ? (advanceStr === '' ? 0 : Number(advanceStr)) : Number(totalStr),
+         paymentStatus: formData.paymentStatus || 'UNPAID',
+         priority: formData.priority || 'NORMAL',
+         remarks: formData.remarks.trim() || null,
+diff --git a/tests/newRepairEnhancement.test.ts b/tests/newRepairEnhancement.test.ts
+index 1bbac3d..3f56b30 100644
+--- a/tests/newRepairEnhancement.test.ts
++++ b/tests/newRepairEnhancement.test.ts
+@@ -217,7 +217,7 @@ test('7. NewRepair.tsx uses manual Model Name input, keeps manufacturer selector
+   assert.match(repairsRouteSrc, /ALLOWED_INTAKE_PAYMENT_METHODS/);
+   assert.match(repairsRouteSrc, /getIntakeIdempotencyKey/);
+   assert.match(repairsRouteSrc, /Intake Advance Deposit/);
+-  assert.match(repairsRouteSrc, /from\('Payment'\)\.insert/);
++  assert.match(repairsRouteSrc, /create_repair_with_payment/);
+   assert.match(repairsRouteSrc, /Device model name must be 120 characters or fewer/);
+ });
+ 
+diff --git a/tests/batteryWarrantyRetention.test.ts b/tests/batteryWarrantyRetention.test.ts
+index 96ac287..2492f9d 100644
+--- a/tests/batteryWarrantyRetention.test.ts
++++ b/tests/batteryWarrantyRetention.test.ts
+@@ -35,13 +35,24 @@ test('Scenario 1: Deleting a single repair detaches repairId to null without del
+     'BatteryWarranty.repair relation must configure onDelete: SetNull'
+   );
+ 
+-  // Verify repair deletion endpoint in api/_server/routes/repairs.ts detaches repairId
++  // Verify repair deletion endpoint in api/_server/routes/repairs.ts routes through delete_repairs_locked,
++  // which atomically detaches BatteryWarranty.repairId to NULL inside the locked PostgreSQL transaction.
+   const repairsRoutePath = path.join(projectRoot, 'api/_server/routes/repairs.ts');
+   const repairsContent = fs.readFileSync(repairsRoutePath, 'utf-8');
++  const task6Sql = fs.readFileSync(
++    path.join(projectRoot, 'supabase/migrations/20261223_task6_payment_race.sql'),
++    'utf-8'
++  );
+ 
+-  assert.ok(
+-    repairsContent.includes("update({ repairId: null, updatedAt: new Date().toISOString() })"),
+-    'DELETE /api/repairs/:id must detach repairId to null prior to deleting repair record'
++  assert.match(
++    repairsContent,
++    /router\.delete\('\/:id'[\s\S]*?rpc\('delete_repairs_locked',\s*\{\s*p_repair_ids:\s*\[id\]/,
++    'DELETE /api/repairs/:id must delete via delete_repairs_locked'
++  );
++  assert.match(
++    task6Sql,
++    /UPDATE public\."BatteryWarranty"\s+SET "repairId" = NULL,\s*"updatedAt" = NOW\(\)\s+WHERE "repairId" = ANY\(v_ids\);/,
++    'delete_repairs_locked must detach repairId to NULL prior to deleting repair records'
+   );
+   // Verify syncBatteryWarrantyFromRepair never deletes warranty on false hasBatteryWarranty
+   assert.ok(
+@@ -69,9 +80,19 @@ test('Scenario 3: Bulk-deleting repairs detaches repairId across all batch items
+   const repairsRoutePath = path.join(projectRoot, 'api/_server/routes/repairs.ts');
+   const repairsContent = fs.readFileSync(repairsRoutePath, 'utf-8');
+ 
+-  assert.ok(
+-    repairsContent.includes(".in('repairId', ids)"),
+-    'POST /api/repairs/bulk-delete must detach repairId for all targeted repairs prior to deletion'
++  const task6Sql = fs.readFileSync(
++    path.join(projectRoot, 'supabase/migrations/20261223_task6_payment_race.sql'),
++    'utf-8'
++  );
++  assert.match(
++    repairsContent,
++    /router\.post\('\/bulk-delete'[\s\S]*?rpc\('delete_repairs_locked',\s*\{\s*p_repair_ids:\s*ids/,
++    'POST /api/repairs/bulk-delete must delete via delete_repairs_locked'
++  );
++  assert.match(
++    task6Sql,
++    /UPDATE public\."BatteryWarranty"\s+SET "repairId" = NULL,\s*"updatedAt" = NOW\(\)\s+WHERE "repairId" = ANY\(v_ids\);/,
++    'delete_repairs_locked must detach repairId for all targeted repairs prior to deletion'
+   );
+ });
+ 
+diff --git a/tests/task6PaymentRace.test.ts b/tests/task6PaymentRace.test.ts
+new file mode 100644
+index 0000000..237bf21
+--- /dev/null
++++ b/tests/task6PaymentRace.test.ts
+@@ -0,0 +1,1112 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import http from 'node:http';
++import path from 'node:path';
++import jwt from 'jsonwebtoken';
++import { v4 as uuidv4 } from 'uuid';
++import { createApp } from '../api/_server/app';
++import { config, supabaseAdmin } from '../api/_server/config/supabase';
++import { roundFinancial } from '../src/lib/format';
++import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
++
++const projectRoot = process.cwd();
++
++function seedApprovedDevice(
++  approvedDevices: Map<string, any>,
++  userId: string,
++  deviceIdentifier: string
++) {
++  const id = uuidv4();
++  const now = new Date().toISOString();
++  approvedDevices.set(id, {
++    id,
++    userId,
++    deviceIdentifier,
++    deviceName: 'Mock Workstation',
++    deviceType: 'DESKTOP',
++    status: 'APPROVED',
++    lastUsedAt: now,
++    createdAt: now,
++    updatedAt: now,
++  });
++}
++
++function round2(n: number): number {
++  return roundFinancial(n, 2);
++}
++
++function makeServer() {
++  const app = createApp();
++  const server = http.createServer(app);
++  return new Promise<{ server: http.Server; baseUrl: string }>((resolve) => {
++    server.listen(0, '127.0.0.1', () => {
++      const addr = server.address() as { port: number };
++      resolve({ server, baseUrl: `http://127.0.0.1:${addr.port}` });
++    });
++  });
++}
++
++async function reqJson(
++  baseUrl: string,
++  method: string,
++  urlPath: string,
++  token: string,
++  body?: any,
++  extraHeaders: Record<string, string> = {}
++) {
++  const res = await fetch(`${baseUrl}${urlPath}`, {
++    method,
++    headers: {
++      'Content-Type': 'application/json',
++      Authorization: `Bearer ${token}`,
++      ...extraHeaders,
++    },
++    body: body !== undefined ? JSON.stringify(body) : undefined,
++  });
++  let data: any = null;
++  try {
++    data = await res.json();
++  } catch {
++    data = null;
++  }
++  return { status: res.status, data };
++}
++
++test('Task 6 SQL migration & rollback satisfy locking, idempotency, and least-privilege rules', () => {
++  const sql = fs.readFileSync(
++    path.join(projectRoot, 'supabase/migrations/20261223_task6_payment_race.sql'),
++    'utf-8'
++  );
++  const rollback = fs.readFileSync(
++    path.join(projectRoot, 'supabase/migrations/ROLLBACK_20261223_task6_payment_race.sql'),
++    'utf-8'
++  );
++
++  // Additive column & partial unique index (NULL allowed for legacy rows & old browser tabs)
++  assert.match(sql, /ADD COLUMN IF NOT EXISTS "idempotencyKey" TEXT;/);
++  assert.match(sql, /CREATE UNIQUE INDEX IF NOT EXISTS "Payment_idempotencyKey_key"/);
++  assert.match(sql, /WHERE "idempotencyKey" IS NOT NULL;/);
++  assert.match(sql, /ALTER TABLE public\."Payment" ENABLE ROW LEVEL SECURITY;/);
++
++  // All 5 SECURITY DEFINER functions set safe search_path & UTC timezone
++  const fnDefs = sql.match(/^SECURITY DEFINER$/gm) || [];
++  const searchPaths = sql.match(/^SET search_path = public, pg_temp$/gm) || [];
++  const tzLines = sql.match(/^SET TimeZone = 'UTC'$/gm) || [];
++  assert.equal(fnDefs.length, 5, 'Expected 5 SECURITY DEFINER functions');
++  assert.equal(searchPaths.length, 5, 'Every SECURITY DEFINER function must set search_path = public, pg_temp');
++  assert.equal(tzLines.length, 5, 'Every SECURITY DEFINER function must set TimeZone = UTC');
++
++  const sigs = [
++    'public.record_repair_payment(TEXT, TEXT, DOUBLE PRECISION, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ)',
++    'public.record_repair_payment_adjustment(TEXT, TEXT, DOUBLE PRECISION, TEXT, TEXT, TEXT, TIMESTAMPTZ)',
++    'public.create_repair_with_payment(JSONB, TEXT, TEXT, TEXT, BOOLEAN)',
++    'public.update_repair_locked(TEXT, JSONB, BOOLEAN)',
++    'public.delete_repairs_locked(TEXT[])',
++  ];
++  for (const sig of sigs) {
++    assert.ok(sql.includes(`REVOKE ALL ON FUNCTION ${sig} FROM PUBLIC, anon, authenticated;`), `Revoke missing for ${sig}`);
++    assert.ok(sql.includes(`GRANT EXECUTE ON FUNCTION ${sig} TO service_role;`), `Grant missing for ${sig}`);
++    assert.ok(rollback.includes(`DROP FUNCTION IF EXISTS ${sig};`), `Rollback drop missing for ${sig}`);
++  }
++
++  // Row-level locks, unique_violation race handling, deterministic bulk lock ordering, dynamic pg_attribute safety
++  assert.match(sql, /FROM public\."Repair"[\s\S]*?FOR UPDATE;/);
++  assert.match(sql, /ORDER BY "id"\s+FOR UPDATE;/);
++  assert.match(sql, /EXCEPTION WHEN unique_violation THEN/);
++  assert.match(sql, /pg_attribute/);
++  assert.match(sql, /WOULD_GO_NEGATIVE/);
++  assert.match(sql, /v_allowed_insert_cols\s+CONSTANT\s+TEXT\[\]/);
++  assert.match(sql, /v_allowed_update_cols\s+CONSTANT\s+TEXT\[\]/);
++  assert.match(sql, /format\('%I', a\.attname\)/);
++  assert.match(sql, /format\('UPDATE public\."Repair" SET %s WHERE "id" = \$2', v_set_clause\)\s+USING v_updated, p_repair_id;/);
++  assert.match(sql, /v_next_paid := COALESCE\(v_existing\."totalPaid", v_existing\."advancePaid", 0\)::double precision;/);
++
++  // Extract v_allowed_update_cols body and verify immutable/ledger-owned columns are excluded
++  const updateAllowMatch = sql.match(/v_allowed_update_cols\s+CONSTANT\s+TEXT\[\]\s*:=\s*ARRAY\[([\s\S]*?)\];/);
++  assert.ok(updateAllowMatch, 'v_allowed_update_cols allowlist array must exist');
++  for (const forbidden of ['id', 'repairNumber', 'createdAt', 'createdById', 'totalPaid']) {
++    assert.doesNotMatch(
++      updateAllowMatch[1],
++      new RegExp(`'${forbidden}'`),
++      `update_repair_locked allowlist must exclude '${forbidden}'`
++    );
++  }
++
++  // Extract record_repair_payment, record_repair_payment_adjustment and delete_repairs_locked bodies and confirm zero dynamic SQL EXECUTE
++  const recordFnMatch = sql.match(/FUNCTION public\.record_repair_payment\([\s\S]*?AS \$\$([\s\S]*?)\$\$;/);
++  assert.ok(recordFnMatch, 'record_repair_payment body must exist');
++  assert.doesNotMatch(recordFnMatch[1], /\bEXECUTE\b/, 'record_repair_payment must not use dynamic EXECUTE');
++  const adjFnMatch = sql.match(/FUNCTION public\.record_repair_payment_adjustment\([\s\S]*?AS \$\$([\s\S]*?)\$\$;/);
++  assert.ok(adjFnMatch, 'record_repair_payment_adjustment body must exist');
++  assert.doesNotMatch(adjFnMatch[1], /\bEXECUTE\b/, 'record_repair_payment_adjustment must not use dynamic EXECUTE');
++  assert.doesNotMatch(adjFnMatch[1], /\b(UPDATE|DELETE FROM)\s+public\."Payment"/, 'adjustment RPC must be append-only on Payment');
++  const lockIdx = adjFnMatch[1].indexOf('FOR UPDATE;');
++  const recheckIdx = adjFnMatch[1].indexOf('WHERE "idempotencyKey" = v_idem_key', lockIdx);
++  const negCheckIdx = adjFnMatch[1].indexOf('IF v_new_total_paid < 0 THEN');
++  assert.ok(lockIdx > 0, 'record_repair_payment_adjustment must lock Repair row FOR UPDATE');
++  assert.ok(recheckIdx > lockIdx, 'record_repair_payment_adjustment must re-check idempotencyKey after Repair FOR UPDATE lock');
++  assert.ok(negCheckIdx > recheckIdx, 'record_repair_payment_adjustment must re-check idempotencyKey before below-zero check');
++  const deleteFnMatch = sql.match(/FUNCTION public\.delete_repairs_locked[\s\S]*?AS \$\$([\s\S]*?)\$\$;/);
++  assert.ok(deleteFnMatch, 'delete_repairs_locked body must exist');
++  assert.doesNotMatch(deleteFnMatch[1], /\bEXECUTE\b/, 'delete_repairs_locked must not use dynamic EXECUTE');
++
++  assert.match(rollback, /DROP INDEX IF EXISTS public\."Payment_idempotencyKey_key";/);
++  assert.match(rollback, /ALTER TABLE public\."Payment" DROP COLUMN IF EXISTS "idempotencyKey";/);
++});
++
++test('Task 6 source wiring removes direct Payment mutations, routes UI through locked endpoints, and preserves revenue RBAC', () => {
++  const revenueSrc = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/revenue.ts'), 'utf-8');
++  const repairsSrc = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/repairs.ts'), 'utf-8');
++  const couriersSrc = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/couriers.ts'), 'utf-8');
++  const paymentSvcSrc = fs.readFileSync(path.join(projectRoot, 'api/_server/services/paymentService.ts'), 'utf-8');
++  const modalSrc = fs.readFileSync(path.join(projectRoot, 'src/components/revenue/RecordPaymentModal.tsx'), 'utf-8');
++  const drawerSrc = fs.readFileSync(path.join(projectRoot, 'src/components/repair/WorkorderDrawer.tsx'), 'utf-8');
++  const detailSrc = fs.readFileSync(path.join(projectRoot, 'src/components/repair/RepairRecordDetail.tsx'), 'utf-8');
++  const editModalSrc = fs.readFileSync(path.join(projectRoot, 'src/components/repair/EditRepairModal.tsx'), 'utf-8');
++  const journalSrc = fs.readFileSync(path.join(projectRoot, 'src/components/revenue/FinancialTransactionsJournal.tsx'), 'utf-8');
++
++  for (const [name, src] of [
++    ['revenue.ts', revenueSrc],
++    ['repairs.ts', repairsSrc],
++    ['couriers.ts', couriersSrc],
++    ['paymentService.ts', paymentSvcSrc],
++  ] as const) {
++    assert.doesNotMatch(
++      src,
++      /from\(['"]Payment['"]\)\.(insert|update|delete|upsert)/,
++      `${name} must not perform unlocked direct Payment mutations`
++    );
++  }
++
++  assert.match(paymentSvcSrc, /rpc\('record_repair_payment'/);
++  assert.match(paymentSvcSrc, /rpc\('record_repair_payment_adjustment'/);
++  assert.match(revenueSrc, /recordRepairPaymentAtomic/);
++  assert.match(revenueSrc, /const REVENUE_ANALYTICS_ROLES = \['SUPER_ADMIN', 'ADMIN'\];/);
++  assert.match(revenueSrc, /const REVENUE_VIEW_ROLES = \['SUPER_ADMIN', 'ADMIN'\];/);
++  assert.match(revenueSrc, /PAYMENT_ADJUSTMENT/);
++  assert.match(repairsSrc, /recordRepairPaymentAtomic/);
++  assert.match(repairsSrc, /recordRepairPaymentAdjustmentAtomic/);
++  assert.match(repairsSrc, /const REPAIR_COUNTER_PAYMENT_ROLES = \[.*'HEAD_TECHNICIAN'.*'LEAD_TECHNICIAN'.*\];/);
++  assert.match(repairsSrc, /const REPAIR_PAYMENT_ADJUSTMENT_ROLES = \['SUPER_ADMIN', 'ADMIN'\];/);
++  assert.match(repairsSrc, /rpc\('create_repair_with_payment'/);
++  assert.match(repairsSrc, /rpc\('update_repair_locked'/);
++  assert.match(repairsSrc, /rpc\('delete_repairs_locked'/);
++  assert.match(couriersSrc, /rpc\('create_repair_with_payment'/);
++
++  // RecordPaymentModal
++  assert.match(modalSrc, /submitInFlightRef/);
++  assert.match(modalSrc, /idempotencyKeyRef/);
++  assert.match(modalSrc, /idempotencyKey:\s*idempotencyKeyRef\.current\.key/);
++
++  // WorkorderDrawer must hide Record Payment from ACCOUNTANT
++  const drawerPayRoleMatch = drawerSrc.match(/const canManagePayments = \[([\s\S]*?)\]\.includes/);
++  assert.ok(drawerPayRoleMatch, 'WorkorderDrawer canManagePayments list must exist');
++  assert.doesNotMatch(drawerPayRoleMatch[1], /'ACCOUNTANT'/, 'WorkorderDrawer must hide Record Payment from ACCOUNTANT');
++
++  // FinancialTransactionsJournal must not prefix negative adjustments with '+'
++  assert.match(journalSrc, /tx\.amount < 0 \? formatNPR\(tx\.amount\) : `\+\$\{formatNPR\(tx\.amount\)\}`/);
++  assert.match(journalSrc, /PAYMENT_ADJUSTMENT/);
++
++  // WorkorderDrawer & RepairRecordDetail must post to /repairs/:id/payments with idempotencyKey and NOT patch totalPaid
++  for (const [name, src] of [
++    ['WorkorderDrawer.tsx', drawerSrc],
++    ['RepairRecordDetail.tsx', detailSrc],
++  ] as const) {
++    assert.match(src, /api\.post\(`\/repairs\/\$\{repair\.id\}\/payments`/, `${name} must call POST /repairs/:id/payments`);
++    assert.match(src, /submitInFlightRef/, `${name} must guard against double submit`);
++    assert.match(src, /idempotencyKeyRef/, `${name} must track idempotencyKey`);
++    assert.match(src, /idempotencyKey:\s*idempotencyKeyRef\.current\.key/, `${name} must send idempotencyKey`);
++    assert.doesNotMatch(src, /totalPaid:\s*newTotalPaid/, `${name} must not compute or PATCH totalPaid on client`);
++  }
++
++  // RepairRecordDetail must expose SUPER_ADMIN/ADMIN-only adjustment form with confirmation & idempotency key
++  assert.match(detailSrc, /const canAdjustPayments = \['SUPER_ADMIN', 'ADMIN'\]\.includes\(normalizeRole\(user\?\.role\)\);/);
++  assert.match(detailSrc, /api\.post\(`\/repairs\/\$\{repair\.id\}\/payments\/adjustment`/);
++  assert.match(detailSrc, /adjustmentInFlightRef/);
++  assert.match(detailSrc, /adjustmentIdempotencyKeyRef/);
++  assert.match(detailSrc, /Confirm Payment Adjustment/);
++  assert.match(detailSrc, /Reason \(Required\)/);
++  assert.match(detailSrc, /Total paid cannot go below zero\./);
++
++  // EditRepairModal must not send totalPaid in PATCH payload
++  const editPayloadMatch = editModalSrc.match(/const payload:\s*any\s*=\s*\{([\s\S]*?)\};/);
++  assert.ok(editPayloadMatch, 'EditRepairModal payload block must exist');
++  assert.doesNotMatch(editPayloadMatch[1], /\btotalPaid\s*:/, 'EditRepairModal must not send totalPaid in PATCH payload');
++});
++
++test('Task 6 runtime: parallel payments, idempotent retry, conflicts, keyless legacy tabs, RBAC, fail-closed, and repair writers', async () => {
++  resetRateLimitBuckets();
++  const adminId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
++  const recepId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
++  const managerId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
++  const leadTechId = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
++  const headTechId = '77777777-7777-4777-8777-777777777777';
++  const accountantId = '12121212-1212-4121-8121-121212121212';
++  const techId = '34343434-3434-4343-8343-343434343434';
++  const assistantId = '56565656-5656-4565-8565-565656565656';
++
++  const adminSid = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
++  const recepSid = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
++  const managerSid = '78787878-7878-4787-8787-787878787878';
++  const leadTechSid = '90909090-9090-4909-8909-909090909090';
++  const headTechSid = '88888888-8888-4888-8888-888888888888';
++  const accountantSid = 'abababab-abab-4aba-8aba-abababababab';
++  const techSid = 'cdcdcdcd-cdcd-4cdc-8cdc-cdcdcdcdcdcd';
++  const assistantSid = 'efefefef-efef-4efe-8efe-efefefefefef';
++
++  const repairId1 = '11111111-1111-4111-8111-111111111111';
++  const repairId2 = '22222222-2222-4222-8222-222222222222';
++  const repairCancelledId = '33333333-3333-4333-8333-333333333333';
++  const futureIso = new Date(Date.now() + 60 * 60 * 1000).toISOString();
++
++  const users = new Map<string, any>([
++    [adminId, { id: adminId, email: 'admin@mtslab.test', name: 'Admin', role: 'ADMIN', isActive: true, accountStatus: 'ACTIVE', tokenVersion: 1, branchId: 'branch-1', deletedAt: null }],
++    [recepId, { id: recepId, email: 'desk@mtslab.test', name: 'Desk', role: 'RECEPTIONIST', isActive: true, accountStatus: 'ACTIVE', tokenVersion: 1, branchId: 'branch-1', deletedAt: null }],
++    [managerId, { id: managerId, email: 'mgr@mtslab.test', name: 'Manager', role: 'MANAGER', isActive: true, accountStatus: 'ACTIVE', tokenVersion: 1, branchId: 'branch-1', deletedAt: null }],
++    [leadTechId, { id: leadTechId, email: 'lead@mtslab.test', name: 'Lead Tech', role: 'LEAD_TECHNICIAN', isActive: true, accountStatus: 'ACTIVE', tokenVersion: 1, branchId: 'branch-1', deletedAt: null }],
++    [headTechId, { id: headTechId, email: 'head@mtslab.test', name: 'Head Tech', role: 'HEAD_TECHNICIAN', isActive: true, accountStatus: 'ACTIVE', tokenVersion: 1, branchId: 'branch-1', deletedAt: null }],
++    [accountantId, { id: accountantId, email: 'acct@mtslab.test', name: 'Accountant', role: 'ACCOUNTANT', isActive: true, accountStatus: 'ACTIVE', tokenVersion: 1, branchId: 'branch-1', deletedAt: null }],
++    [techId, { id: techId, email: 'tech@mtslab.test', name: 'Tech', role: 'TECHNICIAN', isActive: true, accountStatus: 'ACTIVE', tokenVersion: 1, branchId: 'branch-1', deletedAt: null }],
++    [assistantId, { id: assistantId, email: 'asst@mtslab.test', name: 'Assistant', role: 'TECHNICAL_ASSISTANT', isActive: true, accountStatus: 'ACTIVE', tokenVersion: 1, branchId: 'branch-1', deletedAt: null }],
++  ]);
++
++  const sessions = new Map<string, any>([
++    [adminSid, { id: adminSid, userId: adminId, deviceIdentifier: 'dev-admin', isRevoked: false, expiresAt: futureIso }],
++    [recepSid, { id: recepSid, userId: recepId, deviceIdentifier: 'dev-recep', isRevoked: false, expiresAt: futureIso }],
++    [managerSid, { id: managerSid, userId: managerId, deviceIdentifier: 'dev-mgr', isRevoked: false, expiresAt: futureIso }],
++    [leadTechSid, { id: leadTechSid, userId: leadTechId, deviceIdentifier: 'dev-lead', isRevoked: false, expiresAt: futureIso }],
++    [headTechSid, { id: headTechSid, userId: headTechId, deviceIdentifier: 'dev-head', isRevoked: false, expiresAt: futureIso }],
++    [accountantSid, { id: accountantSid, userId: accountantId, deviceIdentifier: 'dev-acct', isRevoked: false, expiresAt: futureIso }],
++    [techSid, { id: techSid, userId: techId, deviceIdentifier: 'dev-tech', isRevoked: false, expiresAt: futureIso }],
++    [assistantSid, { id: assistantSid, userId: assistantId, deviceIdentifier: 'dev-asst', isRevoked: false, expiresAt: futureIso }],
++  ]);
++
++  const approvedDevices = new Map<string, any>();
++  seedApprovedDevice(approvedDevices, adminId, 'dev-admin');
++  seedApprovedDevice(approvedDevices, recepId, 'dev-recep');
++  seedApprovedDevice(approvedDevices, managerId, 'dev-mgr');
++  seedApprovedDevice(approvedDevices, leadTechId, 'dev-lead');
++  seedApprovedDevice(approvedDevices, headTechId, 'dev-head');
++  seedApprovedDevice(approvedDevices, accountantId, 'dev-acct');
++  seedApprovedDevice(approvedDevices, techId, 'dev-tech');
++  seedApprovedDevice(approvedDevices, assistantId, 'dev-asst');
++
++  const repairs = new Map<string, any>([
++    [repairId1, { id: repairId1, repairNumber: 'MTS-1001', customerName: 'Test Customer 1', estimatedCost: 2500, advancePaid: 0, totalPaid: 0, paymentStatus: 'UNPAID', status: 'RECEIVED', branchId: 'branch-1', technicianId: null, remarks: '' }],
++    [repairId2, { id: repairId2, repairNumber: 'MTS-1002', customerName: 'Test Customer 2', estimatedCost: 3000, advancePaid: 0, totalPaid: 0, paymentStatus: 'UNPAID', status: 'RECEIVED', branchId: 'branch-1', technicianId: null, remarks: '' }],
++    [repairCancelledId, { id: repairCancelledId, repairNumber: 'MTS-1003', customerName: 'Cancelled Customer', estimatedCost: 1500, advancePaid: 0, totalPaid: 0, paymentStatus: 'UNPAID', status: 'CANCELLED', branchId: 'branch-1', technicianId: null, remarks: '' }],
++  ]);
++
++  const payments = new Map<string, any>();
++  const paymentsByIdem = new Map<string, any>();
++  const rpcLog: Array<{ fn: string; args: any }> = [];
++  let forceRpcError = false;
++  let lockChain = Promise.resolve();
++
++  const withRepairLock = async <T>(fn: () => Promise<T>): Promise<T> => {
++    const prev = lockChain;
++    let release!: () => void;
++    lockChain = new Promise<void>((r) => {
++      release = r;
++    });
++    await prev;
++    try {
++      return await fn();
++    } finally {
++      release();
++    }
++  };
++
++  const origFrom = supabaseAdmin.from.bind(supabaseAdmin);
++  const origRpc = (supabaseAdmin as any).rpc?.bind(supabaseAdmin);
++
++  (supabaseAdmin as any).from = (table: string) => {
++    const store =
++      table === 'User'
++        ? users
++        : table === 'Session'
++          ? sessions
++          : table === 'ApprovedDevice'
++            ? approvedDevices
++            : table === 'Repair'
++              ? repairs
++              : table === 'Payment'
++                ? payments
++                : new Map<string, any>();
++    const filters: Array<(r: any) => boolean> = [];
++    const matchRows = () => Array.from(store.values()).filter((r) => filters.every((f) => f(r)));
++    const chain: any = {
++      select: () => chain,
++      eq: (col: string, val: any) => {
++        filters.push((r) => r[col] === val);
++        return chain;
++      },
++      neq: (col: string, val: any) => {
++        filters.push((r) => r[col] !== val);
++        return chain;
++      },
++      is: (col: string, val: any) => {
++        filters.push((r) => (val === null ? r[col] === null || r[col] === undefined : r[col] === val));
++        return chain;
++      },
++      or: () => chain,
++      in: (col: string, vals: any[]) => {
++        filters.push((r) => vals.includes(r[col]));
++        return chain;
++      },
++      ilike: (col: string, val: string) => {
++        const needle = String(val).replace(/%/g, '').toLowerCase();
++        filters.push((r) => String(r[col] || '').toLowerCase().includes(needle));
++        return chain;
++      },
++      order: () => chain,
++      limit: () => chain,
++      single: async () => {
++        const row = matchRows()[0];
++        return row ? { data: { ...row }, error: null } : { data: null, error: { message: 'Not found' } };
++      },
++      maybeSingle: async () => {
++        const row = matchRows()[0];
++        return { data: row ? { ...row } : null, error: null };
++      },
++      insert: (rows: any[]) => {
++        const arr = Array.isArray(rows) ? rows : [rows];
++        for (const row of arr) {
++          const id = row.id || uuidv4();
++          store.set(id, { ...row, id });
++        }
++        return {
++          select: () => ({
++            single: async () => ({ data: arr[0] ? { ...arr[0] } : null, error: null }),
++          }),
++          then: (resolve: any) => resolve({ data: arr, error: null }),
++        };
++      },
++      update: (payload: any) => {
++        for (const r of matchRows()) {
++          Object.assign(r, payload);
++        }
++        return chain;
++      },
++      delete: () => {
++        for (const r of matchRows()) {
++          store.delete(r.id);
++        }
++        return chain;
++      },
++      then: (resolve: any) => resolve({ data: matchRows().map((r) => ({ ...r })), error: null }),
++    };
++    return chain;
++  };
++
++  (supabaseAdmin as any).rpc = async (fnName: string, args: any = {}) => {
++    rpcLog.push({ fn: fnName, args });
++    if (forceRpcError) {
++      return { data: null, error: { message: 'simulated rpc failure' } };
++    }
++
++    if (fnName === 'record_repair_payment') {
++      // Introduce micro-yield before lock to simulate real concurrent arrivals
++      await new Promise((r) => setTimeout(r, 5));
++      return withRepairLock(async () => {
++        const idemKey = args.p_idempotency_key ? String(args.p_idempotency_key).trim() : null;
++        const payAmount = round2(Number(args.p_amount));
++        const method = String(args.p_method || 'CASH').trim().toUpperCase();
++        const ref = args.p_reference ? String(args.p_reference).trim() : null;
++        const type = String(args.p_type || 'SETTLEMENT').trim().toUpperCase();
++        const nowMs = args.p_created_at ? Date.parse(args.p_created_at) : Date.now();
++
++        if (idemKey && paymentsByIdem.has(idemKey)) {
++          const existing = paymentsByIdem.get(idemKey);
++          if (existing.repairId !== args.p_repair_id || round2(existing.amount) !== payAmount) {
++            return {
++              data: [{
++                outcome: 'IDEMPOTENCY_CONFLICT',
++                payment_id: existing.id,
++                repair_id: null,
++                repair_number: null,
++                customer_name: null,
++                amount: round2(existing.amount),
++                method: existing.method,
++                reference: existing.reference,
++                previous_total_paid: null,
++                new_total_paid: null,
++                payment_status: null,
++                created_at: existing.createdAt,
++              }],
++              error: null,
++            };
++          }
++          const rep = repairs.get(existing.repairId);
++          return {
++            data: [{
++              outcome: 'IDEMPOTENT_REPLAY',
++              payment_id: existing.id,
++              repair_id: existing.repairId,
++              repair_number: rep.repairNumber,
++              customer_name: rep.customerName,
++              amount: round2(existing.amount),
++              method: existing.method,
++              reference: existing.reference,
++              previous_total_paid: rep.totalPaid,
++              new_total_paid: rep.totalPaid,
++              payment_status: rep.paymentStatus,
++              created_at: existing.createdAt,
++            }],
++            error: null,
++          };
++        }
++
++        const rep = repairs.get(args.p_repair_id);
++        if (!rep) {
++          return { data: [{ outcome: 'NOT_FOUND' }], error: null };
++        }
++
++        if (!idemKey) {
++          const dup = Array.from(payments.values()).some(
++            (p) =>
++              p.repairId === args.p_repair_id &&
++              nowMs - Date.parse(p.createdAt) <= 10_000 &&
++              round2(p.amount) === payAmount &&
++              String(p.method || 'CASH').trim().toUpperCase() === method &&
++              (!ref || String(p.reference || '').trim() === ref)
++          );
++          if (dup) {
++            return { data: [{ outcome: 'DUPLICATE_10S' }], error: null };
++          }
++        }
++
++        const prevPaid = Number(rep.totalPaid || 0);
++        const estCost = Number(rep.estimatedCost || 0);
++        const newTotalPaid = round2(prevPaid + payAmount);
++        const newStatus = newTotalPaid >= estCost && estCost > 0 ? 'PAID' : newTotalPaid > 0 ? 'PARTIAL' : 'UNPAID';
++        const payRow = {
++          id: args.p_payment_id,
++          repairId: args.p_repair_id,
++          amount: payAmount,
++          method,
++          reference: ref,
++          idempotencyKey: idemKey,
++          createdAt: new Date(nowMs).toISOString(),
++        };
++        payments.set(payRow.id, payRow);
++        if (idemKey) paymentsByIdem.set(idemKey, payRow);
++        rep.totalPaid = newTotalPaid;
++        rep.paymentStatus = newStatus;
++        if (type === 'ADVANCE' && Number(rep.advancePaid || 0) === 0) {
++          rep.advancePaid = payAmount;
++        }
++        return { data: [{
++          outcome: 'RECORDED',
++          payment_id: payRow.id,
++          repair_id: rep.id,
++          repair_number: rep.repairNumber,
++          customer_name: rep.customerName,
++          amount: payAmount,
++          method,
++          reference: ref,
++          previous_total_paid: prevPaid,
++          new_total_paid: newTotalPaid,
++          payment_status: newStatus,
++          created_at: payRow.createdAt,
++        }], error: null };
++      });
++    }
++
++    if (fnName === 'record_repair_payment_adjustment') {
++      return withRepairLock(async () => {
++        const idemKey = args.p_idempotency_key ? String(args.p_idempotency_key).trim() : null;
++        const reason = args.p_reason ? String(args.p_reason).trim() : '';
++        const adjAmount = round2(Number(args.p_amount));
++        const method = String(args.p_method || 'OTHER').trim().toUpperCase();
++        const nowMs = args.p_created_at ? Date.parse(args.p_created_at) : Date.now();
++        if (!idemKey || !reason || !Number.isFinite(adjAmount) || adjAmount === 0) {
++          return { data: [{ outcome: 'INVALID_INPUT' }], error: null };
++        }
++        const ref = `ADJ: ${reason}`.slice(0, 120);
++        if (paymentsByIdem.has(idemKey)) {
++          const existing = paymentsByIdem.get(idemKey);
++          if (existing.repairId !== args.p_repair_id || round2(existing.amount) !== adjAmount) {
++            return { data: [{ outcome: 'IDEMPOTENCY_CONFLICT', payment_id: existing.id, amount: round2(existing.amount) }], error: null };
++          }
++          const rep = repairs.get(existing.repairId);
++          return {
++            data: [{
++              outcome: 'IDEMPOTENT_REPLAY',
++              payment_id: existing.id,
++              repair_id: existing.repairId,
++              repair_number: rep.repairNumber,
++              customer_name: rep.customerName,
++              amount: round2(existing.amount),
++              method: existing.method,
++              reference: existing.reference,
++              previous_total_paid: rep.totalPaid,
++              new_total_paid: rep.totalPaid,
++              payment_status: rep.paymentStatus,
++              created_at: existing.createdAt,
++            }],
++            error: null,
++          };
++        }
++        const rep = repairs.get(args.p_repair_id);
++        if (!rep) return { data: [{ outcome: 'NOT_FOUND' }], error: null };
++        const prevPaid = Number(rep.totalPaid || 0);
++        const estCost = Number(rep.estimatedCost || 0);
++        const newTotalPaid = round2(prevPaid + adjAmount);
++        if (newTotalPaid < 0) {
++          return {
++            data: [{
++              outcome: 'WOULD_GO_NEGATIVE',
++              repair_id: rep.id,
++              repair_number: rep.repairNumber,
++              customer_name: rep.customerName,
++              amount: adjAmount,
++              method,
++              reference: ref,
++              previous_total_paid: prevPaid,
++              new_total_paid: prevPaid,
++              payment_status: rep.paymentStatus,
++            }],
++            error: null,
++          };
++        }
++        const newStatus = newTotalPaid >= estCost && estCost > 0 ? 'PAID' : newTotalPaid > 0 ? 'PARTIAL' : 'UNPAID';
++        const adjRow = {
++          id: args.p_payment_id,
++          repairId: args.p_repair_id,
++          amount: adjAmount,
++          method,
++          reference: ref,
++          idempotencyKey: idemKey,
++          createdAt: new Date(nowMs).toISOString(),
++        };
++        payments.set(adjRow.id, adjRow);
++        paymentsByIdem.set(idemKey, adjRow);
++        rep.totalPaid = newTotalPaid;
++        rep.paymentStatus = newStatus;
++        return {
++          data: [{
++            outcome: 'RECORDED',
++            payment_id: adjRow.id,
++            repair_id: rep.id,
++            repair_number: rep.repairNumber,
++            customer_name: rep.customerName,
++            amount: adjAmount,
++            method,
++            reference: ref,
++            previous_total_paid: prevPaid,
++            new_total_paid: newTotalPaid,
++            payment_status: newStatus,
++            created_at: adjRow.createdAt,
++          }],
++          error: null,
++        };
++      });
++    }
++
++    if (fnName === 'create_repair_with_payment') {
++      return withRepairLock(async () => {
++        const rep = { ...args.p_repair };
++        const est = Math.max(0, Number(rep.estimatedCost || 0));
++        const adv = Math.max(0, Number(rep.advancePaid || 0));
++        rep.totalPaid = adv;
++        rep.paymentStatus = adv > 0 && est > 0 && adv >= est ? 'PAID' : adv > 0 ? 'PARTIAL' : 'UNPAID';
++        repairs.set(rep.id, rep);
++        let paymentId: string | null = null;
++        let paymentCreated = false;
++        if (args.p_create_payment_row && adv > 0) {
++          paymentId = args.p_payment_id || uuidv4();
++          const payRow = {
++            id: paymentId,
++            repairId: rep.id,
++            amount: round2(adv),
++            method: args.p_payment_method || 'CASH',
++            reference: args.p_payment_reference || 'Intake Advance Deposit',
++            idempotencyKey: `intake:${rep.id}`,
++            createdAt: new Date().toISOString(),
++          };
++          payments.set(paymentId!, payRow);
++          paymentsByIdem.set(payRow.idempotencyKey, payRow);
++          paymentCreated = true;
++        }
++        return { data: [{ repair: { ...rep }, payment_id: paymentId, payment_created: paymentCreated }], error: null };
++      });
++    }
++
++    if (fnName === 'update_repair_locked') {
++      return withRepairLock(async () => {
++        const rep = repairs.get(args.p_repair_id);
++        if (!rep) return { data: [], error: null };
++        const patch = { ...(args.p_patch || {}) };
++        delete patch.id;
++        delete patch.repairNumber;
++        delete patch.createdAt;
++        delete patch.createdById;
++        delete patch.totalPaid;
++        Object.assign(rep, patch);
++        if (args.p_recompute_payment_status) {
++          const nextEst = Number(rep.estimatedCost || 0);
++          const nextPaid = Number(rep.totalPaid ?? rep.advancePaid ?? 0);
++          rep.paymentStatus = nextPaid <= 0 ? 'UNPAID' : nextEst > 0 && nextPaid >= nextEst ? 'PAID' : 'PARTIAL';
++        }
++        return { data: [{ repair: { ...rep } }], error: null };
++      });
++    }
++
++    if (fnName === 'delete_repairs_locked') {
++      return withRepairLock(async () => {
++        const ids: string[] = Array.isArray(args.p_repair_ids) ? Array.from(new Set(args.p_repair_ids)).sort() : [];
++        for (const id of ids) {
++          repairs.delete(id);
++          for (const [pid, p] of payments.entries()) {
++            if (p.repairId === id) {
++              if (p.idempotencyKey) paymentsByIdem.delete(p.idempotencyKey);
++              payments.delete(pid);
++            }
++          }
++        }
++        return { data: [{ deleted_count: ids.length, deleted_ids: ids }], error: null };
++      });
++    }
++
++    return { data: null, error: null };
++  };
++
++  const adminToken = jwt.sign({ id: adminId, email: 'admin@mtslab.test', role: 'ADMIN', sid: adminSid, tv: 1 }, config.jwtSecret);
++  const recepToken = jwt.sign({ id: recepId, email: 'desk@mtslab.test', role: 'RECEPTIONIST', sid: recepSid, tv: 1 }, config.jwtSecret);
++  const managerToken = jwt.sign({ id: managerId, email: 'mgr@mtslab.test', role: 'MANAGER', sid: managerSid, tv: 1 }, config.jwtSecret);
++  const leadTechToken = jwt.sign({ id: leadTechId, email: 'lead@mtslab.test', role: 'LEAD_TECHNICIAN', sid: leadTechSid, tv: 1 }, config.jwtSecret);
++  const headTechToken = jwt.sign({ id: headTechId, email: 'head@mtslab.test', role: 'HEAD_TECHNICIAN', sid: headTechSid, tv: 1 }, config.jwtSecret);
++  const accountantToken = jwt.sign({ id: accountantId, email: 'acct@mtslab.test', role: 'ACCOUNTANT', sid: accountantSid, tv: 1 }, config.jwtSecret);
++  const techToken = jwt.sign({ id: techId, email: 'tech@mtslab.test', role: 'TECHNICIAN', sid: techSid, tv: 1 }, config.jwtSecret);
++  const assistantToken = jwt.sign({ id: assistantId, email: 'asst@mtslab.test', role: 'TECHNICAL_ASSISTANT', sid: assistantSid, tv: 1 }, config.jwtSecret);
++  const adminHdr = { 'x-device-identifier': 'dev-admin' };
++  const recepHdr = { 'x-device-identifier': 'dev-recep' };
++  const managerHdr = { 'x-device-identifier': 'dev-mgr' };
++  const leadTechHdr = { 'x-device-identifier': 'dev-lead' };
++  const headTechHdr = { 'x-device-identifier': 'dev-head' };
++  const accountantHdr = { 'x-device-identifier': 'dev-acct' };
++  const techHdr = { 'x-device-identifier': 'dev-tech' };
++  const assistantHdr = { 'x-device-identifier': 'dev-asst' };
++  const { server, baseUrl } = await makeServer();
++
++  try {
++    // 1. RBAC preserved: RECEPTIONIST cannot call POST /api/revenue/payments
++    const rbacDeny = await reqJson(baseUrl, 'POST', '/api/revenue/payments', recepToken, {
++      repairId: repairId1,
++      amount: 100,
++      method: 'CASH',
++    }, recepHdr);
++    assert.equal(rbacDeny.status, 403);
++    assert.notEqual(rbacDeny.data?.error, 'DeviceBlocked');
++
++    // 2. Five parallel keyed payments of 500 -> totalPaid = 2500, PAID, 5 rows
++    const parallelResults = await Promise.all(
++      [1, 2, 3, 4, 5].map((i) =>
++        reqJson(baseUrl, 'POST', '/api/revenue/payments', adminToken, {
++          repairId: repairId1,
++          amount: 500,
++          method: 'CASH',
++          type: 'PARTIAL',
++          idempotencyKey: `parallel-key-${i}`,
++        }, adminHdr)
++      )
++    );
++    assert.ok(
++      parallelResults.every((r) => r.status === 200 && r.data?.success === true),
++      `Unexpected parallelResults: ${JSON.stringify(parallelResults)}`
++    );
++    assert.equal(repairs.get(repairId1).totalPaid, 2500);
++    assert.equal(repairs.get(repairId1).paymentStatus, 'PAID');
++    assert.equal(payments.size, 5);
++
++    // 3. Idempotent retry returns original payment.id without double-charging
++    const firstPaymentId = parallelResults[0].data.payment.id;
++    const retryRes = await reqJson(baseUrl, 'POST', '/api/revenue/payments', adminToken, {
++      repairId: repairId1,
++      amount: 500,
++      method: 'CASH',
++      type: 'PARTIAL',
++      idempotencyKey: 'parallel-key-1',
++    }, adminHdr);
++    assert.equal(retryRes.status, 200);
++    assert.equal(retryRes.data.payment.id, firstPaymentId);
++    assert.equal(repairs.get(repairId1).totalPaid, 2500);
++    assert.equal(payments.size, 5);
++
++    // 4. Reused key with different amount -> 409
++    const diffAmount = await reqJson(baseUrl, 'POST', '/api/revenue/payments', adminToken, {
++      repairId: repairId1,
++      amount: 600,
++      method: 'CASH',
++      idempotencyKey: 'parallel-key-1',
++    }, adminHdr);
++    assert.equal(diffAmount.status, 409);
++    assert.equal(repairs.get(repairId1).totalPaid, 2500);
++
++    // 5. Reused key with different repair -> 409 (second repair untouched)
++    const diffRepair = await reqJson(baseUrl, 'POST', '/api/revenue/payments', adminToken, {
++      repairId: repairId2,
++      amount: 500,
++      method: 'CASH',
++      idempotencyKey: 'parallel-key-1',
++    }, adminHdr);
++    assert.equal(diffRepair.status, 409);
++    assert.equal(repairs.get(repairId2).totalPaid, 0);
++
++    // 6. Header Idempotency-Key support
++    const headerRes = await reqJson(
++      baseUrl,
++      'POST',
++      '/api/revenue/payments',
++      adminToken,
++      { repairId: repairId2, amount: 400, method: 'ESEWA' },
++      { ...adminHdr, 'Idempotency-Key': 'hdr-key-1' }
++    );
++    assert.equal(headerRes.status, 200);
++    assert.equal(repairs.get(repairId2).totalPaid, 400);
++    const headerRetry = await reqJson(
++      baseUrl,
++      'POST',
++      '/api/revenue/payments',
++      adminToken,
++      { repairId: repairId2, amount: 400, method: 'ESEWA' },
++      { ...adminHdr, 'Idempotency-Key': 'hdr-key-1' }
++    );
++    assert.equal(headerRetry.status, 200);
++    assert.equal(headerRetry.data.payment.id, headerRes.data.payment.id);
++    assert.equal(repairs.get(repairId2).totalPaid, 400);
++
++    // 7. Old browser tab (no idempotencyKey) succeeds, then hits 10s duplicate guard on immediate resend
++    const keyless1 = await reqJson(baseUrl, 'POST', '/api/revenue/payments', adminToken, {
++      repairId: repairId2,
++      amount: 250,
++      method: 'CASH',
++    }, adminHdr);
++    assert.equal(keyless1.status, 200);
++    assert.equal(repairs.get(repairId2).totalPaid, 650);
++    const keyless2 = await reqJson(baseUrl, 'POST', '/api/revenue/payments', adminToken, {
++      repairId: repairId2,
++      amount: 250,
++      method: 'CASH',
++    }, adminHdr);
++    assert.equal(keyless2.status, 409);
++    assert.equal(repairs.get(repairId2).totalPaid, 650);
++
++    // 8. Invalid idempotency key -> 400
++    const badKeyType = await reqJson(baseUrl, 'POST', '/api/revenue/payments', adminToken, {
++      repairId: repairId2,
++      amount: 100,
++      method: 'CASH',
++      idempotencyKey: 12345,
++    }, adminHdr);
++    assert.equal(badKeyType.status, 400);
++    const badKeyLen = await reqJson(baseUrl, 'POST', '/api/revenue/payments', adminToken, {
++      repairId: repairId2,
++      amount: 100,
++      method: 'CASH',
++      idempotencyKey: 'x'.repeat(129),
++    }, adminHdr);
++    assert.equal(badKeyLen.status, 400);
++
++    // 9. RPC failure fails closed (503) without modifying repair totals
++    forceRpcError = true;
++    const rpcFail = await reqJson(baseUrl, 'POST', '/api/revenue/payments', adminToken, {
++      repairId: repairId2,
++      amount: 100,
++      method: 'CASH',
++      idempotencyKey: 'fail-closed-key',
++    }, adminHdr);
++    assert.equal(rpcFail.status, 503);
++    assert.equal(repairs.get(repairId2).totalPaid, 650);
++    forceRpcError = false;
++
++    // 10. PATCH /api/repairs/:id routes through update_repair_locked and recomputes from locked row
++    const patchCost = await reqJson(baseUrl, 'PATCH', `/api/repairs/${repairId2}`, adminToken, {
++      estimatedCost: 650,
++    }, adminHdr);
++    assert.equal(patchCost.status, 200);
++    assert.equal(repairs.get(repairId2).paymentStatus, 'PAID');
++    const lastUpdateCall = [...rpcLog].reverse().find((c) => c.fn === 'update_repair_locked');
++    assert.ok(lastUpdateCall);
++    assert.equal(lastUpdateCall.args.p_recompute_payment_status, true);
++
++    // Explicit override keeps p_recompute_payment_status = false
++    const patchOverride = await reqJson(baseUrl, 'PATCH', `/api/repairs/${repairId2}`, adminToken, {
++      estimatedCost: 1000,
++      paymentStatus: 'UNPAID',
++    }, adminHdr);
++    assert.equal(patchOverride.status, 200);
++    assert.equal(repairs.get(repairId2).paymentStatus, 'UNPAID');
++    const lastOverrideCall = [...rpcLog].reverse().find((c) => c.fn === 'update_repair_locked');
++    assert.ok(lastOverrideCall);
++    assert.equal(lastOverrideCall.args.p_recompute_payment_status, false);
++
++    // 10.5 POST /api/repairs/:id/payments — narrow counter role check, real Payment row, idempotency & remark append once
++    for (const [roleName, token, hdr] of [
++      ['ACCOUNTANT', accountantToken, accountantHdr],
++      ['TECHNICIAN', techToken, techHdr],
++      ['TECHNICAL_ASSISTANT', assistantToken, assistantHdr],
++    ] as const) {
++      const denied = await reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments`, token, {
++        amount: 50,
++        method: 'CASH',
++      }, hdr);
++      assert.equal(denied.status, 403, `${roleName} must be denied POST /api/repairs/:id/payments`);
++      assert.notEqual(denied.data?.error, 'DeviceBlocked');
++    }
++
++    // No widening of /api/revenue/* for counter roles
++    for (const [roleName, token, hdr] of [
++      ['RECEPTIONIST', recepToken, recepHdr],
++      ['MANAGER', managerToken, managerHdr],
++      ['LEAD_TECHNICIAN', leadTechToken, leadTechHdr],
++    ] as const) {
++      const revDeny = await reqJson(baseUrl, 'POST', '/api/revenue/payments', token, {
++        repairId: repairId2,
++        amount: 50,
++        method: 'CASH',
++      }, hdr);
++      assert.equal(revDeny.status, 403, `${roleName} must remain denied on POST /api/revenue/payments`);
++      assert.notEqual(revDeny.data?.error, 'DeviceBlocked');
++
++      const overviewDeny = await reqJson(baseUrl, 'GET', '/api/revenue/overview', token, undefined, hdr);
++      assert.equal(overviewDeny.status, 403, `${roleName} must remain denied on GET /api/revenue/overview`);
++      assert.notEqual(overviewDeny.data?.error, 'DeviceBlocked');
++    }
++
++    // LEAD_TECHNICIAN denied on CANCELLED repair
++    const cancelledDeny = await reqJson(baseUrl, 'POST', `/api/repairs/${repairCancelledId}/payments`, leadTechToken, {
++      amount: 100,
++      method: 'CASH',
++      idempotencyKey: 'lead-cancelled-key',
++    }, leadTechHdr);
++    assert.equal(cancelledDeny.status, 403);
++    assert.notEqual(cancelledDeny.data?.error, 'DeviceBlocked');
++
++    // Allowed counter roles (RECEPTIONIST, MANAGER, LEAD_TECHNICIAN) record real Payment rows & update repair
++    const counterRecep = await reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments`, recepToken, {
++      amount: 100,
++      method: 'ESEWA',
++      reference: 'eSewa 123',
++      notes: 'eSewa 123',
++      type: 'PARTIAL',
++      idempotencyKey: 'counter-recep-1',
++    }, recepHdr);
++    assert.equal(counterRecep.status, 200);
++    assert.equal(counterRecep.data?.success, true);
++    assert.equal(counterRecep.data?.repair?.totalPaid, 750);
++    assert.equal(repairs.get(repairId2).totalPaid, 750);
++    const remarksAfterFirst = String(repairs.get(repairId2).remarks || '');
++    assert.equal((remarksAfterFirst.match(/eSewa 123/g) || []).length, 1);
++
++    // Replay returns same payment.id and does NOT duplicate remark line
++    const counterReplay = await reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments`, recepToken, {
++      amount: 100,
++      method: 'ESEWA',
++      reference: 'eSewa 123',
++      notes: 'eSewa 123',
++      type: 'PARTIAL',
++      idempotencyKey: 'counter-recep-1',
++    }, recepHdr);
++    assert.equal(counterReplay.status, 200);
++    assert.equal(counterReplay.data?.payment?.id, counterRecep.data?.payment?.id);
++    assert.equal(repairs.get(repairId2).totalPaid, 750);
++    assert.equal((String(repairs.get(repairId2).remarks || '').match(/eSewa 123/g) || []).length, 1);
++
++    // Conflict with different amount on same key -> 409
++    const counterConflict = await reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments`, managerToken, {
++      amount: 200,
++      method: 'CASH',
++      idempotencyKey: 'counter-recep-1',
++    }, managerHdr);
++    assert.equal(counterConflict.status, 409);
++
++    const counterMgr = await reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments`, managerToken, {
++      amount: 50,
++      method: 'CASH',
++      idempotencyKey: 'counter-mgr-1',
++    }, managerHdr);
++    assert.equal(counterMgr.status, 200);
++    assert.equal(repairs.get(repairId2).totalPaid, 800);
++
++    const counterLead = await reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments`, leadTechToken, {
++      amount: 50,
++      method: 'CASH',
++      idempotencyKey: 'counter-lead-1',
++    }, leadTechHdr);
++    assert.equal(counterLead.status, 200);
++    assert.equal(repairs.get(repairId2).totalPaid, 850);
++
++    // HEAD_TECHNICIAN behaves identically to LEAD_TECHNICIAN (allowed on active repair, denied on CANCELLED)
++    const counterHead = await reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments`, headTechToken, {
++      amount: 50,
++      method: 'CASH',
++      idempotencyKey: 'counter-head-1',
++    }, headTechHdr);
++    assert.equal(counterHead.status, 200);
++    assert.equal(repairs.get(repairId2).totalPaid, 900);
++
++    const headCancelledDeny = await reqJson(baseUrl, 'POST', `/api/repairs/${repairCancelledId}/payments`, headTechToken, {
++      amount: 50,
++      method: 'CASH',
++      idempotencyKey: 'head-cancelled-key',
++    }, headTechHdr);
++    assert.equal(headCancelledDeny.status, 403);
++    assert.notEqual(headCancelledDeny.data?.error, 'DeviceBlocked');
++
++    // 10.6 PATCH /api/repairs/:id rejects changed totalPaid (409) and strips unchanged echoed totalPaid
++    const patchChangedTotal = await reqJson(baseUrl, 'PATCH', `/api/repairs/${repairId2}`, adminToken, {
++      totalPaid: 100,
++      remarks: 'should not save',
++    }, adminHdr);
++    assert.equal(patchChangedTotal.status, 409);
++    assert.equal(repairs.get(repairId2).totalPaid, 900);
++
++    const patchBadTotal = await reqJson(baseUrl, 'PATCH', `/api/repairs/${repairId2}`, adminToken, {
++      totalPaid: 'not-a-number',
++    }, adminHdr);
++    assert.equal(patchBadTotal.status, 409);
++    assert.equal(repairs.get(repairId2).totalPaid, 900);
++
++    const patchEchoSameTotal = await reqJson(baseUrl, 'PATCH', `/api/repairs/${repairId2}`, adminToken, {
++      totalPaid: 900,
++      customerName: 'Updated Customer 2',
++    }, adminHdr);
++    assert.equal(patchEchoSameTotal.status, 200);
++    assert.equal(repairs.get(repairId2).customerName, 'Updated Customer 2');
++    assert.equal(repairs.get(repairId2).totalPaid, 900);
++    const echoCall = [...rpcLog].reverse().find((c) => c.fn === 'update_repair_locked');
++    assert.ok(echoCall);
++    assert.equal('totalPaid' in echoCall.args.p_patch, false, 'totalPaid must be stripped before calling update_repair_locked');
++
++    // 10.7 POST /api/repairs/:id/payments/adjustment — SUPER_ADMIN/ADMIN only, required reason+key, append-only, >= 0
++    for (const [roleName, token, hdr] of [
++      ['MANAGER', managerToken, managerHdr],
++      ['RECEPTIONIST', recepToken, recepHdr],
++      ['HEAD_TECHNICIAN', headTechToken, headTechHdr],
++      ['LEAD_TECHNICIAN', leadTechToken, leadTechHdr],
++      ['ACCOUNTANT', accountantToken, accountantHdr],
++      ['TECHNICIAN', techToken, techHdr],
++      ['TECHNICAL_ASSISTANT', assistantToken, assistantHdr],
++    ] as const) {
++      const denyAdj = await reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments/adjustment`, token, {
++        amount: -100,
++        reason: 'Correction',
++        idempotencyKey: `deny-${roleName}`,
++      }, hdr);
++      assert.equal(denyAdj.status, 403, `${roleName} must be denied payment adjustments`);
++      assert.notEqual(denyAdj.data?.error, 'DeviceBlocked');
++    }
++
++    const adjNoReason = await reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments/adjustment`, adminToken, {
++      amount: -100,
++      reason: '   ',
++      idempotencyKey: 'adj-no-reason',
++    }, adminHdr);
++    assert.equal(adjNoReason.status, 400);
++
++    const adjNoKey = await reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments/adjustment`, adminToken, {
++      amount: -100,
++      reason: 'Overcharge refund',
++    }, adminHdr);
++    assert.equal(adjNoKey.status, 400);
++
++    const adjZero = await reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments/adjustment`, adminToken, {
++      amount: 0,
++      reason: 'Zero test',
++      idempotencyKey: 'adj-zero',
++    }, adminHdr);
++    assert.equal(adjZero.status, 400);
++
++    const adjNegativeFloor = await reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments/adjustment`, adminToken, {
++      amount: -9999,
++      reason: 'Too large refund',
++      idempotencyKey: 'adj-too-low',
++    }, adminHdr);
++    assert.equal(adjNegativeFloor.status, 409);
++    assert.equal(repairs.get(repairId2).totalPaid, 900);
++
++    const paymentCountBeforeAdj = payments.size;
++    const adjOk = await reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments/adjustment`, adminToken, {
++      amount: -200,
++      method: 'CASH',
++      reason: 'Entered twice at desk',
++      idempotencyKey: 'adj-valid-1',
++    }, adminHdr);
++    assert.equal(adjOk.status, 200);
++    assert.equal(adjOk.data?.success, true);
++    assert.equal(repairs.get(repairId2).totalPaid, 700);
++    assert.equal(repairs.get(repairId2).paymentStatus, 'PARTIAL');
++    assert.equal(payments.size, paymentCountBeforeAdj + 1, 'Adjustment must append a new Payment row');
++    assert.equal(adjOk.data?.adjustment?.amount, -200);
++
++    // Replay returns original adjustment without subtracting twice
++    const adjReplay = await reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments/adjustment`, adminToken, {
++      amount: -200,
++      method: 'CASH',
++      reason: 'Entered twice at desk',
++      idempotencyKey: 'adj-valid-1',
++    }, adminHdr);
++    assert.equal(adjReplay.status, 200);
++    assert.equal(adjReplay.data?.adjustment?.id, adjOk.data?.adjustment?.id);
++    assert.equal(repairs.get(repairId2).totalPaid, 700);
++    assert.equal(payments.size, paymentCountBeforeAdj + 1);
++
++    // Reused key with different amount -> 409
++    const adjConflict = await reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments/adjustment`, adminToken, {
++      amount: -150,
++      reason: 'Different amount',
++      idempotencyKey: 'adj-valid-1',
++    }, adminHdr);
++    assert.equal(adjConflict.status, 409);
++
++    // Parallel duplicate of a valid negative adjustment that would drop below zero if applied twice
++    // must replay cleanly (200/200) instead of failing with 409 WOULD_GO_NEGATIVE
++    const paymentCountBeforeParallelAdj = payments.size;
++    const [pAdj1, pAdj2] = await Promise.all([
++      reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments/adjustment`, adminToken, {
++        amount: -500,
++        method: 'CASH',
++        reason: 'Parallel refund retry',
++        idempotencyKey: 'adj-parallel-floor-1',
++      }, adminHdr),
++      reqJson(baseUrl, 'POST', `/api/repairs/${repairId2}/payments/adjustment`, adminToken, {
++        amount: -500,
++        method: 'CASH',
++        reason: 'Parallel refund retry',
++        idempotencyKey: 'adj-parallel-floor-1',
++      }, adminHdr),
++    ]);
++    assert.equal(pAdj1.status, 200);
++    assert.equal(pAdj2.status, 200);
++    assert.equal(pAdj1.data?.adjustment?.id, pAdj2.data?.adjustment?.id);
++    assert.equal(repairs.get(repairId2).totalPaid, 200);
++    assert.equal(payments.size, paymentCountBeforeParallelAdj + 1);
++
++    // GET /api/revenue/transactions labels negative row as PAYMENT_ADJUSTMENT and preserves exact net total
++    const txRes = await reqJson(baseUrl, 'GET', '/api/revenue/transactions', adminToken, undefined, adminHdr);
++    assert.equal(txRes.status, 200);
++    const adjTx = (txRes.data?.transactions || []).find((t: any) => t.id === adjOk.data?.adjustment?.id);
++    assert.ok(adjTx, 'Adjustment row must appear in transaction journal');
++    assert.equal(adjTx.type, 'PAYMENT_ADJUSTMENT');
++    assert.equal(adjTx.amount, -200);
++
++    // 11. DELETE /api/repairs/:id and POST /api/repairs/bulk-delete route through delete_repairs_locked
++    const delRes = await reqJson(baseUrl, 'DELETE', `/api/repairs/${repairId2}`, adminToken, undefined, adminHdr);
++    assert.equal(delRes.status, 200);
++    assert.equal(repairs.has(repairId2), false);
++    const bulkDelRes = await reqJson(baseUrl, 'POST', '/api/repairs/bulk-delete', adminToken, {
++      ids: [repairId1],
++    }, adminHdr);
++    assert.equal(bulkDelRes.status, 200);
++    assert.equal(repairs.has(repairId1), false);
++    assert.equal(payments.size, 0);
++    assert.equal(rpcLog.filter((c) => c.fn === 'delete_repairs_locked').length, 2);
++  } finally {
++    (supabaseAdmin as any).from = origFrom;
++    if (origRpc) (supabaseAdmin as any).rpc = origRpc;
++    server.close();
++  }
++});

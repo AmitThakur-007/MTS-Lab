@@ -27,6 +27,54 @@ const INVENTORY_MANAGERS = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'INVENTORY_MANAGE
 const INVENTORY_DESTRUCTIVE_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'INVENTORY_MANAGER'];
 const INVENTORY_STOCK_OUT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'INVENTORY_MANAGER', 'LEAD_TECHNICIAN', 'TECHNICIAN', 'RECEPTIONIST'];
 const ALLOWED_INVENTORY_STATUSES = new Set(['ACTIVE', 'ARCHIVED', 'INACTIVE', 'OUT_OF_STOCK']);
+const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
+
+function extractIdempotencyKey(req: AuthRequest): { ok: boolean; key: string | null; error?: string } {
+  const headerVal = req.headers['idempotency-key'];
+  const bodyVal = req.body && typeof req.body === 'object' ? (req.body as any).idempotencyKey : undefined;
+  const raw = headerVal !== undefined ? headerVal : bodyVal;
+
+  if (raw === undefined || raw === null || raw === '') {
+    return { ok: true, key: null };
+  }
+  if (typeof raw !== 'string') {
+    return { ok: false, key: null, error: 'Invalid idempotency key.' };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: true, key: null };
+  }
+  if (trimmed.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+    return { ok: false, key: null, error: 'Idempotency key is too long.' };
+  }
+  return { ok: true, key: trimmed };
+}
+
+function parseStrictInteger(raw: unknown): number | null {
+  if (typeof raw === 'number') {
+    return Number.isSafeInteger(raw) ? raw : null;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!/^-?\d+$/.test(trimmed)) return null;
+    const parsed = Number(trimmed);
+    return Number.isSafeInteger(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function firstRpcRow<T = any>(data: T | T[] | null | undefined): T | null {
+  if (Array.isArray(data)) return data.length > 0 ? data[0] : null;
+  return data ?? null;
+}
+
+function formatSafeRpcError(err: any): { code?: string; message?: string } {
+  if (!err || typeof err !== 'object') return { message: 'Unknown RPC error' };
+  return {
+    code: typeof err.code === 'string' ? err.code : undefined,
+    message: typeof err.message === 'string' ? err.message : undefined,
+  };
+}
 
 // In-memory cache fallback for custom-created folders
 interface CustomFolderEntry {
@@ -623,8 +671,13 @@ router.post('/delete-folder', authenticate, authorize(INVENTORY_MANAGERS), async
 
     if (itemIds.length > 0) {
       if (permanent) {
-        await supabaseAdmin.from('InventoryTransaction').delete().in('itemId', itemIds);
-        await supabaseAdmin.from('InventoryItem').delete().in('id', itemIds);
+        const { error: deleteRpcError } = await supabaseAdmin.rpc('delete_inventory_items_locked', {
+          p_item_ids: itemIds,
+        });
+        if (deleteRpcError) {
+          console.error('[INVENTORY DELETE-FOLDER RPC ERROR]', formatSafeRpcError(deleteRpcError));
+          return res.status(503).json({ error: 'Unable to delete folder right now. Please try again.' });
+        }
         for (const id of itemIds) {
           await broadcastServerChange('inventory', 'DELETE', id);
         }
@@ -1196,10 +1249,14 @@ router.post('/bulk-delete', authenticate, authorize(INVENTORY_DESTRUCTIVE_ROLES)
       return res.status(400).json({ error: 'No item IDs provided.' });
     }
 
-    await supabaseAdmin.from('InventoryTransaction').delete().in('itemId', ids);
-    const { error } = await supabaseAdmin.from('InventoryItem').delete().in('id', ids);
+    const { error } = await supabaseAdmin.rpc('delete_inventory_items_locked', {
+      p_item_ids: ids,
+    });
 
-    if (error) return res.status(500).json({ error: 'Failed to delete inventory items.' });
+    if (error) {
+      console.error('[INVENTORY BULK DELETE RPC ERROR]', formatSafeRpcError(error));
+      return res.status(503).json({ error: 'Unable to delete inventory items right now. Please try again.' });
+    }
 
     for (const id of ids) {
       await broadcastServerChange('InventoryItem', 'DELETE', id);
@@ -1551,7 +1608,18 @@ router.post('/', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRe
       safeImageUrl = String(imageUrl).trim();
     }
 
-    const initialStock = parseInt(currentStock || '0', 10) || 0;
+    const idem = extractIdempotencyKey(req);
+    if (!idem.ok) {
+      return res.status(400).json({ error: idem.error });
+    }
+
+    const rawInitialStock = currentStock === undefined || currentStock === null || currentStock === '' ? 0 : currentStock;
+    const initialStock = parseStrictInteger(rawInitialStock);
+    if (initialStock === null || initialStock < 0) {
+      return res.status(400).json({ error: 'Valid non-negative initial stock count required.' });
+    }
+
+    const nowIso = new Date().toISOString();
     const newItem = {
       id: uuidv4(),
       name: name.trim(),
@@ -1574,46 +1642,56 @@ router.post('/', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRe
       imageUrl: safeImageUrl,
       status: status || 'ACTIVE',
       createdById: req.user!.id,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
     };
 
-    const { data: created, error } = await supabaseAdmin.from('InventoryItem').insert([newItem]).select('*').single();
+    const { data: rpcData, error } = await supabaseAdmin.rpc('create_inventory_item_with_stock', {
+      p_item: newItem,
+      p_tx_id: uuidv4(),
+      p_performed_by_id: req.user!.id,
+      p_performed_by_name: req.user!.name,
+      p_idempotency_key: idem.key,
+    });
 
     if (error) {
-      console.error('[INVENTORY CREATE ERROR]', error);
-      return res.status(500).json({ error: 'Failed to create inventory item.' });
+      console.error('[INVENTORY CREATE RPC ERROR]', formatSafeRpcError(error));
+      return res.status(503).json({ error: 'Unable to save inventory item right now. Please try again.' });
+    }
+
+    const result = firstRpcRow<any>(rpcData);
+    if (!result) {
+      console.error('[INVENTORY CREATE RPC EMPTY]');
+      return res.status(503).json({ error: 'Unable to save inventory item right now. Please try again.' });
+    }
+
+    if (result.outcome === 'INVALID_INPUT') {
+      return res.status(400).json({ error: 'Invalid inventory item details or stock quantity.' });
+    }
+    if (result.outcome === 'DUPLICATE_SKU') {
+      return res.status(409).json({ error: 'An inventory item with this SKU already exists.' });
+    }
+    if (result.outcome === 'IDEMPOTENCY_CONFLICT') {
+      return res.status(409).json({ error: 'Idempotency key was already used for a different inventory item.' });
+    }
+
+    const created = result.item;
+    if (!created) {
+      return res.status(503).json({ error: 'Unable to save inventory item right now. Please try again.' });
     }
 
     // Register folder in registry if brand/model/category exist
-    if (newItem.brand) {
-      const fKey = getFolderKey(newItem.brand, newItem.model, newItem.category);
+    if (created.brand) {
+      const fKey = getFolderKey(created.brand, created.model, created.category);
       customFoldersRegistry.set(fKey, {
-        brand: newItem.brand,
-        model: newItem.model,
-        category: newItem.category,
+        brand: created.brand,
+        model: created.model,
+        category: created.category,
       });
     }
 
-    if (initialStock > 0) {
-      try {
-        await supabaseAdmin.from('InventoryTransaction').insert([
-          {
-            id: uuidv4(),
-            itemId: created.id,
-            type: 'STOCK_IN',
-            quantity: initialStock,
-            previousStock: 0,
-            newStock: initialStock,
-            reason: 'Initial Stock Setup',
-            performedById: req.user!.id,
-            performedByName: req.user!.name,
-            createdAt: new Date().toISOString(),
-          },
-        ]);
-      } catch (txErr) {
-        console.warn('[INVENTORY TX WARN]', txErr);
-      }
+    if (result.outcome === 'IDEMPOTENT_REPLAY') {
+      return res.status(200).json(created);
     }
 
     await logAudit({
@@ -1679,8 +1757,19 @@ router.patch('/:id', authenticate, authorize(INVENTORY_MANAGERS), async (req: Au
       updateData.status = normalizedStatus;
     }
 
+    const idem = extractIdempotencyKey(req);
+    if (!idem.ok) {
+      return res.status(400).json({ error: idem.error });
+    }
+
+    let hasStockChange = false;
+    let parsedCurrentStock: number | null = null;
     if (rawBody.currentStock !== undefined) {
-      updateData.currentStock = Math.max(0, parseInt(rawBody.currentStock, 10) || 0);
+      parsedCurrentStock = parseStrictInteger(rawBody.currentStock);
+      if (parsedCurrentStock === null || parsedCurrentStock < 0) {
+        return res.status(400).json({ error: 'Valid non-negative stock count required.' });
+      }
+      hasStockChange = true;
     }
     if (rawBody.minStockLevel !== undefined) {
       updateData.minStockLevel = Math.max(0, parseInt(rawBody.minStockLevel, 10) || 5);
@@ -1704,23 +1793,56 @@ router.patch('/:id', authenticate, authorize(INVENTORY_MANAGERS), async (req: Au
       }
     }
 
-    const { data: updated, error } = await supabaseAdmin
-      .from('InventoryItem')
-      .update(updateData)
-      .eq('id', id)
-      .select('*')
-      .single();
+    const { data: rpcData, error } = await supabaseAdmin.rpc('update_inventory_item_locked', {
+      p_item_id: id,
+      p_updates: updateData,
+      p_has_stock_change: hasStockChange,
+      p_new_stock: parsedCurrentStock,
+      p_tx_id: hasStockChange ? uuidv4() : null,
+      p_performed_by_id: req.user!.id,
+      p_performed_by_name: req.user!.name,
+      p_idempotency_key: idem.key,
+      p_reason: 'Updated via Item Edit',
+    });
 
     if (error) {
-      return res.status(500).json({ error: 'Failed to update inventory item.' });
+      console.error('[INVENTORY UPDATE RPC ERROR]', formatSafeRpcError(error));
+      return res.status(503).json({ error: 'Unable to update inventory item right now. Please try again.' });
     }
+
+    const result = firstRpcRow<any>(rpcData);
+    if (!result) {
+      console.error('[INVENTORY UPDATE RPC EMPTY]');
+      return res.status(503).json({ error: 'Unable to update inventory item right now. Please try again.' });
+    }
+
+    if (result.outcome === 'INVALID_INPUT') {
+      return res.status(400).json({ error: 'Invalid inventory update values.' });
+    }
+    if (result.outcome === 'NOT_FOUND') {
+      return res.status(404).json({ error: 'Inventory item not found.' });
+    }
+    if (result.outcome === 'IDEMPOTENCY_CONFLICT') {
+      return res.status(409).json({ error: 'Idempotency key was already used for a different stock change.' });
+    }
+
+    const updated = result.item;
+    if (!updated) {
+      return res.status(503).json({ error: 'Unable to update inventory item right now. Please try again.' });
+    }
+
+    if (result.outcome === 'IDEMPOTENT_REPLAY') {
+      return res.json(updated);
+    }
+
+    const updatedFields = hasStockChange ? [...Object.keys(updateData), 'currentStock'] : Object.keys(updateData);
 
     await logAudit({
       userId: req.user!.id,
       action: 'INVENTORY_ITEM_UPDATED',
       resource: 'InventoryItem',
       resourceId: id,
-      details: { updatedFields: Object.keys(updateData) },
+      details: { updatedFields },
     });
 
     await broadcastServerChange('InventoryItem', 'UPDATE', id, updated);
@@ -1774,46 +1896,59 @@ router.post('/:id/restore', authenticate, authorize(INVENTORY_MANAGERS), async (
 router.post('/:id/stock-in', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const { quantity, reason = 'Stock replenishment', notes, supplier, reference } = req.body;
-    const qty = parseInt(quantity, 10);
+    const { quantity, reason = 'Stock replenishment', notes, supplier, reference } = req.body || {};
+    const idem = extractIdempotencyKey(req);
+    if (!idem.ok) {
+      return res.status(400).json({ error: idem.error });
+    }
 
-    if (!qty || qty <= 0) {
+    const qty = parseStrictInteger(quantity);
+    if (qty === null || qty <= 0) {
       return res.status(400).json({ error: 'Valid positive quantity required.' });
     }
 
-    const { data: item } = await supabaseAdmin.from('InventoryItem').select('*').eq('id', id).single();
-    if (!item) return res.status(404).json({ error: 'Item not found.' });
+    const { data: rpcData, error } = await supabaseAdmin.rpc('record_inventory_stock_change', {
+      p_item_id: id,
+      p_tx_id: uuidv4(),
+      p_mode: 'STOCK_IN',
+      p_quantity: qty,
+      p_reason: reference ? `${reason} (Ref: ${reference})` : reason,
+      p_notes: supplier ? `Supplier: ${supplier}. ${notes || ''}` : notes ?? null,
+      p_repair_number: null,
+      p_repair_id: null,
+      p_performed_by_id: req.user!.id,
+      p_performed_by_name: req.user!.name,
+      p_idempotency_key: idem.key,
+      p_created_at: new Date().toISOString(),
+    });
 
-    const prevStock = item.currentStock || 0;
-    const newStock = prevStock + qty;
+    if (error) {
+      console.error('[STOCK IN RPC ERROR]', formatSafeRpcError(error));
+      return res.status(503).json({ error: 'Unable to update stock right now. Please try again.' });
+    }
 
-    const { data: updated, error } = await supabaseAdmin
-      .from('InventoryItem')
-      .update({ currentStock: newStock, updatedAt: new Date().toISOString() })
-      .eq('id', id)
-      .select('*')
-      .single();
+    const result = firstRpcRow<any>(rpcData);
+    if (!result) {
+      console.error('[STOCK IN RPC EMPTY]');
+      return res.status(503).json({ error: 'Unable to update stock right now. Please try again.' });
+    }
 
-    if (error) return res.status(500).json({ error: 'Failed to update stock.' });
+    if (result.outcome === 'INVALID_INPUT') {
+      return res.status(400).json({ error: 'Valid positive quantity required.' });
+    }
+    if (result.outcome === 'NOT_FOUND') {
+      return res.status(404).json({ error: 'Item not found.' });
+    }
+    if (result.outcome === 'IDEMPOTENCY_CONFLICT') {
+      return res.status(409).json({ error: 'Idempotency key was already used for a different stock change.' });
+    }
 
-    try {
-      await supabaseAdmin.from('InventoryTransaction').insert([
-        {
-          id: uuidv4(),
-          itemId: id,
-          type: 'STOCK_IN',
-          quantity: qty,
-          previousStock: prevStock,
-          newStock,
-          reason: reference ? `${reason} (Ref: ${reference})` : reason,
-          notes: supplier ? `Supplier: ${supplier}. ${notes || ''}` : notes,
-          performedById: req.user!.id,
-          performedByName: req.user!.name,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
-    } catch (txErr) {
-      console.warn('[STOCK IN TX WARN]', txErr);
+    const updated = result.item;
+    const prevStock = result.previous_stock ?? 0;
+    const newStock = result.new_stock ?? (updated?.currentStock ?? 0);
+
+    if (result.outcome === 'IDEMPOTENT_REPLAY') {
+      return res.json({ success: true, item: updated, newStock });
     }
 
     await logAudit({
@@ -1836,51 +1971,63 @@ router.post('/:id/stock-in', authenticate, authorize(INVENTORY_MANAGERS), async 
 router.post('/:id/stock-out', authenticate, authorize(INVENTORY_STOCK_OUT_ROLES), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const { quantity, reason = 'Used for Repair', repairNumber, notes } = req.body;
-    const qty = parseInt(quantity, 10);
+    const { quantity, reason = 'Used for Repair', repairNumber, notes } = req.body || {};
+    const idem = extractIdempotencyKey(req);
+    if (!idem.ok) {
+      return res.status(400).json({ error: idem.error });
+    }
 
-    if (!qty || qty <= 0) {
+    const qty = parseStrictInteger(quantity);
+    if (qty === null || qty <= 0) {
       return res.status(400).json({ error: 'Valid positive quantity required.' });
     }
 
-    const { data: item } = await supabaseAdmin.from('InventoryItem').select('*').eq('id', id).single();
-    if (!item) return res.status(404).json({ error: 'Item not found.' });
+    const { data: rpcData, error } = await supabaseAdmin.rpc('record_inventory_stock_change', {
+      p_item_id: id,
+      p_tx_id: uuidv4(),
+      p_mode: 'STOCK_OUT',
+      p_quantity: qty,
+      p_reason: reason,
+      p_notes: notes ?? null,
+      p_repair_number: repairNumber || null,
+      p_repair_id: null,
+      p_performed_by_id: req.user!.id,
+      p_performed_by_name: req.user!.name,
+      p_idempotency_key: idem.key,
+      p_created_at: new Date().toISOString(),
+    });
 
-    const prevStock = item.currentStock || 0;
-    if (prevStock < qty) {
-      return res.status(400).json({ error: `Insufficient stock. Current stock is only ${prevStock}.` });
+    if (error) {
+      console.error('[STOCK OUT RPC ERROR]', formatSafeRpcError(error));
+      return res.status(503).json({ error: 'Unable to deduct stock right now. Please try again.' });
     }
 
-    const newStock = Math.max(0, prevStock - qty);
+    const result = firstRpcRow<any>(rpcData);
+    if (!result) {
+      console.error('[STOCK OUT RPC EMPTY]');
+      return res.status(503).json({ error: 'Unable to deduct stock right now. Please try again.' });
+    }
 
-    const { data: updated, error } = await supabaseAdmin
-      .from('InventoryItem')
-      .update({ currentStock: newStock, updatedAt: new Date().toISOString() })
-      .eq('id', id)
-      .select('*')
-      .single();
+    if (result.outcome === 'INVALID_INPUT') {
+      return res.status(400).json({ error: 'Valid positive quantity required.' });
+    }
+    if (result.outcome === 'NOT_FOUND') {
+      return res.status(404).json({ error: 'Item not found.' });
+    }
+    if (result.outcome === 'INSUFFICIENT_STOCK') {
+      const prevStock = result.previous_stock ?? 0;
+      return res.status(400).json({ error: `Insufficient stock. Current stock is only ${prevStock}.` });
+    }
+    if (result.outcome === 'IDEMPOTENCY_CONFLICT') {
+      return res.status(409).json({ error: 'Idempotency key was already used for a different stock change.' });
+    }
 
-    if (error) return res.status(500).json({ error: 'Failed to deduct stock.' });
+    const updated = result.item;
+    const prevStock = result.previous_stock ?? 0;
+    const newStock = result.new_stock ?? (updated?.currentStock ?? 0);
 
-    try {
-      await supabaseAdmin.from('InventoryTransaction').insert([
-        {
-          id: uuidv4(),
-          itemId: id,
-          type: 'STOCK_OUT',
-          quantity: qty,
-          previousStock: prevStock,
-          newStock,
-          reason,
-          repairNumber: repairNumber || null,
-          notes,
-          performedById: req.user!.id,
-          performedByName: req.user!.name,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
-    } catch (txErr) {
-      console.warn('[STOCK OUT TX WARN]', txErr);
+    if (result.outcome === 'IDEMPOTENT_REPLAY') {
+      return res.json({ success: true, item: updated, newStock });
     }
 
     await logAudit({
@@ -1903,46 +2050,60 @@ router.post('/:id/stock-out', authenticate, authorize(INVENTORY_STOCK_OUT_ROLES)
 router.post('/:id/adjust-stock', authenticate, authorize(INVENTORY_MANAGERS), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const { newStock: targetStock, reason = 'Audit Correction', notes } = req.body;
-    const newStock = parseInt(targetStock, 10);
+    const { newStock: targetStock, reason = 'Audit Correction', notes } = req.body || {};
+    const idem = extractIdempotencyKey(req);
+    if (!idem.ok) {
+      return res.status(400).json({ error: idem.error });
+    }
 
-    if (isNaN(newStock) || newStock < 0) {
+    const newStock = parseStrictInteger(targetStock);
+    if (newStock === null || newStock < 0) {
       return res.status(400).json({ error: 'Valid non-negative stock count required.' });
     }
 
-    const { data: item } = await supabaseAdmin.from('InventoryItem').select('*').eq('id', id).single();
-    if (!item) return res.status(404).json({ error: 'Item not found.' });
+    const { data: rpcData, error } = await supabaseAdmin.rpc('record_inventory_stock_change', {
+      p_item_id: id,
+      p_tx_id: uuidv4(),
+      p_mode: 'STOCK_ADJUSTMENT',
+      p_quantity: newStock,
+      p_reason: reason,
+      p_notes: notes ?? null,
+      p_repair_number: null,
+      p_repair_id: null,
+      p_performed_by_id: req.user!.id,
+      p_performed_by_name: req.user!.name,
+      p_idempotency_key: idem.key,
+      p_created_at: new Date().toISOString(),
+    });
 
-    const prevStock = item.currentStock || 0;
-    const diff = newStock - prevStock;
+    if (error) {
+      console.error('[ADJUST STOCK RPC ERROR]', formatSafeRpcError(error));
+      return res.status(503).json({ error: 'Unable to adjust stock right now. Please try again.' });
+    }
 
-    const { data: updated, error } = await supabaseAdmin
-      .from('InventoryItem')
-      .update({ currentStock: newStock, updatedAt: new Date().toISOString() })
-      .eq('id', id)
-      .select('*')
-      .single();
+    const result = firstRpcRow<any>(rpcData);
+    if (!result) {
+      console.error('[ADJUST STOCK RPC EMPTY]');
+      return res.status(503).json({ error: 'Unable to adjust stock right now. Please try again.' });
+    }
 
-    if (error) return res.status(500).json({ error: 'Failed to adjust stock.' });
+    if (result.outcome === 'INVALID_INPUT') {
+      return res.status(400).json({ error: 'Valid non-negative stock count required.' });
+    }
+    if (result.outcome === 'NOT_FOUND') {
+      return res.status(404).json({ error: 'Item not found.' });
+    }
+    if (result.outcome === 'IDEMPOTENCY_CONFLICT') {
+      return res.status(409).json({ error: 'Idempotency key was already used for a different stock change.' });
+    }
 
-    try {
-      await supabaseAdmin.from('InventoryTransaction').insert([
-        {
-          id: uuidv4(),
-          itemId: id,
-          type: 'STOCK_ADJUSTMENT',
-          quantity: Math.abs(diff),
-          previousStock: prevStock,
-          newStock,
-          reason,
-          notes,
-          performedById: req.user!.id,
-          performedByName: req.user!.name,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
-    } catch (txErr) {
-      console.warn('[ADJUST TX WARN]', txErr);
+    const updated = result.item;
+    const prevStock = result.previous_stock ?? 0;
+    const appliedNewStock = result.new_stock ?? newStock;
+    const diff = appliedNewStock - prevStock;
+
+    if (result.outcome === 'IDEMPOTENT_REPLAY') {
+      return res.json({ success: true, item: updated, newStock: appliedNewStock });
     }
 
     await logAudit({
@@ -1950,12 +2111,12 @@ router.post('/:id/adjust-stock', authenticate, authorize(INVENTORY_MANAGERS), as
       action: 'INVENTORY_STOCK_ADJUSTMENT',
       resource: 'InventoryItem',
       resourceId: id,
-      details: { previousStock: prevStock, newStock, diff, reason },
+      details: { previousStock: prevStock, newStock: appliedNewStock, diff, reason },
     });
 
     await broadcastServerChange('InventoryItem', 'UPDATE', id, updated);
 
-    return res.json({ success: true, item: updated, newStock });
+    return res.json({ success: true, item: updated, newStock: appliedNewStock });
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to adjust stock quantity.' });
   }
@@ -1973,10 +2134,14 @@ router.delete('/:id', authenticate, authorize(INVENTORY_MANAGERS), async (req: A
           error: 'Forbidden: Only Super Admin, Admin, Manager, or Inventory Manager can permanently delete inventory items.',
         });
       }
-      await supabaseAdmin.from('InventoryTransaction').delete().eq('itemId', id);
-      const { error } = await supabaseAdmin.from('InventoryItem').delete().eq('id', id);
+      const { error } = await supabaseAdmin.rpc('delete_inventory_items_locked', {
+        p_item_ids: [id],
+      });
 
-      if (error) return res.status(500).json({ error: 'Failed to delete inventory item.' });
+      if (error) {
+        console.error('[INVENTORY PERMANENT DELETE RPC ERROR]', formatSafeRpcError(error));
+        return res.status(503).json({ error: 'Unable to delete inventory item right now. Please try again.' });
+      }
 
       await logAudit({
         userId: req.user!.id,

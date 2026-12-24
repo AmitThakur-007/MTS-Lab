@@ -48,8 +48,8 @@ test('VULN-002: Inventory folder rename blocks arbitrary-column mass updates and
   const sessions = new Map<string, any>();
   const mgrSessionId = uuidv4();
   const custSessionId = uuidv4();
-  sessions.set(mgrSessionId, { id: mgrSessionId, userId: managerId, expiresAt: new Date(Date.now() + 3600_000).toISOString(), isRevoked: false });
-  sessions.set(custSessionId, { id: custSessionId, userId: customerId, expiresAt: new Date(Date.now() + 3600_000).toISOString(), isRevoked: false });
+  sessions.set(mgrSessionId, { id: mgrSessionId, userId: managerId, deviceIdentifier: 'mgr-dev-001', expiresAt: new Date(Date.now() + 3600_000).toISOString(), isRevoked: false });
+  sessions.set(custSessionId, { id: custSessionId, userId: customerId, deviceIdentifier: 'cust-dev-001', expiresAt: new Date(Date.now() + 3600_000).toISOString(), isRevoked: false });
 
   const mgrToken = jwt.sign({ id: managerId, email: 'inv-mgr@mtslab.test', role: 'INVENTORY_MANAGER', sid: mgrSessionId, tv: 1 }, config.jwtSecret, { expiresIn: '15m' });
   const custToken = jwt.sign({ id: customerId, email: 'cust@mtslab.test', role: 'CUSTOMER', sid: custSessionId, tv: 1 }, config.jwtSecret, { expiresIn: '15m' });
@@ -93,10 +93,22 @@ test('VULN-002: Inventory folder rename blocks arbitrary-column mass updates and
       return chain;
     }
     if (table === 'ApprovedDevice') {
+      let devUserId = '';
+      let devIdentifier = '';
       const chain: any = {
         select: () => chain,
-        eq: () => chain,
-        maybeSingle: async () => ({ data: null, error: null }),
+        eq: (col: string, val: any) => {
+          if (col === 'userId') devUserId = String(val);
+          if (col === 'deviceIdentifier') devIdentifier = String(val);
+          return chain;
+        },
+        update: () => chain,
+        maybeSingle: async () => ({
+          data: devUserId === managerId && devIdentifier === 'mgr-dev-001'
+            ? { id: 'mgr-dev-row', userId: managerId, deviceIdentifier: 'mgr-dev-001', status: 'APPROVED' }
+            : null,
+          error: null,
+        }),
       };
       return chain;
     }
@@ -156,7 +168,7 @@ test('VULN-002: Inventory folder rename blocks arbitrary-column mass updates and
       for (const badLevel of invalidLevels) {
         const res = await fetch(`${baseUrl}/api/inventory/rename-folder`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}`, 'x-device-identifier': 'mgr-dev-001' },
           body: JSON.stringify({ level: badLevel, oldName: 'Apple', newName: '0' }),
         });
         assert.equal(res.status, 400, `Level '${badLevel}' must be rejected with HTTP 400`);
@@ -177,7 +189,7 @@ test('VULN-002: Inventory folder rename blocks arbitrary-column mass updates and
       for (const payload of badPayloads) {
         const res = await fetch(`${baseUrl}/api/inventory/rename-folder`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}`, 'x-device-identifier': 'mgr-dev-001' },
           body: JSON.stringify(payload),
         });
         assert.equal(res.status, 400);
@@ -189,7 +201,7 @@ test('VULN-002: Inventory folder rename blocks arbitrary-column mass updates and
       // Rename model under Apple
       const modelRes = await fetch(`${baseUrl}/api/inventory/rename-folder`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}`, 'x-device-identifier': 'mgr-dev-001' },
         body: JSON.stringify({ level: 'model', oldName: 'iPhone 15', newName: 'iPhone 15 Pro', parentBrand: 'Apple' }),
       });
       assert.equal(modelRes.status, 200);
@@ -200,7 +212,7 @@ test('VULN-002: Inventory folder rename blocks arbitrary-column mass updates and
       // Rename category under Apple > iPhone 15 Pro (must NOT alter Samsung Displays)
       const catRes = await fetch(`${baseUrl}/api/inventory/rename-folder`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}`, 'x-device-identifier': 'mgr-dev-001' },
         body: JSON.stringify({ level: 'category', oldName: 'Displays', newName: 'OLED Displays', parentBrand: 'Apple', parentModel: 'iPhone 15 Pro' }),
       });
       assert.equal(catRes.status, 200);
@@ -210,7 +222,7 @@ test('VULN-002: Inventory folder rename blocks arbitrary-column mass updates and
       // Rename brand Apple -> Apple Inc
       const brandRes = await fetch(`${baseUrl}/api/inventory/rename-folder`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}`, 'x-device-identifier': 'mgr-dev-001' },
         body: JSON.stringify({ level: 'brand', oldName: 'Apple', newName: 'Apple Inc' }),
       });
       assert.equal(brandRes.status, 200);

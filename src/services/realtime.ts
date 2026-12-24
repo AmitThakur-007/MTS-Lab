@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
+import { getDeviceIdentifier } from '@/lib/device';
 
 export interface RealtimeEvent {
   entity: string;
@@ -86,8 +87,12 @@ class RealtimeService {
         return;
       }
 
+      const deviceId = getDeviceIdentifier();
       const res = await fetch('/api/events/channels', {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
+        },
         credentials: 'include',
       });
       if (!res.ok) return;

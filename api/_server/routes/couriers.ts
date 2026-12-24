@@ -632,15 +632,27 @@ router.post('/incoming', authenticate, async (req: AuthRequest, res: Response) =
       newRepairPayload.courierInCharge = parsedCharge;
     }
 
-    const { data: createdRepair, error: createErr } = await supabaseAdmin
-      .from('Repair')
-      .insert([newRepairPayload])
-      .select(COURIER_RECORD_COLUMNS)
-      .single();
+    const { data: rpcRows, error: createErr } = await supabaseAdmin.rpc('create_repair_with_payment', {
+      p_repair: newRepairPayload,
+      p_payment_id: null,
+      p_payment_method: 'CASH',
+      p_payment_reference: null,
+      p_create_payment_row: false,
+    });
 
-    if (createErr) {
+    const rpcRow: any = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
+    const rawCreatedRepair = rpcRow?.repair || null;
+
+    if (createErr || !rawCreatedRepair) {
       console.error('[COURIER INCOMING CREATE ERROR]', createErr);
-      return res.status(500).json({ error: createErr.message || 'Failed to create repair from courier intake.' });
+      return res.status(500).json({ error: createErr?.message || 'Failed to create repair from courier intake.' });
+    }
+
+    const createdRepair: Record<string, any> = {};
+    for (const col of COURIER_RECORD_COLUMNS.split(',').map((c) => c.trim()).filter(Boolean)) {
+      if (col in rawCreatedRepair) {
+        createdRepair[col] = rawCreatedRepair[col];
+      }
     }
 
     try {

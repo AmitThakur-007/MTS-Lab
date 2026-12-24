@@ -260,23 +260,36 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
       verifiedSessionDeviceId = (sessionRow as any).deviceIdentifier || null;
     }
 
-    // 7. Device-Level Security Enforcement (Server-bound session device + client fingerprint)
+    // 7. Device-Level Security Enforcement (Server-bound session device + client fingerprint + APPROVED record)
     const deviceAuthz = await checkDeviceAuthorization({
       userId: dbUser.id,
-      sessionDeviceId: verifiedSessionDeviceId,
+      sessionDeviceId: verifiedLocally ? verifiedSessionDeviceId : undefined,
       clientDeviceId: deviceIdentifier,
+      requireApproved: true,
     });
     if (!deviceAuthz.allowed) {
-      if (req.sessionId) {
+      const blockedInfo = deviceAuthz as {
+        allowed: false;
+        reason: 'blocked' | 'mismatch' | 'missing_identifier' | 'pending' | 'unapproved';
+        deviceName: string;
+        deviceId?: string;
+      };
+      if (req.sessionId && (blockedInfo.reason === 'blocked' || blockedInfo.reason === 'mismatch')) {
         await deleteAuthSessionById(req.sessionId);
       }
-      const blockedInfo = deviceAuthz as { allowed: false; reason: 'blocked' | 'mismatch'; deviceName: string };
+      const message =
+        blockedInfo.reason === 'mismatch'
+          ? 'This session is bound to a different device and cannot be used from this device.'
+          : blockedInfo.reason === 'missing_identifier'
+            ? 'Device identifier is required for authenticated requests. Please refresh and sign in again.'
+            : blockedInfo.reason === 'pending'
+              ? 'This device is pending approval before it can access MTS Lab.'
+              : blockedInfo.reason === 'unapproved'
+                ? 'This device has not been approved to access MTS Lab. Please sign in to request approval.'
+                : `This device (${blockedInfo.deviceName}) has been revoked or blocked from accessing MTS Lab by a security administrator.`;
       return res.status(403).json({
-        error: 'DeviceBlocked',
-        message:
-          blockedInfo.reason === 'mismatch'
-            ? 'This session is bound to a different device and cannot be used from this device.'
-            : `This device (${blockedInfo.deviceName}) has been revoked or blocked from accessing MTS Lab by a security administrator.`,
+        error: blockedInfo.reason === 'pending' ? 'DevicePendingApproval' : 'DeviceBlocked',
+        message,
       });
     }
 

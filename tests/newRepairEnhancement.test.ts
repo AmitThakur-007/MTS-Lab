@@ -217,7 +217,7 @@ test('7. NewRepair.tsx uses manual Model Name input, keeps manufacturer selector
   assert.match(repairsRouteSrc, /ALLOWED_INTAKE_PAYMENT_METHODS/);
   assert.match(repairsRouteSrc, /getIntakeIdempotencyKey/);
   assert.match(repairsRouteSrc, /Intake Advance Deposit/);
-  assert.match(repairsRouteSrc, /from\('Payment'\)\.insert/);
+  assert.match(repairsRouteSrc, /create_repair_with_payment/);
   assert.match(repairsRouteSrc, /Device model name must be 120 characters or fewer/);
 });
 

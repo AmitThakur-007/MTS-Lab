@@ -27,6 +27,7 @@ import { useAuthStore } from '@/store/authStore';
 import { toast } from 'sonner';
 import { Tooltip } from '@/components/ui/tooltip';
 import { getLocalWebpSource, optimizeImageUrl } from '@/lib/imageOptimization';
+import { getDeviceIdentifier } from '@/lib/device';
 
 const mtsLogo = '/images/mts-lab-logo.png';
 const sabitaPhoto = '/images/team/sabita-thakur.jpg';
@@ -168,11 +169,14 @@ export default function About() {
     try {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
+      const deviceId = getDeviceIdentifier();
+      if (deviceId) headers['x-device-identifier'] = deviceId;
 
       const res = await fetch('/api/admin/team/update-photo', {
         method: 'POST',
         headers,
         body: formData,
+        credentials: 'include',
       });
 
       const data = await res.json();

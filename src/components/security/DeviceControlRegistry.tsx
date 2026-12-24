@@ -62,7 +62,7 @@ interface DeviceItem {
   os?: string;
   ipAddress?: string;
   userAgent?: string;
-  status: 'APPROVED' | 'REVOKED' | 'BLOCKED' | string;
+  status: 'APPROVED' | 'PENDING' | 'REVOKED' | 'BLOCKED' | string;
   approvedBy?: string;
   approvedAt?: string;
   revokedAt?: string;
@@ -95,7 +95,7 @@ export default function DeviceControlRegistry({
 }: DeviceControlRegistryProps) {
   const { isCollapsed } = useDashboardSidebar();
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'APPROVED' | 'REVOKED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'APPROVED' | 'PENDING' | 'REVOKED'>('ALL');
   const [devicesPage, setDevicesPage] = useState(1);
   const [inspectDevice, setInspectDevice] = useState<DeviceItem | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
@@ -118,6 +118,7 @@ export default function DeviceControlRegistry({
     const matchesStatus = 
       statusFilter === 'ALL' || 
       (statusFilter === 'APPROVED' && d.status === 'APPROVED') ||
+      (statusFilter === 'PENDING' && d.status === 'PENDING') ||
       (statusFilter === 'REVOKED' && (d.status === 'REVOKED' || d.status === 'BLOCKED'));
 
     const q = searchTerm.toLowerCase();
@@ -239,8 +240,8 @@ export default function DeviceControlRegistry({
             />
           </div>
 
-          <div className="md:col-span-6 grid grid-cols-3 items-center gap-1 bg-slate-100/70 dark:bg-slate-800 p-1 rounded-lg min-w-0">
-            {(['ALL', 'APPROVED', 'REVOKED'] as const).map((status) => (
+          <div className="md:col-span-6 grid grid-cols-4 items-center gap-1 bg-slate-100/70 dark:bg-slate-800 p-1 rounded-lg min-w-0">
+            {(['ALL', 'PENDING', 'APPROVED', 'REVOKED'] as const).map((status) => (
               <button
                 key={status}
                 type="button"
@@ -253,7 +254,7 @@ export default function DeviceControlRegistry({
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 )}
               >
-                {status === 'ALL' ? 'All Devices' : status === 'APPROVED' ? 'Authorized' : 'Blocked'}
+                {status === 'ALL' ? 'All' : status === 'PENDING' ? 'Pending' : status === 'APPROVED' ? 'Authorized' : 'Blocked'}
               </button>
             ))}
           </div>
@@ -298,7 +299,11 @@ export default function DeviceControlRegistry({
                           </p>
                         </div>
                       </div>
-                      {isBlocked ? (
+                      {device.status === 'PENDING' ? (
+                        <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800 gap-1 text-[10px] shrink-0">
+                          <Clock className="w-3 h-3 shrink-0" /> Pending
+                        </Badge>
+                      ) : isBlocked ? (
                         <Badge className="bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800 gap-1 text-[10px] shrink-0">
                           <ShieldAlert className="w-3 h-3 shrink-0" /> Blocked
                         </Badge>
@@ -345,7 +350,7 @@ export default function DeviceControlRegistry({
                         <Info className="w-3.5 h-3.5 mr-1 shrink-0" />
                         Inspect
                       </Button>
-                      {isBlocked ? (
+                      {isBlocked || device.status === 'PENDING' ? (
                         <Button
                           type="button"
                           size="sm"
@@ -355,7 +360,7 @@ export default function DeviceControlRegistry({
                           className="h-8 text-xs px-2.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5 mr-1 shrink-0" />
-                          Unblock
+                          {device.status === 'PENDING' ? 'Approve' : 'Unblock'}
                         </Button>
                       ) : (
                         <Button
@@ -480,7 +485,11 @@ export default function DeviceControlRegistry({
                         </TableCell>
 
                         <TableCell className="whitespace-normal min-w-0">
-                          {isBlocked ? (
+                          {device.status === 'PENDING' ? (
+                            <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800 gap-1 text-[10px] max-w-full truncate">
+                              <Clock className="w-3 h-3 shrink-0" /> Pending
+                            </Badge>
+                          ) : isBlocked ? (
                             <Badge className="bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800 gap-1 text-[10px] max-w-full truncate">
                               <ShieldAlert className="w-3 h-3 shrink-0" /> Blocked
                             </Badge>
@@ -523,7 +532,7 @@ export default function DeviceControlRegistry({
                               </Button>
                             </Tooltip>
 
-                            {isBlocked ? (
+                            {isBlocked || device.status === 'PENDING' ? (
                               <Button
                                 id={`unblock-device-btn-${device.id}`}
                                 size="sm"
@@ -533,7 +542,7 @@ export default function DeviceControlRegistry({
                                 className="h-7 text-[11px] px-2 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100"
                               >
                                 <CheckCircle2 className="w-3 h-3 mr-1 shrink-0" />
-                                Unblock
+                                {device.status === 'PENDING' ? 'Approve' : 'Unblock'}
                               </Button>
                             ) : (
                               <Button

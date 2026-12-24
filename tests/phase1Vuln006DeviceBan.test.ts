@@ -7,6 +7,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { createApp } from '../api/_server/app';
 import { supabaseAdmin } from '../api/_server/config/supabase';
 import { resetRateLimitBuckets } from '../api/_server/utils/securityHelpers';
+import { createMockRpc, seedApprovedDevice } from './helpers/phase1MockRpc';
+import { hashOtpCode } from '../api/_server/utils/otpHash';
 
 interface DeviceTestState {
   users: Map<string, any>;
@@ -144,7 +146,9 @@ test('VULN-006: Device ban enforcement cannot be bypassed via header omission or
   };
 
   const originalFrom = supabaseAdmin.from;
+  const originalRpc = (supabaseAdmin as any).rpc;
   (supabaseAdmin as any).from = createMockDb(state);
+  (supabaseAdmin as any).rpc = createMockRpc({ otps: state.otps });
 
   const app = createApp();
   const server = http.createServer(app);
@@ -181,6 +185,10 @@ test('VULN-006: Device ban enforcement cannot be bypassed via header omission or
       tokenVersion: 1,
       deletedAt: null,
     });
+    seedApprovedDevice(state.approvedDevices, adminId, 'admin-dev-001');
+    seedApprovedDevice(state.approvedDevices, techId, 'device-ban-target-001');
+    seedApprovedDevice(state.approvedDevices, techId, 'device-safe-002');
+    seedApprovedDevice(state.approvedDevices, techId, 'device-revoke-003');
 
     await t.test('Blocked device fails with 403 even when x-device-identifier header is omitted or spoofed', async () => {
       // Log in from device-1 (creates APPROVED device + session bound to device-1)
@@ -334,7 +342,7 @@ test('VULN-006: Device ban enforcement cannot be bypassed via header omission or
         id: ticketId,
         userId: techId,
         email: 'tech@mtslab.test',
-        codeHash: crypto.createHash('sha256').update(otpCode).digest('hex'),
+        codeHash: hashOtpCode(otpCode, 'LOGIN_2FA'),
         purpose: 'LOGIN_2FA',
         expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
         isUsed: false,
@@ -373,6 +381,10 @@ test('VULN-006: Device ban enforcement cannot be bypassed via header omission or
     });
   } finally {
     (supabaseAdmin as any).from = originalFrom;
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    (supabaseAdmin as any).rpc = originalRpc;
+    await new Promise<void>((resolve) => {
+      if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
+      server.close(() => resolve());
+    });
   }
 });

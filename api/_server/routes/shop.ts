@@ -9,6 +9,7 @@ import { logAuditFromRequest } from '../services/auditService';
 import { isCloudinaryConfigured, uploadToCloudinary } from '../services/cloudinaryService';
 import { serverCache, sendJsonWithEtag } from '../services/serverCache';
 import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
+import { checkSharedRateLimit, extractTrustedClientIp } from '../utils/securityHelpers';
 import {
   addHomepageShowcaseItems,
   addItemsToHomepageShowcaseSection,
@@ -177,32 +178,25 @@ function saveShopImageLocally(buffer: Buffer, mimeType: string) {
 
 export const publicShopRouter = Router();
 
-// Lightweight sliding-window IP limiter for public WhatsApp enquiry initiation tracking
+// Shared sliding-window IP limiter for public WhatsApp enquiry initiation tracking
 const enquiryTrackWindowMs = 10 * 60 * 1000;
 const enquiryTrackMaxPerWindow = 40;
-const enquiryTrackBuckets = new Map<string, { count: number; resetAt: number }>();
 
-function checkEnquiryTrackRateLimit(req: Request): boolean {
-  const rawIp =
-    (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-    req.ip ||
-    'unknown';
-  const now = Date.now();
-  const entry = enquiryTrackBuckets.get(rawIp);
-  if (!entry || now > entry.resetAt) {
-    enquiryTrackBuckets.set(rawIp, { count: 1, resetAt: now + enquiryTrackWindowMs });
-    if (enquiryTrackBuckets.size > 2000) {
-      for (const [k, v] of enquiryTrackBuckets.entries()) {
-        if (now > v.resetAt) enquiryTrackBuckets.delete(k);
-      }
-    }
-    return true;
-  }
-  if (entry.count >= enquiryTrackMaxPerWindow) {
-    return false;
-  }
-  entry.count += 1;
-  return true;
+async function checkEnquiryTrackRateLimit(
+  req: Request
+): Promise<{ allowed: boolean; retryAfterSeconds?: number }> {
+  const clientIp = extractTrustedClientIp(req);
+  const res = await checkSharedRateLimit({
+    bucket: 'shop-enquiry-track',
+    key: clientIp,
+    maxRequests: enquiryTrackMaxPerWindow,
+    windowMs: enquiryTrackWindowMs,
+    policy: 'degraded_memory',
+  });
+  return {
+    allowed: res.allowed,
+    retryAfterSeconds: res.retryAfterSeconds,
+  };
 }
 
 const PUBLIC_SHOP_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
@@ -408,7 +402,11 @@ async function handleGetPublicCatalog(req: Request, res: Response) {
 
 async function handleTrackPublicEnquiry(req: Request, res: Response) {
   try {
-    if (!checkEnquiryTrackRateLimit(req)) {
+    const rate = await checkEnquiryTrackRateLimit(req);
+    if (!rate.allowed) {
+      if (rate.retryAfterSeconds) {
+        res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+      }
       return res.status(429).json({ error: 'Too many enquiry tracking requests. Please try again shortly.' });
     }
     const created = await createShopEnquiryInitiation({

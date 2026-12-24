@@ -459,13 +459,20 @@ export async function restoreUserPasswordAndTokenVersion(
 
 export type DeviceAuthzResult =
   | { allowed: true }
-  | { allowed: false; reason: 'blocked' | 'mismatch'; deviceName: string; deviceId?: string };
+  | {
+      allowed: false;
+      reason: 'blocked' | 'mismatch' | 'missing_identifier' | 'pending' | 'unapproved';
+      deviceName: string;
+      deviceId?: string;
+    };
 
 export async function checkDeviceAuthorization(params: {
   userId: string;
   sessionDeviceId?: string | null;
   clientDeviceId?: string | null;
+  requireApproved?: boolean;
 }): Promise<DeviceAuthzResult> {
+  const requireApproved = params.requireApproved !== false;
   const sessionDev =
     typeof params.sessionDeviceId === 'string' && params.sessionDeviceId.trim().length > 0
       ? params.sessionDeviceId.trim().slice(0, 128)
@@ -474,6 +481,22 @@ export async function checkDeviceAuthorization(params: {
     typeof params.clientDeviceId === 'string' && params.clientDeviceId.trim().length > 0
       ? params.clientDeviceId.trim().slice(0, 128)
       : null;
+
+  if (requireApproved && (!clientDev || (params.sessionDeviceId !== undefined && !sessionDev))) {
+    return {
+      allowed: false,
+      reason: 'missing_identifier',
+      deviceName: 'Unidentified Device',
+    };
+  }
+
+  if (!sessionDev && !clientDev) {
+    return {
+      allowed: false,
+      reason: 'missing_identifier',
+      deviceName: 'Unidentified Device',
+    };
+  }
 
   if (sessionDev && clientDev && sessionDev !== clientDev) {
     return {
@@ -485,18 +508,55 @@ export async function checkDeviceAuthorization(params: {
 
   const identifiers = Array.from(new Set([sessionDev, clientDev].filter((v): v is string => Boolean(v))));
   for (const devId of identifiers) {
-    const { data: devRecord } = await supabaseAdmin
+    const { data: devRecord, error: devErr } = await supabaseAdmin
       .from('ApprovedDevice')
       .select('id, status, deviceName')
       .eq('userId', params.userId)
       .eq('deviceIdentifier', devId)
       .maybeSingle();
 
-    if (devRecord && (devRecord.status === 'REVOKED' || devRecord.status === 'BLOCKED')) {
+    if (devErr) {
+      return {
+        allowed: false,
+        reason: 'unapproved',
+        deviceName: 'Unverified Device',
+      };
+    }
+
+    if (!devRecord) {
+      if (requireApproved) {
+        return {
+          allowed: false,
+          reason: 'unapproved',
+          deviceName: 'Unregistered Device',
+        };
+      }
+      continue;
+    }
+
+    if (devRecord.status === 'REVOKED' || devRecord.status === 'BLOCKED') {
       return {
         allowed: false,
         reason: 'blocked',
         deviceName: devRecord.deviceName || 'Unidentified Hardware',
+        deviceId: devRecord.id,
+      };
+    }
+
+    if (devRecord.status === 'PENDING') {
+      return {
+        allowed: false,
+        reason: 'pending',
+        deviceName: devRecord.deviceName || 'Pending Workstation',
+        deviceId: devRecord.id,
+      };
+    }
+
+    if (requireApproved && devRecord.status !== 'APPROVED') {
+      return {
+        allowed: false,
+        reason: 'unapproved',
+        deviceName: devRecord.deviceName || 'Unapproved Workstation',
         deviceId: devRecord.id,
       };
     }

@@ -2,7 +2,7 @@
  * MTS LAB — SHARED RELATED SERVICES RECOMMENDATION ENGINE
  * Pure, deterministic, zero-I/O module shared by:
  *   - src/pages/ServiceDetail.tsx (React SPA)
- *   - api/_server/routes/seo.ts (SSR HTML + JSON-LD ItemList)
+ *   - server SEO route (SSR HTML + JSON-LD ItemList)
  *   - scripts/check_related_leakage.ts & scripts/audit_service_taxonomy.ts
  */
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Phone,
@@ -147,6 +147,21 @@ export interface WorkorderDrawerProps {
   onOpenCancelModal: (repair: any) => void;
 }
 
+function generatePaymentIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `pay-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function inferPaymentMethodFromNote(note: string): string {
+  if (/esewa/i.test(note)) return 'ESEWA';
+  if (/khalti/i.test(note)) return 'KHALTI';
+  if (/fonepay|bank/i.test(note)) return 'BANK_TRANSFER';
+  if (/card/i.test(note)) return 'CARD';
+  return 'CASH';
+}
+
 export function WorkorderDrawer({
   open,
   onOpenChange,
@@ -171,11 +186,13 @@ export function WorkorderDrawer({
   const [submittingPayment, setSubmittingPayment] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showThermalPreview, setShowThermalPreview] = useState(false);
+  const submitInFlightRef = useRef(false);
+  const idempotencyKeyRef = useRef<{ signature: string; key: string } | null>(null);
 
   const normalizedRole = String(userRole || '').toUpperCase().trim();
   const isRestrictedBasicTech = ['TECHNICIAN', 'TECHNICAL_ASSISTANT'].includes(normalizedRole);
   const canManageAssignment = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN'].includes(normalizedRole);
-  const canManagePayments = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'].includes(normalizedRole);
+  const canManagePayments = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(normalizedRole);
   const canSendSms = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(normalizedRole);
   const canEditJob = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'].includes(normalizedRole);
 
@@ -184,6 +201,8 @@ export function WorkorderDrawer({
     setShowPaymentForm(false);
     setShowThermalPreview(false);
     setNoteText('');
+    idempotencyKeyRef.current = null;
+    submitInFlightRef.current = false;
   }, [initialRepair?.id, open]);
 
   useEffect(() => {
@@ -323,38 +342,61 @@ export function WorkorderDrawer({
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!repair?.id || submitInFlightRef.current) return;
     const amountNum = parseFloat(paymentAmount);
     if (!Number.isFinite(amountNum) || amountNum <= 0) {
       toast.error('Please enter a valid payment amount greater than 0');
       return;
     }
+
+    const trimmedNote = paymentNote.trim();
+    const method = inferPaymentMethodFromNote(trimmedNote);
+    const reference = trimmedNote ? trimmedNote.slice(0, 120) : null;
+    const notes = trimmedNote ? trimmedNote.slice(0, 500) : null;
+    const type = balanceDue > 0 && amountNum >= balanceDue ? 'SETTLEMENT' : 'PARTIAL';
+    const signature = JSON.stringify({
+      repairId: repair.id,
+      amount: amountNum,
+      method,
+      reference,
+      notes,
+      type,
+    });
+    if (!idempotencyKeyRef.current || idempotencyKeyRef.current.signature !== signature) {
+      idempotencyKeyRef.current = {
+        signature,
+        key: generatePaymentIdempotencyKey(),
+      };
+    }
+
+    submitInFlightRef.current = true;
     setSubmittingPayment(true);
     try {
-      const newTotalPaid = totPaid + amountNum;
-      const newPaymentStatus =
-        estCost > 0 && newTotalPaid >= estCost ? 'PAID' : newTotalPaid > 0 ? 'PARTIAL' : 'UNPAID';
-
-      const updated = await api.patch(`/repairs/${repair.id}`, {
-        totalPaid: newTotalPaid,
-        advancePaid: advPaid > 0 ? advPaid : newTotalPaid,
-        paymentStatus: newPaymentStatus,
-        remarks: paymentNote.trim()
-          ? `${repair.remarks || ''}\n[Payment ${formatNepalDateTime(new Date())}]: ${formatNPR(amountNum)} — ${paymentNote.trim()}`.trim()
-          : repair.remarks,
+      const res: any = await api.post(`/repairs/${repair.id}/payments`, {
+        amount: amountNum,
+        method,
+        reference,
+        notes,
+        type,
+        idempotencyKey: idempotencyKeyRef.current.key,
       });
 
-      const nextRecord = updated?.repair || updated;
-      await syncRepairToRtdb(nextRecord).catch(() => {});
-      setRepair(nextRecord);
-      useRepairCache.getState().updateRepair(repair.id, nextRecord);
-      onRepairUpdated(nextRecord);
+      const nextRecord = res?.repair || (await api.get(`/repairs/${repair.id}`));
+      idempotencyKeyRef.current = null;
+      if (nextRecord?.id) {
+        await syncRepairToRtdb(nextRecord).catch(() => {});
+        setRepair(nextRecord);
+        useRepairCache.getState().updateRepair(repair.id, nextRecord);
+        onRepairUpdated(nextRecord);
+      }
       setPaymentAmount('');
       setPaymentNote('');
       setShowPaymentForm(false);
       toast.success(`Recorded ${formatNPR(amountNum)} payment`);
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to record payment');
+      toast.error(err?.response?.data?.error || err?.message || 'Failed to record payment');
     } finally {
+      submitInFlightRef.current = false;
       setSubmittingPayment(false);
     }
   };

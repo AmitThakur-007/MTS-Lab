@@ -91,8 +91,12 @@ test('5. Frontend ForgotPassword page enforces staff-only recovery and requires 
     'Frontend specifies Staff Email Address requirement'
   );
   assert.ok(
-    content.includes('Invalid email address. Please enter the email registered with your staff account.'),
-    'Frontend includes exact staff email error message'
+    content.includes('If an account exists for this email address, password-reset instructions will be sent shortly. Please check your inbox and spam folder.'),
+    'Frontend includes generic anti-enumeration recovery message'
+  );
+  assert.ok(
+    content.includes('MANDATORY_PRIVACY_NOTICE'),
+    'Frontend uses MANDATORY_PRIVACY_NOTICE constant'
   );
   assert.ok(
     content.includes('recovery-email-error'),

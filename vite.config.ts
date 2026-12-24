@@ -2,10 +2,44 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+function isPrivilegedSupabaseKeyValue(val: string): boolean {
+  const trimmed = val.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('sb_secret_')) return true;
+  if (trimmed.startsWith('sb_')) return false;
+  const parts = trimmed.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(Buffer.from(padded, 'base64').toString('utf-8'));
+    return payload?.role === ['service', 'role'].join('_');
+  } catch {
+    return false;
+  }
+}
+
+function rejectSecretKeysInViteEnv(mode: string): Plugin {
+  return {
+    name: 'reject-secret-keys-in-vite-env',
+    configResolved() {
+      const merged = { ...loadEnv(mode, process.cwd(), 'VITE_'), ...process.env };
+      const offenders = Object.entries(merged)
+        .filter(([k, v]) => k.startsWith('VITE_') && typeof v === 'string' && isPrivilegedSupabaseKeyValue(v))
+        .map(([k]) => k);
+      if (offenders.length > 0) {
+        throw new Error(
+          `Security build error: privileged Supabase secret key detected in client-exposed env var(s): ${offenders.join(', ')}`
+        );
+      }
+    },
+  };
+}
 
 function getNodeModulePackageName(id: string): string | null {
   const normalized = id.replace(/\\/g, '/');
@@ -20,9 +54,9 @@ function getNodeModulePackageName(id: string): string | null {
   return rest.split('/')[0] || null;
 }
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [rejectSecretKeysInViteEnv(mode), react(), tailwindcss()],
     build: {
       outDir: 'dist',
       emptyOutDir: true,

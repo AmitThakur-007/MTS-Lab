@@ -118,21 +118,20 @@ export default function ForgotPassword() {
         setOtpExpirySeconds(900); // 15 minutes
         setResendCooldown(60);
         setCanResend(false);
-        toast.success(res?.message || 'Recovery code sent to your registered staff email.');
+        toast.success(res?.message || MANDATORY_PRIVACY_NOTICE);
 
         setTimeout(() => {
           otpInputRefs.current[0]?.focus();
         }, 150);
       } else {
-        const errorText = res?.error || res?.message || 'Invalid email address. Please enter the email registered with your staff account.';
+        const errorText = res?.error || res?.message || 'Unable to process your request right now. Please try again.';
         setErrorMessage(errorText);
         toast.error(errorText);
       }
     } catch (err: any) {
-      const errorText = err?.message || err?.error || 'Invalid email address. Please enter the email registered with your staff account.';
+      const errorText = err?.message || err?.error || 'Unable to process your request right now. Please try again.';
       setErrorMessage(errorText);
       toast.error(errorText);
-      // Stay on EMAIL step; do NOT advance to OTP when email is unregistered or invalid
     } finally {
       setLoading(false);
     }
@@ -229,7 +228,10 @@ export default function ForgotPassword() {
       const cleanEmail = email.trim().toLowerCase();
       const res: any = await api.post('/auth/forgot-password', { email: cleanEmail });
       if (res?.success) {
-        toast.success(res?.message || 'A new recovery code has been sent to your registered staff email.');
+        if (res?.resetTicket) {
+          setResetTicket(res.resetTicket);
+        }
+        toast.success(res?.message || MANDATORY_PRIVACY_NOTICE);
         setResendCooldown(60);
         setCanResend(false);
         setOtpExpirySeconds(900);

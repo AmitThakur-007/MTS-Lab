@@ -14,6 +14,7 @@ import { serverCache, sendJsonWithEtag } from '../services/serverCache';
 import { recordWebVital } from '../services/telemetryService';
 import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
 import { getLeadershipPhotoOverrides } from '../services/leadershipPhotoStorage';
+import { checkSharedRateLimit, extractTrustedClientIp } from '../utils/securityHelpers';
 import fs from 'fs';
 
 import path from 'path';
@@ -80,7 +81,7 @@ const handlePublicTrack = async (req: Request, res: Response) => {
     query: req.query as Record<string, any>,
     body: req.body,
     headers: req.headers,
-    clientIp: req.ip || req.socket?.remoteAddress,
+    clientIp: extractTrustedClientIp(req),
     supabase: supabaseAdmin,
   });
 
@@ -103,43 +104,38 @@ router.get('/public/track', handlePublicTrack);
 router.post('/public/track', handlePublicTrack);
 
 // 1.5 Public Contact Inquiries (POST /api/contact, /api/public/contact)
-interface InquiryRateRecord {
-  timestamps: number[];
-  lastHash?: string;
-  lastSubmitTime?: number;
-}
-const inquiryRateMap = new Map<string, InquiryRateRecord>();
 const INQUIRY_MAX_PER_WINDOW = 5;
 const INQUIRY_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 const INQUIRY_DUPLICATE_WINDOW_MS = 60 * 1000; // 60 seconds
 
-function checkInquiryRateLimit(ip: string, phone: string, messageHash: string): { allowed: boolean; reason?: string; isDuplicate?: boolean } {
-  const now = Date.now();
+async function checkInquiryRateLimit(
+  ip: string,
+  phone: string,
+  messageHash: string
+): Promise<{ allowed: boolean; reason?: string; isDuplicate?: boolean; retryAfterSeconds?: number }> {
   const key = `${ip}_${phone}`;
-  const record = inquiryRateMap.get(key) || { timestamps: [] };
+  const res = await checkSharedRateLimit({
+    bucket: 'contact-inquiry',
+    key,
+    maxRequests: INQUIRY_MAX_PER_WINDOW,
+    windowMs: INQUIRY_WINDOW_MS,
+    dupHash: messageHash,
+    dupWindowMs: INQUIRY_DUPLICATE_WINDOW_MS,
+    policy: 'degraded_memory',
+  });
 
-  // Filter out timestamps older than window
-  record.timestamps = record.timestamps.filter(ts => now - ts < INQUIRY_WINDOW_MS);
-
-  // Check duplicate submission within 60 seconds
-  if (record.lastHash === messageHash && record.lastSubmitTime && (now - record.lastSubmitTime < INQUIRY_DUPLICATE_WINDOW_MS)) {
-    return { allowed: false, isDuplicate: true };
+  if (res.allowed) {
+    return { allowed: true };
   }
-
-  // Check frequency limit
-  if (record.timestamps.length >= INQUIRY_MAX_PER_WINDOW) {
-    return { 
-      allowed: false, 
-      reason: 'Too many inquiries submitted from your connection. Please contact our reception desk directly via phone (+977 9869276668) or WhatsApp.' 
-    };
+  if (res.isDuplicate) {
+    return { allowed: false, isDuplicate: true, retryAfterSeconds: res.retryAfterSeconds };
   }
-
-  // Allow and record
-  record.timestamps.push(now);
-  record.lastHash = messageHash;
-  record.lastSubmitTime = now;
-  inquiryRateMap.set(key, record);
-  return { allowed: true };
+  return {
+    allowed: false,
+    retryAfterSeconds: res.retryAfterSeconds,
+    reason:
+      'Too many inquiries submitted from your connection. Please contact our reception desk directly via phone (+977 9869276668) or WhatsApp.',
+  };
 }
 
 function escapeHtml(str: string): string {
@@ -221,9 +217,9 @@ const handlePublicContact = async (req: Request, res: Response) => {
     const cleanMessage = message.trim().slice(0, 3000);
 
     // 3. Spam and Rate Limiting
-    const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || 'unknown';
+    const clientIp = extractTrustedClientIp(req);
     const messageHash = crypto.createHash('md5').update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest('hex');
-    const rateCheck = checkInquiryRateLimit(clientIp, cleanPhone, messageHash);
+    const rateCheck = await checkInquiryRateLimit(clientIp, cleanPhone, messageHash);
 
     if (!rateCheck.allowed) {
       if (rateCheck.isDuplicate) {
@@ -239,6 +235,9 @@ const handlePublicContact = async (req: Request, res: Response) => {
             submittedAt: new Date().toISOString()
           }
         });
+      }
+      if (rateCheck.retryAfterSeconds) {
+        res.setHeader('Retry-After', String(rateCheck.retryAfterSeconds));
       }
       return res.status(429).json({ error: rateCheck.reason || 'Too many submissions. Please wait before submitting again.' });
     }
@@ -594,28 +593,25 @@ router.get('/system-theme', handleGetSystemTheme);
 router.get('/public/system-theme', handleGetSystemTheme);
 
 // POST /api/public/vitals — Zero-PII Real-User Web Vitals Telemetry Ingestion
-const vitalsRateMap = new Map<string, { count: number; resetAt: number }>();
+const VITALS_MAX_PER_WINDOW = 60;
+const VITALS_WINDOW_MS = 60_000;
 
-const handlePostWebVitals = (req: Request, res: Response) => {
+const handlePostWebVitals = async (req: Request, res: Response) => {
   try {
-    const ip =
-      ((req.headers['x-forwarded-for'] as string) || req.ip || 'unknown')
-        .split(',')[0]
-        .trim()
-        .slice(0, 64);
-    const now = Date.now();
-    const bucket = vitalsRateMap.get(ip);
-    if (!bucket || now > bucket.resetAt) {
-      vitalsRateMap.set(ip, { count: 1, resetAt: now + 60_000 });
-      if (vitalsRateMap.size > 2000) {
-        for (const [k, v] of vitalsRateMap.entries()) {
-          if (now > v.resetAt) vitalsRateMap.delete(k);
-        }
+    const ip = extractTrustedClientIp(req);
+    const rate = await checkSharedRateLimit({
+      bucket: 'public-vitals',
+      key: ip,
+      maxRequests: VITALS_MAX_PER_WINDOW,
+      windowMs: VITALS_WINDOW_MS,
+      policy: 'degraded_memory',
+    });
+
+    if (!rate.allowed) {
+      if (rate.retryAfterSeconds) {
+        res.setHeader('Retry-After', String(rate.retryAfterSeconds));
       }
-    } else if (bucket.count >= 60) {
       return res.status(429).json({ accepted: 0 });
-    } else {
-      bucket.count += 1;
     }
 
     const body = req.body;

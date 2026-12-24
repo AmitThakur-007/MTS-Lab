@@ -38,6 +38,8 @@ import {
   normalizeDeviceBrandOrDefault,
 } from '../../../src/lib/deviceBrands';
 import { formatDeviceName } from '../../../src/lib/device';
+import { formatNPR, roundFinancial } from '../../../src/lib/format';
+import { recordRepairPaymentAdjustmentAtomic, recordRepairPaymentAtomic } from '../services/paymentService';
 import { isValidUuid, sanitizePostgrestLikeTerm, sanitizePostgrestTerm } from '../utils/securityHelpers';
 
 const router = Router();
@@ -45,6 +47,11 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 
 export const ALLOWED_SMS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'];
 const FRONT_DESK_OPS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'];
+// Strictly matches roles currently allowed to record repair payments via PATCH /api/repairs/:id
+// (normalizeRole maps HEAD_TECHNICIAN and LEADTECHNICIAN to LEAD_TECHNICIAN; excludes USER,
+// CUSTOMER, INVENTORY_MANAGER, ACCOUNTANT, TECHNICIAN, TECHNICAL_ASSISTANT).
+const REPAIR_COUNTER_PAYMENT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'HEAD_TECHNICIAN', 'LEAD_TECHNICIAN'];
+const REPAIR_PAYMENT_ADJUSTMENT_ROLES = ['SUPER_ADMIN', 'ADMIN'];
 const REPAIR_EXPORT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'];
 const OPS_REPAIR_VIEW_ROLES = [
   'SUPER_ADMIN',
@@ -1276,11 +1283,15 @@ router.post('/import/confirm', authenticate, authorize(FRONT_DESK_OPS_ROLES), as
         updatedAt: nowIso,
       };
 
-      const { data: created, error: insertErr } = await supabaseAdmin
-        .from('Repair')
-        .insert([newRepair])
-        .select('*')
-        .single();
+      const { data: importRpcRows, error: insertErr } = await supabaseAdmin.rpc('create_repair_with_payment', {
+        p_repair: newRepair,
+        p_payment_id: null,
+        p_payment_method: 'CASH',
+        p_payment_reference: null,
+        p_create_payment_row: false,
+      });
+      const importRpcRow: any = Array.isArray(importRpcRows) ? importRpcRows[0] : importRpcRows;
+      const created = importRpcRow?.repair || null;
 
       if (!insertErr && created) {
         importedRepairs.push(created);
@@ -1331,18 +1342,9 @@ router.post('/bulk-delete', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), a
     if (!ids || !Array.isArray(ids) || ids.length === 0) {
       return res.status(400).json({ error: 'No repair IDs specified.' });
     }
-    await supabaseAdmin.from('RepairLog').delete().in('repairId', ids);
-    await supabaseAdmin.from('TechnicianNote').delete().in('repairId', ids);
-    await supabaseAdmin.from('Payment').delete().in('repairId', ids);
-
-    // CRITICAL DATA RETENTION: Preserve associated Battery Warranty Hub records independently.
-    // Detach repairId so warranty records and their claim histories remain available in the Battery Warranty Hub.
-    await supabaseAdmin
-      .from('BatteryWarranty')
-      .update({ repairId: null, updatedAt: new Date().toISOString() })
-      .in('repairId', ids);
-
-    const { error } = await supabaseAdmin.from('Repair').delete().in('id', ids);
+    const { error } = await supabaseAdmin.rpc('delete_repairs_locked', {
+      p_repair_ids: ids,
+    });
     if (error) {
       return res.status(500).json({ error: 'Failed to bulk delete repairs.' });
     }
@@ -1672,30 +1674,24 @@ router.post('/', authenticate, authorize(FRONT_DESK_OPS_ROLES), async (req: Auth
       updatedAt: new Date().toISOString(),
     };
 
-    const { data: created, error } = await supabaseAdmin.from('Repair').insert([newRepair]).select('*').single();
+    const intakePaymentId = advPaidNum > 0 ? uuidv4() : null;
+    const { data: createRpcRows, error } = await supabaseAdmin.rpc('create_repair_with_payment', {
+      p_repair: newRepair,
+      p_payment_id: intakePaymentId,
+      p_payment_method: normalizedPaymentMethod,
+      p_payment_reference: 'Intake Advance Deposit',
+      p_create_payment_row: true,
+    });
+    const createRpcRow: any = Array.isArray(createRpcRows) ? createRpcRows[0] : createRpcRows;
+    const created = createRpcRow?.repair || null;
 
-    if (error) {
+    if (error || !created) {
       console.error('[REPAIR CREATE ERROR]', error);
       return res.status(500).json({ error: 'Failed to create repair ticket.' });
     }
 
-    if (advPaidNum > 0) {
-      const paymentId = uuidv4();
-      const { error: payErr } = await supabaseAdmin.from('Payment').insert([
-        {
-          id: paymentId,
-          repairId: created.id,
-          amount: advPaidNum,
-          method: normalizedPaymentMethod,
-          reference: 'Intake Advance Deposit',
-          createdAt: new Date().toISOString(),
-        },
-      ]);
-      if (payErr) {
-        console.warn('[INTAKE ADVANCE PAYMENT INSERT WARN]', payErr);
-      } else {
-        await broadcastServerChange('Payment', 'CREATE', paymentId);
-      }
+    if (createRpcRow?.payment_created && createRpcRow?.payment_id) {
+      await broadcastServerChange('Payment', 'CREATE', createRpcRow.payment_id);
     }
 
     if (isWarrantyExplicit) {
@@ -2015,37 +2011,29 @@ const handleBatchRepairIntake = async (req: AuthRequest, res: Response) => {
         updatedAt: new Date().toISOString(),
       };
 
-      const { data: created, error: insertErr } = await supabaseAdmin.from('Repair').insert([newRepair]).select('*').single();
+      const batchPaymentId = advPaidNum > 0 ? uuidv4() : null;
+      const { data: batchRpcRows, error: insertErr } = await supabaseAdmin.rpc('create_repair_with_payment', {
+        p_repair: newRepair,
+        p_payment_id: batchPaymentId,
+        p_payment_method: normalizedPaymentMethod,
+        p_payment_reference: 'Intake Advance Deposit',
+        p_create_payment_row: true,
+      });
+      const batchRpcRow: any = Array.isArray(batchRpcRows) ? batchRpcRows[0] : batchRpcRows;
+      const created = batchRpcRow?.repair || null;
 
       if (insertErr || !created) {
         console.error(`[BATCH REPAIR DEVICE ${i + 1} INSERT ERROR]`, insertErr);
         // Rollback any repairs created in this transaction
         if (createdRepairs.length > 0) {
           const insertedIds = createdRepairs.map((r: any) => r.id);
-          await supabaseAdmin.from('Payment').delete().in('repairId', insertedIds);
-          await supabaseAdmin.from('RepairLog').delete().in('repairId', insertedIds);
-          await supabaseAdmin.from('Repair').delete().in('id', insertedIds);
+          await supabaseAdmin.rpc('delete_repairs_locked', { p_repair_ids: insertedIds });
         }
         return res.status(500).json({ error: `Failed to create repair ticket for device #${i + 1} (${dev.deviceModel}). Batch rolled back.` });
       }
 
-      if (advPaidNum > 0) {
-        const paymentId = uuidv4();
-        const { error: payErr } = await supabaseAdmin.from('Payment').insert([
-          {
-            id: paymentId,
-            repairId: created.id,
-            amount: advPaidNum,
-            method: normalizedPaymentMethod,
-            reference: 'Intake Advance Deposit',
-            createdAt: new Date().toISOString(),
-          },
-        ]);
-        if (payErr) {
-          console.warn('[BATCH INTAKE ADVANCE PAYMENT INSERT WARN]', payErr);
-        } else {
-          await broadcastServerChange('Payment', 'CREATE', paymentId);
-        }
+      if (batchRpcRow?.payment_created && batchRpcRow?.payment_id) {
+        await broadcastServerChange('Payment', 'CREATE', batchRpcRow.payment_id);
       }
 
       if (isWarrantyExplicit) {
@@ -2134,9 +2122,7 @@ const handleBatchRepairIntake = async (req: AuthRequest, res: Response) => {
     if (createdRepairs.length > 0) {
       try {
         const insertedIds = createdRepairs.map((r: any) => r.id);
-        await supabaseAdmin.from('Payment').delete().in('repairId', insertedIds);
-        await supabaseAdmin.from('RepairLog').delete().in('repairId', insertedIds);
-        await supabaseAdmin.from('Repair').delete().in('id', insertedIds);
+        await supabaseAdmin.rpc('delete_repairs_locked', { p_repair_ids: insertedIds });
       } catch (rollbackErr) {
         console.error('[ROLLBACK EXCEPTION]', rollbackErr);
       }
@@ -2284,27 +2270,38 @@ const handleRepairUpdate = async (req: AuthRequest, res: Response) => {
       delete updateData.assignedAt;
       delete updateData.assignedById;
       delete updateData.assignedByName;
+    } else if (rawBody.totalPaid !== undefined) {
+      // Stop stale PATCH/PUT requests (including old browser tabs) from overwriting totalPaid.
+      // Reject attempts that actually change totalPaid so old payment tabs fail loudly instead of
+      // pretending a payment was recorded; strip unchanged echoed values (e.g. old EditRepairModal).
+      const rawTotalPaid = rawBody.totalPaid;
+      const existingTotalPaid = roundFinancial(Math.max(0, Number(existingRepair.totalPaid ?? 0)), 2);
+      const parsedTotalPaid =
+        rawTotalPaid === null || rawTotalPaid === '' || typeof rawTotalPaid === 'boolean'
+          ? NaN
+          : Number(rawTotalPaid);
+      if (
+        rawTotalPaid !== null &&
+        rawTotalPaid !== '' &&
+        (!Number.isFinite(parsedTotalPaid) || roundFinancial(Math.max(0, parsedTotalPaid), 2) !== existingTotalPaid)
+      ) {
+        return res.status(409).json({
+          error: 'Payment totals cannot be overwritten through repair edits. Please refresh the page and use Record Payment.',
+        });
+      }
+      delete updateData.totalPaid;
     }
+
+    // Always strip totalPaid so PATCH/PUT can never clobber concurrent Payment writes
+    delete updateData.totalPaid;
 
     if (updateData.estimatedCost !== undefined) updateData.estimatedCost = Math.max(0, parseFloat(updateData.estimatedCost) || 0);
     if (updateData.advancePaid !== undefined) updateData.advancePaid = Math.max(0, parseFloat(updateData.advancePaid) || 0);
-    if (updateData.totalPaid !== undefined) updateData.totalPaid = Math.max(0, parseFloat(updateData.totalPaid) || 0);
 
-    // Keep paymentStatus synchronized when costs/payments change without explicit override
-    if (
+    // Keep paymentStatus synchronized inside the locked PostgreSQL transaction when costs/advance change without explicit override
+    const shouldRecomputePaymentStatus =
       updateData.paymentStatus === undefined &&
-      (updateData.estimatedCost !== undefined || updateData.totalPaid !== undefined || updateData.advancePaid !== undefined)
-    ) {
-      const nextEst = updateData.estimatedCost ?? Number(existingRepair.estimatedCost || 0);
-      const nextPaid = updateData.totalPaid ?? updateData.advancePaid ?? Number(existingRepair.totalPaid ?? existingRepair.advancePaid ?? 0);
-      if (nextPaid <= 0) {
-        updateData.paymentStatus = 'UNPAID';
-      } else if (nextEst > 0 && nextPaid >= nextEst) {
-        updateData.paymentStatus = 'PAID';
-      } else {
-        updateData.paymentStatus = 'PARTIAL';
-      }
-    }
+      (updateData.estimatedCost !== undefined || updateData.advancePaid !== undefined);
 
     if (rawBody.hasBatteryWarranty !== undefined) {
       const isWarranty = rawBody.hasBatteryWarranty === true || rawBody.hasBatteryWarranty === 'true';
@@ -2317,16 +2314,21 @@ const handleRepairUpdate = async (req: AuthRequest, res: Response) => {
 
     updateData.updatedAt = new Date().toISOString();
 
-    const { data: updated, error } = await supabaseAdmin
-      .from('Repair')
-      .update(updateData)
-      .eq('id', id)
-      .select('*')
-      .single();
+    const { data: updateRpcRows, error } = await supabaseAdmin.rpc('update_repair_locked', {
+      p_repair_id: id,
+      p_patch: updateData,
+      p_recompute_payment_status: shouldRecomputePaymentStatus,
+    });
+    const updateRpcRow: any = Array.isArray(updateRpcRows) ? updateRpcRows[0] : updateRpcRows;
+    const updated = updateRpcRow?.repair || null;
 
     if (error) {
       console.error('[REPAIR UPDATE ERROR]', error);
       return res.status(400).json({ error: error.message });
+    }
+
+    if (!updated) {
+      return res.status(404).json({ error: 'Repair ticket not found.' });
     }
 
     if (rawBody.hasBatteryWarranty !== undefined || updated.hasBatteryWarranty !== undefined) {
@@ -2396,8 +2398,7 @@ const handleRepairUpdate = async (req: AuthRequest, res: Response) => {
     const statusChanged = rawBody.status && String(rawBody.status).trim() !== String(existingRepair.status || '').trim();
     const priorityChanged = newPriority && newPriority !== oldPriority;
     const paymentChanged = (updateData.estimatedCost !== undefined && updateData.estimatedCost !== existingRepair.estimatedCost) ||
-                          (updateData.advancePaid !== undefined && updateData.advancePaid !== existingRepair.advancePaid) ||
-                          (updateData.totalPaid !== undefined && updateData.totalPaid !== existingRepair.totalPaid);
+                          (updateData.advancePaid !== undefined && updateData.advancePaid !== existingRepair.advancePaid);
 
     if (statusChanged) {
       if (isRepairedStatusEligible(updated.status)) {
@@ -3320,18 +3321,9 @@ router.post('/:id/re-problem', authenticate, authorize(FRONT_DESK_OPS_ROLES), as
 router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    await supabaseAdmin.from('RepairLog').delete().eq('repairId', id);
-    await supabaseAdmin.from('TechnicianNote').delete().eq('repairId', id);
-    await supabaseAdmin.from('Payment').delete().eq('repairId', id);
-
-    // CRITICAL DATA RETENTION: Preserve associated Battery Warranty Hub records independently.
-    // Detach repairId so warranty records and their claim histories remain available in the Battery Warranty Hub.
-    await supabaseAdmin
-      .from('BatteryWarranty')
-      .update({ repairId: null, updatedAt: new Date().toISOString() })
-      .eq('repairId', id);
-
-    const { error } = await supabaseAdmin.from('Repair').delete().eq('id', id);
+    const { error } = await supabaseAdmin.rpc('delete_repairs_locked', {
+      p_repair_ids: [id],
+    });
 
     if (error) {
       return res.status(500).json({ error: 'Failed to delete repair.' });
@@ -3342,6 +3334,193 @@ router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (
     return res.json({ success: true, message: 'Repair deleted successfully.' });
   } catch (err: any) {
     return res.status(500).json({ error: 'Failed to delete repair record.' });
+  }
+});
+
+// ----------------------------------------------------
+// 18.5 POST /:id/payments — Counter Payment Recording (WorkorderDrawer & RepairRecordDetail)
+// Narrow check matching roles already allowed to take payments on those screens via PATCH /:id.
+// Does NOT grant any access to /api/revenue/* analytics or reports.
+// ----------------------------------------------------
+router.post('/:id/payments', authenticate, authorize(REPAIR_COUNTER_PAYMENT_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const currentUser = req.user;
+    if (!currentUser) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { id } = req.params;
+    const role = normalizeRole(currentUser.role);
+
+    if (!isValidUuid(id)) {
+      return res.status(400).json({ error: 'Valid repair UUID is required.' });
+    }
+
+    // Match existing PATCH /:id rule: technicians (including LEAD_TECHNICIAN) cannot modify CANCELLED repairs
+    const { data: existingRepair, error: preFetchErr } = await supabaseAdmin
+      .from('Repair')
+      .select('id, status, remarks')
+      .eq('id', id)
+      .single();
+
+    if (preFetchErr || !existingRepair) {
+      return res.status(404).json({ error: 'Repair ticket not found.' });
+    }
+
+    if (String(existingRepair.status || '').toUpperCase().trim() === 'CANCELLED' && role === 'LEAD_TECHNICIAN') {
+      logAuditFromRequest(req, {
+        action: 'UNAUTHORIZED_REPAIR_UPDATE',
+        resource: 'Repair',
+        resourceId: id,
+        status: 'DENIED',
+        details: { reason: 'Cancelled repairs cannot be modified by technicians.' },
+      }).catch(() => {});
+      return res.status(403).json({ error: 'Access denied: Cancelled repairs cannot be modified by technicians.' });
+    }
+
+    const { amount, method, reference, notes, type, idempotencyKey: bodyIdempotencyKey } = req.body || {};
+    const headerIdempotencyKey =
+      typeof req.get === 'function' ? req.get('Idempotency-Key') : (req.headers?.['idempotency-key'] as unknown);
+    const rawIdempotencyKey = bodyIdempotencyKey !== undefined ? bodyIdempotencyKey : headerIdempotencyKey;
+
+    const result = await recordRepairPaymentAtomic({
+      repairId: id,
+      amount,
+      method,
+      reference,
+      notes,
+      type,
+      rawIdempotencyKey,
+      actorUser: {
+        id: currentUser.id,
+        name: currentUser.name,
+        role: currentUser.role,
+      },
+      financialActor: {
+        id: currentUser.id,
+        name: currentUser.name,
+        role: currentUser.role,
+      },
+    });
+
+    if (result.status !== 200) {
+      return res.status(result.status).json(result.body);
+    }
+
+    let latestRepair: any = null;
+    if (result.outcome === 'RECORDED' && result.notes && result.storedPayment) {
+      const paymentLine = `[Payment ${new Date().toISOString()}]: ${formatNPR(result.storedPayment.amount)} — ${result.notes}`;
+      const nextRemarks = `${existingRepair.remarks || ''}\n${paymentLine}`.trim();
+      const { data: remarkRows } = await supabaseAdmin.rpc('update_repair_locked', {
+        p_repair_id: id,
+        p_patch: { remarks: nextRemarks, updatedAt: new Date().toISOString() },
+        p_recompute_payment_status: false,
+      });
+      const remarkRow: any = Array.isArray(remarkRows) ? remarkRows[0] : remarkRows;
+      latestRepair = remarkRow?.repair || null;
+    }
+
+    if (!latestRepair) {
+      const { data: refetched } = await supabaseAdmin
+        .from('Repair')
+        .select('*')
+        .eq('id', id)
+        .single();
+      latestRepair = refetched || null;
+    }
+
+    return res.status(200).json({
+      ...result.body,
+      repair: latestRepair,
+    });
+  } catch (err: any) {
+    console.error('[COUNTER RECORD PAYMENT ERROR]', err);
+    return res.status(500).json({ error: 'Failed to record payment.' });
+  }
+});
+
+// ----------------------------------------------------
+// 18.6 POST /:id/payments/adjustment — Admin-Only Append-Only Payment Adjustment
+// Strictly restricted to SUPER_ADMIN and ADMIN. Never edits or deletes prior Payment rows.
+// ----------------------------------------------------
+router.post('/:id/payments/adjustment', authenticate, authorize(REPAIR_PAYMENT_ADJUSTMENT_ROLES), async (req: AuthRequest, res: Response) => {
+  try {
+    const currentUser = req.user;
+    if (!currentUser) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { id } = req.params;
+    if (!isValidUuid(id)) {
+      return res.status(400).json({ error: 'Valid repair UUID is required.' });
+    }
+
+    const { data: existingRepair, error: preFetchErr } = await supabaseAdmin
+      .from('Repair')
+      .select('id, remarks')
+      .eq('id', id)
+      .single();
+
+    if (preFetchErr || !existingRepair) {
+      return res.status(404).json({ error: 'Repair ticket not found.' });
+    }
+
+    const { amount, method, reason, idempotencyKey: bodyIdempotencyKey } = req.body || {};
+    const headerIdempotencyKey =
+      typeof req.get === 'function' ? req.get('Idempotency-Key') : (req.headers?.['idempotency-key'] as unknown);
+    const rawIdempotencyKey = bodyIdempotencyKey !== undefined ? bodyIdempotencyKey : headerIdempotencyKey;
+
+    const result = await recordRepairPaymentAdjustmentAtomic({
+      repairId: id,
+      amount,
+      method,
+      reason,
+      rawIdempotencyKey,
+      actorUser: {
+        id: currentUser.id,
+        name: currentUser.name,
+        role: currentUser.role,
+      },
+      financialActor: {
+        id: currentUser.id,
+        name: currentUser.name,
+        role: currentUser.role,
+      },
+    });
+
+    if (result.status !== 200) {
+      return res.status(result.status).json(result.body);
+    }
+
+    let latestRepair: any = null;
+    if (result.outcome === 'RECORDED' && result.notes && result.storedPayment) {
+      const adjLine = `[Payment Adjustment ${new Date().toISOString()}]: ${formatNPR(result.storedPayment.amount)} — ${result.notes}`;
+      const nextRemarks = `${existingRepair.remarks || ''}\n${adjLine}`.trim();
+      const { data: remarkRows } = await supabaseAdmin.rpc('update_repair_locked', {
+        p_repair_id: id,
+        p_patch: { remarks: nextRemarks, updatedAt: new Date().toISOString() },
+        p_recompute_payment_status: false,
+      });
+      const remarkRow: any = Array.isArray(remarkRows) ? remarkRows[0] : remarkRows;
+      latestRepair = remarkRow?.repair || null;
+    }
+
+    if (!latestRepair) {
+      const { data: refetched } = await supabaseAdmin
+        .from('Repair')
+        .select('*')
+        .eq('id', id)
+        .single();
+      latestRepair = refetched || null;
+    }
+
+    return res.status(200).json({
+      ...result.body,
+      repair: latestRepair,
+    });
+  } catch (err: any) {
+    console.error('[PAYMENT ADJUSTMENT ERROR]', err);
+    return res.status(500).json({ error: 'Failed to record payment adjustment.' });
   }
 });
 

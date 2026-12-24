@@ -5,6 +5,7 @@ import { authenticate, AuthRequest } from '../middleware/auth';
 import { authorize, normalizeRole } from '../middleware/rbac';
 import { logAudit } from '../services/auditService';
 import { broadcastServerChange } from '../services/realtimeSync';
+import { recordRepairPaymentAtomic } from '../services/paymentService';
 import { initializeDamageStorage, queryDamageRecords } from '../services/damageStorage';
 import { financialStorage, getCurrentNepalMonth } from '../services/financialStorage';
 import { matchesBrandFilter, matchesDeviceSearchQuery, normalizeDeviceBrand } from '../../../src/lib/deviceBrands';
@@ -1278,175 +1279,32 @@ router.post('/payments', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
-    const { repairId, amount, method, reference, notes, type } = req.body || {};
+    const { repairId, amount, method, reference, notes, type, idempotencyKey: bodyIdempotencyKey } = req.body || {};
+    const headerIdempotencyKey =
+      typeof req.get === 'function' ? req.get('Idempotency-Key') : (req.headers?.['idempotency-key'] as unknown);
+    const rawIdempotencyKey = bodyIdempotencyKey !== undefined ? bodyIdempotencyKey : headerIdempotencyKey;
 
-    if (!isUuid(repairId)) {
-      return res.status(400).json({ error: 'Valid repair UUID is required.' });
-    }
-
-    if (amount === undefined || amount === null || amount === '' || typeof amount === 'boolean') {
-      return res.status(400).json({ error: 'Payment amount must be a valid finite number.' });
-    }
-    const rawPayAmount = Number(amount);
-    if (!Number.isFinite(rawPayAmount) || rawPayAmount <= 0 || rawPayAmount > 100_000_000) {
-      return res.status(400).json({ error: 'Payment amount must be greater than 0 and within valid financial bounds.' });
-    }
-    const payAmount = roundFinancial(rawPayAmount, 2);
-
-    const normalizedMethod = String(method || 'CASH').trim().toUpperCase();
-    if (!ALLOWED_PAYMENT_METHODS.has(normalizedMethod)) {
-      return res.status(400).json({ error: 'Unsupported payment method.' });
-    }
-
-    const normalizedType = type ? String(type).trim().toUpperCase() : 'SETTLEMENT';
-    if (!ALLOWED_PAYMENT_TYPES.has(normalizedType)) {
-      return res.status(400).json({ error: 'Invalid payment type.' });
-    }
-
-    const normalizedRef = reference !== undefined && reference !== null ? String(reference).trim() : null;
-    if (normalizedRef && normalizedRef.length > 120) {
-      return res.status(400).json({ error: 'Payment reference must be 120 characters or fewer.' });
-    }
-
-    const normalizedNotes = notes !== undefined && notes !== null ? String(notes).trim() : null;
-    if (normalizedNotes && normalizedNotes.length > 500) {
-      return res.status(400).json({ error: 'Payment notes must be 500 characters or fewer.' });
-    }
-
-    // 1. Fetch current repair
-    const { data: repair, error: fetchErr } = await supabaseAdmin
-      .from('Repair')
-      .select('*')
-      .eq('id', repairId)
-      .single();
-
-    if (fetchErr || !repair) {
-      return res.status(404).json({ error: 'Repair record not found.' });
-    }
-
-    // Duplicate/concurrent payment guard (10s window)
-    const tenSecondsAgoIso = new Date(Date.now() - 10_000).toISOString();
-    const { data: recentMatchingPayments } = await supabaseAdmin
-      .from('Payment')
-      .select('id, amount, method, reference, createdAt')
-      .eq('repairId', repairId)
-      .gte('createdAt', tenSecondsAgoIso);
-
-    if (
-      Array.isArray(recentMatchingPayments) &&
-      recentMatchingPayments.some(
-        (p: any) =>
-          roundFinancial(Number(p.amount || 0), 2) === payAmount &&
-          String(p.method || 'CASH').trim().toUpperCase() === normalizedMethod &&
-          (!normalizedRef || String(p.reference || '').trim() === normalizedRef)
-      )
-    ) {
-      return res.status(409).json({
-        error: 'Duplicate payment submission detected. Please wait a few seconds before retrying.',
-      });
-    }
-
-    const currentTotalPaid = Number(repair.totalPaid || 0);
-    const currentEstCost = Number(repair.estimatedCost || 0);
-    const newTotalPaid = roundFinancial(currentTotalPaid + payAmount, 2);
-    const newPaymentStatus =
-      newTotalPaid >= currentEstCost && currentEstCost > 0 ? 'PAID' : newTotalPaid > 0 ? 'PARTIAL' : 'UNPAID';
-
-    // 2. Insert into Payment table (atomic step 1: abort if payment ledger insert fails)
-    const paymentId = uuidv4();
-    const { error: payInsertErr } = await supabaseAdmin
-      .from('Payment')
-      .insert({
-        id: paymentId,
-        repairId,
-        amount: payAmount,
-        method: normalizedMethod,
-        reference: normalizedRef || null,
-        createdAt: new Date().toISOString(),
-      });
-
-    if (payInsertErr) {
-      console.error('[PAYMENT INSERT ERROR]', payInsertErr);
-      return res.status(500).json({ error: 'Failed to persist payment ledger entry: ' + payInsertErr.message });
-    }
-
-    // 3. Update Repair table (rollback Payment row if Repair update fails)
-    const updatePayload: any = {
-      totalPaid: newTotalPaid,
-      paymentStatus: newPaymentStatus,
-      updatedAt: new Date().toISOString(),
-    };
-
-    if (normalizedType === 'ADVANCE' && Number(repair.advancePaid || 0) === 0) {
-      updatePayload.advancePaid = payAmount;
-    }
-
-    const { error: repairUpdateErr } = await supabaseAdmin
-      .from('Repair')
-      .update(updatePayload)
-      .eq('id', repairId);
-
-    if (repairUpdateErr) {
-      await supabaseAdmin.from('Payment').delete().eq('id', paymentId);
-      return res.status(500).json({ error: 'Failed to update repair payment status: ' + repairUpdateErr.message });
-    }
-
-    // 4. Authoritative Audit Logs (Global + Financial Audit Trail)
-    await logAudit({
-      userId: currentUser.id,
-      userName: currentUser.name,
-      userRole: currentUser.role,
-      action: 'PAYMENT_RECORDED',
-      resource: 'Repair',
-      resourceId: repairId,
-      details: {
-        repairNumber: repair.repairNumber,
-        customerName: repair.customerName,
-        paymentAmount: payAmount,
-        previousTotalPaid: currentTotalPaid,
-        newTotalPaid,
-        method: normalizedMethod,
-        type: normalizedType,
-        reference: normalizedRef,
-        notes: normalizedNotes,
-        paymentStatus: newPaymentStatus,
+    // Delegates to record_repair_payment RPC + logAudit + financialStorage.recordPaymentAudit + realtime broadcast
+    const result = await recordRepairPaymentAtomic({
+      repairId,
+      amount,
+      method,
+      reference,
+      notes,
+      type,
+      rawIdempotencyKey,
+      actorUser: {
+        id: currentUser.id,
+        name: currentUser.name,
+        role: currentUser.role,
       },
+      financialActor: getActor(req),
     });
 
-    await financialStorage.recordPaymentAudit(
-      {
-        paymentId,
-        repairId,
-        repairNumber: repair.repairNumber,
-        amount: payAmount,
-        method: normalizedMethod,
-        previousTotalPaid: currentTotalPaid,
-        newTotalPaid,
-        paymentStatus: newPaymentStatus,
-        notes: normalizedNotes,
-      },
-      getActor(req)
-    );
-
-    // 5. Broadcast real-time change
-    broadcastServerChange('repair', 'UPDATE', repairId, {
-      totalPaid: newTotalPaid,
-      paymentStatus: newPaymentStatus,
-    });
-
-    return res.json({
-      success: true,
-      message: `Payment of ${formatNPR(payAmount)} recorded successfully for ${repair.repairNumber}.`,
-      payment: {
-        id: paymentId,
-        repairId,
-        amount: payAmount,
-        method: normalizedMethod,
-        reference: normalizedRef,
-        newTotalPaid,
-        paymentStatus: newPaymentStatus,
-      },
-    });
+    if (result.status === 409) {
+      return res.status(409).json(result.body);
+    }
+    return res.status(result.status).json(result.body);
   } catch (err: any) {
     console.error('[RECORD PAYMENT ERROR]', err);
     return res.status(500).json({ error: 'Failed to record payment.' });
@@ -1499,15 +1357,19 @@ router.get('/transactions', authenticate, async (req: AuthRequest, res: Response
           (recordedPaymentTotalsByRepair.get(p.repairId) || 0) + amt
         );
       }
+      const isAdjustment = amt < 0 || String(p.reference || '').startsWith('ADJ:');
+      const deviceLabel = rep ? formatDeviceName(rep.deviceBrand, rep.deviceModel).fullName : 'Repair Service';
       ledger.push({
         id: p.id,
         date: p.createdAt,
         nepalDate: toNepalDate(p.createdAt),
-        type: 'PAYMENT_RECEIVED',
+        type: isAdjustment ? 'PAYMENT_ADJUSTMENT' : 'PAYMENT_RECEIVED',
         repairNumber: rep ? rep.repairNumber : 'REPAIR-DIRECT',
         customerName: rep ? rep.customerName : 'Walk-in Customer',
         customerPhone: rep ? rep.customerPhone : '',
-        description: `Customer payment for ${rep ? formatDeviceName(rep.deviceBrand, rep.deviceModel).fullName : 'Repair Service'}`,
+        description: isAdjustment
+          ? `Payment adjustment for ${deviceLabel}`
+          : `Customer payment for ${deviceLabel}`,
         amount: amt,
         method: p.method || 'CASH',
         reference: p.reference || 'N/A',
