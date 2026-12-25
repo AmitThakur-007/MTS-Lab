@@ -119,6 +119,15 @@
     --status-info-bg: var(--info-soft);
     --status-info-border: transparent;
 
+    /* Enterprise Tooltip Tokens (Light Mode: high-contrast dark neutral) */
+    --tooltip-bg: #181820;
+    --tooltip-fg: #FFFFFF;
+    --tooltip-border: #2C2C38;
+    --tooltip-shadow: 0 4px 12px rgba(24, 24, 32, 0.16), 0 1px 3px rgba(24, 24, 32, 0.10);
+    --tooltip-kbd-bg: rgba(255, 255, 255, 0.14);
+    --tooltip-kbd-fg: #F0F0F5;
+    --tooltip-kbd-border: rgba(255, 255, 255, 0.22);
+
     /* Interactive Button & Navigation States */
     --nav-active-bg: var(--brand-soft);
     --nav-active-border: transparent;
@@ -227,6 +236,15 @@
     --accent-subtle: var(--brand-soft);
     --accent-border: var(--line-strong);
     --focus-ring: var(--brand);
+
+    /* Enterprise Tooltip Tokens (Dark Mode: high-contrast light neutral) */
+    --tooltip-bg: #F0F0F5;
+    --tooltip-fg: #181820;
+    --tooltip-border: #D4D4DC;
+    --tooltip-shadow: 0 4px 14px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.24);
+    --tooltip-kbd-bg: rgba(24, 24, 32, 0.08);
+    --tooltip-kbd-fg: #181820;
+    --tooltip-kbd-border: rgba(24, 24, 32, 0.18);
 
     /* Semantic Status Colors */
     --status-success: var(--ok);

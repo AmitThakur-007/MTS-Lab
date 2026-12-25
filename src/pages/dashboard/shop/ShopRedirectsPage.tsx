@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Card } from '@/components/ui/card';
+import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
@@ -372,36 +373,42 @@ export default function ShopRedirectsPage() {
                     </td>
                     <td className="py-3 px-4 text-right">
                       <div className="inline-flex items-center gap-1">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          onClick={() => handleToggleActive(rule)}
-                          title={rule.isActive ? 'Pause redirect' : 'Activate redirect'}
-                          className="h-8 w-8 rounded-xl cursor-pointer"
-                        >
-                          <Power className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          onClick={() => openEditDialog(rule)}
-                          title="Edit redirect"
-                          className="h-8 w-8 rounded-xl cursor-pointer"
-                        >
-                          <Edit className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setDeleteTarget(rule)}
-                          title="Delete redirect"
-                          className="h-8 w-8 rounded-xl text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
+                        <Tooltip content={rule.isActive ? 'Pause Redirect' : 'Activate Redirect'} side="top">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={() => handleToggleActive(rule)}
+                            aria-label={rule.isActive ? 'Pause redirect' : 'Activate redirect'}
+                            className="h-8 w-8 rounded-xl cursor-pointer"
+                          >
+                            <Power className="w-3.5 h-3.5" />
+                          </Button>
+                        </Tooltip>
+                        <Tooltip content="Edit Redirect" side="top">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={() => openEditDialog(rule)}
+                            aria-label="Edit redirect"
+                            className="h-8 w-8 rounded-xl cursor-pointer"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </Button>
+                        </Tooltip>
+                        <Tooltip content="Delete Redirect" side="top">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setDeleteTarget(rule)}
+                            aria-label="Delete redirect"
+                            className="h-8 w-8 rounded-xl text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </Tooltip>
                       </div>
                     </td>
                   </tr>

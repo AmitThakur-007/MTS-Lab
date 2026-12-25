@@ -138,8 +138,8 @@ test('Technician Manager Dashboard UI Refactor & Responsive Optimization Suite',
 
     // Email truncation + accessible Tooltip
     assert.ok(
-      overviewSrc.includes('TooltipProvider') && overviewSrc.includes('TooltipTrigger') && overviewSrc.includes('TooltipContent'),
-      'TechnicianOverviewTab must render Base UI Tooltip on truncated technician emails'
+      overviewSrc.includes('TooltipTrigger') && overviewSrc.includes('TooltipContent'),
+      'TechnicianOverviewTab must render Base UI Tooltip on truncated technician emails via root TooltipProvider'
     );
 
     // Mobile cards (<1024px) include progress bar + 3x2 stats + View Workload Queue button

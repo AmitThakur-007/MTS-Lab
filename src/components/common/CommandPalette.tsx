@@ -731,19 +731,20 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
           {/* Clear query button */}
           {query && (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('');
-                setSelectedIndex(0);
-                inputRef.current?.focus();
-              }}
-              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer"
-              title="Clear search text"
-              aria-label="Clear search text"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <Tooltip content="Clear search" side="bottom">
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setSelectedIndex(0);
+                  inputRef.current?.focus();
+                }}
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </Tooltip>
           )}
 
           {/* Live async search loading indicator */}

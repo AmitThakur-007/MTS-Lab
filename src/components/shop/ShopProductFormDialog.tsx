@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
+import { Tooltip } from '@/components/ui/tooltip';
 import { api } from '@/services/api';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -931,19 +932,21 @@ export function ShopProductFormDialog({
                         placeholder="iphone-15-pro-oled-display"
                         className="rounded-xl h-10 font-mono text-xs"
                       />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() => {
-                          setSlugTouched(false);
-                          setSlug(slugifyShopText(name));
-                        }}
-                        title="Regenerate slug from title"
-                        className="h-10 w-10 rounded-xl shrink-0 cursor-pointer"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                      </Button>
+                      <Tooltip content="Regenerate Slug" side="top">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={() => {
+                            setSlugTouched(false);
+                            setSlug(slugifyShopText(name));
+                          }}
+                          aria-label="Regenerate slug from title"
+                          className="h-10 w-10 rounded-xl shrink-0 cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                        </Button>
+                      </Tooltip>
                     </div>
                   </div>
 
@@ -1344,28 +1347,32 @@ export function ShopProductFormDialog({
                             >
                               Replace
                             </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              disabled={idx === 0}
-                              onClick={() => moveImage(idx, -1)}
-                              title="Move up"
-                              className="h-7 w-7 rounded-lg cursor-pointer"
-                            >
-                              <ArrowUp className="w-3 h-3" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              disabled={idx === galleryImages.length - 1}
-                              onClick={() => moveImage(idx, 1)}
-                              title="Move down"
-                              className="h-7 w-7 rounded-lg cursor-pointer"
-                            >
-                              <ArrowDown className="w-3 h-3" />
-                            </Button>
+                            <Tooltip content="Move Up" side="top">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                disabled={idx === 0}
+                                onClick={() => moveImage(idx, -1)}
+                                aria-label="Move image up"
+                                className="h-7 w-7 rounded-lg cursor-pointer"
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </Button>
+                            </Tooltip>
+                            <Tooltip content="Move Down" side="top">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                disabled={idx === galleryImages.length - 1}
+                                onClick={() => moveImage(idx, 1)}
+                                aria-label="Move image down"
+                                className="h-7 w-7 rounded-lg cursor-pointer"
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </Button>
+                            </Tooltip>
                             <Button
                               type="button"
                               variant="ghost"

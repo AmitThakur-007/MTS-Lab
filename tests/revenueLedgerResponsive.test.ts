@@ -125,7 +125,7 @@ test('Revenue Hub & Repair-Level Profitability Ledger Responsive Layout, Theme &
 
     assert.match(ledgerSrc, /tabular-nums/, 'Financial numerals use tabular-nums');
     assert.match(ledgerSrc, /formatNPR\(0\)/, 'Zero balance due formats consistently as Rs. 0 rather than bare 0.00');
-    assert.match(ledgerSrc, /TooltipProvider[\s\S]*TooltipContent/, 'Desktop action buttons expose accessible tooltips');
+    assert.match(ledgerSrc, /TooltipTrigger[\s\S]*TooltipContent/, 'Desktop action buttons expose accessible tooltips via root TooltipProvider');
     assert.match(ledgerSrc, /isCollapsed \? 'px-2 2xl:px-3' : 'px-1\.5 2xl:px-2\.5'/, 'Cell padding adapts smoothly to sidebar collapse state');
   });
 

@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { Tooltip } from '@/components/ui/tooltip';
 import { formatNPR } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -252,90 +253,96 @@ export default function ShopProductsPage() {
 
   const renderActions = (p: ShopProductRecord, compact = false) => (
     <div className="flex items-center justify-end gap-1 flex-wrap">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={() => setPreviewProduct(p)}
-        title="Preview product"
-        aria-label={`Preview ${p.name}`}
-        className="h-8 w-8 rounded-lg cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-      >
-        <Eye className="w-3.5 h-3.5" />
-      </Button>
-      {capabilities.canEditPermittedProducts && (
+      <Tooltip content="Preview Product" side="top">
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          onClick={() => {
-            setEditingProduct(p);
-            setIsFormOpen(true);
-          }}
-          title="Edit product"
-          aria-label={`Edit ${p.name}`}
+          onClick={() => setPreviewProduct(p)}
+          aria-label={`Preview ${p.name}`}
           className="h-8 w-8 rounded-lg cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
-          <Edit className="w-3.5 h-3.5" />
+          <Eye className="w-3.5 h-3.5" />
         </Button>
+      </Tooltip>
+      {capabilities.canEditPermittedProducts && (
+        <Tooltip content="Edit Product" side="top">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              setEditingProduct(p);
+              setIsFormOpen(true);
+            }}
+            aria-label={`Edit ${p.name}`}
+            className="h-8 w-8 rounded-lg cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          >
+            <Edit className="w-3.5 h-3.5" />
+          </Button>
+        </Tooltip>
       )}
       {capabilities.canPublishProducts && (
         <>
           {p.status !== 'PUBLISHED' ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={updatingStatusId === p.id}
-              onClick={() => handleStatusChange(p, 'PUBLISHED')}
-              title="Publish product"
-              aria-label={`Publish ${p.name}`}
-              className="h-8 w-8 rounded-lg cursor-pointer text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
-            >
-              <Globe className="w-3.5 h-3.5" />
-            </Button>
+            <Tooltip content="Publish Product" side="top">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={updatingStatusId === p.id}
+                onClick={() => handleStatusChange(p, 'PUBLISHED')}
+                aria-label={`Publish ${p.name}`}
+                className="h-8 w-8 rounded-lg cursor-pointer text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+              >
+                <Globe className="w-3.5 h-3.5" />
+              </Button>
+            </Tooltip>
           ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={updatingStatusId === p.id}
-              onClick={() => handleStatusChange(p, 'UNPUBLISHED')}
-              title="Unpublish product"
-              aria-label={`Unpublish ${p.name}`}
-              className="h-8 w-8 rounded-lg cursor-pointer text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40"
-            >
-              <EyeOff className="w-3.5 h-3.5" />
-            </Button>
+            <Tooltip content="Unpublish Product" side="top">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={updatingStatusId === p.id}
+                onClick={() => handleStatusChange(p, 'UNPUBLISHED')}
+                aria-label={`Unpublish ${p.name}`}
+                className="h-8 w-8 rounded-lg cursor-pointer text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+              >
+                <EyeOff className="w-3.5 h-3.5" />
+              </Button>
+            </Tooltip>
           )}
           {!compact && p.status !== 'ARCHIVED' && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={updatingStatusId === p.id}
-              onClick={() => handleStatusChange(p, 'ARCHIVED')}
-              title="Archive product"
-              aria-label={`Archive ${p.name}`}
-              className="h-8 w-8 rounded-lg cursor-pointer text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-            >
-              <Archive className="w-3.5 h-3.5" />
-            </Button>
+            <Tooltip content="Archive Product" side="top">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={updatingStatusId === p.id}
+                onClick={() => handleStatusChange(p, 'ARCHIVED')}
+                aria-label={`Archive ${p.name}`}
+                className="h-8 w-8 rounded-lg cursor-pointer text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                <Archive className="w-3.5 h-3.5" />
+              </Button>
+            </Tooltip>
           )}
         </>
       )}
       {capabilities.canDeleteProducts && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={() => setDeleteTarget(p)}
-          title="Delete product"
-          aria-label={`Delete ${p.name}`}
-          className="h-8 w-8 rounded-lg cursor-pointer text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-        </Button>
+        <Tooltip content="Delete Product" side="top">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setDeleteTarget(p)}
+            aria-label={`Delete ${p.name}`}
+            className="h-8 w-8 rounded-lg cursor-pointer text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </Button>
+        </Tooltip>
       )}
     </div>
   );
@@ -449,21 +456,23 @@ export default function ShopProductsPage() {
               ))}
             </select>
             {hasActiveFilters && (
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={() => {
-                  setSearchTerm('');
-                  setStatusFilter('ALL');
-                  setCategoryFilter('ALL');
-                  setAvailabilityFilter('ALL');
-                }}
-                title="Reset filters"
-                className="h-9 w-9 rounded-xl shrink-0 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </Button>
+              <Tooltip content="Reset Filters" side="top">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => {
+                    setSearchTerm('');
+                    setStatusFilter('ALL');
+                    setCategoryFilter('ALL');
+                    setAvailabilityFilter('ALL');
+                  }}
+                  aria-label="Reset filters"
+                  className="h-9 w-9 rounded-xl shrink-0 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </Tooltip>
             )}
           </div>
         </div>

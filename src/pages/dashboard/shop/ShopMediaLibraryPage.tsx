@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { Tooltip } from '@/components/ui/tooltip';
 import { toast } from 'sonner';
 import {
   getShopCapabilitiesForRole,
@@ -338,43 +339,49 @@ export default function ShopMediaLibraryPage() {
                   </Badge>
 
                   <div className="flex items-center gap-1 shrink-0">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleCopyUrl(asset)}
-                      title="Copy image URL"
-                      className="h-8 w-8 rounded-lg cursor-pointer"
-                    >
-                      {copiedId === asset.id ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" />
-                      )}
-                    </Button>
-                    {capabilities.canEditMediaMetadata && (
+                    <Tooltip content={copiedId === asset.id ? 'Copied' : 'Copy Image URL'} side="top">
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
-                        onClick={() => openEditModal(asset)}
-                        title="Edit alt text & caption"
+                        onClick={() => handleCopyUrl(asset)}
+                        aria-label="Copy image URL"
                         className="h-8 w-8 rounded-lg cursor-pointer"
                       >
-                        <Edit className="w-3.5 h-3.5" />
+                        {copiedId === asset.id ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
                       </Button>
+                    </Tooltip>
+                    {capabilities.canEditMediaMetadata && (
+                      <Tooltip content="Edit Alt Text & Caption" side="top">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => openEditModal(asset)}
+                          aria-label="Edit alt text and caption"
+                          className="h-8 w-8 rounded-lg cursor-pointer"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </Button>
+                      </Tooltip>
                     )}
                     {capabilities.canDeleteMedia && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setDeleteTarget(asset)}
-                        title="Delete media asset"
-                        className="h-8 w-8 rounded-lg cursor-pointer text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
+                      <Tooltip content="Delete Media Asset" side="top">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setDeleteTarget(asset)}
+                          aria-label="Delete media asset"
+                          className="h-8 w-8 rounded-lg cursor-pointer text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </Tooltip>
                     )}
                   </div>
                 </div>

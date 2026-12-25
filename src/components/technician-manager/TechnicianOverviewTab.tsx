@@ -30,7 +30,6 @@ import {
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { TechnicianSummary, TechnicianPerformance } from './types';
@@ -196,7 +195,6 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
   }
 
   return (
-    <TooltipProvider delay={150}>
       <div className="space-y-6 w-full min-w-0">
         {/* ====================================================================
             1. TEN SUMMARY METRIC CARDS
@@ -987,6 +985,5 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
           </DialogContent>
         </Dialog>
       </div>
-    </TooltipProvider>
   );
 };

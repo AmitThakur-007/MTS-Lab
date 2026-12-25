@@ -24,7 +24,6 @@ import {
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { api } from '@/services/api';
@@ -572,7 +571,6 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
             </div>
 
             {/* Desktop 10-Column Fixed Table (>= xl / 1280px) */}
-            <TooltipProvider>
               <div className="hidden xl:block mts-table-scroll min-w-0 w-full">
                 <table className="w-full min-w-0 xl:min-w-0 xl:table-fixed text-left border-collapse">
                   <colgroup>
@@ -782,7 +780,6 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                   </tbody>
                 </table>
               </div>
-            </TooltipProvider>
           </div>
         )}
 

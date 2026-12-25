@@ -23,6 +23,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import {
@@ -265,40 +266,46 @@ export default function ShopCategoriesPage() {
     }
     return (
       <div className="flex items-center justify-end gap-1">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={() => openEditModal(cat)}
-          title="Edit category"
-          className="h-8 w-8 rounded-lg cursor-pointer"
-        >
-          <Edit className="w-3.5 h-3.5" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={() => handleArchiveToggle(cat)}
-          title={cat.isArchived ? 'Restore category' : 'Archive category'}
-          className="h-8 w-8 rounded-lg cursor-pointer text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-        >
-          <Archive className="w-3.5 h-3.5" />
-        </Button>
-        {capabilities.canDeleteCategories && (
+        <Tooltip content="Edit Category" side="top">
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => {
-              setDeleteTarget(cat);
-              setReassignTargetId('');
-            }}
-            title="Delete category"
-            className="h-8 w-8 rounded-lg cursor-pointer text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+            onClick={() => openEditModal(cat)}
+            aria-label={`Edit ${cat.name}`}
+            className="h-8 w-8 rounded-lg cursor-pointer"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Edit className="w-3.5 h-3.5" />
           </Button>
+        </Tooltip>
+        <Tooltip content={cat.isArchived ? 'Restore Category' : 'Archive Category'} side="top">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => handleArchiveToggle(cat)}
+            aria-label={cat.isArchived ? `Restore ${cat.name}` : `Archive ${cat.name}`}
+            className="h-8 w-8 rounded-lg cursor-pointer text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          >
+            <Archive className="w-3.5 h-3.5" />
+          </Button>
+        </Tooltip>
+        {capabilities.canDeleteCategories && (
+          <Tooltip content="Delete Category" side="top">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                setDeleteTarget(cat);
+                setReassignTargetId('');
+              }}
+              aria-label={`Delete ${cat.name}`}
+              className="h-8 w-8 rounded-lg cursor-pointer text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </Button>
+          </Tooltip>
         )}
       </div>
     );

@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { formatNPR } from '@/lib/format';
 import { getCategoryInfo } from '@/lib/serviceCardStyle';
@@ -1276,40 +1277,43 @@ export default function ShopHomepageShowcasePage() {
                           </div>
 
                           <div className="flex items-center gap-1">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              disabled={busyKey === `dup:${section.id}`}
-                              onClick={() => handleDuplicateSection(section)}
-                              title="Duplicate section as draft"
-                              aria-label={`Duplicate ${section.title}`}
-                              className="h-7 w-7 rounded-lg cursor-pointer"
-                            >
-                              <Copy className="w-3.5 h-3.5" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              onClick={() => handleOpenEditSection(section)}
-                              title="Edit section settings"
-                              aria-label={`Edit ${section.title}`}
-                              className="h-7 w-7 rounded-lg cursor-pointer"
-                            >
-                              <Edit className="w-3.5 h-3.5" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              onClick={() => setDeleteTarget({ kind: 'SECTION', section })}
-                              title="Delete section"
-                              aria-label={`Delete ${section.title}`}
-                              className="h-7 w-7 rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </Button>
+                            <Tooltip content="Duplicate as Draft" side="top">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                disabled={busyKey === `dup:${section.id}`}
+                                onClick={() => handleDuplicateSection(section)}
+                                aria-label={`Duplicate ${section.title}`}
+                                className="h-7 w-7 rounded-lg cursor-pointer"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </Button>
+                            </Tooltip>
+                            <Tooltip content="Edit Section" side="top">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                onClick={() => handleOpenEditSection(section)}
+                                aria-label={`Edit ${section.title}`}
+                                className="h-7 w-7 rounded-lg cursor-pointer"
+                              >
+                                <Edit className="w-3.5 h-3.5" />
+                              </Button>
+                            </Tooltip>
+                            <Tooltip content="Delete Section" side="top">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                onClick={() => setDeleteTarget({ kind: 'SECTION', section })}
+                                aria-label={`Delete ${section.title}`}
+                                className="h-7 w-7 rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </Tooltip>
                           </div>
                         </div>
                       )}

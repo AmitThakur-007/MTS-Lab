@@ -24,6 +24,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Tooltip } from '@/components/ui/tooltip';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -978,28 +979,30 @@ export default function SlideshowManagement() {
 
                       <td className="py-3.5 px-3 align-middle">
                         <div className="flex items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handlePreviewSingle(banner)}
-                            aria-label={`Preview ${banner.title}`}
-                            title="Preview Banner"
-                            className="h-8 w-8 rounded-lg cursor-pointer"
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleOpenEdit(banner)}
-                            aria-label={`Edit ${banner.title}`}
-                            title="Edit Banner"
-                            className="h-8 w-8 rounded-lg cursor-pointer"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
+                          <Tooltip content="Preview Banner" side="top">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handlePreviewSingle(banner)}
+                              aria-label={`Preview ${banner.title}`}
+                              className="h-8 w-8 rounded-lg cursor-pointer"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </Tooltip>
+                          <Tooltip content="Edit Banner" side="top">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleOpenEdit(banner)}
+                              aria-label={`Edit ${banner.title}`}
+                              className="h-8 w-8 rounded-lg cursor-pointer"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                          </Tooltip>
                           {renderBannerOverflowMenu(banner, globalIdx, false)}
                         </div>
                       </td>

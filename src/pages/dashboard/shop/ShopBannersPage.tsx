@@ -23,6 +23,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -650,28 +651,32 @@ export default function ShopBannersPage() {
 
                   {capabilities.canManageBanners && (
                     <div className="flex flex-wrap items-center gap-1 pt-1.5 border-t border-[var(--border-subtle)]">
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        title="Move left / earlier"
-                        disabled={idx === 0 || reordering}
-                        onClick={() => handleMoveStaticSlot(slotBanner.id, -1)}
-                        className="h-7 w-6 rounded-lg cursor-pointer"
-                      >
-                        <ArrowLeft className="w-3 h-3" />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        title="Move right / later"
-                        disabled={idx >= orderedStaticSlots.existing.length - 1 || reordering}
-                        onClick={() => handleMoveStaticSlot(slotBanner.id, 1)}
-                        className="h-7 w-6 rounded-lg cursor-pointer"
-                      >
-                        <ArrowRight className="w-3 h-3" />
-                      </Button>
+                      <Tooltip content="Move Earlier" side="top">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          aria-label="Move slot left"
+                          disabled={idx === 0 || reordering}
+                          onClick={() => handleMoveStaticSlot(slotBanner.id, -1)}
+                          className="h-7 w-6 rounded-lg cursor-pointer"
+                        >
+                          <ArrowLeft className="w-3 h-3" />
+                        </Button>
+                      </Tooltip>
+                      <Tooltip content="Move Later" side="top">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          aria-label="Move slot right"
+                          disabled={idx >= orderedStaticSlots.existing.length - 1 || reordering}
+                          onClick={() => handleMoveStaticSlot(slotBanner.id, 1)}
+                          className="h-7 w-6 rounded-lg cursor-pointer"
+                        >
+                          <ArrowRight className="w-3 h-3" />
+                        </Button>
+                      </Tooltip>
                       <Button
                         type="button"
                         size="sm"
@@ -685,35 +690,39 @@ export default function ShopBannersPage() {
                         Edit
                       </Button>
                       {isDraftPending && (
+                        <Tooltip content="Publish Live" side="top">
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Publish ${slotBanner.title}`}
+                            disabled={publishingId === slotBanner.id}
+                            onClick={() => handlePublishSingle(slotBanner)}
+                            className="h-7 w-7 rounded-lg text-indigo-600 cursor-pointer"
+                          >
+                            {publishingId === slotBanner.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Send className="w-3.5 h-3.5" />
+                            )}
+                          </Button>
+                        </Tooltip>
+                      )}
+                      <Tooltip content={slotBanner.status === 'ACTIVE' ? 'Deactivate Banner' : 'Activate Banner'} side="top">
                         <Button
                           type="button"
                           size="icon"
                           variant="ghost"
-                          title="Publish draft live"
-                          disabled={publishingId === slotBanner.id}
-                          onClick={() => handlePublishSingle(slotBanner)}
-                          className="h-7 w-7 rounded-lg text-indigo-600 cursor-pointer"
-                        >
-                          {publishingId === slotBanner.id ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Send className="w-3.5 h-3.5" />
+                          aria-label={slotBanner.status === 'ACTIVE' ? `Deactivate ${slotBanner.title}` : `Activate ${slotBanner.title}`}
+                          onClick={() => handleToggleStatus(slotBanner)}
+                          className={cn(
+                            'h-7 w-7 rounded-lg cursor-pointer',
+                            slotBanner.status === 'ACTIVE' ? 'text-emerald-600' : 'text-[var(--text-muted)]'
                           )}
+                        >
+                          <Power className="w-3.5 h-3.5" />
                         </Button>
-                      )}
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        title={slotBanner.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                        onClick={() => handleToggleStatus(slotBanner)}
-                        className={cn(
-                          'h-7 w-7 rounded-lg cursor-pointer',
-                          slotBanner.status === 'ACTIVE' ? 'text-emerald-600' : 'text-[var(--text-muted)]'
-                        )}
-                      >
-                        <Power className="w-3.5 h-3.5" />
-                      </Button>
+                      </Tooltip>
                     </div>
                   )}
                 </div>
@@ -1030,60 +1039,64 @@ export default function ShopBannersPage() {
                         </td>
                         <td className="py-3 px-2.5 text-right whitespace-nowrap shrink-0 sticky right-0 z-10 bg-[var(--surface-primary)] group-hover:bg-[var(--surface-hover)] border-l border-[var(--border-subtle)] transition-colors">
                           <div className="inline-flex items-center justify-end gap-0.5">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              aria-label={`Preview ${banner.title}`}
-                              title="Preview banner"
-                              className="h-8 w-8 shrink-0 rounded-lg cursor-pointer"
-                              onClick={() => {
-                                setPreviewBanner(banner);
-                                setPreviewDevice('tablet');
-                              }}
-                            >
-                              <Eye className="w-3.5 h-3.5" strokeWidth={1.75} />
-                            </Button>
+                            <Tooltip content="Preview Banner" side="top">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Preview ${banner.title}`}
+                                className="h-8 w-8 shrink-0 rounded-lg cursor-pointer"
+                                onClick={() => {
+                                  setPreviewBanner(banner);
+                                  setPreviewDevice('tablet');
+                                }}
+                              >
+                                <Eye className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              </Button>
+                            </Tooltip>
                             {capabilities.canManageBanners && (
                               <>
                                 {isDraftPending && (
+                                  <Tooltip content="Publish Live" side="top">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      aria-label={`Publish ${banner.title}`}
+                                      className="h-8 w-8 shrink-0 rounded-lg text-indigo-600 cursor-pointer"
+                                      onClick={() => handlePublishSingle(banner)}
+                                    >
+                                      <Send className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                    </Button>
+                                  </Tooltip>
+                                )}
+                                <Tooltip content="Edit Banner" side="top">
                                   <Button
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    aria-label={`Publish ${banner.title}`}
-                                    title="Publish live"
-                                    className="h-8 w-8 shrink-0 rounded-lg text-indigo-600 cursor-pointer"
-                                    onClick={() => handlePublishSingle(banner)}
+                                    aria-label={`Edit ${banner.title}`}
+                                    className="h-8 w-8 shrink-0 rounded-lg cursor-pointer"
+                                    onClick={() => {
+                                      setEditingBanner(banner);
+                                      setIsFormOpen(true);
+                                    }}
                                   >
-                                    <Send className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                    <Edit className="w-3.5 h-3.5" strokeWidth={1.75} />
                                   </Button>
-                                )}
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={`Edit ${banner.title}`}
-                                  title="Edit banner"
-                                  className="h-8 w-8 shrink-0 rounded-lg cursor-pointer"
-                                  onClick={() => {
-                                    setEditingBanner(banner);
-                                    setIsFormOpen(true);
-                                  }}
-                                >
-                                  <Edit className="w-3.5 h-3.5" strokeWidth={1.75} />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={`Delete ${banner.title}`}
-                                  title="Delete banner"
-                                  className="h-8 w-8 shrink-0 rounded-lg text-rose-500 hover:text-rose-600 cursor-pointer"
-                                  onClick={() => setDeleteTarget(banner)}
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                                </Button>
+                                </Tooltip>
+                                <Tooltip content="Delete Banner" side="top">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Delete ${banner.title}`}
+                                    className="h-8 w-8 shrink-0 rounded-lg text-rose-500 hover:text-rose-600 cursor-pointer"
+                                    onClick={() => setDeleteTarget(banner)}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                  </Button>
+                                </Tooltip>
                               </>
                             )}
                           </div>
@@ -1233,79 +1246,84 @@ export default function ShopBannersPage() {
                         </td>
                         <td className="py-3 px-2.5 text-right whitespace-nowrap shrink-0 sticky right-0 z-10 bg-[var(--surface-primary)] group-hover:bg-[var(--surface-hover)] border-l border-[var(--border-subtle)] transition-colors">
                           <div className="inline-flex items-center justify-end gap-0.5">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              aria-label={`Preview ${banner.title}`}
-                              title="Preview banner"
-                              className="h-8 w-8 shrink-0 rounded-lg cursor-pointer"
-                              onClick={() => {
-                                setPreviewBanner(banner);
-                                setPreviewDevice('desktop');
-                              }}
-                            >
-                              <Eye className="w-3.5 h-3.5" strokeWidth={1.75} />
-                            </Button>
+                            <Tooltip content="Preview Banner" side="top">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Preview ${banner.title}`}
+                                className="h-8 w-8 shrink-0 rounded-lg cursor-pointer"
+                                onClick={() => {
+                                  setPreviewBanner(banner);
+                                  setPreviewDevice('desktop');
+                                }}
+                              >
+                                <Eye className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              </Button>
+                            </Tooltip>
                             {capabilities.canManageBanners && (
                               <>
                                 {isDraftPending && (
+                                  <Tooltip content="Publish Live" side="top">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      aria-label={`Publish ${banner.title}`}
+                                      disabled={publishingId === banner.id}
+                                      className="h-8 w-8 shrink-0 rounded-lg text-indigo-600 cursor-pointer"
+                                      onClick={() => handlePublishSingle(banner)}
+                                    >
+                                      {publishingId === banner.id ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                                      ) : (
+                                        <Send className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                      )}
+                                    </Button>
+                                  </Tooltip>
+                                )}
+                                <Tooltip content={banner.status === 'ACTIVE' ? 'Deactivate Banner' : 'Activate Banner'} side="top">
                                   <Button
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    aria-label={`Publish ${banner.title}`}
-                                    title="Publish changes live"
-                                    disabled={publishingId === banner.id}
-                                    className="h-8 w-8 shrink-0 rounded-lg text-indigo-600 cursor-pointer"
-                                    onClick={() => handlePublishSingle(banner)}
-                                  >
-                                    {publishingId === banner.id ? (
-                                      <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
-                                    ) : (
-                                      <Send className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                    aria-label={banner.status === 'ACTIVE' ? `Deactivate ${banner.title}` : `Activate ${banner.title}`}
+                                    className={cn(
+                                      'h-8 w-8 shrink-0 rounded-lg cursor-pointer',
+                                      banner.status === 'ACTIVE' ? 'text-emerald-600' : 'text-[var(--text-muted)]'
                                     )}
+                                    onClick={() => handleToggleStatus(banner)}
+                                  >
+                                    <Power className="w-3.5 h-3.5" strokeWidth={1.75} />
                                   </Button>
-                                )}
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={banner.status === 'ACTIVE' ? `Deactivate ${banner.title}` : `Activate ${banner.title}`}
-                                  title={banner.status === 'ACTIVE' ? 'Deactivate banner' : 'Activate banner'}
-                                  className={cn(
-                                    'h-8 w-8 shrink-0 rounded-lg cursor-pointer',
-                                    banner.status === 'ACTIVE' ? 'text-emerald-600' : 'text-[var(--text-muted)]'
-                                  )}
-                                  onClick={() => handleToggleStatus(banner)}
-                                >
-                                  <Power className="w-3.5 h-3.5" strokeWidth={1.75} />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={`Edit ${banner.title}`}
-                                  title="Edit banner"
-                                  className="h-8 w-8 shrink-0 rounded-lg cursor-pointer"
-                                  onClick={() => {
-                                    setEditingBanner(banner);
-                                    setIsFormOpen(true);
-                                  }}
-                                >
-                                  <Edit className="w-3.5 h-3.5" strokeWidth={1.75} />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={`Delete ${banner.title}`}
-                                  title="Delete banner"
-                                  className="h-8 w-8 shrink-0 rounded-lg text-rose-500 hover:text-rose-600 cursor-pointer"
-                                  onClick={() => setDeleteTarget(banner)}
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                                </Button>
+                                </Tooltip>
+                                <Tooltip content="Edit Banner" side="top">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Edit ${banner.title}`}
+                                    className="h-8 w-8 shrink-0 rounded-lg cursor-pointer"
+                                    onClick={() => {
+                                      setEditingBanner(banner);
+                                      setIsFormOpen(true);
+                                    }}
+                                  >
+                                    <Edit className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                  </Button>
+                                </Tooltip>
+                                <Tooltip content="Delete Banner" side="top">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Delete ${banner.title}`}
+                                    className="h-8 w-8 shrink-0 rounded-lg text-rose-500 hover:text-rose-600 cursor-pointer"
+                                    onClick={() => setDeleteTarget(banner)}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                  </Button>
+                                </Tooltip>
                               </>
                             )}
                           </div>

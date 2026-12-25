@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import {
@@ -276,28 +277,32 @@ export default function ShopHomepageSectionsPage() {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    disabled={!capabilities.canManageSettings || idx === 0}
-                    onClick={() => moveSection(idx, -1)}
-                    title="Move section up"
-                    className="h-8 w-8 rounded-xl cursor-pointer"
-                  >
-                    <ArrowUp className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    disabled={!capabilities.canManageSettings || idx === sections.length - 1}
-                    onClick={() => moveSection(idx, 1)}
-                    title="Move section down"
-                    className="h-8 w-8 rounded-xl cursor-pointer"
-                  >
-                    <ArrowDown className="w-3.5 h-3.5" />
-                  </Button>
+                  <Tooltip content="Move Section Up" side="top">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      disabled={!capabilities.canManageSettings || idx === 0}
+                      onClick={() => moveSection(idx, -1)}
+                      aria-label={`Move ${section.title} up`}
+                      className="h-8 w-8 rounded-xl cursor-pointer"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </Button>
+                  </Tooltip>
+                  <Tooltip content="Move Section Down" side="top">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      disabled={!capabilities.canManageSettings || idx === sections.length - 1}
+                      onClick={() => moveSection(idx, 1)}
+                      aria-label={`Move ${section.title} down`}
+                      className="h-8 w-8 rounded-xl cursor-pointer"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </Button>
+                  </Tooltip>
                   <div className="pl-2 flex items-center gap-2">
                     <Switch
                       checked={section.enabled}

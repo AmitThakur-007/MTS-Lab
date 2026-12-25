@@ -921,14 +921,16 @@ export default function RepairRecordDetail({
                       </span>
                     </Tooltip>
                     {device.imei && device.imei !== 'N/A' && (
-                      <button
-                        onClick={() => copyToClipboard(device.imei, 'IMEI')}
-                        className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 transition-colors shrink-0 cursor-pointer"
-                        title="Copy IMEI"
-                        aria-label="Copy IMEI"
-                      >
-                        <Copy className="h-3 w-3 shrink-0" />
-                      </button>
+                      <Tooltip content="Copy IMEI" side="top">
+                        <button
+                          type="button"
+                          onClick={() => copyToClipboard(device.imei, 'IMEI')}
+                          className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 transition-colors shrink-0 cursor-pointer"
+                          aria-label="Copy IMEI"
+                        >
+                          <Copy className="h-3 w-3 shrink-0" />
+                        </button>
+                      </Tooltip>
                     )}
                   </div>
                 </div>

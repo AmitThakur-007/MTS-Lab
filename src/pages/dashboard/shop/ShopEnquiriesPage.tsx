@@ -22,6 +22,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -414,25 +415,30 @@ export default function ShopEnquiriesPage() {
                     </td>
                     <td className="py-3 px-3 text-right">
                       <div className="inline-flex items-center gap-1">
-                        <a
-                          href={buildFollowUpWhatsAppLink(item)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title="Open WhatsApp Follow-Up"
-                          className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5" />
-                        </a>
-                        {capabilities.canUpdateEnquiries && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 rounded-lg cursor-pointer"
-                            onClick={() => openEditModal(item)}
+                        <Tooltip content="WhatsApp Follow-Up" side="top">
+                          <a
+                            href={buildFollowUpWhatsAppLink(item)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label="Open WhatsApp follow-up"
+                            className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
                           >
-                            <Edit className="w-3.5 h-3.5" />
-                          </Button>
+                            <MessageCircle className="w-3.5 h-3.5" />
+                          </a>
+                        </Tooltip>
+                        {capabilities.canUpdateEnquiries && (
+                          <Tooltip content="Update Status & Notes" side="top">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Update status and notes"
+                              className="h-8 w-8 rounded-lg cursor-pointer"
+                              onClick={() => openEditModal(item)}
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </Button>
+                          </Tooltip>
                         )}
                       </div>
                     </td>
@@ -503,48 +509,56 @@ export default function ShopEnquiriesPage() {
                     <td className="py-3 px-3 text-right">
                       <div className="inline-flex items-center gap-1">
                         {item.productSlug && (
+                          <Tooltip content="View Product Page" side="top">
+                            <a
+                              href={`/shop/${item.productSlug}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label="Open public product profile"
+                              className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          </Tooltip>
+                        )}
+                        <Tooltip content="WhatsApp Reply" side="top">
                           <a
-                            href={`/shop/${item.productSlug}`}
+                            href={buildFollowUpWhatsAppLink(item)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            title="Open Public Product Profile"
-                            className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]"
+                            aria-label="Open WhatsApp reply"
+                            className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
                           >
-                            <ExternalLink className="w-3.5 h-3.5" />
+                            <MessageCircle className="w-3.5 h-3.5" />
                           </a>
-                        )}
-                        <a
-                          href={buildFollowUpWhatsAppLink(item)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title="Open WhatsApp Reply"
-                          className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5" />
-                        </a>
+                        </Tooltip>
                         {capabilities.canUpdateEnquiries && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            title="Update Status & Notes"
-                            className="h-8 w-8 rounded-lg cursor-pointer"
-                            onClick={() => openEditModal(item)}
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </Button>
+                          <Tooltip content="Update Status & Notes" side="top">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Update status and notes"
+                              className="h-8 w-8 rounded-lg cursor-pointer"
+                              onClick={() => openEditModal(item)}
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </Button>
+                          </Tooltip>
                         )}
                         {capabilities.canDeleteProducts && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            title="Delete Enquiry Log"
-                            className="h-8 w-8 rounded-lg text-rose-500 hover:text-rose-600 cursor-pointer"
-                            onClick={() => setDeleteTarget(item)}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
+                          <Tooltip content="Delete Enquiry" side="top">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Delete enquiry log"
+                              className="h-8 w-8 rounded-lg text-rose-500 hover:text-rose-600 cursor-pointer"
+                              onClick={() => setDeleteTarget(item)}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          </Tooltip>
                         )}
                       </div>
                     </td>

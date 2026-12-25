@@ -1445,7 +1445,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               const FestivalIcon = festivalMeta.icon;
               return (
                 <Tooltip
-                  content={`Super Admin globally enabled ${globalTheme.activeFestival.replace(/-/g, ' ').toUpperCase()} theme for all staff`}
+                  content={`${globalTheme.activeFestival.replace(/-/g, ' ').toUpperCase()} theme active globally`}
                   side="bottom"
                   sideOffset={8}
                   maxWidth={260}
@@ -1471,7 +1471,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               <div className="hidden lg:flex items-center gap-1.5 h-9 lg:h-10 px-2.5 bg-[var(--brand-soft)] border border-[var(--line)] rounded-xl text-xs font-bold text-[var(--brand)] shrink-0">
                 <Eye className="w-3.5 h-3.5 shrink-0" />
                 <span>Preview: {previewFestival.replace(/-/g, ' ').toUpperCase()}</span>
-                <Tooltip content="Close preview and return to normal view" side="bottom" sideOffset={8}>
+                <Tooltip content="Close preview" side="bottom" sideOffset={8}>
                   <button 
                     onClick={() => setPreviewFestival(null)} 
                     className="ml-1 text-[11px] uppercase font-bold underline hover:opacity-80 cursor-pointer"

@@ -28,8 +28,8 @@ function ensureGlobalTouchTracker() {
 }
 
 function TooltipProvider({
-  delay = 200,
-  closeDelay = 80,
+  delay = 350,
+  closeDelay = 100,
   timeout = 400,
   ...props
 }: TooltipPrimitive.Provider.Props) {
@@ -212,7 +212,7 @@ function TooltipContent({
   ...props
 }: TooltipContentProps) {
   const isLongText =
-    typeof children === "string" ? children.length > 42 : false
+    typeof children === "string" ? children.length > 36 : false
   const maxWidthValue =
     maxWidth !== undefined
       ? typeof maxWidth === "number"
@@ -234,30 +234,40 @@ function TooltipContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
-        collisionPadding={8}
-        arrowPadding={6}
+        collisionPadding={10}
+        arrowPadding={8}
         className="isolate z-[80] pointer-events-none"
       >
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           style={resolvedStyle}
           className={cn(
-            "pointer-events-none z-[80] inline-flex w-fit max-w-[260px] sm:max-w-[280px] origin-(--transform-origin) items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium tracking-wide leading-snug",
-            "bg-[var(--raised)] text-[var(--ink)] border-[var(--line-strong)] shadow-[var(--shadow)]",
+            "pointer-events-none z-[80] inline-flex w-fit max-w-[min(240px,calc(100vw-20px))] origin-(--transform-origin) items-center gap-1.5 rounded-[8px] border px-2.5 py-[7px] text-[12px] font-medium leading-[1.45] tracking-[0.01em]",
+            "bg-[var(--tooltip-bg)] text-[var(--tooltip-fg)] border-[var(--tooltip-border)] shadow-[var(--tooltip-shadow)]",
             // Multi-line vs single-line label wrapping
             maxWidth !== undefined || isLongText
               ? "whitespace-normal break-words"
               : "whitespace-nowrap",
             // Keyboard shortcut badges inside tooltip
-            "has-data-[slot=kbd]:pr-1.5 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-10 **:data-[slot=kbd]:rounded-sm",
-            // Subtle, crisp 150ms motion & reduced-motion support
-            "duration-150 data-[side=bottom]:slide-in-from-top-1 data-[side=inline-end]:slide-in-from-left-1 data-[side=inline-start]:slide-in-from-right-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1 data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:transition-none motion-reduce:animate-none",
+            "has-data-[slot=kbd]:pr-1.5 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-10",
+            // Subtle, crisp 150ms fade + slight directional slide & reduced-motion support
+            "transition-[opacity,transform] duration-150 ease-out data-[side=bottom]:slide-in-from-top-1 data-[side=inline-end]:slide-in-from-left-1 data-[side=inline-start]:slide-in-from-right-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1 data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 motion-reduce:transition-none motion-reduce:animate-none",
             className
           )}
           {...props}
         >
           {children}
-          <TooltipPrimitive.Arrow className="z-10 size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] bg-[var(--raised)] fill-[var(--raised)] border border-[var(--line-strong)] data-[side=bottom]:top-1 data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:-translate-y-1/2 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
+          <TooltipPrimitive.Arrow
+            className={cn(
+              "z-10 size-2 rotate-45 bg-[var(--tooltip-bg)] border-[var(--tooltip-border)]",
+              "data-[side=top]:-bottom-[5px] data-[side=top]:border-r data-[side=top]:border-b",
+              "data-[side=bottom]:-top-[5px] data-[side=bottom]:border-l data-[side=bottom]:border-t",
+              "data-[side=left]:-right-[5px] data-[side=left]:border-t data-[side=left]:border-r",
+              "data-[side=right]:-left-[5px] data-[side=right]:border-b data-[side=right]:border-l",
+              "data-[side=inline-start]:-right-[5px] data-[side=inline-start]:border-t data-[side=inline-start]:border-r",
+              "data-[side=inline-end]:-left-[5px] data-[side=inline-end]:border-b data-[side=inline-end]:border-l"
+            )}
+          />
         </TooltipPrimitive.Popup>
       </TooltipPrimitive.Positioner>
     </TooltipPrimitive.Portal>
@@ -278,7 +288,7 @@ function TooltipShortcut({
     <kbd
       data-slot="kbd"
       className={cn(
-        "ml-1 inline-flex items-center rounded bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none text-[var(--ink-2)] border border-[var(--line)]",
+        "ml-1 inline-flex items-center rounded-[4px] bg-[var(--tooltip-kbd-bg)] px-1.5 py-0.5 font-mono text-[10.5px] font-semibold leading-none text-[var(--tooltip-kbd-fg)] border border-[var(--tooltip-kbd-border)]",
         className
       )}
     >
@@ -297,6 +307,7 @@ function getModifierKeyLabel(): "⌘" | "Ctrl" {
 
 export {
   Tooltip,
+  Tooltip as AppTooltip,
   TooltipTrigger,
   TooltipContent,
   TooltipProvider,
