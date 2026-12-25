@@ -126,7 +126,7 @@ export default function TechnicianTransfers() {
         setHistoryTransfers(combined);
         setFetchError(null);
       } else {
-        setFetchError('Unable to load repair transfer requests. Please retry.');
+        setFetchError("Couldn't load transfers. Please retry.");
       }
 
       if (repairsRes.status === 'fulfilled') {
@@ -173,7 +173,7 @@ export default function TechnicianTransfers() {
     setActionProcessingId(transferId);
     try {
       await api.post(`/repair-transfers/${transferId}/respond`, { action });
-      toast.success(action === 'ACCEPT' ? 'Transfer accepted into your active bench.' : 'Transfer request declined.');
+      toast.success(action === 'ACCEPT' ? 'Transfer accepted.' : 'Transfer declined.');
       fetchTransferData(true);
     } catch (err: any) {
       toast.error(err?.response?.data?.error || err?.message || 'Failed to respond to transfer.');
@@ -187,7 +187,7 @@ export default function TechnicianTransfers() {
     setActionProcessingId(transferId);
     try {
       await api.post(`/repair-transfers/${transferId}/cancel`, {});
-      toast.success('Transfer request successfully cancelled.');
+      toast.success('Transfer cancelled.');
       fetchTransferData(true);
     } catch (err: any) {
       toast.error(err?.response?.data?.error || err?.message || 'Failed to cancel transfer.');
@@ -199,7 +199,7 @@ export default function TechnicianTransfers() {
   // Submit new transfer request
   const handleCreateTransfer = async () => {
     if (!transferForm.repairId || !transferForm.targetTechnicianId || !transferForm.reason.trim() || submittingTransfer) {
-      toast.error('Please select a repair, a recipient technician, and specify the reason.');
+      toast.error('Please select a job, a technician, and a reason.');
       return;
     }
     setSubmittingTransfer(true);
@@ -208,12 +208,12 @@ export default function TechnicianTransfers() {
         targetTechnicianId: transferForm.targetTechnicianId,
         reason: transferForm.reason.trim(),
       });
-      toast.success('Transfer request dispatched to technician.');
+      toast.success('Transfer sent.');
       setIsNewTransferOpen(false);
       setTransferForm({ repairId: '', targetTechnicianId: '', reason: '' });
       fetchTransferData(true);
     } catch (err: any) {
-      toast.error(err?.response?.data?.error || err?.message || 'Failed to initiate transfer.');
+      toast.error(err?.response?.data?.error || err?.message || 'Failed to send transfer.');
     } finally {
       setSubmittingTransfer(false);
     }
@@ -260,22 +260,22 @@ export default function TechnicianTransfers() {
   }
 
   return (
-    <div className="space-y-6 pb-24 max-w-7xl mx-auto px-2 sm:px-4">
-      {/* 1. Dedicated Header */}
+    <div className="space-y-6 pb-24 w-full min-w-0 max-w-7xl mx-auto pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] overflow-x-clip">
+      {/* 1. Shared compact header */}
       <TechnicianHeader
-        title="Device Transfers Hub"
-        subtitle="Technician-to-technician repair handoffs, bench transfers, and approval workflows."
-        badgeText={pendingIncomingCount > 0 ? `${pendingIncomingCount} Action Required` : 'Bench Connected'}
+        title="Transfers"
+        subtitle="Send and receive repair jobs."
+        badgeText={pendingIncomingCount > 0 ? `${pendingIncomingCount} pending` : undefined}
         onRefresh={() => fetchTransferData(true)}
         isRefreshing={loading}
         actions={
           <Button
             variant="accent"
             onClick={() => setIsNewTransferOpen(true)}
-            className="rounded-xl font-semibold text-xs h-9 px-3.5 shadow-xs cursor-pointer"
+            className="rounded-xl font-semibold text-xs h-11 lg:h-10 px-4 shadow-xs cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5 mr-1.5" />
-            <span>Initiate Transfer</span>
+            <Plus className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
+            <span>New Transfer</span>
           </Button>
         }
       />
@@ -307,7 +307,7 @@ export default function TechnicianTransfers() {
                 ? "bg-[var(--status-warning-bg)] text-[var(--status-warning)] border-[var(--status-warning-border)]"
                 : "bg-[var(--surface-secondary)] text-[var(--text-muted)] border-[var(--border-default)]"
             )}>
-              {pendingIncomingCount > 0 ? 'Action Required' : 'Incoming'}
+              {pendingIncomingCount > 0 ? 'Pending' : 'Inbox'}
             </Badge>
           </div>
           <div>
@@ -317,7 +317,7 @@ export default function TechnicianTransfers() {
             )}>
               {pendingIncomingCount}
             </div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Incoming Requests</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Incoming</div>
           </div>
         </div>
 
@@ -331,14 +331,14 @@ export default function TechnicianTransfers() {
               <Send className="h-4 w-4" />
             </div>
             <Badge variant="outline" className="text-[10px] font-semibold bg-[var(--status-info-bg)] text-[var(--status-info)] border-[var(--status-info-border)]">
-              Dispatched
+              Waiting
             </Badge>
           </div>
           <div>
             <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
               {outgoingTransfers.filter(t => t.status === 'PENDING').length}
             </div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Awaiting Colleague</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Sent Pending</div>
           </div>
         </div>
 
@@ -352,14 +352,14 @@ export default function TechnicianTransfers() {
               <CircleCheck className="h-4 w-4" />
             </div>
             <Badge variant="outline" className="text-[10px] font-semibold bg-[var(--status-success-bg)] text-[var(--status-success)] border-[var(--status-success-border)]">
-              Completed
+              Done
             </Badge>
           </div>
           <div>
             <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
               {historyTransfers.filter(t => t.status === 'ACCEPTED').length}
             </div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Accepted Handoffs</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Accepted</div>
           </div>
         </div>
 
@@ -373,14 +373,14 @@ export default function TechnicianTransfers() {
               <History className="h-4 w-4" />
             </div>
             <Badge variant="outline" className="text-[10px] font-semibold bg-[var(--surface-secondary)] text-[var(--text-muted)] border-[var(--border-default)]">
-              All Records
+              All
             </Badge>
           </div>
           <div>
             <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
               {historyTransfers.length}
             </div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Total Transfer Log</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Total</div>
           </div>
         </div>
       </div>
@@ -402,7 +402,7 @@ export default function TechnicianTransfers() {
                 )}
               >
                 <Inbox className="h-3.5 w-3.5" />
-                <span>Incoming Transfers</span>
+                <span>Incoming</span>
                 <span className={cn(
                   "text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold tabular-nums",
                   pendingIncomingCount > 0 ? "bg-[var(--status-warning)] text-white" : "bg-[var(--surface-secondary)] text-[var(--text-muted)] border border-[var(--border-subtle)]"
@@ -422,7 +422,7 @@ export default function TechnicianTransfers() {
                 )}
               >
                 <Send className="h-3.5 w-3.5" />
-                <span>Outgoing Requests</span>
+                <span>Sent</span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold bg-[var(--surface-secondary)] text-[var(--text-muted)] border border-[var(--border-subtle)] tabular-nums">
                   {outgoingTransfers.length}
                 </span>
@@ -439,7 +439,7 @@ export default function TechnicianTransfers() {
                 )}
               >
                 <History className="h-3.5 w-3.5" />
-                <span>Transfer Audit Log</span>
+                <span>History</span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold bg-[var(--surface-secondary)] text-[var(--text-muted)] border border-[var(--border-subtle)] tabular-nums">
                   {historyTransfers.length}
                 </span>
@@ -451,7 +451,7 @@ export default function TechnicianTransfers() {
           <div className="relative flex-1 sm:max-w-xs">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]" />
             <Input
-              placeholder="Search transfers by Repair #, technician, reason..."
+              placeholder="Search job #, technician, or reason..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="mts-input-surface pl-9 h-9 rounded-xl text-xs"
@@ -469,32 +469,32 @@ export default function TechnicianTransfers() {
             size="sm"
             variant="accent"
             onClick={() => fetchTransferData(false)}
-            className="rounded-xl font-semibold text-xs h-9 px-4 cursor-pointer"
+            className="rounded-xl font-semibold text-xs h-11 lg:h-9 px-4 cursor-pointer"
           >
-            Retry Loading Transfers
+            Retry
           </Button>
         </div>
       ) : filteredItems.length === 0 ? (
         <div className="mts-surface-card p-12 rounded-2xl border border-dashed text-center space-y-3">
           <ArrowRightLeft className="h-10 w-10 mx-auto text-[var(--text-disabled)]" />
           <h3 className="font-bold text-[var(--text-primary)] text-lg">
-            {activeTab === 'INCOMING' && 'No incoming transfer requests'}
-            {activeTab === 'OUTGOING' && 'No outgoing transfer requests'}
-            {activeTab === 'HISTORY' && 'No transfer history records'}
+            {activeTab === 'INCOMING' && 'No incoming transfers'}
+            {activeTab === 'OUTGOING' && 'No sent transfers'}
+            {activeTab === 'HISTORY' && 'No transfer history'}
           </h3>
           <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
-            {activeTab === 'INCOMING' && 'When another technician transfers a workorder for micro-soldering or board assistance, it will appear here.'}
-            {activeTab === 'OUTGOING' && 'You have not initiated any pending handoff requests to other specialists.'}
-            {activeTab === 'HISTORY' && 'No historical transfer handoffs have been recorded on your bench yet.'}
+            {activeTab === 'INCOMING' && 'Jobs sent to you will show up here.'}
+            {activeTab === 'OUTGOING' && "You haven't sent any jobs yet."}
+            {activeTab === 'HISTORY' && 'Past transfers will show up here.'}
           </p>
           {myRepairs.length > 0 && (
             <Button
               size="sm"
               variant="accent"
               onClick={() => setIsNewTransferOpen(true)}
-              className="rounded-xl font-semibold text-xs h-9 px-4 mt-2"
+              className="rounded-xl font-semibold text-xs h-11 lg:h-9 px-4 mt-2"
             >
-              Initiate New Transfer
+              New Transfer
             </Button>
           )}
         </div>
@@ -533,36 +533,36 @@ export default function TechnicianTransfers() {
 
                 <CardContent className="p-4 sm:p-5 space-y-3.5 flex-1 flex flex-col justify-between min-w-0">
                   <div className="space-y-2.5 min-w-0">
-                    <Tooltip content={isIncoming ? (transfer.senderTechnicianName || 'Technician') : (transfer.targetTechnicianName || 'Specialist')} maxWidth="260px">
+                    <Tooltip content={isIncoming ? (transfer.senderTechnicianName || 'Technician') : (transfer.targetTechnicianName || 'Technician')} maxWidth="260px">
                       <div className="text-xs text-[var(--text-muted)] min-w-0 truncate">
                         {isIncoming ? (
                           <>
-                            <span className="font-semibold text-[var(--text-muted)]">From Colleague:</span>{' '}
+                            <span className="font-semibold text-[var(--text-muted)]">From:</span>{' '}
                             <strong className="text-[var(--text-primary)]">{transfer.senderTechnicianName || 'Technician'}</strong>
                           </>
                         ) : (
                           <>
                             <span className="font-semibold text-[var(--text-muted)]">Sent to:</span>{' '}
-                            <strong className="text-[var(--text-primary)]">{transfer.targetTechnicianName || 'Specialist'}</strong>
+                            <strong className="text-[var(--text-primary)]">{transfer.targetTechnicianName || 'Technician'}</strong>
                           </>
                         )}
                       </div>
                     </Tooltip>
 
                     <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-subtle)] text-xs min-w-0">
-                      <span className="font-bold text-[var(--text-muted)] uppercase text-[10px] block mb-0.5">Transfer Reason</span>
+                      <span className="font-bold text-[var(--text-muted)] uppercase text-[10px] block mb-0.5">Reason</span>
                       <p className="text-[var(--text-secondary)] break-words leading-relaxed">{transfer.reason}</p>
                     </div>
 
                     {transfer.responseNote && (
                       <div className="p-2.5 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-xs min-w-0">
-                        <span className="font-bold text-[var(--accent-primary)] uppercase text-[10px] block mb-0.5">Response Note</span>
+                        <span className="font-bold text-[var(--accent-primary)] uppercase text-[10px] block mb-0.5">Reply</span>
                         <p className="text-[var(--text-secondary)] break-words leading-relaxed">{transfer.responseNote}</p>
                       </div>
                     )}
 
                     <div className="text-[11px] font-mono text-[var(--text-muted)]">
-                      Requested: {transfer.createdAt ? format(new Date(transfer.createdAt), 'dd MMM yyyy, hh:mm a') : '—'}
+                      {transfer.createdAt ? format(new Date(transfer.createdAt), 'dd MMM yyyy, hh:mm a') : '—'}
                     </div>
                   </div>
 
@@ -577,7 +577,7 @@ export default function TechnicianTransfers() {
                           className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-9 cursor-pointer"
                         >
                           {actionProcessingId === transfer.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5 mr-1" />}
-                          Accept Job
+                          Accept
                         </Button>
                         <Button
                           size="sm"
@@ -598,7 +598,7 @@ export default function TechnicianTransfers() {
                         onClick={() => handleCancelOutgoing(transfer.id)}
                         className="w-full rounded-xl text-[var(--status-danger)] font-semibold text-xs h-9 cursor-pointer"
                       >
-                        Cancel Request
+                        Cancel
                       </Button>
                     ) : (
                       <Button
@@ -608,7 +608,7 @@ export default function TechnicianTransfers() {
                         className="w-full rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs font-semibold h-9 cursor-pointer"
                       >
                         <Eye className="h-3.5 w-3.5 mr-1.5" />
-                        <span>View Workorder Details</span>
+                        <span>View Job</span>
                       </Button>
                     )}
                   </div>
@@ -636,23 +636,23 @@ export default function TechnicianTransfers() {
           <DialogHeader>
             <DialogTitle className="text-xl font-bold text-[var(--text-primary)] flex items-center gap-2">
               <ArrowRightLeft className="h-5 w-5 text-[var(--accent-primary)]" />
-              <span>Initiate Repair Handoff</span>
+              <span>New Transfer</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-[var(--text-muted)]">
-              Transfer one of your active repair tickets to a technician colleague.
+              Send an active job to another technician.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 pt-2">
             {/* Repair Selection */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Select Active Repair</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Repair Job</Label>
               <Select
                 value={transferForm.repairId}
                 onValueChange={(val) => setTransferForm(prev => ({ ...prev, repairId: val }))}
               >
                 <SelectTrigger className="mts-input-surface h-11 rounded-xl text-xs font-semibold">
-                  <SelectValue placeholder="Choose a repair from your bench" />
+                  <SelectValue placeholder="Choose a job" />
                 </SelectTrigger>
                 <SelectContent className="mts-modal-surface rounded-xl">
                   {myRepairs.map(r => (
@@ -666,13 +666,13 @@ export default function TechnicianTransfers() {
 
             {/* Colleague Selection */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Target Specialist</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Send To</Label>
               <Select
                 value={transferForm.targetTechnicianId}
                 onValueChange={(val) => setTransferForm(prev => ({ ...prev, targetTechnicianId: val }))}
               >
                 <SelectTrigger className="mts-input-surface h-11 rounded-xl text-xs font-semibold">
-                  <SelectValue placeholder="Select Recipient Colleague" />
+                  <SelectValue placeholder="Choose technician" />
                 </SelectTrigger>
                 <SelectContent className="mts-modal-surface rounded-xl">
                   {colleagueTechnicians.map(t => (
@@ -686,9 +686,9 @@ export default function TechnicianTransfers() {
 
             {/* Reason */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Transfer Reason</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Reason</Label>
               <Textarea
-                placeholder="Explain the handoff reason (e.g. requires BGA rework, micro-soldering, shift handover)..."
+                placeholder="Why are you transferring this job?"
                 value={transferForm.reason}
                 onChange={e => setTransferForm(prev => ({ ...prev, reason: e.target.value }))}
                 className="mts-input-surface rounded-xl text-xs min-h-[90px]"
@@ -712,7 +712,7 @@ export default function TechnicianTransfers() {
               onClick={handleCreateTransfer}
               className="rounded-xl text-xs font-semibold h-10"
             >
-              {submittingTransfer ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Dispatch Transfer'}
+              {submittingTransfer ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Send Transfer'}
             </Button>
           </DialogFooter>
         </DialogContent>

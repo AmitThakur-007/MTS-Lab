@@ -47,6 +47,7 @@ import {
 import { RepairItem, TechnicianPerformance, DeviceCategory, PriorityLevel } from './types';
 import { getWorkloadMeta } from './workloadUtils';
 import { STATUS_STYLES, getPriorityMeta } from '@/pages/technician/types';
+import { REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
 import { formatTimeAgo } from '@/lib/timeUtils';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
@@ -386,9 +387,9 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">All Statuses</SelectItem>
-                  <SelectItem value="PENDING">Pending</SelectItem>
-                  <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-                  <SelectItem value="WAITING_FOR_PARTS">Waiting for Parts</SelectItem>
+                  <SelectItem value="PENDING">{REPAIR_STATUS_LABELS.PENDING}</SelectItem>
+                  <SelectItem value="IN_PROGRESS">{REPAIR_STATUS_LABELS.IN_PROCESS}</SelectItem>
+                  <SelectItem value="WAITING_FOR_PARTS">{REPAIR_STATUS_LABELS.WAITING_FOR_PARTS}</SelectItem>
                   <SelectItem value="COMPLETED">Completed</SelectItem>
                 </SelectContent>
               </Select>

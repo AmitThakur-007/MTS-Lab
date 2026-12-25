@@ -40,6 +40,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { formatNPR } from '@/lib/format';
 import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
+import { REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
 import { useAuthStore } from '@/store/authStore';
 import { useRealtimeSync } from '@/services/realtime';
 import { cn } from '@/lib/utils';
@@ -458,14 +459,14 @@ export default function PermanentDeletionHub() {
                     </SelectTrigger>
                     <SelectContent className="rounded-xl">
                       <SelectItem value="ALL">All Status</SelectItem>
-                      <SelectItem value="PENDING">Pending</SelectItem>
+                      <SelectItem value="PENDING">{REPAIR_STATUS_LABELS.PENDING}</SelectItem>
                       <SelectItem value="RECEIVED">Received</SelectItem>
-                      <SelectItem value="IN_PROCESS">In Progress</SelectItem>
-                      <SelectItem value="REPAIRED">Repaired</SelectItem>
+                      <SelectItem value="IN_PROCESS">{REPAIR_STATUS_LABELS.IN_PROCESS}</SelectItem>
+                      <SelectItem value="REPAIRED">{REPAIR_STATUS_LABELS.REPAIRED}</SelectItem>
                       <SelectItem value="READY_FOR_PICKUP">Ready for Pickup</SelectItem>
                       <SelectItem value="DELIVERED">Delivered</SelectItem>
                       <SelectItem value="RE_PROBLEM">Re-Problem</SelectItem>
-                      <SelectItem value="CANNOT_REPAIR">Cannot Repair</SelectItem>
+                      <SelectItem value="CANNOT_REPAIR">{REPAIR_STATUS_LABELS.CANNOT_REPAIR}</SelectItem>
                       <SelectItem value="CANCELLED">Cancelled</SelectItem>
                     </SelectContent>
                   </Select>

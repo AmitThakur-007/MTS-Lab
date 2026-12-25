@@ -37,29 +37,37 @@ test('Technician Overview: Standalone Dashboard with No Horizontal Sub-Navigatio
   assert.ok(!overviewFile.includes("<TabsList"), 'Should not have TabsList in standalone Overview');
 
   // Verify 6 high-level metric cards
-  assert.ok(overviewFile.includes('Total Active Repairs'), 'Should have Total Active Repairs card');
-  assert.ok(overviewFile.includes('Pending Repairs'), 'Should have Pending Repairs card');
-  assert.ok(overviewFile.includes('In Progress / QA'), 'Should have In Progress / QA card');
-  assert.ok(overviewFile.includes('Completed Work'), 'Should have Completed Work card');
-  assert.ok(overviewFile.includes('Waiting for Parts'), 'Should have Waiting for Parts card');
-  assert.ok(overviewFile.includes('Pending Transfers'), 'Should have Pending Transfers card');
+  assert.ok(overviewFile.includes('Active Jobs'), 'Should have Active Jobs card');
+  assert.ok(overviewFile.includes('Pending'), 'Should have Pending card');
+  assert.ok(overviewFile.includes('In Progress'), 'Should have In Progress card');
+  assert.ok(overviewFile.includes('Completed'), 'Should have Completed card');
+  assert.ok(overviewFile.includes('REPAIR_STATUS_LABELS.WAITING_FOR_PARTS'), 'Should have Waiting for Parts card');
+  assert.ok(overviewFile.includes('Transfers'), 'Should have Transfers card');
 
   // Verify urgent triage queue
-  assert.ok(overviewFile.includes('Urgent Action Required'), 'Should have urgent action required queue');
+  assert.ok(overviewFile.includes('Needs Attention'), 'Should have Needs Attention queue');
 
   // Verify quick queue summary by category
-  assert.ok(overviewFile.includes('Active Workload by Device Category'), 'Should have category breakdown');
+  assert.ok(overviewFile.includes('By Device'), 'Should have category breakdown');
   assert.ok(overviewFile.includes('DEVICE_CATEGORIES'), 'Should render DEVICE_CATEGORIES breakdown');
 
   // Verify performance analytics & attendance
-  assert.ok(overviewFile.includes('Technician Performance Analytics'), 'Should have performance analytics');
-  assert.ok(overviewFile.includes('Attendance Overview'), 'Should have attendance status');
+  assert.ok(overviewFile.includes('Your Progress'), 'Should have progress summary');
+  assert.ok(overviewFile.includes('Attendance'), 'Should have attendance status');
+  assert.ok(overviewFile.includes('Open Repairs'), 'Should have Open Repairs button');
+  assert.ok(overviewFile.includes('title="My Dashboard"'), 'Should use My Dashboard header title');
+  assert.ok(overviewFile.includes('subtitle="Your work at a glance."'), 'Should use short Overview subtitle');
 });
 
 test('Technician Repairs: Dedicated Workspace with Status Tabs & 40-item Pagination', () => {
   const repairsFile = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/technician/TechnicianRepairs.tsx'), 'utf-8');
 
-  // Verify dedicated repairs bench features
+  // Verify dedicated repairs header & singular/plural job count
+  assert.ok(repairsFile.includes('title="My Repairs"'), 'Should use My Repairs header title');
+  assert.ok(repairsFile.includes('subtitle="View and update your repair jobs."'), 'Should use short Repairs subtitle');
+  assert.ok(repairsFile.includes("${tabCounts.ACTIVE} active ${tabCounts.ACTIVE === 1 ? 'job' : 'jobs'}"), 'Should handle singular/plural active job count');
+
+  // Verify dedicated repairs features
   assert.ok(repairsFile.includes('REPAIRS_PER_PAGE'), 'Should use centralized REPAIRS_PER_PAGE (40 records per page)');
   assert.ok(repairsFile.includes('ACTIVE'), 'Should have ACTIVE status tab');
   assert.ok(repairsFile.includes('IN_PROCESS'), 'Should have IN_PROCESS status tab');
@@ -75,21 +83,26 @@ test('Technician Repairs: Dedicated Workspace with Status Tabs & 40-item Paginat
 
   // Verify repair action modals
   assert.ok(repairsFile.includes('Update Repair #'), 'Should have Update Status dialog');
-  assert.ok(repairsFile.includes('Technical Remarks'), 'Should have Technical Remarks dialog');
+  assert.ok(repairsFile.includes('Notes — Job #'), 'Should have Notes dialog');
   assert.ok(repairsFile.includes('Transfer Repair #'), 'Should have Transfer dialog');
 });
 
 test('Technician Transfers: Dedicated Workspace for Handoffs and Requests', () => {
   const transfersFile = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/technician/TechnicianTransfers.tsx'), 'utf-8');
 
+  // Verify header & removed Bench Connected badge
+  assert.ok(transfersFile.includes('title="Transfers"'), 'Should use Transfers header title');
+  assert.ok(transfersFile.includes('subtitle="Send and receive repair jobs."'), 'Should use short Transfers subtitle');
+  assert.ok(!transfersFile.includes('Bench Connected'), 'Should remove Bench Connected badge');
+
   // Verify incoming handoffs with Accept / Decline
-  assert.ok(transfersFile.includes('Incoming Requests'), 'Should have Incoming Requests section');
+  assert.ok(transfersFile.includes('Incoming'), 'Should have Incoming section');
   assert.ok(transfersFile.includes('handleRespond'), 'Should have handleRespond for ACCEPT / REJECT');
   assert.ok(transfersFile.includes('handleCancelOutgoing'), 'Should have handleCancelOutgoing');
 
-  // Verify transfer history & initiate transfer modal
-  assert.ok(transfersFile.includes('Transfer Audit Log'), 'Should have Transfer Audit History');
-  assert.ok(transfersFile.includes('Initiate New Transfer') || transfersFile.includes('Initiate Repair Transfer'), 'Should have Initiate Transfer button/modal');
+  // Verify transfer history & new transfer modal
+  assert.ok(transfersFile.includes('History'), 'Should have History tab');
+  assert.ok(transfersFile.includes('New Transfer'), 'Should have New Transfer button/modal');
   assert.ok(transfersFile.includes('handleCreateTransfer'), 'Should have handleCreateTransfer function');
 });
 
@@ -112,14 +125,22 @@ test('Main Sidebar Navigation: Technician Destinations & Pending Transfer Badgin
   assert.ok(dashboardRouterFile.includes("path=\"technician/transfers\""), 'Dashboard router should handle technician/transfers');
 });
 
-test('Technician Header: Live Nepal Time, Dynamic Greeting & Bench Active Badge', () => {
+test('Technician Header: Short Nepal Time, Real Live Status & Simplified Controls', () => {
   const headerFile = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/technician/TechnicianHeader.tsx'), 'utf-8');
 
-  // Verify Nepal Timezone
+  // Verify Nepal Timezone & short format
   assert.ok(headerFile.includes("timeZone: 'Asia/Kathmandu'"), 'Should use Asia/Kathmandu timezone');
-  assert.ok(headerFile.includes('NPT (UTC+05:45)'), 'Should display NPT label');
+  assert.ok(headerFile.includes('Nepal time (UTC+05:45)'), 'Should keep Nepal time tooltip');
+  assert.ok(headerFile.includes('·'), 'Should format short time and date separated by middle dot');
 
-  // Verify dynamic user name greeting
-  assert.ok(headerFile.includes('user?.name'), 'Should display dynamic user name');
-  assert.ok(headerFile.includes('Bench Active'), 'Should display Bench Active badge');
+  // Verify removed greeting and bench badges
+  assert.ok(!headerFile.includes('Welcome back'), 'Should remove Welcome back greeting');
+  assert.ok(!headerFile.includes('Bench Active'), 'Should remove Bench Active badge');
+  assert.ok(!headerFile.includes('Bench Connected'), 'Should remove Bench Connected badge');
+
+  // Verify single real connection status & Refresh label
+  assert.ok(headerFile.includes('useRealtimeSync'), 'Should read real connection state via useRealtimeSync');
+  assert.ok(headerFile.includes("'Live'"), 'Should display Live label when connected');
+  assert.ok(headerFile.includes('showLiveBadge={false}'), 'Should suppress duplicate Live Sync badge on DashboardRefreshButton');
+  assert.ok(headerFile.includes('label="Refresh"'), 'Should rename Refresh Data to Refresh');
 });

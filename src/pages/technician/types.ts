@@ -11,6 +11,7 @@ import {
   HelpCircle,
   LucideIcon
 } from 'lucide-react';
+import { REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
 
 export type DeviceCategory = 'ALL' | 'IPHONE' | 'SMARTPHONE' | 'IPAD' | 'TABLET' | 'LAPTOP' | 'TV';
 
@@ -156,27 +157,27 @@ export function getPriorityMeta(repair: any) {
 }
 
 export const STATUS_STYLES: Record<string, { label: string; badge: string }> = {
-  PENDING: { label: 'Pending Intake', badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--line)]' },
-  DIAGNOSING: { label: 'Diagnosing', badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--line)]' },
-  IN_PROCESS: { label: 'In Progress', badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--line)]' },
-  IN_PROGRESS: { label: 'In Progress', badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--line)]' },
-  WAITING_FOR_PARTS: { label: 'Waiting for Parts', badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--line)]' },
-  TESTING: { label: 'Testing / QA', badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--line)]' },
-  REPAIRED: { label: 'Repaired', badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--line)]' },
-  REPROBLEM_FIXED: { label: 'Re-problem Fixed', badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--line)]' },
-  CANNOT_REPAIR: { label: 'Cannot Repair', badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--line)]' },
+  PENDING: { label: REPAIR_STATUS_LABELS.PENDING, badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--line)]' },
+  DIAGNOSING: { label: REPAIR_STATUS_LABELS.DIAGNOSING, badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--line)]' },
+  IN_PROCESS: { label: REPAIR_STATUS_LABELS.IN_PROCESS, badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--line)]' },
+  IN_PROGRESS: { label: REPAIR_STATUS_LABELS.IN_PROCESS, badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--line)]' },
+  WAITING_FOR_PARTS: { label: REPAIR_STATUS_LABELS.WAITING_FOR_PARTS, badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--line)]' },
+  TESTING: { label: REPAIR_STATUS_LABELS.TESTING, badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--line)]' },
+  REPAIRED: { label: REPAIR_STATUS_LABELS.REPAIRED, badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--line)]' },
+  REPROBLEM_FIXED: { label: REPAIR_STATUS_LABELS.REPROBLEM_FIXED, badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--line)]' },
+  CANNOT_REPAIR: { label: REPAIR_STATUS_LABELS.CANNOT_REPAIR, badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--line)]' },
   READY_FOR_PICKUP: { label: 'Ready for Pickup', badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--line)]' },
   DELIVERED: { label: 'Delivered', badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--line)]' },
   CANCELLED: { label: 'Cancelled', badge: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]' }
 };
 
 export const TECHNICIAN_ALLOWED_STATUSES = [
-  { value: 'PENDING', label: 'Pending Intake', desc: 'Device in intake queue awaiting initial technical inspection' },
-  { value: 'DIAGNOSING', label: 'Diagnosing', desc: 'Currently performing hardware multimeter & software diagnostic tests' },
-  { value: 'IN_PROCESS', label: 'In Progress (Bench Active)', desc: 'Active hardware repair, screen replacement, or logic board work' },
-  { value: 'WAITING_FOR_PARTS', label: 'Waiting for Parts', desc: 'Paused pending arrival of specialized replacement component' },
-  { value: 'TESTING', label: 'Testing / Quality Assurance', desc: 'Repair completed, running functional and stress tests' },
-  { value: 'REPAIRED', label: 'Repaired (Bench Complete)', desc: 'Successfully repaired, ready for front desk pickup QA' },
-  { value: 'REPROBLEM_FIXED', label: 'Re-problem Fixed', desc: 'Warranty re-service successfully resolved and tested' },
-  { value: 'CANNOT_REPAIR', label: 'Cannot Repair (BER)', desc: 'Beyond economic or physical repair (e.g. unfixable SoC/board fracture)' }
+  { value: 'PENDING', label: REPAIR_STATUS_LABELS.PENDING, desc: 'Waiting to start.' },
+  { value: 'DIAGNOSING', label: REPAIR_STATUS_LABELS.DIAGNOSING, desc: 'Checking the fault.' },
+  { value: 'IN_PROCESS', label: REPAIR_STATUS_LABELS.IN_PROCESS, desc: 'Repair in progress.' },
+  { value: 'WAITING_FOR_PARTS', label: REPAIR_STATUS_LABELS.WAITING_FOR_PARTS, desc: 'Waiting for parts.' },
+  { value: 'TESTING', label: REPAIR_STATUS_LABELS.TESTING, desc: 'Running final checks.' },
+  { value: 'REPAIRED', label: REPAIR_STATUS_LABELS.REPAIRED, desc: 'Done and ready for pickup.' },
+  { value: 'REPROBLEM_FIXED', label: REPAIR_STATUS_LABELS.REPROBLEM_FIXED, desc: 'Warranty issue fixed.' },
+  { value: 'CANNOT_REPAIR', label: REPAIR_STATUS_LABELS.CANNOT_REPAIR, desc: 'Unable to fix.' }
 ];

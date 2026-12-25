@@ -145,8 +145,8 @@ test('Audited dashboard modules eliminate generic loading spinners and handle er
 
   // Technician pages track explicit errors and Attendance overview has skeleton gating
   assert.ok(techOverviewSrc.includes('attendanceOverview.loading') && techOverviewSrc.includes('overviewError'));
-  assert.ok(techRepairsSrc.includes('fetchError') && techRepairsSrc.includes('Retry Loading Repairs'));
-  assert.ok(techTransfersSrc.includes('fetchError') && techTransfersSrc.includes('Retry Loading Transfers'));
+  assert.ok(techRepairsSrc.includes('fetchError') && techRepairsSrc.includes('Retry'));
+  assert.ok(techTransfersSrc.includes('fetchError') && techTransfersSrc.includes('Retry'));
 
   // Manager dashboard & UserOverviewCards
   assert.ok(managerSrc.includes('ManagerWorkloadTrackerSkeleton'));

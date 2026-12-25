@@ -54,6 +54,7 @@ import { useAuthStore } from '@/store/authStore';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, REPAIRS_PER_PAGE, clampPage, paginateArray } from '@/lib/pagination';
 import { formatDeviceName } from '@/lib/device';
+import { REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
 
 import { toast } from 'sonner';
 import { format, formatDistanceToNow, parseISO } from 'date-fns';
@@ -75,15 +76,17 @@ const NEPAL_DISTRICTS = [
 
 const STATUS_META: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
   DELIVERED: { label: 'Delivered', color: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', icon: <Check className="w-3 h-3 shrink-0" /> },
-  REPAIRED: { label: 'Repaired', color: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', icon: <Check className="w-3 h-3 shrink-0" /> },
-  IN_PROCESS: { label: 'In Process', color: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30', icon: <Loader2 className="w-3 h-3 animate-spin shrink-0" /> },
+  REPAIRED: { label: REPAIR_STATUS_LABELS.REPAIRED, color: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', icon: <Check className="w-3 h-3 shrink-0" /> },
+  REPROBLEM_FIXED: { label: REPAIR_STATUS_LABELS.REPROBLEM_FIXED, color: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', icon: <Check className="w-3 h-3 shrink-0" /> },
+  IN_PROCESS: { label: REPAIR_STATUS_LABELS.IN_PROCESS, color: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30', icon: <Loader2 className="w-3 h-3 animate-spin shrink-0" /> },
+  PENDING: { label: REPAIR_STATUS_LABELS.PENDING, color: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]', icon: <Clock className="w-3 h-3 shrink-0" /> },
   RECEIVED: { label: 'Received', color: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]', icon: <Clock className="w-3 h-3 shrink-0" /> },
-  DIAGNOSING: { label: 'Diagnosing', color: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', icon: <Smartphone className="w-3 h-3 shrink-0" /> },
-  WAITING_FOR_PARTS: { label: 'Waiting Parts', color: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', icon: <Clock className="w-3 h-3 shrink-0" /> },
-  TESTING: { label: 'Testing', color: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30', icon: <Check className="w-3 h-3 shrink-0" /> },
+  DIAGNOSING: { label: REPAIR_STATUS_LABELS.DIAGNOSING, color: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', icon: <Smartphone className="w-3 h-3 shrink-0" /> },
+  WAITING_FOR_PARTS: { label: REPAIR_STATUS_LABELS.WAITING_FOR_PARTS, color: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', icon: <Clock className="w-3 h-3 shrink-0" /> },
+  TESTING: { label: REPAIR_STATUS_LABELS.TESTING, color: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30', icon: <Check className="w-3 h-3 shrink-0" /> },
   READY_FOR_PICKUP: { label: 'Ready', color: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', icon: <Check className="w-3 h-3 shrink-0" /> },
   CANCELLED: { label: 'Cancelled', color: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30', icon: <X className="w-3 h-3 shrink-0" /> },
-  CANNOT_REPAIR: { label: 'Cannot Repair', color: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30', icon: <X className="w-3 h-3 shrink-0" /> },
+  CANNOT_REPAIR: { label: REPAIR_STATUS_LABELS.CANNOT_REPAIR, color: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30', icon: <X className="w-3 h-3 shrink-0" /> },
   RE_PROBLEM: { label: 'Re-Problem', color: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', icon: <AlertCircle className="w-3 h-3 shrink-0" /> },
 };
 

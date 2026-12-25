@@ -30,6 +30,7 @@ import { api } from '@/services/api';
 import { formatNPR } from '@/lib/format';
 import { DEVICE_BRANDS, formatDeviceName, normalizeDeviceBrand } from '@/lib/device';
 import { normalizeRole } from '@/lib/roles';
+import { REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
 import { exportToCSV, generateRepairProfitabilityReport } from '@/services/reportService';
 import { RecordPaymentModal } from './RecordPaymentModal';
 import { toast } from 'sonner';
@@ -316,9 +317,9 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                   <SelectItem value="ALL" className="text-xs font-bold">All Statuses</SelectItem>
                   <SelectItem value="DELIVERED" className="text-xs font-bold">Delivered</SelectItem>
                   <SelectItem value="READY_FOR_PICKUP" className="text-xs font-bold">Ready for Pickup</SelectItem>
-                  <SelectItem value="IN_PROCESS" className="text-xs font-bold">In Process</SelectItem>
+                  <SelectItem value="IN_PROCESS" className="text-xs font-bold">{REPAIR_STATUS_LABELS.IN_PROCESS}</SelectItem>
                   <SelectItem value="RECEIVED" className="text-xs font-bold">Received</SelectItem>
-                  <SelectItem value="CANNOT_REPAIR" className="text-xs font-bold">Cannot Repair</SelectItem>
+                  <SelectItem value="CANNOT_REPAIR" className="text-xs font-bold">{REPAIR_STATUS_LABELS.CANNOT_REPAIR}</SelectItem>
                   <SelectItem value="CANCELLED" className="text-xs font-bold">Cancelled</SelectItem>
                 </SelectContent>
               </Select>

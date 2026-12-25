@@ -46,13 +46,13 @@ import { formatNPR } from '@/lib/format';
 import { formatDeviceName, getDeviceCategory } from '@/lib/device';
 import { buildCustomerContactLinks } from '@/lib/nepalPhone';
 import { formatNepalDateTime } from '@/lib/nepalDate';
-import { isCancelledStatus, isRepairedOrReadyStatus } from '@/lib/repairStatus';
+import { isCancelledStatus, isRepairedOrReadyStatus, REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
 import { syncRepairToSupabase as syncRepairToRtdb } from '@/lib/supabase';
 import { useRepairCache } from '@/store/repairCache';
 
 const STATUS_BADGE_MAP: Record<string, { label: string; badge: string }> = {
   PENDING: {
-    label: 'Pending',
+    label: REPAIR_STATUS_LABELS.PENDING,
     badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30',
   },
   RECEIVED: {
@@ -60,31 +60,31 @@ const STATUS_BADGE_MAP: Record<string, { label: string; badge: string }> = {
     badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30',
   },
   IN_PROCESS: {
-    label: 'In Progress',
+    label: REPAIR_STATUS_LABELS.IN_PROCESS,
     badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30',
   },
   IN_PROGRESS: {
-    label: 'In Progress',
+    label: REPAIR_STATUS_LABELS.IN_PROCESS,
     badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30',
   },
   DIAGNOSING: {
-    label: 'Diagnosing',
+    label: REPAIR_STATUS_LABELS.DIAGNOSING,
     badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30',
   },
   WAITING_FOR_PARTS: {
-    label: 'Waiting Parts',
+    label: REPAIR_STATUS_LABELS.WAITING_FOR_PARTS,
     badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30',
   },
   TESTING: {
-    label: 'Testing',
+    label: REPAIR_STATUS_LABELS.TESTING,
     badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30',
   },
   REPAIRED: {
-    label: 'Repaired',
+    label: REPAIR_STATUS_LABELS.REPAIRED,
     badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30',
   },
   REPROBLEM_FIXED: {
-    label: 'Re-Problem Fixed',
+    label: REPAIR_STATUS_LABELS.REPROBLEM_FIXED,
     badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30',
   },
   WARRANTY_FIXED: {
@@ -116,21 +116,21 @@ const STATUS_BADGE_MAP: Record<string, { label: string; badge: string }> = {
     badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30',
   },
   CANNOT_REPAIR: {
-    label: 'Cannot Repair',
+    label: REPAIR_STATUS_LABELS.CANNOT_REPAIR,
     badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30',
   },
 };
 
 const QUICK_STATUS_OPTIONS = [
-  { value: 'PENDING', label: 'Pending' },
+  { value: 'PENDING', label: REPAIR_STATUS_LABELS.PENDING },
   { value: 'RECEIVED', label: 'Received' },
-  { value: 'IN_PROCESS', label: 'In Progress' },
-  { value: 'WAITING_FOR_PARTS', label: 'Waiting for Parts' },
-  { value: 'TESTING', label: 'Testing' },
-  { value: 'REPAIRED', label: 'Repaired / Ready' },
+  { value: 'IN_PROCESS', label: REPAIR_STATUS_LABELS.IN_PROCESS },
+  { value: 'WAITING_FOR_PARTS', label: REPAIR_STATUS_LABELS.WAITING_FOR_PARTS },
+  { value: 'TESTING', label: REPAIR_STATUS_LABELS.TESTING },
+  { value: 'REPAIRED', label: REPAIR_STATUS_LABELS.REPAIRED },
   { value: 'DELIVERED', label: 'Delivered' },
   { value: 'RE_PROBLEM', label: 'Re-Problem' },
-  { value: 'CANNOT_REPAIR', label: 'Cannot Repair' },
+  { value: 'CANNOT_REPAIR', label: REPAIR_STATUS_LABELS.CANNOT_REPAIR },
   { value: 'CANCELLED', label: 'Cancelled' },
 ];
 

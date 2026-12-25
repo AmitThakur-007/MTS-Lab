@@ -14,6 +14,26 @@ export type RepairStatusCategory =
   | 'CANCELLED'
   | 'OTHER';
 
+export const REPAIR_STATUS_LABELS = {
+  PENDING: 'Pending',
+  DIAGNOSING: 'Diagnosing',
+  IN_PROCESS: 'In Progress',
+  WAITING_FOR_PARTS: 'Waiting for Parts',
+  TESTING: 'Testing',
+  REPAIRED: 'Repaired',
+  REPROBLEM_FIXED: 'Warranty Fixed',
+  CANNOT_REPAIR: 'Cannot Repair',
+} as const;
+
+export function getRepairStatusLabel(status?: string | null): string | undefined {
+  if (!status) return undefined;
+  const key = status.toUpperCase().trim();
+  if (key in REPAIR_STATUS_LABELS) {
+    return REPAIR_STATUS_LABELS[key as keyof typeof REPAIR_STATUS_LABELS];
+  }
+  return undefined;
+}
+
 export const PENDING_STATUSES = ['PENDING'];
 export const RECEIVED_STATUSES = ['RECEIVED'];
 export const IN_PROGRESS_STATUSES = [

@@ -82,8 +82,10 @@ import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import UserOverviewCards from '@/components/dashboard/UserOverviewCards';
 import { Pagination } from '@/components/common/Pagination';
 import { REPAIRS_PER_PAGE, DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
+import TechnicianHeader from '@/pages/technician/TechnicianHeader';
 import { detectDeviceCategory } from '@/pages/technician/types';
 import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
+import { REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
 import {
   TechnicianOverviewSkeleton,
   TechnicianRepairsSkeleton,
@@ -111,30 +113,30 @@ export type StatusFilterTab =
  * Note: Delivered, Ready for Pickup, and Re-Problem (Warranty) are reserved for Managers / Receptionists.
  */
 export const TECHNICIAN_ALLOWED_STATUSES = [
-  { value: 'PENDING', label: 'Pending', desc: 'Awaiting diagnosis or bench inspection' },
-  { value: 'DIAGNOSING', label: 'Diagnosing', desc: 'Inspecting device & identifying faults' },
-  { value: 'IN_PROCESS', label: 'In Progress', desc: 'Active hardware or board level repair' },
-  { value: 'WAITING_FOR_PARTS', label: 'Waiting for Parts', desc: 'Awaiting replacement components' },
-  { value: 'TESTING', label: 'Testing QA', desc: 'Post-repair functional & hardware testing' },
-  { value: 'REPAIRED', label: 'Repaired', desc: 'Work complete; ready for handover to reception' },
-  { value: 'REPROBLEM_FIXED', label: 'Warranty Fixed', desc: 'Warranty rework completed' },
-  { value: 'CANNOT_REPAIR', label: 'Cannot Repair', desc: 'Unfixable or customer refused estimate' }
+  { value: 'PENDING', label: REPAIR_STATUS_LABELS.PENDING, desc: 'Awaiting diagnosis or bench inspection' },
+  { value: 'DIAGNOSING', label: REPAIR_STATUS_LABELS.DIAGNOSING, desc: 'Inspecting device & identifying faults' },
+  { value: 'IN_PROCESS', label: REPAIR_STATUS_LABELS.IN_PROCESS, desc: 'Active hardware or board level repair' },
+  { value: 'WAITING_FOR_PARTS', label: REPAIR_STATUS_LABELS.WAITING_FOR_PARTS, desc: 'Awaiting replacement components' },
+  { value: 'TESTING', label: REPAIR_STATUS_LABELS.TESTING, desc: 'Post-repair functional & hardware testing' },
+  { value: 'REPAIRED', label: REPAIR_STATUS_LABELS.REPAIRED, desc: 'Work complete; ready for handover to reception' },
+  { value: 'REPROBLEM_FIXED', label: REPAIR_STATUS_LABELS.REPROBLEM_FIXED, desc: 'Warranty rework completed' },
+  { value: 'CANNOT_REPAIR', label: REPAIR_STATUS_LABELS.CANNOT_REPAIR, desc: 'Unfixable or customer refused estimate' }
 ];
 
 export const statusStyles: Record<string, { label: string; badge: string; bgSoft: string; border: string }> = {
-  PENDING: { label: 'Pending', badge: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line-strong)]', bgSoft: 'bg-[var(--raised)]', border: 'border-[var(--line)]' },
+  PENDING: { label: REPAIR_STATUS_LABELS.PENDING, badge: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line-strong)]', bgSoft: 'bg-[var(--raised)]', border: 'border-[var(--line)]' },
   RECEIVED: { label: 'Received', badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', bgSoft: 'bg-[var(--warn-soft)]', border: 'border-[var(--warn)]/30' },
-  DIAGNOSING: { label: 'Diagnosing', badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30', bgSoft: 'bg-[var(--info-soft)]', border: 'border-[var(--info)]/30' },
-  IN_PROCESS: { label: 'In Progress', badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', bgSoft: 'bg-[var(--brand-soft)]', border: 'border-[var(--brand)]/30' },
-  WAITING_FOR_PARTS: { label: 'Waiting for Parts', badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', bgSoft: 'bg-[var(--brand-soft)]', border: 'border-[var(--brand)]/30' },
-  TESTING: { label: 'Testing QA', badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', bgSoft: 'bg-[var(--warn-soft)]', border: 'border-[var(--warn)]/30' },
-  REPAIRED: { label: 'Repaired', badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', bgSoft: 'bg-[var(--ok-soft)]', border: 'border-[var(--ok)]/30' },
+  DIAGNOSING: { label: REPAIR_STATUS_LABELS.DIAGNOSING, badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30', bgSoft: 'bg-[var(--info-soft)]', border: 'border-[var(--info)]/30' },
+  IN_PROCESS: { label: REPAIR_STATUS_LABELS.IN_PROCESS, badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', bgSoft: 'bg-[var(--brand-soft)]', border: 'border-[var(--brand)]/30' },
+  WAITING_FOR_PARTS: { label: REPAIR_STATUS_LABELS.WAITING_FOR_PARTS, badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', bgSoft: 'bg-[var(--brand-soft)]', border: 'border-[var(--brand)]/30' },
+  TESTING: { label: REPAIR_STATUS_LABELS.TESTING, badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', bgSoft: 'bg-[var(--warn-soft)]', border: 'border-[var(--warn)]/30' },
+  REPAIRED: { label: REPAIR_STATUS_LABELS.REPAIRED, badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', bgSoft: 'bg-[var(--ok-soft)]', border: 'border-[var(--ok)]/30' },
   READY_FOR_PICKUP: { label: 'Ready for Pickup', badge: 'bg-emerald-600 text-white border-transparent', bgSoft: 'bg-[var(--ok-soft)]', border: 'border-[var(--ok)]/30' },
   DELIVERED: { label: 'Delivered', badge: 'bg-[var(--line)] text-[var(--ink)] border-[var(--line-strong)]', bgSoft: 'bg-[var(--raised)]', border: 'border-[var(--line)]' },
   RE_PROBLEM: { label: 'Re-Problem (Warranty)', badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 font-bold', bgSoft: 'bg-[var(--bad-soft)]', border: 'border-[var(--bad)]/30' },
   REPROBLEM: { label: 'Re-Problem (Warranty)', badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 font-bold', bgSoft: 'bg-[var(--bad-soft)]', border: 'border-[var(--bad)]/30' },
-  REPROBLEM_FIXED: { label: 'Warranty Fixed', badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', bgSoft: 'bg-[var(--ok-soft)]', border: 'border-[var(--ok)]/30' },
-  CANNOT_REPAIR: { label: 'Cannot Repair', badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30', bgSoft: 'bg-[var(--bad-soft)]', border: 'border-[var(--bad)]/30' }
+  REPROBLEM_FIXED: { label: REPAIR_STATUS_LABELS.REPROBLEM_FIXED, badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', bgSoft: 'bg-[var(--ok-soft)]', border: 'border-[var(--ok)]/30' },
+  CANNOT_REPAIR: { label: REPAIR_STATUS_LABELS.CANNOT_REPAIR, badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30', bgSoft: 'bg-[var(--bad-soft)]', border: 'border-[var(--bad)]/30' }
 };
 
 export function getPriorityMeta(repair: any) {
@@ -967,62 +969,52 @@ export default function TechnicianDashboard() {
   }
 
   return (
-    <div className="space-y-6 pb-24 max-w-7xl mx-auto px-2 sm:px-4">
+    <div className="space-y-6 pb-24 w-full min-w-0 max-w-7xl mx-auto pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] overflow-x-clip">
 
-      {/* 1. Header with Technician Branding, Nepal Clock, and Actions */}
-      <div className="mts-surface-card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-[var(--surface)] p-5 sm:p-7 md:p-8 rounded-[28px] sm:rounded-3xl border border-[var(--line)] shadow-sm transition-colors">
-        <div className="space-y-1.5 max-w-2xl min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-black text-[var(--ink)] tracking-tight flex items-center gap-2.5">
-              <Wrench className="h-7 w-7 text-[var(--accent-primary)] shrink-0" />
-              <span>Technician Workspace</span>
-            </h1>
-            <Badge variant="outline" className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 font-bold text-[11px] px-2.5 py-0.5 rounded-full flex items-center gap-1.5 shrink-0">
-              <span className="w-2 h-2 rounded-full bg-[var(--ok)] animate-pulse" />
-              Bench Active
-            </Badge>
-          </div>
-          <p className="text-[var(--ink-2)] text-xs sm:text-sm font-medium leading-relaxed break-words">
-            Welcome back, <span className="font-bold text-[var(--ink)]">{user?.name}</span>. Diagnostic bench, repair queue, and performance analytics.
-          </p>
-          <div className="flex items-center gap-2 text-[11px] text-[var(--ink-2)] pt-0.5">
-            <Calendar className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" />
-            <span className="font-semibold text-[var(--ink-2)]">Nepal Standard Time (NPT, UTC+5:45):</span>
-            <span className="font-bold text-[var(--accent-primary)]">{nepalCalendar.formattedTodayNpt}</span>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 w-full lg:w-auto justify-start sm:justify-end shrink-0">
+      {/* 1. Shared compact header */}
+      <TechnicianHeader
+        title={
+          mainSection === 'REPAIRS'
+            ? 'My Repairs'
+            : mainSection === 'TRANSFERS'
+            ? 'Transfers'
+            : 'My Dashboard'
+        }
+        subtitle={
+          mainSection === 'REPAIRS'
+            ? 'View and update your repair jobs.'
+            : mainSection === 'TRANSFERS'
+            ? 'Send and receive repair jobs.'
+            : 'Your work at a glance.'
+        }
+        badgeText={
+          mainSection === 'REPAIRS'
+            ? `${stats.activeCount} active ${stats.activeCount === 1 ? 'job' : 'jobs'}`
+            : undefined
+        }
+        onRefresh={() => {
+          fetchDashboardData();
+          fetchMyAttendance();
+          fetchCompletedWork();
+        }}
+        isRefreshing={loading}
+        actions={
           <Button
             type="button"
             variant="outline"
             onClick={() => setIsNotificationCenterOpen(true)}
-            className="mts-btn-secondary flex-1 sm:flex-initial rounded-2xl border-[var(--line)] h-10 sm:h-11 px-3.5 sm:px-4 relative flex items-center justify-center gap-2 bg-[var(--surface)] hover:bg-[var(--raised)] text-[var(--ink)] shadow-xs cursor-pointer"
+            className="mts-btn-secondary rounded-xl border-[var(--line)] h-11 lg:h-10 px-3.5 relative flex items-center justify-center gap-2 bg-[var(--surface)] hover:bg-[var(--raised)] text-[var(--ink)] shadow-xs cursor-pointer"
           >
-            <Bell className="h-4 w-4 text-[var(--ink-2)]" />
-            <span className="font-bold text-xs text-[var(--ink)]">Alerts</span>
+            <Bell className="h-4 w-4 text-[var(--ink-2)]" aria-hidden="true" />
+            <span className="font-semibold text-xs text-[var(--ink)]">Alerts</span>
             {unreadNotificationCount > 0 && (
               <span className="min-w-[18px] h-[18px] px-1 bg-rose-500 text-white rounded-full flex items-center justify-center text-[10px] font-black shadow-xs">
                 {unreadNotificationCount}
               </span>
             )}
           </Button>
-
-          <DashboardRefreshButton
-            onRefresh={() => {
-              fetchDashboardData();
-              fetchMyAttendance();
-              fetchCompletedWork();
-            }}
-            showLiveBadge={false}
-            showLastUpdated={false}
-            size="sm"
-            label="Refresh"
-            variant="outline"
-            className="mts-btn-secondary h-10 sm:h-11 rounded-2xl border-[var(--line)] font-bold text-xs shrink-0 text-[var(--ink)] bg-[var(--surface)] hover:bg-[var(--raised)]"
-          />
-        </div>
-      </div>
+        }
+      />
 
       {/* 2. Top-Level Workspace Section Switcher */}
       <div className="mts-surface-secondary flex items-center gap-2 p-1.5 bg-[var(--line)] rounded-2xl border border-[var(--line)] overflow-x-auto no-scrollbar">
@@ -1051,7 +1043,7 @@ export default function TechnicianDashboard() {
           )}
         >
           <Wrench className="h-4 w-4 shrink-0" />
-          <span>Repairs Bench</span>
+          <span>Repairs</span>
           <span className={cn(
             "text-[10px] px-2 py-0.5 rounded-full font-mono font-bold",
             mainSection === 'REPAIRS' ? "bg-[var(--accent-subtle)] text-[var(--accent-primary)]" : "bg-[var(--line-strong)] text-[var(--ink-2)]"
@@ -1133,7 +1125,7 @@ export default function TechnicianDashboard() {
                   <Cpu className="h-4 w-4" />
                 </div>
                 <Badge variant="outline" className="text-[10px] font-bold bg-[var(--surface)] text-[var(--info)] border-[var(--info)]/30">
-                  Bench Active
+                  Active
                 </Badge>
               </div>
               <div>
@@ -1158,7 +1150,7 @@ export default function TechnicianDashboard() {
                 <div className="text-2xl sm:text-3xl font-black text-[var(--ink)] tabular-nums">
                   {stats.pendingCount}
                 </div>
-                <div className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">Pending Intake</div>
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">{REPAIR_STATUS_LABELS.PENDING}</div>
               </div>
             </div>
 
@@ -1794,12 +1786,12 @@ export default function TechnicianDashboard() {
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full no-scrollbar">
                 {[
                   { key: 'ACTIVE' as StatusFilterTab, label: 'Active Bench', count: stats.activeCount },
-                  { key: 'PENDING' as StatusFilterTab, label: 'Pending', count: stats.pendingCount },
-                  { key: 'IN_PROCESS' as StatusFilterTab, label: 'In Progress', count: stats.inProgressCount },
-                  { key: 'WAITING_FOR_PARTS' as StatusFilterTab, label: 'Waiting for Parts', count: stats.waitingPartsCount },
-                  { key: 'TESTING' as StatusFilterTab, label: 'Testing QA', count: stats.testingCount },
+                  { key: 'PENDING' as StatusFilterTab, label: REPAIR_STATUS_LABELS.PENDING, count: stats.pendingCount },
+                  { key: 'IN_PROCESS' as StatusFilterTab, label: REPAIR_STATUS_LABELS.IN_PROCESS, count: stats.inProgressCount },
+                  { key: 'WAITING_FOR_PARTS' as StatusFilterTab, label: REPAIR_STATUS_LABELS.WAITING_FOR_PARTS, count: stats.waitingPartsCount },
+                  { key: 'TESTING' as StatusFilterTab, label: REPAIR_STATUS_LABELS.TESTING, count: stats.testingCount },
                   { key: 'PRIORITY' as StatusFilterTab, label: 'Priority Queue', count: stats.priorityTotal },
-                  { key: 'REPAIRED' as StatusFilterTab, label: 'Completed / Repaired', count: stats.repairedCount }
+                  { key: 'REPAIRED' as StatusFilterTab, label: REPAIR_STATUS_LABELS.REPAIRED, count: stats.repairedCount }
                 ].map(tab => {
                   const isSelected = activeTab === tab.key;
                   return (
@@ -2494,15 +2486,15 @@ export default function TechnicianDashboard() {
                 </div>
                 <div>
                   <h3 className="text-xl font-black text-[var(--ink)] tracking-tight flex items-center gap-2">
-                    <span>Job Transfer Requests</span>
+                    <span>Transfers</span>
                     {transferRequests.pendingIncomingCount > 0 && (
                       <Badge className="bg-[var(--warn)] text-[var(--ink)] font-black text-xs px-2.5 py-0.5 rounded-full">
-                        {transferRequests.pendingIncomingCount} Action Required
+                        {transferRequests.pendingIncomingCount} pending
                       </Badge>
                     )}
                   </h3>
                   <p className="text-xs text-[var(--ink-2)] font-medium">
-                    Handover requests between technicians for micro-soldering, board rework, or scheduling assistance
+                    Send and receive repair jobs.
                   </p>
                 </div>
               </div>
@@ -2512,7 +2504,7 @@ export default function TechnicianDashboard() {
               {/* Incoming Requests */}
               <div className="space-y-3">
                 <h4 className="font-extrabold text-sm text-[var(--ink)] flex items-center gap-2">
-                  <span>Incoming Transfers Awaiting Your Decision</span>
+                  <span>Incoming Transfers</span>
                   <Badge variant="outline" className="text-[10px] font-bold">
                     {transferRequests.incoming.length}
                   </Badge>
@@ -2759,19 +2751,19 @@ export default function TechnicianDashboard() {
         <DialogContent className="mts-modal-surface max-w-md w-full rounded-3xl p-5 sm:p-6 border border-[var(--line)] shadow-2xl bg-[var(--surface)] text-[var(--ink)] space-y-4">
           <DialogHeader>
             <DialogTitle className="text-xl font-extrabold text-[var(--ink)]">
-              Transfer Repair Case
+              Transfer Job
             </DialogTitle>
             <DialogDescription className="text-xs text-[var(--ink-2)]">
-              Request handover of job #{selectedRepair?.repairNumber} to another technician.
+              Send job #{selectedRepair?.repairNumber} to another technician.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 pt-2">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[var(--ink-2)]">Target Specialist</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Send To</Label>
               <Select value={transferForm.targetTechnicianId} onValueChange={(val) => setTransferForm(prev => ({ ...prev, targetTechnicianId: val }))}>
                 <SelectTrigger className="h-11 rounded-2xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-bold">
-                  <SelectValue placeholder="Select Technician" />
+                  <SelectValue placeholder="Choose technician" />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl">
                   {technicians.map(t => (
@@ -2784,9 +2776,9 @@ export default function TechnicianDashboard() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[var(--ink-2)]">Reason for Transfer</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Reason</Label>
               <Textarea
-                placeholder="Reason for transferring (e.g. specialized micro-soldering or thermal imaging required)..."
+                placeholder="Why are you transferring this job?"
                 value={transferForm.reason}
                 onChange={e => setTransferForm(prev => ({ ...prev, reason: e.target.value }))}
                 className="min-h-[100px] rounded-2xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-medium p-3"
@@ -2807,7 +2799,7 @@ export default function TechnicianDashboard() {
               onClick={submitTransferRequest}
               className="flex-1 rounded-2xl bg-[var(--warn)] hover:bg-[var(--warn)] text-[var(--ink)] font-black h-11 text-xs cursor-pointer"
             >
-              {submittingTransfer ? <Loader2 className="h-4 w-4 animate-spin" /> : "Dispatch Transfer"}
+              {submittingTransfer ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send Transfer"}
             </Button>
           </DialogFooter>
         </DialogContent>

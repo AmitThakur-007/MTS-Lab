@@ -40,6 +40,7 @@ import { TechnicianDirectorySkeleton } from '@/components/common/SkeletonLoaders
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { formatDeviceName } from '@/lib/device';
+import { REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
 
 interface TechnicianOverviewTabProps {
   summary: TechnicianSummary | null;
@@ -286,7 +287,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
                 <span className="text-[10.5px] sm:text-[11px] font-bold text-[var(--ink-2)] uppercase tracking-wider leading-tight break-words min-w-0">
-                  Pending Intake
+                  {REPAIR_STATUS_LABELS.PENDING}
                 </span>
                 <div className="w-8 h-8 rounded-xl bg-[var(--raised)] text-[var(--ink-2)] flex items-center justify-center shrink-0">
                   <Clock className="w-4 h-4 shrink-0" />
@@ -326,7 +327,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
                 <span className="text-[10.5px] sm:text-[11px] font-bold text-[var(--warn)] uppercase tracking-wider leading-tight break-words min-w-0">
-                  Waiting for Parts
+                  {REPAIR_STATUS_LABELS.WAITING_FOR_PARTS}
                 </span>
                 <div className="w-8 h-8 rounded-xl bg-[var(--warn-soft)] text-[var(--warn)] flex items-center justify-center shrink-0">
                   <Package className="w-4 h-4 shrink-0" />
@@ -600,7 +601,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                           <span className="font-bold text-[var(--info)] tabular-nums mt-0.5 block">{tech.inProgressCount}</span>
                         </div>
                         <div className="mts-surface-card p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] min-w-0">
-                          <span className="text-[10px] text-[var(--ink-2)] block font-medium leading-tight">Waiting Parts</span>
+                          <span className="text-[10px] text-[var(--ink-2)] block font-medium leading-tight">{REPAIR_STATUS_LABELS.WAITING_FOR_PARTS}</span>
                           <span className="font-bold text-[var(--warn)] tabular-nums mt-0.5 block">{tech.waitingForPartsCount}</span>
                         </div>
                         <div className="mts-surface-card p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] min-w-0">
@@ -659,7 +660,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                   <th className="py-3 px-1 text-center leading-tight whitespace-normal break-words">Active Jobs</th>
                   <th className="py-3 px-1 text-center leading-tight whitespace-normal break-words">Pending / Diag</th>
                   <th className="py-3 px-1 text-center leading-tight whitespace-normal break-words">In Progress</th>
-                  <th className="py-3 px-1 text-center leading-tight whitespace-normal break-words">Waiting Parts</th>
+                  <th className="py-3 px-1 text-center leading-tight whitespace-normal break-words">{REPAIR_STATUS_LABELS.WAITING_FOR_PARTS}</th>
                   <th className="py-3 px-1 text-center leading-tight whitespace-normal break-words">Completed</th>
                   <th className="py-3 px-1 text-center leading-tight whitespace-normal break-words">Urgent / High</th>
                   <th className={`py-3 ${isCompactDesktop ? 'pl-1 pr-3' : 'pl-1.5 pr-3.5 xl:pr-4'} text-right whitespace-nowrap`}>Actions</th>

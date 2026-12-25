@@ -99,7 +99,7 @@ import {
   RepairTimelineOverviewBanner
 } from '@/components/repair/RepairTimelineTracker';
 import { getRepairTimelineMetrics } from '@/lib/repairTimeline';
-import { calculateRepairMetrics } from '@/lib/repairStatus';
+import { calculateRepairMetrics, REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
 import { StatCardSkeleton, ManagerWorkloadTrackerSkeleton } from '@/components/common/SkeletonLoaders';
 import { SkeletonRegion, SkeletonResponsiveTable } from '@/components/common/SkeletonShapes';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -107,19 +107,19 @@ import { useDashboardSidebar } from '@/context/SidebarContext';
 
 
 const statusConfig: Record<string, { label: string; badge: string; bgSoft: string; textClass: string }> = {
-  PENDING: { label: 'Pending', badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', bgSoft: 'bg-[var(--warn-soft)]', textClass: 'text-[var(--warn)]' },
+  PENDING: { label: REPAIR_STATUS_LABELS.PENDING, badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', bgSoft: 'bg-[var(--warn-soft)]', textClass: 'text-[var(--warn)]' },
   RECEIVED: { label: 'Received', badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30', bgSoft: 'bg-[var(--info-soft)]', textClass: 'text-[var(--info)]' },
-  DIAGNOSING: { label: 'Diagnosing', badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30', bgSoft: 'bg-[var(--info-soft)]', textClass: 'text-[var(--info)]' },
-  IN_PROCESS: { label: 'In Progress', badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', bgSoft: 'bg-[var(--brand-soft)]', textClass: 'text-[var(--brand)]' },
-  WAITING_FOR_PARTS: { label: 'Parts Pending', badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', bgSoft: 'bg-[var(--brand-soft)]', textClass: 'text-[var(--brand)]' },
-  TESTING: { label: 'Testing QA', badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', bgSoft: 'bg-[var(--warn-soft)]', textClass: 'text-[var(--warn)]' },
-  REPAIRED: { label: 'Repaired', badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', bgSoft: 'bg-[var(--ok-soft)]', textClass: 'text-[var(--ok)]' },
+  DIAGNOSING: { label: REPAIR_STATUS_LABELS.DIAGNOSING, badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30', bgSoft: 'bg-[var(--info-soft)]', textClass: 'text-[var(--info)]' },
+  IN_PROCESS: { label: REPAIR_STATUS_LABELS.IN_PROCESS, badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', bgSoft: 'bg-[var(--brand-soft)]', textClass: 'text-[var(--brand)]' },
+  WAITING_FOR_PARTS: { label: REPAIR_STATUS_LABELS.WAITING_FOR_PARTS, badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', bgSoft: 'bg-[var(--brand-soft)]', textClass: 'text-[var(--brand)]' },
+  TESTING: { label: REPAIR_STATUS_LABELS.TESTING, badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', bgSoft: 'bg-[var(--warn-soft)]', textClass: 'text-[var(--warn)]' },
+  REPAIRED: { label: REPAIR_STATUS_LABELS.REPAIRED, badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', bgSoft: 'bg-[var(--ok-soft)]', textClass: 'text-[var(--ok)]' },
   READY_FOR_PICKUP: { label: 'Ready for Pickup', badge: 'bg-emerald-600 text-white border-transparent', bgSoft: 'bg-[var(--ok-soft)]', textClass: 'text-[var(--ok)]' },
   DELIVERED: { label: 'Delivered', badge: 'bg-[var(--line)] text-[var(--ink)] border-[var(--line-strong)]', bgSoft: 'bg-[var(--raised)]', textClass: 'text-[var(--ink-2)]' },
   RE_PROBLEM: { label: 'Re-Problem (Warranty)', badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 font-bold', bgSoft: 'bg-[var(--bad-soft)]', textClass: 'text-[var(--bad)]' },
   REPROBLEM: { label: 'Re-Problem (Warranty)', badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 font-bold', bgSoft: 'bg-[var(--bad-soft)]', textClass: 'text-[var(--bad)]' },
-  REPROBLEM_FIXED: { label: 'Warranty Fixed', badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', bgSoft: 'bg-[var(--ok-soft)]', textClass: 'text-[var(--ok)]' },
-  CANNOT_REPAIR: { label: 'Cannot Repair', badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30', bgSoft: 'bg-[var(--bad-soft)]', textClass: 'text-[var(--bad)]' },
+  REPROBLEM_FIXED: { label: REPAIR_STATUS_LABELS.REPROBLEM_FIXED, badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', bgSoft: 'bg-[var(--ok-soft)]', textClass: 'text-[var(--ok)]' },
+  CANNOT_REPAIR: { label: REPAIR_STATUS_LABELS.CANNOT_REPAIR, badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30', bgSoft: 'bg-[var(--bad-soft)]', textClass: 'text-[var(--bad)]' },
 };
 
 type DateFilterOption = 'ALL' | 'TODAY' | 'YESTERDAY' | 'THIS_WEEK' | 'THIS_MONTH' | 'CUSTOM';
@@ -807,7 +807,7 @@ export default function ManagerDashboard() {
           )}
         >
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--brand)]">
-            <span className={statusFilter === 'IN_PROGRESS' ? 'text-white' : ''}>In Process</span>
+            <span className={statusFilter === 'IN_PROGRESS' ? 'text-white' : ''}>{REPAIR_STATUS_LABELS.IN_PROCESS}</span>
             <Wrench className={cn("h-4 w-4", statusFilter === 'IN_PROGRESS' ? "text-white" : "text-[var(--brand)]")} />
           </div>
           <div className="mt-2 text-2xl sm:text-3xl font-black">{stats.inProgress}</div>

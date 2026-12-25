@@ -13,6 +13,7 @@ import {
   LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
 
 export type SemanticBadgeTone =
   | 'success'
@@ -50,20 +51,23 @@ export function getRepairStatusMeta(status?: string | null): StatusMeta {
   const s = (status || '').toUpperCase().trim();
   switch (s) {
     case 'PENDING':
-      return { label: 'Pending', tone: 'warning', icon: Clock };
+      return { label: REPAIR_STATUS_LABELS.PENDING, tone: 'warning', icon: Clock };
     case 'RECEIVED':
       return { label: 'Received', tone: 'info', icon: Package };
     case 'DIAGNOSING':
-      return { label: 'Diagnosing', tone: 'accent', icon: Wrench };
+      return { label: REPAIR_STATUS_LABELS.DIAGNOSING, tone: 'accent', icon: Wrench };
     case 'IN_PROCESS':
     case 'IN_PROGRESS':
     case 'REPAIRING':
+      return { label: REPAIR_STATUS_LABELS.IN_PROCESS, tone: 'info', icon: Wrench };
     case 'TESTING':
-      return { label: 'In Progress', tone: 'info', icon: Wrench };
+      return { label: REPAIR_STATUS_LABELS.TESTING, tone: 'info', icon: Wrench };
     case 'WAITING_FOR_PARTS':
-      return { label: 'Waiting Parts', tone: 'accent', icon: Package };
+      return { label: REPAIR_STATUS_LABELS.WAITING_FOR_PARTS, tone: 'accent', icon: Package };
     case 'REPAIRED':
+      return { label: REPAIR_STATUS_LABELS.REPAIRED, tone: 'success', icon: CheckCircle2 };
     case 'REPROBLEM_FIXED':
+      return { label: REPAIR_STATUS_LABELS.REPROBLEM_FIXED, tone: 'success', icon: CheckCircle2 };
     case 'WARRANTY_FIXED':
       return { label: 'Repaired', tone: 'success', icon: CheckCircle2 };
     case 'READY':
@@ -80,7 +84,7 @@ export function getRepairStatusMeta(status?: string | null): StatusMeta {
     case 'REPROBLEM':
       return { label: 'Re-Problem', tone: 'danger', icon: AlertTriangle };
     case 'CANNOT_REPAIR':
-      return { label: 'Cannot Repair', tone: 'danger', icon: XCircle };
+      return { label: REPAIR_STATUS_LABELS.CANNOT_REPAIR, tone: 'danger', icon: XCircle };
     case 'CANCELLED':
       return { label: 'Cancelled', tone: 'neutral', icon: XCircle };
     default:

@@ -108,6 +108,7 @@ import {
   isReProblemStatus,
   isCancelledStatus,
   calculateRepairMetrics,
+  REPAIR_STATUS_LABELS,
 } from '@/lib/repairStatus';
 import {
   matchesDatePreset,
@@ -132,18 +133,19 @@ import { useDashboardSidebar } from '@/context/SidebarContext';
 
 // Status badge styling (High-contrast Light + Dark modes)
 const statusConfig: Record<string, { label: string; badgeClass: string; bgSoft: string; textClass: string }> = {
-  PENDING: { label: 'Pending', badgeClass: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line-strong)]', bgSoft: 'bg-[var(--raised)]', textClass: 'text-[var(--ink-2)]' },
+  PENDING: { label: REPAIR_STATUS_LABELS.PENDING, badgeClass: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line-strong)]', bgSoft: 'bg-[var(--raised)]', textClass: 'text-[var(--ink-2)]' },
   RECEIVED: { label: 'Received', badgeClass: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', bgSoft: 'bg-[var(--warn-soft)]', textClass: 'text-[var(--warn)]' },
-  DIAGNOSING: { label: 'Diagnosing', badgeClass: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30', bgSoft: 'bg-[var(--info-soft)]', textClass: 'text-[var(--info)]' },
-  IN_PROCESS: { label: 'In Progress', badgeClass: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', bgSoft: 'bg-[var(--brand-soft)]', textClass: 'text-[var(--brand)]' },
-  WAITING_FOR_PARTS: { label: 'Waiting for Parts', badgeClass: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', bgSoft: 'bg-[var(--brand-soft)]', textClass: 'text-[var(--brand)]' },
-  TESTING: { label: 'Testing QA', badgeClass: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', bgSoft: 'bg-[var(--warn-soft)]', textClass: 'text-[var(--warn)]' },
-  REPAIRED: { label: 'Repaired', badgeClass: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', bgSoft: 'bg-[var(--ok-soft)]', textClass: 'text-[var(--ok)]' },
+  DIAGNOSING: { label: REPAIR_STATUS_LABELS.DIAGNOSING, badgeClass: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30', bgSoft: 'bg-[var(--info-soft)]', textClass: 'text-[var(--info)]' },
+  IN_PROCESS: { label: REPAIR_STATUS_LABELS.IN_PROCESS, badgeClass: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', bgSoft: 'bg-[var(--brand-soft)]', textClass: 'text-[var(--brand)]' },
+  WAITING_FOR_PARTS: { label: REPAIR_STATUS_LABELS.WAITING_FOR_PARTS, badgeClass: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', bgSoft: 'bg-[var(--brand-soft)]', textClass: 'text-[var(--brand)]' },
+  TESTING: { label: REPAIR_STATUS_LABELS.TESTING, badgeClass: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', bgSoft: 'bg-[var(--warn-soft)]', textClass: 'text-[var(--warn)]' },
+  REPAIRED: { label: REPAIR_STATUS_LABELS.REPAIRED, badgeClass: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', bgSoft: 'bg-[var(--ok-soft)]', textClass: 'text-[var(--ok)]' },
+  REPROBLEM_FIXED: { label: REPAIR_STATUS_LABELS.REPROBLEM_FIXED, badgeClass: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', bgSoft: 'bg-[var(--ok-soft)]', textClass: 'text-[var(--ok)]' },
   READY_FOR_PICKUP: { label: 'Ready for Pickup', badgeClass: 'bg-emerald-600 text-white border-transparent', bgSoft: 'bg-[var(--ok-soft)]', textClass: 'text-[var(--ok)]' },
   DELIVERED: { label: 'Delivered', badgeClass: 'bg-[var(--line)] text-[var(--ink)] border-[var(--line-strong)]', bgSoft: 'bg-[var(--raised)]', textClass: 'text-[var(--ink)]' },
   RE_PROBLEM: { label: 'Re-Problem (Warranty)', badgeClass: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 font-bold', bgSoft: 'bg-[var(--bad-soft)]', textClass: 'text-[var(--bad)]' },
   REPROBLEM: { label: 'Re-Problem (Warranty)', badgeClass: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 font-bold', bgSoft: 'bg-[var(--bad-soft)]', textClass: 'text-[var(--bad)]' },
-  CANNOT_REPAIR: { label: 'Cannot Repair', badgeClass: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30', bgSoft: 'bg-[var(--bad-soft)]', textClass: 'text-[var(--bad)]' },
+  CANNOT_REPAIR: { label: REPAIR_STATUS_LABELS.CANNOT_REPAIR, badgeClass: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30', bgSoft: 'bg-[var(--bad-soft)]', textClass: 'text-[var(--bad)]' },
   CANCELLED: { label: 'Cancelled', badgeClass: 'bg-[var(--line)] text-[var(--ink-2)] border-[var(--line-strong)] font-bold', bgSoft: 'bg-[var(--raised)]', textClass: 'text-[var(--ink-2)]' }
 };
 

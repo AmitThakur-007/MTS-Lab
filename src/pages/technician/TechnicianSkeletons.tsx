@@ -3,6 +3,49 @@ import { Card, CardHeader, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /**
+ * Shared Compact Technician Header Skeleton (matches TechnicianHeader.tsx)
+ */
+export const TechnicianHeaderSkeleton: React.FC<{
+  showBadge?: boolean;
+  showAction?: boolean;
+  titleWidthClass?: string;
+  subtitleWidthClass?: string;
+}> = ({
+  showBadge = false,
+  showAction = true,
+  titleWidthClass = 'w-36',
+  subtitleWidthClass = 'w-44',
+}) => {
+  return (
+    <div
+      aria-hidden="true"
+      className="mts-surface-card w-full min-w-0 max-w-full bg-[var(--surface)] border border-[var(--line)] rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 transition-colors"
+    >
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-3.5 min-w-0">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <Skeleton className={`h-6 ${titleWidthClass} max-w-full rounded-md`} />
+            {showBadge && <Skeleton className="h-5 w-20 rounded-md" />}
+          </div>
+          <Skeleton className={`h-4 ${subtitleWidthClass} max-w-full rounded`} />
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:flex-wrap xl:flex-nowrap items-stretch sm:items-center gap-2 sm:gap-2.5 w-full lg:w-auto lg:shrink-0 sm:justify-start lg:justify-end min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 shrink-0">
+            <Skeleton className="h-6 w-14 rounded-full" />
+            <Skeleton className="h-4 w-28 rounded" />
+          </div>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+            <Skeleton className="h-11 lg:h-10 w-full sm:w-24 rounded-xl" />
+            {showAction && <Skeleton className="h-11 lg:h-10 w-full sm:w-32 rounded-xl" />}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/**
  * Metric Cards Skeleton (6-card grid for Overview)
  */
 export const TechnicianMetricCardsSkeleton: React.FC = () => {
@@ -145,27 +188,14 @@ export const TechnicianOverviewSkeleton: React.FC = () => {
       role="status"
       aria-busy="true"
       aria-label="Loading technician dashboard overview"
-      className="space-y-6 pb-20 max-w-7xl mx-auto px-2 sm:px-4 motion-reduce:animate-none"
+      className="space-y-6 pb-20 w-full min-w-0 max-w-7xl mx-auto pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] overflow-x-clip motion-reduce:animate-none"
     >
-      <span className="sr-only">Loading technician dashboard overview...</span>
-      {/* Header Skeleton */}
-      <div
-        aria-hidden="true"
-        className="mts-surface-card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 p-4 sm:p-5 lg:p-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-xs"
-      >
-        <div className="space-y-2 flex-1 min-w-0">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <Skeleton className="h-7 w-64 max-w-full rounded-lg" />
-            <Skeleton className="h-6 w-24 rounded-lg" />
-          </div>
-          <Skeleton className="h-4 w-80 max-w-full rounded" />
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <Skeleton className="h-10 w-44 rounded-xl" />
-          <Skeleton className="h-10 w-10 rounded-xl" />
-          <Skeleton className="h-10 w-32 rounded-xl" />
-        </div>
-      </div>
+      <span className="sr-only">Loading dashboard...</span>
+      <TechnicianHeaderSkeleton
+        titleWidthClass="w-36"
+        subtitleWidthClass="w-40"
+        showAction={true}
+      />
 
       {/* 6-Metric Cards */}
       <TechnicianMetricCardsSkeleton />
@@ -266,26 +296,15 @@ export const TechnicianRepairsSkeleton: React.FC<{ viewMode?: 'CARDS' | 'TABLE' 
       role="status"
       aria-busy="true"
       aria-label="Loading technician repairs bench"
-      className="space-y-6 pb-24 max-w-7xl mx-auto px-2 sm:px-4 motion-reduce:animate-none"
+      className="space-y-6 pb-24 w-full min-w-0 max-w-7xl mx-auto pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] overflow-x-clip motion-reduce:animate-none"
     >
-      <span className="sr-only">Loading technician repairs bench...</span>
-      {/* Header Skeleton */}
-      <div
-        aria-hidden="true"
-        className="mts-surface-card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 p-4 sm:p-5 lg:p-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-xs"
-      >
-        <div className="space-y-2 flex-1 min-w-0">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <Skeleton className="h-7 w-60 max-w-full rounded-lg" />
-            <Skeleton className="h-6 w-24 rounded-lg" />
-          </div>
-          <Skeleton className="h-4 w-80 max-w-full rounded" />
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <Skeleton className="h-10 w-44 rounded-xl" />
-          <Skeleton className="h-10 w-10 rounded-xl" />
-        </div>
-      </div>
+      <span className="sr-only">Loading repairs...</span>
+      <TechnicianHeaderSkeleton
+        titleWidthClass="w-28"
+        subtitleWidthClass="w-52"
+        showBadge={true}
+        showAction={false}
+      />
 
       {/* Date Filter Bar Skeleton */}
       <div
@@ -348,26 +367,15 @@ export const TechnicianTransfersSkeleton: React.FC = () => {
       role="status"
       aria-busy="true"
       aria-label="Loading technician transfer requests"
-      className="space-y-6 pb-24 max-w-7xl mx-auto px-2 sm:px-4 motion-reduce:animate-none"
+      className="space-y-6 pb-24 w-full min-w-0 max-w-7xl mx-auto pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] overflow-x-clip motion-reduce:animate-none"
     >
-      <span className="sr-only">Loading technician transfer requests...</span>
-      {/* Header Skeleton */}
-      <div
-        aria-hidden="true"
-        className="mts-surface-card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 p-4 sm:p-5 lg:p-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-xs"
-      >
-        <div className="space-y-2 flex-1 min-w-0">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <Skeleton className="h-7 w-56 max-w-full rounded-lg" />
-            <Skeleton className="h-6 w-28 rounded-lg" />
-          </div>
-          <Skeleton className="h-4 w-80 max-w-full rounded" />
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <Skeleton className="h-10 w-44 rounded-xl" />
-          <Skeleton className="h-10 w-36 rounded-xl" />
-        </div>
-      </div>
+      <span className="sr-only">Loading transfers...</span>
+      <TechnicianHeaderSkeleton
+        titleWidthClass="w-28"
+        subtitleWidthClass="w-48"
+        showBadge={false}
+        showAction={true}
+      />
 
       {/* 4 Transfer Stats Skeleton */}
       <div aria-hidden="true" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">

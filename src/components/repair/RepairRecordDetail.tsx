@@ -45,6 +45,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { formatNPR, roundFinancial } from '@/lib/format';
 import { normalizeRole } from '@/lib/roles';
+import { REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { syncRepairToSupabase as syncRepairToRtdb } from '@/lib/supabase';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
@@ -2383,10 +2384,10 @@ export default function RepairRecordDetail({
                   <SelectValue placeholder="Target status" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]">
-                  <SelectItem value="PENDING">PENDING</SelectItem>
-                  <SelectItem value="RECEIVED">RECEIVED</SelectItem>
-                  <SelectItem value="DIAGNOSING">DIAGNOSING</SelectItem>
-                  <SelectItem value="IN_PROCESS">IN_PROCESS</SelectItem>
+                  <SelectItem value="PENDING">{REPAIR_STATUS_LABELS.PENDING}</SelectItem>
+                  <SelectItem value="RECEIVED">Received</SelectItem>
+                  <SelectItem value="DIAGNOSING">{REPAIR_STATUS_LABELS.DIAGNOSING}</SelectItem>
+                  <SelectItem value="IN_PROCESS">{REPAIR_STATUS_LABELS.IN_PROCESS}</SelectItem>
                 </SelectContent>
               </Select>
             </div>

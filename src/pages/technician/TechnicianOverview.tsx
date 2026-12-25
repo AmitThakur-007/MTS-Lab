@@ -43,6 +43,7 @@ import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import TechnicianHeader from './TechnicianHeader';
 import { formatDeviceName } from '@/lib/device';
+import { REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
 import {
   detectDeviceCategory,
   getPriorityMeta,
@@ -149,7 +150,7 @@ export default function TechnicianOverview() {
         setRepairs(isolated);
         setOverviewError(null);
       } else if (statsRes.status === 'rejected') {
-        setOverviewError('Unable to load assigned workbench metrics. Please retry.');
+        setOverviewError("Couldn't load your dashboard. Please retry.");
       }
 
       if (statsRes.status === 'fulfilled' && statsRes.value) {
@@ -324,7 +325,7 @@ export default function TechnicianOverview() {
     setRespondingTransferId(transferId);
     try {
       await api.post(`/repair-transfers/${transferId}/respond`, { action });
-      toast.success(action === 'ACCEPT' ? 'Transfer accepted into your bench.' : 'Transfer declined.');
+      toast.success(action === 'ACCEPT' ? 'Transfer accepted.' : 'Transfer declined.');
       fetchOverviewData(true);
     } catch (err: any) {
       toast.error(err?.response?.data?.error || err?.message || 'Failed to respond to transfer.');
@@ -376,7 +377,7 @@ export default function TechnicianOverview() {
 
   if (overviewError && repairs.length === 0) {
     return (
-      <div className="space-y-6 pb-20 max-w-7xl mx-auto px-2 sm:px-4">
+      <div className="space-y-6 pb-20 w-full min-w-0 max-w-7xl mx-auto pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] overflow-x-clip">
         <div className="mts-surface-card rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/30 p-8 text-center space-y-3">
           <AlertCircle className="h-9 w-9 mx-auto text-[var(--status-danger)]" />
           <h3 className="text-base font-bold text-[var(--text-primary)]">{overviewError}</h3>
@@ -384,9 +385,9 @@ export default function TechnicianOverview() {
             variant="accent"
             size="sm"
             onClick={() => fetchOverviewData(false)}
-            className="rounded-xl text-xs font-semibold h-9 px-4 cursor-pointer"
+            className="rounded-xl text-xs font-semibold h-11 lg:h-9 px-4 cursor-pointer"
           >
-            Retry Loading Bench
+            Retry
           </Button>
         </div>
       </div>
@@ -394,22 +395,21 @@ export default function TechnicianOverview() {
   }
 
   return (
-    <div className="space-y-6 pb-20 max-w-7xl mx-auto px-2 sm:px-4">
-      {/* 1. Header with dynamic greeting, NPT live clock, Bench Active badge */}
+    <div className="space-y-6 pb-20 w-full min-w-0 max-w-7xl mx-auto pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] overflow-x-clip">
+      {/* 1. Shared compact header */}
       <TechnicianHeader
-        title="Technician Dashboard Overview"
-        subtitle="High-level operational metrics, performance summary, and urgent triage queue."
+        title="My Dashboard"
+        subtitle="Your work at a glance."
         onRefresh={() => fetchOverviewData(true)}
         isRefreshing={loading}
         actions={
           <Button
             variant="accent"
             onClick={() => navigate('/technician/repairs')}
-            className="rounded-xl font-semibold text-xs h-9 px-3.5 shadow-xs cursor-pointer"
+            className="rounded-xl font-semibold text-xs h-11 lg:h-10 px-4 shadow-xs cursor-pointer"
           >
-            <Wrench className="h-3.5 w-3.5 mr-1.5" />
-            <span>Repairs Bench</span>
-            <ArrowRightLeft className="h-3.5 w-3.5 ml-1.5 opacity-70" />
+            <Wrench className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
+            <span>Open Repairs</span>
           </Button>
         }
       />
@@ -426,14 +426,14 @@ export default function TechnicianOverview() {
               <Wrench className="h-4 w-4" />
             </div>
             <Badge variant="outline" className="text-[10px] font-semibold bg-[var(--accent-subtle)] text-[var(--accent-primary)] border-[var(--accent-border)]">
-              Active Bench
+              Active
             </Badge>
           </div>
           <div>
             <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
               {metrics.totalActive}
             </div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Total Active Repairs</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Active Jobs</div>
           </div>
         </div>
 
@@ -447,14 +447,14 @@ export default function TechnicianOverview() {
               <Clock className="h-4 w-4" />
             </div>
             <Badge variant="outline" className="text-[10px] font-semibold bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--border-default)]">
-              Unstarted
+              New
             </Badge>
           </div>
           <div>
             <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
               {metrics.pendingCount}
             </div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Pending Repairs</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Pending</div>
           </div>
         </div>
 
@@ -468,14 +468,14 @@ export default function TechnicianOverview() {
               <Cpu className="h-4 w-4" />
             </div>
             <Badge variant="outline" className="text-[10px] font-semibold bg-[var(--status-info-bg)] text-[var(--status-info)] border-[var(--status-info-border)]">
-              Bench Active
+              Active
             </Badge>
           </div>
           <div>
             <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
               {metrics.inProgressCount + metrics.testingCount}
             </div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">In Progress / QA</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">In Progress</div>
           </div>
         </div>
 
@@ -496,7 +496,7 @@ export default function TechnicianOverview() {
             <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
               {metrics.repairedLifetime}
             </div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Completed Work</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Completed</div>
           </div>
         </div>
 
@@ -510,14 +510,14 @@ export default function TechnicianOverview() {
               <Package className="h-4 w-4" />
             </div>
             <Badge variant="outline" className="text-[10px] font-semibold bg-[var(--status-warning-bg)] text-[var(--status-warning)] border-[var(--status-warning-border)]">
-              Stock Wait
+              On Hold
             </Badge>
           </div>
           <div>
             <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
               {metrics.waitingForPartsCount}
             </div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Waiting for Parts</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">{REPAIR_STATUS_LABELS.WAITING_FOR_PARTS}</div>
           </div>
         </div>
 
@@ -546,7 +546,7 @@ export default function TechnicianOverview() {
                 ? "bg-[var(--status-danger-bg)] text-[var(--status-danger)] border-[var(--status-danger-border)]"
                 : "bg-[var(--surface-secondary)] text-[var(--text-muted)] border-[var(--border-default)]"
             )}>
-              {metrics.pendingTransfers > 0 ? 'Action Req' : 'Handoffs'}
+              {metrics.pendingTransfers > 0 ? 'Action Needed' : 'Requests'}
             </Badge>
           </div>
           <div>
@@ -556,7 +556,7 @@ export default function TechnicianOverview() {
             )}>
               {metrics.pendingTransfers}
             </div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Pending Transfers</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Transfers</div>
           </div>
         </div>
       </div>
@@ -571,13 +571,13 @@ export default function TechnicianOverview() {
               </div>
               <div>
                 <CardTitle className="text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
-                  <span>Urgent Action Required</span>
+                  <span>Needs Attention</span>
                   <Badge className="bg-[var(--status-danger)] text-white font-bold text-[10px] px-2 py-0.5 rounded-md border-0 tabular-nums">
-                    {metrics.urgentRepairs.length + metrics.overdueCount + metrics.pendingTransfers} Items
+                    {metrics.urgentRepairs.length + metrics.overdueCount + metrics.pendingTransfers}
                   </Badge>
                 </CardTitle>
                 <CardDescription className="text-xs text-[var(--status-danger)] font-medium">
-                  High-priority tickets, delayed target deliveries, or incoming handoffs awaiting your response.
+                  Urgent, overdue, and incoming jobs.
                 </CardDescription>
               </div>
             </div>
@@ -588,7 +588,7 @@ export default function TechnicianOverview() {
             {pendingIncomingTransfers.length > 0 && (
               <div className="space-y-2">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--status-danger)]">
-                  Transfer Handoffs Awaiting Decision:
+                  Incoming transfers
                 </h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {paginatedPendingIncomingTransfers.map(t => (
@@ -612,10 +612,10 @@ export default function TechnicianOverview() {
                           size="sm"
                           disabled={respondingTransferId === t.id}
                           onClick={() => handleRespondTransfer(t.id, 'ACCEPT')}
-                          className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-8 cursor-pointer"
+                          className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-9 cursor-pointer"
                         >
                           {respondingTransferId === t.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5 mr-1" />}
-                          Accept Job
+                          Accept
                         </Button>
                         <Button
                           size="sm"
@@ -744,10 +744,10 @@ export default function TechnicianOverview() {
               </div>
               <div>
                 <CardTitle className="text-base sm:text-lg font-bold text-[var(--text-primary)]">
-                  Technician Performance Analytics
+                  Your Progress
                 </CardTitle>
                 <CardDescription className="text-xs text-[var(--text-muted)]">
-                  Authoritative completed work count calculated using Asia/Kathmandu (NPT) time intervals.
+                  Completed jobs (Nepal time).
                 </CardDescription>
               </div>
             </div>
@@ -756,9 +756,9 @@ export default function TechnicianOverview() {
               variant="outline"
               size="sm"
               onClick={() => navigate('/technician/repairs?tab=REPAIRED')}
-              className="rounded-xl text-xs font-semibold h-8 px-2.5 cursor-pointer"
+              className="rounded-xl text-xs font-semibold h-8 px-2.5 cursor-pointer shrink-0"
             >
-              <span>View Completed</span>
+              <span>View All</span>
               <ArrowUpRight className="h-3.5 w-3.5 ml-1" />
             </Button>
           </CardHeader>
@@ -766,11 +766,11 @@ export default function TechnicianOverview() {
           <CardContent className="p-4 sm:p-5">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
               <div className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary)] block">Today (NPT)</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary)] block">Today</span>
                 <span className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums block mt-1">
                   {metrics.completedToday}
                 </span>
-                <span className="text-[10px] text-[var(--text-muted)]">Repaired today</span>
+                <span className="text-[10px] text-[var(--text-muted)]">Completed</span>
               </div>
 
               <div className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
@@ -778,7 +778,7 @@ export default function TechnicianOverview() {
                 <span className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums block mt-1">
                   {metrics.completedThisWeek}
                 </span>
-                <span className="text-[10px] text-[var(--text-muted)]">Monday to today</span>
+                <span className="text-[10px] text-[var(--text-muted)]">Mon to today</span>
               </div>
 
               <div className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
@@ -786,26 +786,26 @@ export default function TechnicianOverview() {
                 <span className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums block mt-1">
                   {metrics.completedThisMonth}
                 </span>
-                <span className="text-[10px] text-[var(--text-muted)]">Calendar month</span>
+                <span className="text-[10px] text-[var(--text-muted)]">This month</span>
               </div>
 
               <div className="p-4 rounded-2xl bg-[var(--status-success-bg)] border border-[var(--status-success-border)]">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--status-success)] block">Lifetime Total</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--status-success)] block">All Time</span>
                 <span className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums block mt-1">
                   {metrics.repairedLifetime}
                 </span>
-                <span className="text-[10px] text-[var(--text-muted)]">Total jobs delivered</span>
+                <span className="text-[10px] text-[var(--text-muted)]">Total done</span>
               </div>
             </div>
 
             {/* Category Distribution Bar */}
             <div className="mt-5 pt-5 border-t border-[var(--border-subtle)] space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Active Workload by Device Category
+                  By Device
                 </h4>
                 <span className="text-xs font-bold text-[var(--accent-primary)] tabular-nums">
-                  {metrics.totalActive} Active Devices
+                  {metrics.totalActive} active
                 </span>
               </div>
 
@@ -839,10 +839,10 @@ export default function TechnicianOverview() {
               </div>
               <div>
                 <CardTitle className="text-base font-bold text-[var(--text-primary)]">
-                  Attendance Overview
+                  Attendance
                 </CardTitle>
                 <CardDescription className="text-xs text-[var(--text-muted)]">
-                  Today's bench check-in & hours
+                  Today's check-in and hours.
                 </CardDescription>
               </div>
             </div>
@@ -884,7 +884,7 @@ export default function TechnicianOverview() {
               <>
                 <div className="space-y-3">
                   <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
-                    <span className="text-xs font-semibold text-[var(--text-muted)]">Today's Status</span>
+                    <span className="text-xs font-semibold text-[var(--text-muted)]">Status</span>
                     <Badge className={cn(
                       "font-bold text-xs px-2.5 py-0.5 rounded-md border",
                       attendanceOverview.todayStatus === 'PRESENT' ? "bg-[var(--status-success-bg)] text-[var(--status-success)] border-[var(--status-success-border)]" :
@@ -903,7 +903,7 @@ export default function TechnicianOverview() {
                       </span>
                     </div>
                     <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
-                      <span className="text-[10px] text-[var(--text-muted)] font-bold uppercase block">Working Hours</span>
+                      <span className="text-[10px] text-[var(--text-muted)] font-bold uppercase block">Hours</span>
                       <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">
                         {attendanceOverview.totalHoursWorked || '0 hrs'}
                       </span>
@@ -930,7 +930,7 @@ export default function TechnicianOverview() {
                   className="w-full rounded-xl text-xs font-semibold h-9 cursor-pointer mt-2"
                 >
                   <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
-                  <span>Open Attendance Hub</span>
+                  <span>View Attendance</span>
                 </Button>
               </>
             )}
@@ -946,7 +946,7 @@ export default function TechnicianOverview() {
               Update Repair #{selectedRepair?.repairNumber}
             </DialogTitle>
             <DialogDescription className="text-xs text-[var(--text-muted)]">
-              Update status, remarks, and parts used for this device.
+              Update status, parts, and notes.
             </DialogDescription>
           </DialogHeader>
 
@@ -971,7 +971,7 @@ export default function TechnicianOverview() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Target Completion Date</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Due Date</Label>
               <Input
                 type="date"
                 value={updateForm.expectedCompletionDate}
@@ -981,9 +981,9 @@ export default function TechnicianOverview() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Spare Parts Used</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Parts Used</Label>
               <Input
-                placeholder="e.g. OLED Display Assembly, Charging Port Flex"
+                placeholder="e.g. OLED screen, charging port"
                 value={updateForm.partsUsed}
                 onChange={e => setUpdateForm(prev => ({ ...prev, partsUsed: e.target.value }))}
                 className="mts-input-surface h-10 rounded-xl text-xs"
@@ -991,9 +991,9 @@ export default function TechnicianOverview() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Technician Remarks</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Notes</Label>
               <Textarea
-                placeholder="Diagnostic findings, rework details..."
+                placeholder="Add repair notes..."
                 value={updateForm.remarks}
                 onChange={e => setUpdateForm(prev => ({ ...prev, remarks: e.target.value }))}
                 className="mts-input-surface rounded-xl text-xs min-h-[70px]"
@@ -1017,7 +1017,7 @@ export default function TechnicianOverview() {
               onClick={submitStatusUpdate}
               className="rounded-xl text-xs font-semibold h-9"
             >
-              {submittingUpdate ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save Changes'}
+              {submittingUpdate ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save'}
             </Button>
           </DialogFooter>
         </DialogContent>

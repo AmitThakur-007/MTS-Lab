@@ -11,6 +11,7 @@ import {
   Cell,
 } from 'recharts';
 import { BarChart3 } from 'lucide-react';
+import { REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
 
 interface StatusDistributionChartProps {
   statusBreakdown: Record<string, number>;
@@ -20,17 +21,19 @@ interface StatusDistributionChartProps {
 }
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
-  PENDING: { label: 'Pending', color: 'var(--warn)' },
+  PENDING: { label: REPAIR_STATUS_LABELS.PENDING, color: 'var(--warn)' },
   RECEIVED: { label: 'Received', color: 'var(--brand)' },
-  DIAGNOSING: { label: 'Diagnosing', color: 'var(--info)' },
-  IN_PROCESS: { label: 'In Repair', color: 'var(--info)' },
-  WAITING_FOR_PARTS: { label: 'Wait Parts', color: 'var(--warn)' },
-  REPAIRED: { label: 'Repaired', color: 'var(--ok)' },
+  DIAGNOSING: { label: REPAIR_STATUS_LABELS.DIAGNOSING, color: 'var(--info)' },
+  IN_PROCESS: { label: REPAIR_STATUS_LABELS.IN_PROCESS, color: 'var(--info)' },
+  WAITING_FOR_PARTS: { label: REPAIR_STATUS_LABELS.WAITING_FOR_PARTS, color: 'var(--warn)' },
+  TESTING: { label: REPAIR_STATUS_LABELS.TESTING, color: 'var(--brand)' },
+  REPAIRED: { label: REPAIR_STATUS_LABELS.REPAIRED, color: 'var(--ok)' },
+  REPROBLEM_FIXED: { label: REPAIR_STATUS_LABELS.REPROBLEM_FIXED, color: 'var(--ok)' },
   READY_FOR_PICKUP: { label: 'Ready Pickup', color: 'var(--ok)' },
   DELIVERED: { label: 'Delivered', color: 'var(--ok)' },
   COMPLETED: { label: 'Completed', color: 'var(--ok)' },
   RE_PROBLEM: { label: 'Re-Problem', color: 'var(--bad)' },
-  CANNOT_REPAIR: { label: 'Cannot Repair', color: 'var(--ink-3)' },
+  CANNOT_REPAIR: { label: REPAIR_STATUS_LABELS.CANNOT_REPAIR, color: 'var(--ink-3)' },
 };
 
 export const StatusDistributionChart: React.FC<StatusDistributionChartProps> = ({

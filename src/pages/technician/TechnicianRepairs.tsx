@@ -58,6 +58,7 @@ import { useRealtimeSync } from '@/services/realtime';
 import { formatTimeAgo } from '@/lib/timeUtils';
 import { getNepalCalendarInfo } from '@/lib/nepalDate';
 import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
+import { REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { TechnicianRepairsSkeleton } from './TechnicianSkeletons';
@@ -206,7 +207,7 @@ export default function TechnicianRepairs() {
         setRepairs(isolated);
         setFetchError(null);
       } else {
-        setFetchError('Failed to retrieve assigned repair records. Please retry.');
+        setFetchError("Couldn't load your repairs. Please retry.");
       }
 
       if (staffRes.status === 'fulfilled') {
@@ -361,7 +362,7 @@ export default function TechnicianRepairs() {
     setOnlyOverdueFilter(false);
     setSortBy('newest');
     setCurrentPage(1);
-    toast.info('Filters Reset', { description: 'Showing all active assigned repairs.' });
+    toast.info('Filters reset', { description: 'Showing all active jobs.' });
   };
 
   // Open Update Modal
@@ -425,7 +426,7 @@ export default function TechnicianRepairs() {
         isInternal: true,
       });
       setNewNoteContent('');
-      toast.success('Note logged to repair record.');
+      toast.success('Note saved.');
       // Refresh notes list
       const res: any = await api.get(`/repairs/${selectedRepair.id}/notes`);
       setRepairNotes(Array.isArray(res) ? res : res?.notes || []);
@@ -455,7 +456,7 @@ export default function TechnicianRepairs() {
         targetTechnicianId: transferForm.targetTechnicianId,
         reason: transferForm.reason.trim(),
       });
-      toast.success('Transfer request dispatched successfully.');
+      toast.success('Transfer sent.');
       setIsTransferModalOpen(false);
       fetchRepairsData(true);
     } catch (err: any) {
@@ -470,44 +471,44 @@ export default function TechnicianRepairs() {
   }
 
   return (
-    <div className="space-y-6 pb-24 max-w-7xl mx-auto px-2 sm:px-4">
-      {/* 1. Dedicated Header */}
+    <div className="space-y-6 pb-24 w-full min-w-0 max-w-7xl mx-auto pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] overflow-x-clip">
+      {/* 1. Shared compact header */}
       <TechnicianHeader
-        title="Repairs Bench Workspace"
-        subtitle="Active device repair operations, testing, parts tracking, and workorders."
-        badgeText={`${tabCounts.ACTIVE} Active Jobs`}
+        title="My Repairs"
+        subtitle="View and update your repair jobs."
+        badgeText={`${tabCounts.ACTIVE} active ${tabCounts.ACTIVE === 1 ? 'job' : 'jobs'}`}
         onRefresh={() => fetchRepairsData(true)}
         isRefreshing={loading}
       />
 
       {/* 2. Date Range Filter & Preset Bar */}
       <div className="mts-surface-card p-4 sm:p-5 rounded-2xl border shadow-xs space-y-3 transition-colors">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
               <Filter className="h-4 w-4" />
             </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] block">Date Range Filter</span>
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                {datePreset === 'ALL' && 'Assigned Work (All Active Bench Queue)'}
+            <div className="min-w-0">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] block">Date</span>
+              <span className="text-xs font-bold text-[var(--text-primary)] break-words">
+                {datePreset === 'ALL' && 'All Assigned Jobs'}
                 {datePreset === 'TODAY' && `Today (${nepalCalendar.todayNpt})`}
                 {datePreset === 'YESTERDAY' && `Yesterday (${nepalCalendar.yesterdayNpt})`}
                 {datePreset === 'THIS_WEEK' && `This Week (${nepalCalendar.weekStartNpt} to ${nepalCalendar.weekEndNpt})`}
                 {datePreset === 'THIS_MONTH' && 'This Month'}
-                {datePreset === 'CUSTOM' && (customStartDate && customEndDate ? `${customStartDate} to ${customEndDate}` : 'Custom Date Range')}
+                {datePreset === 'CUSTOM' && (customStartDate && customEndDate ? `${customStartDate} to ${customEndDate}` : 'Custom Range')}
               </span>
             </div>
           </div>
 
           {/* Preset Buttons */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full no-scrollbar">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full min-w-0 no-scrollbar">
             {[
-              { key: 'ALL' as DatePreset, label: 'Assigned Work', icon: Wrench },
+              { key: 'ALL' as DatePreset, label: 'All Jobs', icon: Wrench },
               { key: 'TODAY' as DatePreset, label: 'Today', icon: Calendar },
               { key: 'YESTERDAY' as DatePreset, label: 'Yesterday', icon: History },
               { key: 'THIS_WEEK' as DatePreset, label: 'This Week', icon: CalendarDays },
-              { key: 'CUSTOM' as DatePreset, label: 'Custom Date', icon: CalendarRange }
+              { key: 'CUSTOM' as DatePreset, label: 'Custom', icon: CalendarRange }
             ].map(preset => {
               const isSelected = datePreset === preset.key;
               return (
@@ -557,7 +558,7 @@ export default function TechnicianRepairs() {
               onClick={() => fetchRepairsData(true)}
               className="rounded-xl font-semibold text-xs h-9 px-4 shrink-0 cursor-pointer"
             >
-              Apply Filter
+              Apply
             </Button>
           </div>
         )}
@@ -567,12 +568,12 @@ export default function TechnicianRepairs() {
       <div className="mts-surface-card p-2 rounded-2xl border shadow-xs overflow-x-auto no-scrollbar">
         <div className="flex items-center gap-1 min-w-max">
           {[
-            { key: 'ACTIVE' as StatusFilterTab, label: 'Active Bench', count: tabCounts.ACTIVE },
-            { key: 'PENDING' as StatusFilterTab, label: 'Pending', count: tabCounts.PENDING },
-            { key: 'IN_PROCESS' as StatusFilterTab, label: 'In Progress', count: tabCounts.IN_PROCESS },
-            { key: 'WAITING_FOR_PARTS' as StatusFilterTab, label: 'Waiting for Parts', count: tabCounts.WAITING_FOR_PARTS },
-            { key: 'TESTING' as StatusFilterTab, label: 'Testing / QA', count: tabCounts.TESTING },
-            { key: 'PRIORITY' as StatusFilterTab, label: 'Priority Queue', count: tabCounts.PRIORITY },
+            { key: 'ACTIVE' as StatusFilterTab, label: 'Active', count: tabCounts.ACTIVE },
+            { key: 'PENDING' as StatusFilterTab, label: REPAIR_STATUS_LABELS.PENDING, count: tabCounts.PENDING },
+            { key: 'IN_PROCESS' as StatusFilterTab, label: REPAIR_STATUS_LABELS.IN_PROCESS, count: tabCounts.IN_PROCESS },
+            { key: 'WAITING_FOR_PARTS' as StatusFilterTab, label: REPAIR_STATUS_LABELS.WAITING_FOR_PARTS, count: tabCounts.WAITING_FOR_PARTS },
+            { key: 'TESTING' as StatusFilterTab, label: REPAIR_STATUS_LABELS.TESTING, count: tabCounts.TESTING },
+            { key: 'PRIORITY' as StatusFilterTab, label: 'Priority', count: tabCounts.PRIORITY },
             { key: 'REPAIRED' as StatusFilterTab, label: 'Completed', count: tabCounts.REPAIRED },
           ].map(tab => {
             const isActive = activeTab === tab.key;
@@ -610,7 +611,7 @@ export default function TechnicianRepairs() {
           <div className="relative flex-1 min-w-0 sm:min-w-[220px]">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]" />
             <Input
-              placeholder="Search Repair #, Customer, Phone, Model, Serial, IMEI, Problem..."
+              placeholder="Search job #, customer, device, IMEI..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="mts-input-surface pl-10 h-10 rounded-xl text-xs font-medium"
@@ -627,10 +628,10 @@ export default function TechnicianRepairs() {
           </div>
 
           {/* Controls: Device Category + Priority + Sort + Layout View Mode */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             {/* Device Category Dropdown */}
             <Select value={deviceCategory} onValueChange={(val) => setDeviceCategory(val as DeviceCategory)}>
-              <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-semibold w-[140px] shrink-0">
+              <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-semibold w-full min-[420px]:w-[136px] shrink-0">
                 <SelectValue placeholder="Category" />
               </SelectTrigger>
               <SelectContent className="mts-modal-surface rounded-xl">
@@ -644,13 +645,13 @@ export default function TechnicianRepairs() {
 
             {/* Priority Filter */}
             <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-              <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-semibold w-[130px] shrink-0">
+              <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-semibold w-full min-[420px]:w-[124px] shrink-0">
                 <SelectValue placeholder="Priority" />
               </SelectTrigger>
               <SelectContent className="mts-modal-surface rounded-xl">
-                <SelectItem value="ALL" className="text-xs font-semibold py-1.5">All Priorities</SelectItem>
-                <SelectItem value="URGENT" className="text-xs font-semibold py-1.5 text-[var(--status-danger)]">Urgent Only</SelectItem>
-                <SelectItem value="HIGH" className="text-xs font-semibold py-1.5 text-[var(--status-warning)]">High Priority</SelectItem>
+                <SelectItem value="ALL" className="text-xs font-semibold py-1.5">All</SelectItem>
+                <SelectItem value="URGENT" className="text-xs font-semibold py-1.5 text-[var(--status-danger)]">Urgent</SelectItem>
+                <SelectItem value="HIGH" className="text-xs font-semibold py-1.5 text-[var(--status-warning)]">High</SelectItem>
                 <SelectItem value="MEDIUM" className="text-xs font-semibold py-1.5 text-[var(--status-info)]">Medium</SelectItem>
                 <SelectItem value="NORMAL" className="text-xs font-semibold py-1.5">Normal</SelectItem>
               </SelectContent>
@@ -658,15 +659,15 @@ export default function TechnicianRepairs() {
 
             {/* Sort Order */}
             <Select value={sortBy} onValueChange={(val: any) => setSortBy(val)}>
-              <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-semibold w-[140px] shrink-0">
+              <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-semibold w-full min-[420px]:w-[136px] shrink-0">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent className="mts-modal-surface rounded-xl">
                 <SelectItem value="newest" className="text-xs font-semibold py-1.5">Newest First</SelectItem>
                 <SelectItem value="oldest" className="text-xs font-semibold py-1.5">Oldest First</SelectItem>
-                <SelectItem value="dueDate" className="text-xs font-semibold py-1.5">Target Due Date</SelectItem>
-                <SelectItem value="priority" className="text-xs font-semibold py-1.5">Highest Priority</SelectItem>
-                <SelectItem value="recentlyUpdated" className="text-xs font-semibold py-1.5">Recently Updated</SelectItem>
+                <SelectItem value="dueDate" className="text-xs font-semibold py-1.5">Due Date</SelectItem>
+                <SelectItem value="priority" className="text-xs font-semibold py-1.5">Priority</SelectItem>
+                <SelectItem value="recentlyUpdated" className="text-xs font-semibold py-1.5">Updated</SelectItem>
               </SelectContent>
             </Select>
 
@@ -679,7 +680,7 @@ export default function TechnicianRepairs() {
               className="h-10 px-3 rounded-xl font-semibold text-xs shrink-0 cursor-pointer"
             >
               <AlertTriangle className="h-3.5 w-3.5 mr-1" />
-              <span>Overdue Only</span>
+              <span>Overdue</span>
             </Button>
 
             {/* View Mode Toggle: Grid vs Table */}
@@ -733,13 +734,13 @@ export default function TechnicianRepairs() {
         </div>
 
         {/* Results Info Bar */}
-        <div className="flex items-center justify-between text-xs text-[var(--text-muted)] pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)] pt-1">
           <span>
-            Showing <strong className="text-[var(--text-primary)] font-bold tabular-nums">{totalFilteredCount}</strong> assigned workorders
+            Showing <strong className="text-[var(--text-primary)] font-bold tabular-nums">{totalFilteredCount}</strong> jobs
             {deviceCategory !== 'ALL' && ` in ${deviceCategory}`}
             {debouncedSearch && ` matching "${debouncedSearch}"`}
           </span>
-          <span className="font-mono text-[11px] tabular-nums">Page {safeCurrentPage} of {totalPages} (40/page)</span>
+          <span className="font-mono text-[11px] tabular-nums">Page {safeCurrentPage} of {totalPages}</span>
         </div>
       </div>
 
@@ -752,25 +753,25 @@ export default function TechnicianRepairs() {
             size="sm"
             variant="accent"
             onClick={() => fetchRepairsData(false)}
-            className="rounded-xl font-semibold text-xs h-9 px-4 cursor-pointer"
+            className="rounded-xl font-semibold text-xs h-11 lg:h-9 px-4 cursor-pointer"
           >
-            Retry Loading Repairs
+            Retry
           </Button>
         </div>
       ) : totalFilteredCount === 0 ? (
         <div className="mts-surface-card p-12 rounded-2xl border border-dashed text-center space-y-3">
           <Wrench className="h-10 w-10 mx-auto text-[var(--text-disabled)]" />
-          <h3 className="font-bold text-[var(--text-primary)] text-lg">No repairs match current bench criteria</h3>
+          <h3 className="font-bold text-[var(--text-primary)] text-lg">No matching jobs</h3>
           <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
-            Try adjusting your status tab, resetting date range presets, or clearing the search query.
+            Try a different tab, date, or search.
           </p>
           <Button
             size="sm"
             variant="accent"
             onClick={handleResetFilters}
-            className="rounded-xl font-semibold text-xs h-9 px-4 mt-2"
+            className="rounded-xl font-semibold text-xs h-11 lg:h-9 px-4 mt-2"
           >
-            Show All Assigned Repairs
+            Reset Filters
           </Button>
         </div>
       ) : viewMode === 'CARDS' ? (
@@ -844,7 +845,7 @@ export default function TechnicianRepairs() {
                       {/* Technical Details: Expected due, Serial/IMEI, parts */}
                       <div className="grid grid-cols-2 gap-2 text-[11px] text-[var(--text-muted)]">
                         <div className="min-w-0">
-                          <span className="font-semibold block text-[10px] uppercase text-[var(--text-muted)]">Target Delivery</span>
+                          <span className="font-semibold block text-[10px] uppercase text-[var(--text-muted)]">Due Date</span>
                           <span className={cn(
                             "font-mono font-bold truncate block tabular-nums",
                             isOverdue ? "text-[var(--status-danger)]" : "text-[var(--text-primary)]"
@@ -879,14 +880,14 @@ export default function TechnicianRepairs() {
                           size="sm"
                           variant="accent"
                           onClick={() => handleOpenUpdateModal(repair)}
-                          className="flex-1 min-w-[110px] rounded-xl font-semibold text-xs h-9 shadow-xs cursor-pointer"
+                          className="flex-1 min-w-[96px] rounded-xl font-semibold text-xs h-9 shadow-xs cursor-pointer"
                         >
                           <Wrench className="h-3.5 w-3.5 mr-1.5" />
-                          Update Status
+                          Update
                         </Button>
                       )}
 
-                      <Tooltip content="Technical Remarks & Notes">
+                      <Tooltip content="Notes">
                         <Button
                           size="sm"
                           variant="outline"
@@ -899,7 +900,7 @@ export default function TechnicianRepairs() {
                       </Tooltip>
 
                       {repair.status !== 'REPAIRED' && repair.status !== 'DELIVERED' && (
-                        <Tooltip content="Handoff to Another Specialist">
+                        <Tooltip content="Transfer">
                           <Button
                             size="sm"
                             variant="outline"
@@ -912,13 +913,13 @@ export default function TechnicianRepairs() {
                         </Tooltip>
                       )}
 
-                      <Tooltip content="View Full Ticket Details">
+                      <Tooltip content="View Details">
                         <Button
                           size="sm"
                           variant="ghost"
                           onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
                           className="rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] h-9 px-2.5 cursor-pointer shrink-0"
-                          aria-label="View Full Ticket Details"
+                          aria-label="View Details"
                         >
                           <Eye className="h-4 w-4" />
                         </Button>
@@ -949,12 +950,12 @@ export default function TechnicianRepairs() {
                 <tr>
                   <th className="py-3 px-4">Repair #</th>
                   <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Device Model</th>
+                  <th className="py-3 px-4">Device</th>
                   <th className="py-3 px-4">Customer</th>
                   <th className="py-3 px-4">Problem</th>
                   <th className="py-3 px-4">Priority</th>
                   <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Target Due</th>
+                  <th className="py-3 px-4">Due</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
@@ -1015,24 +1016,24 @@ export default function TechnicianRepairs() {
                           >
                             Update
                           </Button>
-                          <Tooltip content="Technical Remarks & Notes">
+                          <Tooltip content="Notes">
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() => handleOpenNotesModal(repair)}
                               className="h-8 px-2 rounded-lg"
-                              aria-label="Technical Remarks & Notes"
+                              aria-label="Notes"
                             >
                               <MessageSquare className="h-3.5 w-3.5" />
                             </Button>
                           </Tooltip>
-                          <Tooltip content="View Full Ticket Details">
+                          <Tooltip content="View Details">
                             <Button
                               size="sm"
                               variant="ghost"
                               onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
                               className="h-8 px-2 rounded-lg"
-                              aria-label="View Full Ticket Details"
+                              aria-label="View Details"
                             >
                               <Eye className="h-3.5 w-3.5" />
                             </Button>
@@ -1067,13 +1068,13 @@ export default function TechnicianRepairs() {
               Update Repair #{selectedRepair?.repairNumber}
             </DialogTitle>
             <DialogDescription className="text-xs text-[var(--text-muted)]">
-              Log technical progress, spare parts used, target due date, and updated status.
+              Update status, parts, due date, and notes.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 pt-2">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Repair Status</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Status</Label>
               <Select value={updateForm.status} onValueChange={(val) => setUpdateForm(prev => ({ ...prev, status: val }))}>
                 <SelectTrigger className="mts-input-surface h-11 rounded-xl text-xs font-semibold">
                   <SelectValue />
@@ -1092,7 +1093,7 @@ export default function TechnicianRepairs() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Target Delivery Date</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Due Date</Label>
               <Input
                 type="date"
                 value={updateForm.expectedCompletionDate}
@@ -1102,9 +1103,9 @@ export default function TechnicianRepairs() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Replacement Parts Used</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Parts Used</Label>
               <Input
-                placeholder="e.g., iPhone 13 Pro OLED, 0.02mm jumper wire, BGA solder"
+                placeholder="e.g. OLED screen, charging port"
                 value={updateForm.partsUsed}
                 onChange={e => setUpdateForm(prev => ({ ...prev, partsUsed: e.target.value }))}
                 className="mts-input-surface h-10 rounded-xl text-xs"
@@ -1112,9 +1113,9 @@ export default function TechnicianRepairs() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Technician Remarks</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Notes</Label>
               <Textarea
-                placeholder="Multimeter diode readings, fault diagnosis, replacement outcome..."
+                placeholder="Add repair notes..."
                 value={updateForm.remarks}
                 onChange={e => setUpdateForm(prev => ({ ...prev, remarks: e.target.value }))}
                 className="mts-input-surface rounded-xl text-xs min-h-[80px]"
@@ -1138,21 +1139,21 @@ export default function TechnicianRepairs() {
               onClick={submitStatusUpdate}
               className="rounded-xl text-xs font-semibold h-10"
             >
-              {submittingUpdate ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save Progress'}
+              {submittingUpdate ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Modal B: Technical Remarks & Notes */}
+      {/* Modal B: Notes */}
       <Dialog open={isNotesModalOpen} onOpenChange={setIsNotesModalOpen}>
         <DialogContent className="mts-modal-surface max-w-lg w-full max-h-[85vh] overflow-y-auto rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold text-[var(--text-primary)]">
-              Technical Remarks — Repair #{selectedRepair?.repairNumber}
+              Notes — Job #{selectedRepair?.repairNumber}
             </DialogTitle>
             <DialogDescription className="text-xs text-[var(--text-muted)]">
-              Internal technician communication log and bench remarks.
+              Internal notes for this job.
             </DialogDescription>
           </DialogHeader>
 
@@ -1168,7 +1169,7 @@ export default function TechnicianRepairs() {
                 </SkeletonRegion>
               ) : repairNotes.length === 0 ? (
                 <div className="py-6 text-center text-[var(--text-muted)] text-xs">
-                  No internal notes recorded for this repair yet.
+                  No notes yet.
                 </div>
               ) : (
                 repairNotes.map((note, idx) => (
@@ -1186,9 +1187,9 @@ export default function TechnicianRepairs() {
             </div>
 
             <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
-              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Add Technical Note</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Add Note</Label>
               <Textarea
-                placeholder="Log internal bench progress, parts requirements, or diagnostic test values..."
+                placeholder="Write a note..."
                 value={newNoteContent}
                 onChange={e => setNewNoteContent(e.target.value)}
                 className="mts-input-surface rounded-xl text-xs min-h-[70px]"
@@ -1212,13 +1213,13 @@ export default function TechnicianRepairs() {
               onClick={submitNote}
               className="rounded-xl text-xs font-semibold h-9"
             >
-              {submittingNote ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Log Note'}
+              {submittingNote ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save Note'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Modal C: Transfer to Specialist */}
+      {/* Modal C: Transfer */}
       <Dialog open={isTransferModalOpen} onOpenChange={setIsTransferModalOpen}>
         <DialogContent className="mts-modal-surface max-w-md w-full rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4">
           <DialogHeader>
@@ -1227,19 +1228,19 @@ export default function TechnicianRepairs() {
               <span>Transfer Repair #{selectedRepair?.repairNumber}</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-[var(--text-muted)]">
-              Reassign this repair ticket to a colleague for specialized micro-soldering, board rework, or scheduling assistance.
+              Send this job to another technician.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 pt-2">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Target Specialist</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Send To</Label>
               <Select
                 value={transferForm.targetTechnicianId}
                 onValueChange={(val) => setTransferForm(prev => ({ ...prev, targetTechnicianId: val }))}
               >
                 <SelectTrigger className="mts-input-surface h-11 rounded-xl text-xs font-semibold">
-                  <SelectValue placeholder="Select Colleague" />
+                  <SelectValue placeholder="Choose technician" />
                 </SelectTrigger>
                 <SelectContent className="mts-modal-surface rounded-xl">
                   {technicians.map(t => (
@@ -1255,9 +1256,9 @@ export default function TechnicianRepairs() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Reason for Transfer</Label>
+              <Label className="text-xs font-semibold text-[var(--text-secondary)]">Reason</Label>
               <Textarea
-                placeholder="Explain reason (e.g. Requires NAND reballing / microscope rework, urgent queue rebalancing)..."
+                placeholder="Why are you transferring this job?"
                 value={transferForm.reason}
                 onChange={e => setTransferForm(prev => ({ ...prev, reason: e.target.value }))}
                 className="mts-input-surface rounded-xl text-xs min-h-[90px]"
@@ -1281,7 +1282,7 @@ export default function TechnicianRepairs() {
               onClick={submitTransfer}
               className="rounded-xl text-xs font-semibold h-10"
             >
-              {submittingTransfer ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Send Transfer Request'}
+              {submittingTransfer ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Send Transfer'}
             </Button>
           </DialogFooter>
         </DialogContent>
