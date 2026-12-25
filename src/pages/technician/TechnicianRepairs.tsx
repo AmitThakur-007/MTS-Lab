@@ -61,6 +61,7 @@ import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { TechnicianRepairsSkeleton } from './TechnicianSkeletons';
+import { SkeletonRegion, SkeletonList } from '@/components/common/SkeletonShapes';
 import { cn } from '@/lib/utils';
 import { Pagination } from '@/components/common/Pagination';
 import { REPAIRS_PER_PAGE, clampPage } from '@/lib/pagination';
@@ -1158,10 +1159,13 @@ export default function TechnicianRepairs() {
           <div className="space-y-4 pt-2">
             <div className="max-h-60 overflow-y-auto space-y-2 pr-1 divide-y divide-[var(--border-subtle)]">
               {loadingNotes ? (
-                <div className="py-6 text-center text-[var(--text-muted)] text-xs">
-                  <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2 text-[var(--accent-primary)]" />
-                  Loading remarks...
-                </div>
+                <SkeletonRegion
+                  label="Loading technical remarks..."
+                  ariaLabel="Loading technical remarks"
+                  className="py-1 motion-reduce:animate-none"
+                >
+                  <SkeletonList hasHeader={false} compact rows={3} />
+                </SkeletonRegion>
               ) : repairNotes.length === 0 ? (
                 <div className="py-6 text-center text-[var(--text-muted)] text-xs">
                   No internal notes recorded for this repair yet.

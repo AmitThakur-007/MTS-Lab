@@ -1466,7 +1466,11 @@ export default function CourierManagement() {
                 aria-label="Refresh courier data"
               >
                 <RotateCw
-                  className={cn('w-3.5 h-3.5 text-[var(--ink-2)]', loading && 'animate-spin')}
+                  aria-hidden="true"
+                  className={cn(
+                    'w-3.5 h-3.5 text-[var(--ink-2)]',
+                    loading && 'animate-spin motion-reduce:animate-none'
+                  )}
                 />
               </Button>
             </Tooltip>

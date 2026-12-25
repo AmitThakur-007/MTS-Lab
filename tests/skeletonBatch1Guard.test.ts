@@ -41,6 +41,16 @@ import {
   SmsNotificationModalSkeleton,
   RepairPricesDashboardSkeleton,
   ManagerWorkloadTrackerSkeleton,
+  CustomerProfileRepairListSkeleton,
+  CustomerProfileSkeleton,
+  BatteryWarrantyMetricSkeleton,
+  BatteryWarrantyRecordsSkeleton,
+  CustomerHubRecordsSkeleton,
+  TechnicianDirectorySkeleton,
+  TechnicianManagerTransfersSkeleton,
+  TechnicianManagerWorkloadSkeleton,
+  TechnicianManagerAssignmentsSkeleton,
+  TechnicianManagerPrioritiesSkeleton,
 } from '../src/components/common/SkeletonLoaders';
 
 const root = process.cwd();
@@ -122,7 +132,7 @@ test('Batch 1 Guard: Migrated skeleton & shell files ban hardcoded colors, ad-ho
 
     // Ensure standalone `border` class is always paired with a border color token on that element
     for (const line of src.split('\n')) {
-      if (/['"`][^'"`]*\bborder\b(?!-)[^'"`]*['"`]/.test(line)) {
+      if (/['"`][^'"`]*(?<!-)\bborder\b(?!-)[^'"`]*['"`]/.test(line)) {
         assert.match(
           line,
           /border-\[var\(--|border-0|border-transparent/,
@@ -347,7 +357,7 @@ test('Batch 2 Guard: Batch 2 SkeletonLoaders exports use tokens, zero hardcoded 
     const fnLines = fnSrc.split('\n');
     for (let idx = 0; idx < fnLines.length; idx++) {
       const line = fnLines[idx];
-      if (/['"`][^'"`]*\bborder\b(?!-)[^'"`]*['"`]/.test(line)) {
+      if (/['"`][^'"`]*(?<!-)\bborder\b(?!-)[^'"`]*['"`]/.test(line)) {
         const windowBlock = fnLines.slice(idx, idx + 5).join(' ');
         assert.match(
           windowBlock,
@@ -493,4 +503,208 @@ test('Batch 2 Guard: Batch 2 pages and components use reusable skeletons cleanly
   const newRepairSrc = read('src/pages/dashboard/NewRepair.tsx');
   assert.match(newRepairSrc, /<Loader2[\s\S]{0,160}aria-hidden="true"[\s\S]{0,160}motion-reduce:animate-none/);
 });
+
+const BATCH3_APP_FILES = [
+  'src/pages/technician/TechnicianOverview.tsx',
+  'src/pages/technician/TechnicianRepairs.tsx',
+  'src/pages/technician/TechnicianTransfers.tsx',
+  'src/pages/technician/TechnicianHeader.tsx',
+  'src/pages/dashboard/TechnicianDashboard.tsx',
+  'src/pages/dashboard/TechnicianManager.tsx',
+  'src/components/technician-manager/TechnicianOverviewTab.tsx',
+  'src/components/technician-manager/TechnicianWorkloadTab.tsx',
+  'src/components/technician-manager/RepairAssignmentsTab.tsx',
+  'src/components/technician-manager/TransferRequestsTab.tsx',
+  'src/components/technician-manager/PriorityManagementTab.tsx',
+  'src/pages/dashboard/CustomerHub.tsx',
+  'src/pages/dashboard/CustomerProfile.tsx',
+  'src/pages/dashboard/CourierManagement.tsx',
+  'src/components/courier/CourierDetailModal.tsx',
+  'src/components/courier/CourierEditModal.tsx',
+  'src/pages/dashboard/BatteryWarrantyManagement.tsx',
+];
+
+test('Batch 3 Guard: Batch 3 SkeletonLoaders exports use tokens, zero hardcoded colors, and proper ARIA/motion guards', () => {
+  const loadersSrc = read('src/components/common/SkeletonLoaders.tsx');
+  const batch3ExportNames = [
+    'CustomerProfileRepairListSkeleton',
+    'CustomerProfileSkeleton',
+    'BatteryWarrantyMetricSkeleton',
+    'BatteryWarrantyRecordsSkeleton',
+    'CustomerHubRecordsSkeleton',
+    'TechnicianDirectorySkeleton',
+    'TechnicianManagerTransfersSkeleton',
+    'TechnicianManagerWorkloadSkeleton',
+    'TechnicianManagerAssignmentsSkeleton',
+    'TechnicianManagerPrioritiesSkeleton',
+  ];
+
+  for (const name of batch3ExportNames) {
+    const fnSrc = extractExportBlock(loadersSrc, name);
+    const colorMatches = fnSrc.match(HARDCODED_COLOR_RE);
+    assert.equal(colorMatches, null, `${name} contains forbidden color classes: ${colorMatches?.join(', ')}`);
+
+    const literalMatches = fnSrc.match(HEX_OR_RGB_RE);
+    assert.equal(literalMatches, null, `${name} must not contain inline hex or rgb/rgba color literals: ${literalMatches?.join(', ')}`);
+
+    assert.doesNotMatch(fnSrc, /\banimate-pulse\b/, `${name} must use <Skeleton /> rather than ad-hoc animate-pulse`);
+
+    const fnLines = fnSrc.split('\n');
+    for (let idx = 0; idx < fnLines.length; idx++) {
+      const line = fnLines[idx];
+      if (/['"`][^'"`]*(?<!-)\bborder\b(?!-)[^'"`]*['"`]/.test(line)) {
+        const windowBlock = fnLines.slice(idx, idx + 5).join(' ');
+        assert.match(
+          windowBlock,
+          /border-\[var\(--|border-0|border-transparent/,
+          `${name} has standalone border without a semantic border token: ${line.trim()}`
+        );
+      }
+    }
+  }
+
+  // Decorative nested CustomerProfileRepairListSkeleton skips redundant role="status"
+  const decorativeListHtml = renderToStaticMarkup(
+    React.createElement(CustomerProfileRepairListSkeleton, { count: 2, decorativeOnly: true })
+  );
+  assert.equal((decorativeListHtml.match(/role="status"/g) || []).length, 0);
+  assert.ok(decorativeListHtml.includes('aria-hidden="true"'));
+  assert.ok(decorativeListHtml.includes('bg-[var(--skeleton-bg)]'));
+
+  // Status-bearing Batch 3 skeleton exports SSR check
+  const statusElements: Array<{ name: string; element: React.ReactElement }> = [
+    {
+      name: 'CustomerProfileRepairListSkeleton (standalone)',
+      element: React.createElement(CustomerProfileRepairListSkeleton, { count: 3 }),
+    },
+    { name: 'CustomerProfileSkeleton', element: React.createElement(CustomerProfileSkeleton) },
+    { name: 'BatteryWarrantyMetricSkeleton', element: React.createElement(BatteryWarrantyMetricSkeleton) },
+    {
+      name: 'BatteryWarrantyRecordsSkeleton (admin)',
+      element: React.createElement(BatteryWarrantyRecordsSkeleton, { rows: 4, isSuperAdmin: false }),
+    },
+    {
+      name: 'BatteryWarrantyRecordsSkeleton (super admin)',
+      element: React.createElement(BatteryWarrantyRecordsSkeleton, { rows: 4, isSuperAdmin: true }),
+    },
+    {
+      name: 'CustomerHubRecordsSkeleton (table)',
+      element: React.createElement(CustomerHubRecordsSkeleton, { viewMode: 'table', rows: 4 }),
+    },
+    {
+      name: 'CustomerHubRecordsSkeleton (cards)',
+      element: React.createElement(CustomerHubRecordsSkeleton, { viewMode: 'cards', rows: 4 }),
+    },
+    {
+      name: 'TechnicianDirectorySkeleton (desktop)',
+      element: React.createElement(TechnicianDirectorySkeleton, { rows: 4, isCollapsed: false, hasDesktopTableRoom: true }),
+    },
+    {
+      name: 'TechnicianDirectorySkeleton (narrow)',
+      element: React.createElement(TechnicianDirectorySkeleton, { rows: 4, isCollapsed: true, hasDesktopTableRoom: false }),
+    },
+    {
+      name: 'TechnicianManagerTransfersSkeleton',
+      element: React.createElement(TechnicianManagerTransfersSkeleton, { rows: 4, isCollapsed: false }),
+    },
+    {
+      name: 'TechnicianManagerWorkloadSkeleton (wide)',
+      element: React.createElement(TechnicianManagerWorkloadSkeleton, { cards: 4, containerWidth: 960 }),
+    },
+    {
+      name: 'TechnicianManagerWorkloadSkeleton (narrow)',
+      element: React.createElement(TechnicianManagerWorkloadSkeleton, { cards: 4, containerWidth: 520 }),
+    },
+    {
+      name: 'TechnicianManagerAssignmentsSkeleton',
+      element: React.createElement(TechnicianManagerAssignmentsSkeleton, { rows: 4, isCollapsed: false }),
+    },
+    {
+      name: 'TechnicianManagerPrioritiesSkeleton',
+      element: React.createElement(TechnicianManagerPrioritiesSkeleton, { rows: 4, isCollapsed: false }),
+    },
+  ];
+
+  for (const { name, element } of statusElements) {
+    const html = renderToStaticMarkup(element);
+    assert.equal(html.match(HARDCODED_COLOR_RE), null, `${name} rendered forbidden color classes`);
+    assert.equal(html.match(HEX_OR_RGB_RE), null, `${name} rendered inline hex/rgb literals`);
+    assert.equal((html.match(/role="status"/g) || []).length, 1, `${name} must expose exactly one role="status"`);
+    assert.equal((html.match(/aria-busy="true"/g) || []).length, 1, `${name} must expose exactly one aria-busy="true"`);
+    assert.equal((html.match(/class="sr-only"/g) || []).length, 1, `${name} must expose a single sr-only label`);
+    assert.ok(html.includes('aria-hidden="true"'), `${name} visual skeleton elements must be hidden from screen readers`);
+    assert.ok(html.includes('bg-[var(--skeleton-bg)]'), `${name} must use --skeleton-bg token`);
+    assert.ok(html.includes('motion-reduce:animate-none'), `${name} must include motion-reduce:animate-none`);
+  }
+});
+
+test('Batch 3 Guard: Batch 3 pages and components use reusable skeletons cleanly without ad-hoc skeleton markup', () => {
+  for (const file of BATCH3_APP_FILES) {
+    const src = read(file);
+    const lines = src.split('\n');
+    let printSheetIndent: number | null = null;
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (
+        printSheetIndent === null &&
+        /mts-a4-print-target|mts-thermal-receipt-sheet|id="printable-waybill"/.test(line)
+      ) {
+        let openIdx = i;
+        while (openIdx > 0 && !/^\s*<div\b/.test(lines[openIdx])) openIdx--;
+        printSheetIndent = lines[openIdx].search(/\S/);
+        continue;
+      }
+      if (printSheetIndent !== null) {
+        const closeMatch = line.match(/^(\s*)<\/div>/);
+        if (closeMatch && closeMatch[1].length <= printSheetIndent) {
+          printSheetIndent = null;
+        }
+        continue;
+      }
+      if (/keep-white|service-slip-root/.test(line)) continue;
+      if (/^\s*(\/\/|\*|\{\/\*)/.test(line)) continue;
+
+      // Allow deliberate loaded-state live/urgent indicators (non-skeleton); ban any ad-hoc skeleton animate-pulse
+      if (/\banimate-pulse\b/.test(line)) {
+        assert.match(
+          line,
+          /bg-rose-600|w-2 h-2 rounded-full bg-\[var\(--ok\)\]|border-\[var\(--warn\)\]\/30/,
+          `${file}:${i + 1} uses ad-hoc animate-pulse outside loaded status indicator: ${line.trim()}`
+        );
+      }
+
+      const colorMatches = line.match(HARDCODED_COLOR_RE);
+      assert.equal(
+        colorMatches,
+        null,
+        `${file}:${i + 1} contains forbidden neutral/light/dark color classes: ${colorMatches?.join(', ')}`
+      );
+    }
+  }
+
+  // TechnicianOverview attendance overview skeleton wraps shapes cleanly in SkeletonRegion
+  const techOverviewSrc = read('src/pages/technician/TechnicianOverview.tsx');
+  assert.ok(techOverviewSrc.includes('<SkeletonRegion') && techOverviewSrc.includes('Loading attendance overview...'));
+
+  // TechnicianRepairs remarks modal uses SkeletonList inside SkeletonRegion instead of Loader2 spinner
+  const techRepairsSrc = read('src/pages/technician/TechnicianRepairs.tsx');
+  assert.ok(techRepairsSrc.includes('<SkeletonRegion') && techRepairsSrc.includes('<SkeletonList'));
+  assert.doesNotMatch(techRepairsSrc, /Loading remarks\.\.\./);
+
+  // PriorityManagementTab KPI skeleton uses SkeletonRegion + semantic card tokens
+  const priorityTabSrc = read('src/components/technician-manager/PriorityManagementTab.tsx');
+  assert.ok(priorityTabSrc.includes('<SkeletonRegion') && priorityTabSrc.includes('Loading priority summary cards...'));
+  assert.doesNotMatch(priorityTabSrc, /mts-surface-card border-border/);
+
+  // CustomerHub KPI inline Skeleton metrics have accessible status wrappers
+  const customerHubSrc = read('src/pages/dashboard/CustomerHub.tsx');
+  assert.equal((customerHubSrc.match(/aria-label="Loading (?:total customers|added today|added this month|customers with repairs) count"/g) || []).length, 4);
+
+  // CourierDetailModal activity timeline uses SkeletonRegion and standard --skeleton-bg contrast tokens
+  const courierDetailSrc = read('src/components/courier/CourierDetailModal.tsx');
+  assert.ok(courierDetailSrc.includes('<SkeletonRegion') && courierDetailSrc.includes('Loading shipment activity timeline...'));
+  assert.doesNotMatch(courierDetailSrc, /<Skeleton[^>]*bg-\[var\(--line\)\]/);
+});
+
 

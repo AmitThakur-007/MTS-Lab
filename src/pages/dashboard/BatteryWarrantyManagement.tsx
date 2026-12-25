@@ -1483,7 +1483,7 @@ export default function BatteryWarrantyManagement() {
           </div>
           {loading && warranties.length > 0 && (
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--info)] shrink-0" role="status" aria-live="polite">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
               <span>Loading page...</span>
             </div>
           )}

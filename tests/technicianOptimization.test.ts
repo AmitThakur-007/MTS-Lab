@@ -54,12 +54,11 @@ test('Technician Dashboard: File Structure & Dark Mode CSS Integrity', () => {
   assert.ok(content.includes('viewMode'), 'Must support Grid vs Table view');
   assert.ok(content.includes('REPAIRS_PER_PAGE'), 'Must support 40-item pagination constant');
 
-  // Verify comprehensive dark mode styling
-  assert.ok(content.includes('dark:bg-slate-900'), 'Must have dark background classes');
-  assert.ok(content.includes('dark:border-slate-800') || content.includes('dark:border-slate-700'), 'Must have dark border classes');
-  assert.ok(content.includes('dark:text-white'), 'Must have dark text classes');
-  assert.ok(content.includes('dark:text-slate-200') || content.includes('dark:text-slate-300') || content.includes('dark:text-slate-100'), 'Must have dark high-contrast text');
-  assert.ok(content.includes('dark:text-slate-400'), 'Must have dark muted text');
+  // Verify semantic theme-token styling (light, dark & night modes)
+  assert.ok(content.includes('bg-[var(--surface)]'), 'Must use semantic surface background token');
+  assert.ok(content.includes('border-[var(--line)]') || content.includes('border-[var(--line-strong)]'), 'Must use semantic border token');
+  assert.ok(content.includes('text-[var(--ink)]'), 'Must use semantic primary ink token');
+  assert.ok(content.includes('text-[var(--ink-2)]') || content.includes('text-[var(--ink-3)]'), 'Must use semantic muted ink token');
 });
 
 test('Technician Backend Route: Completed Work Endpoint exists in repairs router', () => {

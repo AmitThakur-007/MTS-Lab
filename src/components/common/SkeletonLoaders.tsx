@@ -570,60 +570,70 @@ export function FormSkeleton({ fields = 6 }: { fields?: number }) {
 /**
  * Customer Profile — Repair History Cards Skeleton (reused during initial load & filter/page transitions)
  */
-export function CustomerProfileRepairListSkeleton({ count = 3 }: { count?: number }) {
+export function CustomerProfileRepairListSkeleton({
+  count = 3,
+  decorativeOnly = false,
+}: {
+  count?: number;
+  decorativeOnly?: boolean;
+}) {
   const titleWidths = ['w-44', 'w-36', 'w-48', 'w-40'];
   const descWidths = ['w-56', 'w-48', 'w-64', 'w-52'];
 
   return (
     <div
-      role="status"
-      aria-label="Loading repair history"
+      role={decorativeOnly ? undefined : 'status'}
+      aria-busy={decorativeOnly ? undefined : 'true'}
+      aria-label={decorativeOnly ? undefined : 'Loading repair history'}
+      aria-hidden={decorativeOnly ? 'true' : undefined}
       data-testid="customer-profile-repairs-skeleton"
-      className="space-y-3 min-w-0"
+      className="space-y-3 min-w-0 motion-reduce:animate-none"
     >
-      <span className="sr-only">Loading repair history...</span>
-      {Array.from({ length: count }).map((_, i) => (
-        <div
-          key={i}
-          className="mts-surface-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden"
-        >
-          <div className="p-4 sm:p-5">
-            <div className="flex items-start gap-3">
-              {/* Device Icon */}
-              <Skeleton className="w-10 h-10 rounded-xl shrink-0" />
+      {!decorativeOnly && <span className="sr-only">Loading repair history...</span>}
+      <div aria-hidden="true" className="space-y-3">
+        {Array.from({ length: count }).map((_, i) => (
+          <div
+            key={i}
+            className="mts-surface-card bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] overflow-hidden"
+          >
+            <div className="p-4 sm:p-5">
+              <div className="flex items-start gap-3">
+                {/* Device Icon */}
+                <Skeleton className="w-10 h-10 rounded-xl shrink-0" />
 
-              {/* Content */}
-              <div className="flex-1 min-w-0 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 space-y-1.5 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Skeleton className="h-3.5 w-24" />
-                      <Skeleton className="h-5 w-20 rounded-full" />
+                {/* Content */}
+                <div className="flex-1 min-w-0 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1.5 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Skeleton className="h-3.5 w-24" />
+                        <Skeleton className="h-5 w-20 rounded-full" />
+                      </div>
+                      <Skeleton className={cn('h-4 max-w-full', titleWidths[i % titleWidths.length])} />
+                      <Skeleton className={cn('h-3 max-w-full', descWidths[i % descWidths.length])} />
                     </div>
-                    <Skeleton className={cn('h-4 max-w-full', titleWidths[i % titleWidths.length])} />
-                    <Skeleton className={cn('h-3 max-w-full', descWidths[i % descWidths.length])} />
+                    <Skeleton className="w-4 h-4 rounded shrink-0 mt-1" />
                   </div>
-                  <Skeleton className="w-4 h-4 rounded shrink-0 mt-1" />
-                </div>
 
-                {/* Meta row */}
-                <div className="pt-1 flex items-center gap-3 flex-wrap">
-                  <Skeleton className="h-3 w-20" />
-                  <Skeleton className="h-3 w-24" />
-                  <Skeleton className="h-3 w-16" />
-                </div>
-
-                {/* Optional Warranty / Courier badge row */}
-                {i === 0 && (
-                  <div className="pt-0.5 flex flex-wrap gap-1.5">
-                    <Skeleton className="h-6 w-44 max-w-full rounded-lg" />
+                  {/* Meta row */}
+                  <div className="pt-1 flex items-center gap-3 flex-wrap">
+                    <Skeleton className="h-3 w-20" />
+                    <Skeleton className="h-3 w-24" />
+                    <Skeleton className="h-3 w-16" />
                   </div>
-                )}
+
+                  {/* Optional Warranty / Courier badge row */}
+                  {i === 0 && (
+                    <div className="pt-0.5 flex flex-wrap gap-1.5">
+                      <Skeleton className="h-6 w-44 max-w-full rounded-lg" />
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }
@@ -635,14 +645,15 @@ export function CustomerProfileSkeleton() {
   return (
     <div
       role="status"
+      aria-busy="true"
       aria-label="Loading customer profile"
       data-testid="customer-profile-skeleton"
-      className="w-full max-w-full min-w-0 box-border pb-16 space-y-5 sm:space-y-6 overflow-x-clip"
+      className="w-full max-w-full min-w-0 box-border pb-16 space-y-5 sm:space-y-6 overflow-x-clip motion-reduce:animate-none"
     >
       <span className="sr-only">Loading customer profile...</span>
 
       {/* Top Navigation Bar */}
-      <div className="flex items-center gap-2 sm:gap-3 pt-2 flex-wrap min-w-0">
+      <div aria-hidden="true" className="flex items-center gap-2 sm:gap-3 pt-2 flex-wrap min-w-0">
         <Skeleton className="h-10 w-10 rounded-full shrink-0" />
         <div className="flex items-center gap-2 min-w-0">
           <Skeleton className="h-3.5 w-16" />
@@ -656,11 +667,14 @@ export function CustomerProfileSkeleton() {
       </div>
 
       {/* Main 2-Column Responsive Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] xl:grid-cols-[360px_1fr] gap-5 sm:gap-6 min-w-0">
+      <div
+        aria-hidden="true"
+        className="grid grid-cols-1 lg:grid-cols-[340px_1fr] xl:grid-cols-[360px_1fr] gap-5 sm:gap-6 min-w-0"
+      >
         {/* LEFT COLUMN — Profile Card + Notifications Card */}
         <div className="space-y-4 min-w-0">
           {/* Profile Card */}
-          <div className="mts-surface-card rounded-3xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden">
+          <div className="mts-surface-card rounded-3xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] overflow-hidden">
             <div className="bg-[var(--raised)] p-5 sm:p-6 border-b border-[var(--line)]">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-4 min-w-0 flex-1">
@@ -695,34 +709,34 @@ export function CustomerProfileSkeleton() {
                 ))}
               </div>
 
-              <div className="h-px w-full bg-slate-100 dark:bg-slate-800" />
+              <div className="h-px w-full bg-[var(--line)]" />
 
               {/* 2x2 Stats Grid */}
               <div className="grid grid-cols-2 gap-3">
-                <div className="mts-surface-secondary p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-800 flex flex-col items-center gap-1.5">
+                <div className="mts-surface-secondary p-3 bg-[var(--raised)] rounded-2xl border border-[var(--line)] flex flex-col items-center gap-1.5">
                   <Skeleton className="h-7 w-10" />
                   <Skeleton className="h-3 w-20" />
                 </div>
-                <div className="p-3 bg-amber-50/70 dark:bg-amber-950/30 rounded-2xl border border-amber-100 dark:border-amber-900/50 flex flex-col items-center gap-1.5">
+                <div className="p-3 bg-[var(--warn-soft)] rounded-2xl border border-[var(--warn)]/25 flex flex-col items-center gap-1.5">
                   <Skeleton className="h-7 w-8" />
                   <Skeleton className="h-3 w-12" />
                 </div>
-                <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-2xl border border-emerald-100 dark:border-emerald-900/50 flex flex-col items-center gap-1.5">
+                <div className="p-3 bg-[var(--ok-soft)] rounded-2xl border border-[var(--ok)]/25 flex flex-col items-center gap-1.5">
                   <Skeleton className="h-7 w-10" />
                   <Skeleton className="h-3 w-16" />
                 </div>
-                <div className="p-3 bg-rose-50/70 dark:bg-rose-950/30 rounded-2xl border border-rose-100 dark:border-rose-900/50 flex flex-col items-center gap-1.5">
+                <div className="p-3 bg-[var(--bad-soft)] rounded-2xl border border-[var(--bad)]/25 flex flex-col items-center gap-1.5">
                   <Skeleton className="h-7 w-8" />
                   <Skeleton className="h-3 w-16" />
                 </div>
               </div>
 
               {/* Last Visit & Customer Since */}
-              <div className="mts-surface-secondary flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800">
+              <div className="mts-surface-secondary flex items-center justify-between p-3 bg-[var(--raised)] rounded-xl border border-[var(--line)]">
                 <Skeleton className="h-3.5 w-20" />
                 <Skeleton className="h-3.5 w-24" />
               </div>
-              <div className="mts-surface-secondary flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800">
+              <div className="mts-surface-secondary flex items-center justify-between p-3 bg-[var(--raised)] rounded-xl border border-[var(--line)]">
                 <Skeleton className="h-3.5 w-28" />
                 <Skeleton className="h-3.5 w-24" />
               </div>
@@ -733,8 +747,8 @@ export function CustomerProfileSkeleton() {
           </div>
 
           {/* Customer Notifications Card Skeleton */}
-          <div className="mts-surface-card rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900">
-            <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2.5">
+          <div className="mts-surface-card rounded-3xl border border-[var(--line)] shadow-[var(--shadow)] overflow-hidden bg-[var(--surface)]">
+            <div className="p-4 sm:p-5 border-b border-[var(--line)] flex items-center gap-2.5">
               <Skeleton className="w-9 h-9 rounded-xl shrink-0" />
               <div className="space-y-1.5 flex-1 min-w-0">
                 <Skeleton className="h-4 w-40 max-w-full" />
@@ -744,10 +758,10 @@ export function CustomerProfileSkeleton() {
 
             <div className="p-4 sm:p-5 space-y-4">
               <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2">
-                {[0, 1].map(idx => (
+                {[0, 1].map((idx) => (
                   <div
                     key={idx}
-                    className="mts-surface-secondary p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1.5"
+                    className="mts-surface-secondary p-2.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] space-y-1.5"
                   >
                     <Skeleton className="h-2.5 w-20" />
                     <Skeleton className="h-5 w-20 rounded-md" />
@@ -758,7 +772,7 @@ export function CustomerProfileSkeleton() {
 
               <div className="space-y-2">
                 <Skeleton className="h-2.5 w-36" />
-                <div className="mts-surface-secondary p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-1.5">
+                <div className="mts-surface-secondary p-2.5 rounded-xl border border-[var(--line)] bg-[var(--raised)] space-y-1.5">
                   <div className="flex justify-between gap-2">
                     <Skeleton className="h-3 w-20" />
                     <Skeleton className="h-3 w-16" />
@@ -790,10 +804,10 @@ export function CustomerProfileSkeleton() {
             </div>
           </div>
 
-          <CustomerProfileRepairListSkeleton count={4} />
+          <CustomerProfileRepairListSkeleton count={4} decorativeOnly />
 
           {/* Matching Pagination Footer Skeleton */}
-          <div className="mts-surface-card p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="mts-surface-card p-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] flex flex-col sm:flex-row items-center justify-between gap-3">
             <Skeleton className="h-3.5 w-44 max-w-full" />
             <div className="flex items-center gap-2">
               <Skeleton className="h-8 w-16 rounded-lg" />
@@ -836,24 +850,29 @@ export function PublicServicesSkeleton({ count = 6 }: { count?: number }) {
  */
 export function BatteryWarrantyMetricSkeleton() {
   return (
-    <div
-      role="status"
-      aria-label="Loading battery warranty metrics"
-      className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3 min-w-0"
+    <SkeletonRegion
+      label="Loading battery warranty metrics..."
+      ariaLabel="Loading battery warranty metrics"
+      className="motion-reduce:animate-none"
     >
-      {Array.from({ length: 6 }).map((_, idx) => (
-        <div
-          key={idx}
-          className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 sm:p-4 flex items-center gap-3 min-w-0"
-        >
-          <Skeleton className="w-10 h-10 rounded-xl shrink-0 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
-          <div className="space-y-2 flex-1 min-w-0">
-            <Skeleton className="h-2.5 w-20 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
-            <Skeleton className="h-6 w-12 bg-slate-300 dark:bg-zinc-700 motion-reduce:animate-none" />
+      <div
+        aria-hidden="true"
+        className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3 min-w-0"
+      >
+        {Array.from({ length: 6 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="mts-surface-card rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] p-3.5 sm:p-4 flex items-center gap-3 min-w-0"
+          >
+            <Skeleton className="w-10 h-10 rounded-xl shrink-0" />
+            <div className="space-y-2 flex-1 min-w-0">
+              <Skeleton className="h-2.5 w-20" />
+              <Skeleton className="h-6 w-12" />
+            </div>
           </div>
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+    </SkeletonRegion>
   );
 }
 
@@ -870,116 +889,120 @@ export function BatteryWarrantyRecordsSkeleton({
   isSuperAdmin?: boolean;
 }) {
   return (
-    <div role="status" aria-label="Loading battery warranty records" className="w-full">
+    <SkeletonRegion
+      label="Loading battery warranty records..."
+      ariaLabel="Loading battery warranty records"
+      className="w-full motion-reduce:animate-none"
+    >
       {/* Mobile / Portrait Tablet stacked record cards skeleton (< lg) */}
-      <div className="lg:hidden p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div aria-hidden="true" className="lg:hidden p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
         {Array.from({ length: Math.min(rows, 4) }).map((_, idx) => (
           <div
             key={idx}
-            className="rounded-2xl border border-[var(--line)] bg-[var(--raised)] p-3.5 sm:p-4 space-y-3"
+            className="mts-surface-card rounded-2xl border border-[var(--line)] bg-[var(--raised)] p-3.5 sm:p-4 space-y-3"
           >
-            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200/80 dark:border-zinc-800">
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[var(--line)]">
               <div className="space-y-1.5 flex-1">
-                <Skeleton className="h-4 w-32 bg-slate-300 dark:bg-zinc-700 motion-reduce:animate-none" />
-                <Skeleton className="h-3 w-24 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-3 w-24" />
               </div>
-              <Skeleton className="h-6 w-20 rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+              <Skeleton className="h-6 w-20 rounded-lg" />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Skeleton className="h-2.5 w-16 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
-                <Skeleton className="h-3.5 w-32 bg-slate-300 dark:bg-zinc-700 motion-reduce:animate-none" />
-                <Skeleton className="h-3 w-24 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                <Skeleton className="h-2.5 w-16" />
+                <Skeleton className="h-3.5 w-32" />
+                <Skeleton className="h-3 w-24" />
               </div>
               <div className="space-y-1.5">
-                <Skeleton className="h-2.5 w-14 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
-                <Skeleton className="h-3.5 w-36 bg-slate-300 dark:bg-zinc-700 motion-reduce:animate-none" />
-                <Skeleton className="h-3 w-24 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                <Skeleton className="h-2.5 w-14" />
+                <Skeleton className="h-3.5 w-36" />
+                <Skeleton className="h-3 w-24" />
               </div>
             </div>
 
-            <div className="space-y-2 rounded-xl bg-white/60 dark:bg-zinc-900/50 p-2.5 border border-slate-200/70 dark:border-zinc-800">
+            <div className="space-y-2 rounded-xl bg-[var(--surface)] p-2.5 border border-[var(--line)]">
               <div className="flex items-center justify-between gap-2">
-                <Skeleton className="h-5 w-24 rounded-md bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
-                <Skeleton className="h-6 w-20 rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                <Skeleton className="h-5 w-24 rounded-md" />
+                <Skeleton className="h-6 w-20 rounded-lg" />
               </div>
-              <Skeleton className="h-3 w-44 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+              <Skeleton className="h-3 w-44" />
             </div>
 
-            <div className="flex items-center gap-2 pt-2 border-t border-slate-200/70 dark:border-zinc-800">
-              <Skeleton className="h-11 flex-1 rounded-xl bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
-              <Skeleton className="h-11 flex-1 rounded-xl bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
-              <Skeleton className="h-11 w-11 shrink-0 rounded-xl bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+            <div className="flex items-center gap-2 pt-2 border-t border-[var(--line)]">
+              <Skeleton className="h-11 flex-1 rounded-xl" />
+              <Skeleton className="h-11 flex-1 rounded-xl" />
+              <Skeleton className="h-11 w-11 shrink-0 rounded-xl" />
             </div>
           </div>
         ))}
       </div>
 
       {/* Laptop / Desktop Fixed 8-Column table skeleton (>= lg) */}
-      <div className="hidden lg:block mts-table-scroll">
+      <div aria-hidden="true" className="hidden lg:block mts-table-scroll">
         <table className="w-full lg:table-fixed text-left border-collapse">
           <thead>
-            <tr className="border-b border-[var(--line)] bg-[var(--raised)]">
+            <tr className="mts-table-header-row border-b border-[var(--line)] bg-[var(--raised)]">
               {isSuperAdmin && (
                 <th className="py-3 pl-2 xl:pl-2.5 pr-1 w-7 xl:w-8">
-                  <Skeleton className="h-4 w-4 rounded bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                  <Skeleton className="h-4 w-4 rounded" />
                 </th>
               )}
-              <th className="py-3 px-2 xl:px-2.5 w-[132px] xl:w-[140px] 2xl:w-[152px]"><Skeleton className="h-3 w-20 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" /></th>
-              <th className="py-3 px-2 xl:px-2.5"><Skeleton className="h-3 w-16 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" /></th>
-              <th className="py-3 px-2 xl:px-2.5"><Skeleton className="h-3 w-20 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" /></th>
-              <th className="py-3 px-2 xl:px-2.5"><Skeleton className="h-3 w-20 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" /></th>
-              <th className="py-3 px-1.5 xl:px-2 w-[96px] xl:w-[100px] 2xl:w-[108px]"><Skeleton className="h-3 w-14 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" /></th>
-              <th className="py-3 px-1.5 xl:px-2 w-[108px] xl:w-[122px] 2xl:w-[126px]"><Skeleton className="h-3 w-12 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" /></th>
-              <th className="py-3 pl-1.5 pr-2.5 xl:pl-2 xl:pr-3.5 2xl:pr-4 w-[208px] xl:w-[246px] 2xl:w-[324px] text-right"><Skeleton className="h-3 w-16 ml-auto bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" /></th>
+              <th className="py-3 px-2 xl:px-2.5 w-[132px] xl:w-[140px] 2xl:w-[152px]"><Skeleton className="h-3 w-20" /></th>
+              <th className="py-3 px-2 xl:px-2.5"><Skeleton className="h-3 w-16" /></th>
+              <th className="py-3 px-2 xl:px-2.5"><Skeleton className="h-3 w-20" /></th>
+              <th className="py-3 px-2 xl:px-2.5"><Skeleton className="h-3 w-20" /></th>
+              <th className="py-3 px-1.5 xl:px-2 w-[96px] xl:w-[100px] 2xl:w-[108px]"><Skeleton className="h-3 w-14" /></th>
+              <th className="py-3 px-1.5 xl:px-2 w-[108px] xl:w-[122px] 2xl:w-[126px]"><Skeleton className="h-3 w-12" /></th>
+              <th className="py-3 pl-1.5 pr-2.5 xl:pl-2 xl:pr-3.5 2xl:pr-4 w-[208px] xl:w-[246px] 2xl:w-[324px] text-right"><Skeleton className="h-3 w-16 ml-auto" /></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200/80 dark:divide-zinc-800">
+          <tbody className="divide-y divide-[var(--line)]">
             {Array.from({ length: rows }).map((_, rowIdx) => (
               <tr key={rowIdx}>
                 {isSuperAdmin && (
                   <td className="py-3.5 pl-2 xl:pl-2.5 pr-1">
-                    <Skeleton className="h-4 w-4 rounded bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                    <Skeleton className="h-4 w-4 rounded" />
                   </td>
                 )}
                 <td className="py-3.5 px-2 xl:px-2.5">
                   <div className="space-y-1.5">
-                    <Skeleton className="h-3.5 w-24 bg-slate-300 dark:bg-zinc-700 motion-reduce:animate-none" />
-                    <Skeleton className="h-3 w-20 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                    <Skeleton className="h-3.5 w-24" />
+                    <Skeleton className="h-3 w-20" />
                   </div>
                 </td>
                 <td className="py-3.5 px-2 xl:px-2.5">
                   <div className="space-y-1.5">
-                    <Skeleton className="h-3.5 w-20 bg-slate-300 dark:bg-zinc-700 motion-reduce:animate-none" />
-                    <Skeleton className="h-3 w-16 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                    <Skeleton className="h-3.5 w-20" />
+                    <Skeleton className="h-3 w-16" />
                   </div>
                 </td>
                 <td className="py-3.5 px-2 xl:px-2.5">
                   <div className="space-y-1.5">
-                    <Skeleton className="h-3.5 w-20 bg-slate-300 dark:bg-zinc-700 motion-reduce:animate-none" />
-                    <Skeleton className="h-3 w-20 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                    <Skeleton className="h-3.5 w-20" />
+                    <Skeleton className="h-3 w-20" />
                   </div>
                 </td>
                 <td className="py-3.5 px-2 xl:px-2.5">
                   <div className="space-y-1.5">
-                    <Skeleton className="h-4 w-20 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
-                    <Skeleton className="h-3 w-16 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                    <Skeleton className="h-4 w-20" />
+                    <Skeleton className="h-3 w-16" />
                   </div>
                 </td>
                 <td className="py-3.5 px-1.5 xl:px-2">
-                  <Skeleton className="h-6 w-20 rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                  <Skeleton className="h-6 w-20 rounded-lg" />
                 </td>
                 <td className="py-3.5 px-1.5 xl:px-2">
-                  <Skeleton className="h-7 w-[88px] rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                  <Skeleton className="h-7 w-[88px] rounded-lg" />
                 </td>
                 <td className="py-3.5 pl-1.5 pr-2.5 xl:pl-2 xl:pr-3.5 2xl:pr-4 text-right">
                   <div className="flex items-center justify-end gap-2">
                     <div className="flex items-center gap-2 shrink-0">
-                      <Skeleton className="h-8 w-16 xl:w-[100px] rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
-                      <Skeleton className="h-8 w-[70px] rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                      <Skeleton className="h-8 w-16 xl:w-[100px] rounded-lg" />
+                      <Skeleton className="h-8 w-[70px] rounded-lg" />
                     </div>
-                    <Skeleton className="h-8 w-8 rounded-lg bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
+                    <Skeleton className="h-8 w-8 rounded-lg" />
                   </div>
                 </td>
               </tr>
@@ -987,7 +1010,7 @@ export function BatteryWarrantyRecordsSkeleton({
           </tbody>
         </table>
       </div>
-    </div>
+    </SkeletonRegion>
   );
 }
 
@@ -3016,11 +3039,11 @@ export function CustomerHubRecordsSkeleton({
   const locationWidths = ['w-20', 'w-16', 'w-24', 'w-20', 'w-16', 'w-24', 'w-20'];
 
   const cardsSkeletonGrid = (
-    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 min-w-0">
+    <div aria-hidden="true" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 min-w-0">
       {Array.from({ length: Math.min(rows, 6) }).map((_, idx) => (
         <div
           key={idx}
-          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3.5 min-w-0 overflow-hidden"
+          className="mts-surface-card p-4 rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow-[var(--shadow)] flex flex-col justify-between space-y-3.5 min-w-0 overflow-hidden"
         >
           <div className="space-y-3 min-w-0">
             {/* Identity Header */}
@@ -3069,7 +3092,7 @@ export function CustomerHubRecordsSkeleton({
           </div>
 
           {/* Card Footer Actions */}
-          <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+          <div className="pt-2.5 border-t border-[var(--line)] flex items-center gap-2">
             <Skeleton className="h-9 flex-1 rounded-xl" />
             <Skeleton className="h-9 w-9 rounded-xl shrink-0" />
             <Skeleton className="h-9 w-9 rounded-xl shrink-0" />
@@ -3082,10 +3105,11 @@ export function CustomerHubRecordsSkeleton({
   return (
     <div
       role="status"
+      aria-busy="true"
       aria-label="Loading customer records"
       data-testid="customer-hub-skeleton"
       data-sidebar-collapsed={isCollapsed ? 'true' : 'false'}
-      className="space-y-4 w-full max-w-full min-w-0"
+      className="space-y-4 w-full max-w-full min-w-0 motion-reduce:animate-none"
     >
       <span className="sr-only">Loading customer records...</span>
 
@@ -3094,12 +3118,15 @@ export function CustomerHubRecordsSkeleton({
       ) : (
         <>
           {/* Mobile (< 768px): Stacked Customer Card Skeletons (matches mobile auto-cards) */}
-          <div className="md:hidden">
+          <div aria-hidden="true" className="md:hidden">
             {cardsSkeletonGrid}
           </div>
 
           {/* Tablet (768px–1279px): Compact 7-Column Responsive Table Skeleton */}
-          <div className="hidden md:block xl:hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0 w-full">
+          <div
+            aria-hidden="true"
+            className="hidden md:block xl:hidden mts-surface-card bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] overflow-hidden min-w-0 w-full"
+          >
             <div className="mts-table-scroll">
               <table className="w-full table-fixed text-left border-collapse">
                 <colgroup>
@@ -3112,7 +3139,7 @@ export function CustomerHubRecordsSkeleton({
                   <col className="w-[15%]" />
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40">
+                  <tr className="mts-table-header-row border-b border-[var(--line)] bg-[var(--raised)]">
                     <th className="py-3 px-2 text-center"><Skeleton className="h-4 w-4 rounded mx-auto" /></th>
                     <th className="py-3 px-2.5"><Skeleton className="h-3 w-20" /></th>
                     <th className="py-3 px-2.5"><Skeleton className="h-3 w-24" /></th>
@@ -3122,7 +3149,7 @@ export function CustomerHubRecordsSkeleton({
                     <th className="py-3 px-2 text-right"><Skeleton className="h-3 w-14 ml-auto" /></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                <tbody className="divide-y divide-[var(--line)]">
                   {Array.from({ length: rows }).map((_, rowIdx) => (
                     <tr key={rowIdx}>
                       <td className="py-3.5 px-2 text-center"><Skeleton className="h-4 w-4 rounded mx-auto" /></td>
@@ -3170,7 +3197,10 @@ export function CustomerHubRecordsSkeleton({
           </div>
 
           {/* Desktop & Laptop (>= 1280px): Full 10-Column Fixed Table Skeleton */}
-          <div className="hidden xl:block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0 w-full">
+          <div
+            aria-hidden="true"
+            className="hidden xl:block mts-surface-card bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] overflow-hidden min-w-0 w-full"
+          >
             <div className="mts-table-scroll">
               <table className="w-full table-fixed text-left border-collapse">
                 <colgroup>
@@ -3186,7 +3216,7 @@ export function CustomerHubRecordsSkeleton({
                   <col className="w-[11%]" />
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40">
+                  <tr className="mts-table-header-row border-b border-[var(--line)] bg-[var(--raised)]">
                     <th className="py-3.5 px-1.5 text-center"><Skeleton className="h-4 w-4 rounded mx-auto" /></th>
                     <th className="py-3.5 px-2"><Skeleton className="h-3 w-16 max-w-full" /></th>
                     <th className="py-3.5 px-2"><Skeleton className="h-3 w-24 max-w-full" /></th>
@@ -3199,7 +3229,7 @@ export function CustomerHubRecordsSkeleton({
                     <th className="py-3.5 px-2 text-right"><Skeleton className="h-3 w-14 ml-auto max-w-full" /></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                <tbody className="divide-y divide-[var(--line)]">
                   {Array.from({ length: rows }).map((_, rowIdx) => (
                     <tr key={rowIdx}>
                       <td className="py-3.5 px-1.5 text-center">
@@ -3259,7 +3289,10 @@ export function CustomerHubRecordsSkeleton({
       )}
 
       {/* Matching Pagination Footer Skeleton */}
-      <div className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div
+        aria-hidden="true"
+        className="mts-surface-card p-3.5 sm:p-4 rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow-[var(--shadow)] flex flex-col sm:flex-row items-center justify-between gap-3"
+      >
         <Skeleton className="h-3.5 w-48 max-w-full" />
         <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 sm:gap-3">
           <div className="flex items-center gap-1.5">
@@ -5552,21 +5585,25 @@ export function TechnicianDirectorySkeleton({
   return (
     <div
       role="status"
+      aria-busy="true"
       aria-label="Loading technician workload directory"
       data-testid="technician-directory-skeleton"
       data-sidebar-collapsed={isCollapsed ? 'true' : 'false'}
       data-desktop-table={hasDesktopTableRoom ? 'true' : 'false'}
-      className={cn('space-y-6 w-full min-w-0', className)}
+      className={cn('space-y-6 w-full min-w-0 motion-reduce:animate-none', className)}
     >
       <span className="sr-only">Loading technician workload directory...</span>
 
       {/* 1. Ten Summary Metric Cards Skeleton (2 cols mobile, 3 cols tablet, 5 cols desktop) */}
       {includeKpiCards && (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 lg:gap-4 min-w-0">
+        <div
+          aria-hidden="true"
+          className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 lg:gap-4 min-w-0"
+        >
           {Array.from({ length: 10 }).map((_, idx) => (
             <Card
               key={idx}
-              className="mts-surface-card h-full rounded-2xl border-[var(--line)] bg-[var(--surface)] min-w-0"
+              className="mts-surface-card h-full rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] min-w-0"
             >
               <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between space-y-2">
                 <div className="flex items-start justify-between gap-2 min-w-0">
@@ -5585,7 +5622,10 @@ export function TechnicianDirectorySkeleton({
 
       {/* 2. Search & Workload Filter Chips Toolbar Skeleton */}
       {includeToolbar && (
-        <div className="mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs min-w-0">
+        <div
+          aria-hidden="true"
+          className="mts-surface-card bg-[var(--surface)] p-4 sm:p-5 rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] min-w-0"
+        >
           <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 min-w-0">
             <Skeleton className="h-10 flex-1 xl:max-w-sm rounded-xl" />
             <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -5600,9 +5640,12 @@ export function TechnicianDirectorySkeleton({
       )}
 
       {/* 3. Directory Card Shell */}
-      <div className="mts-surface-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0">
+      <div
+        aria-hidden="true"
+        className="mts-surface-card bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] overflow-hidden min-w-0"
+      >
         {/* Directory Header Skeleton */}
-        <div className="px-4 sm:px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 sm:px-5 py-4 border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1.5 min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <Skeleton className="w-4 h-4 rounded shrink-0" />
@@ -5620,7 +5663,7 @@ export function TechnicianDirectorySkeleton({
             {Array.from({ length: Math.min(rows, 4) }).map((_, idx) => (
               <div
                 key={idx}
-                className="mts-surface-secondary rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 sm:p-4 space-y-3 min-w-0"
+                className="mts-surface-secondary rounded-xl border border-[var(--line)] bg-[var(--raised)] p-3.5 sm:p-4 space-y-3 min-w-0"
               >
                 {/* Top: Avatar, Identity, Role & Workload Status */}
                 <div className="flex items-start justify-between gap-2 min-w-0">
@@ -5636,7 +5679,7 @@ export function TechnicianDirectorySkeleton({
                 </div>
 
                 {/* Middle: Active Jobs Capacity Bar */}
-                <div className="space-y-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                <div className="space-y-1.5 pt-2 border-t border-[var(--line)]">
                   <div className="flex items-center justify-between">
                     <Skeleton className="h-3 w-20" />
                     <Skeleton className="h-3.5 w-16" />
@@ -5645,11 +5688,11 @@ export function TechnicianDirectorySkeleton({
                 </div>
 
                 {/* Bottom: 3x2 Stat Grid */}
-                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--line)]">
                   {Array.from({ length: 6 }).map((__, statIdx) => (
                     <div
                       key={statIdx}
-                      className="mts-surface-card p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 flex flex-col items-center gap-1.5 min-w-0"
+                      className="mts-surface-card p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] flex flex-col items-center gap-1.5 min-w-0"
                     >
                       <Skeleton className="h-2.5 w-14 max-w-full" />
                       <Skeleton className="h-4 w-6" />
@@ -5682,7 +5725,7 @@ export function TechnicianDirectorySkeleton({
               <col className="w-[10%]" />
             </colgroup>
             <thead>
-              <tr className="mts-table-header-row bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800">
+              <tr className="mts-table-header-row bg-[var(--raised)] border-b border-[var(--line)]">
                 <th className="py-3 pl-3 pr-2"><Skeleton className="h-3 w-20 max-w-full" /></th>
                 <th className="py-3 px-1.5"><Skeleton className="h-3 w-12 max-w-full" /></th>
                 <th className="py-3 px-1.5"><Skeleton className="h-3 w-20 mx-auto max-w-full" /></th>
@@ -5695,7 +5738,7 @@ export function TechnicianDirectorySkeleton({
                 <th className="py-3 pl-1.5 pr-3 text-right"><Skeleton className="h-3 w-12 ml-auto max-w-full" /></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
+            <tbody className="divide-y divide-[var(--line)]">
               {Array.from({ length: rows }).map((_, rowIdx) => (
                 <tr key={rowIdx}>
                   <td className="py-3 pl-3 pr-2 min-w-0">
@@ -5734,7 +5777,7 @@ export function TechnicianDirectorySkeleton({
         </div>
 
         {/* Directory Anchored Pagination Footer Skeleton */}
-        <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/95 px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
+        <div className="border-t border-[var(--line)] bg-[var(--raised)] px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
           <Skeleton className="h-3.5 w-44 max-w-full" />
           <div className="flex items-center gap-2 shrink-0">
             <Skeleton className="h-8 w-20 rounded-xl" />
@@ -5796,23 +5839,23 @@ export function TechnicianManagerTransfersSkeleton({
       role="status"
       aria-busy="true"
       aria-label="Loading transfer requests"
-      className="space-y-3"
+      className="space-y-3 motion-reduce:animate-none"
     >
       <span className="sr-only">Loading transfer requests...</span>
       {/* Mobile & Tablet Cards (< lg) */}
-      <div className="block lg:hidden space-y-3">
+      <div aria-hidden="true" className="block lg:hidden space-y-3">
         {Array.from({ length: Math.min(rows, 4) }).map((_, i) => (
-          <Card key={i} className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+          <Card key={i} className="mts-surface-card rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)]">
             <CardContent className="p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <Skeleton className="h-4 w-24" />
                 <Skeleton className="h-5 w-20 rounded-lg" />
               </div>
-              <div className="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]">
+              <div className="space-y-1.5 pt-1 border-t border-[var(--line)]">
                 <Skeleton className="h-3.5 w-44" />
                 <Skeleton className="h-3 w-36" />
               </div>
-              <div className="mts-surface-secondary p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div className="mts-surface-secondary p-2.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] flex items-center justify-between gap-2">
                 <div className="space-y-1 flex-1">
                   <Skeleton className="h-2.5 w-10" />
                   <Skeleton className="h-3.5 w-24" />
@@ -5836,13 +5879,16 @@ export function TechnicianManagerTransfersSkeleton({
       </div>
 
       {/* Desktop 7-Col Table (>= lg) */}
-      <div className="mts-surface-card hidden lg:block rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
-        <div className="mts-table-header-row grid grid-cols-7 gap-3 px-4 py-3 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800">
+      <div
+        aria-hidden="true"
+        className="mts-surface-card hidden lg:block rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] overflow-hidden"
+      >
+        <div className="mts-table-header-row grid grid-cols-7 gap-3 px-4 py-3 bg-[var(--raised)] border-b border-[var(--line)]">
           {['18%', '24%', '22%', '20%', '14%', '16%', '18%'].map((w, idx) => (
             <Skeleton key={idx} className="h-3" style={{ width: w }} />
           ))}
         </div>
-        <div className="divide-y divide-[var(--border-subtle)]">
+        <div className="divide-y divide-[var(--line)]">
           {Array.from({ length: rows }).map((_, i) => (
             <div key={i} className="grid grid-cols-7 gap-3 items-center px-4 py-3.5">
               <div className="space-y-1.5">
@@ -5885,13 +5931,13 @@ export function TechnicianManagerWorkloadSkeleton({
       role="status"
       aria-busy="true"
       aria-label="Loading technician workload matrix"
-      className="space-y-6"
+      className="space-y-6 motion-reduce:animate-none"
     >
       <span className="sr-only">Loading technician workload matrix...</span>
       {/* 4-Card Capacity Overview */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div aria-hidden="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <Card key={i} className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+          <Card key={i} className="mts-surface-card rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)]">
             <CardContent className="p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <Skeleton className="h-3 w-28" />
@@ -5907,7 +5953,10 @@ export function TechnicianManagerWorkloadSkeleton({
       </div>
 
       {/* Filter Bar */}
-      <div className="mts-surface-card p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
+      <div
+        aria-hidden="true"
+        className="mts-surface-card p-3.5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] flex flex-wrap items-center justify-between gap-3"
+      >
         <div className="flex items-center gap-2 flex-wrap">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-8 w-24 rounded-xl" />
@@ -5921,13 +5970,14 @@ export function TechnicianManagerWorkloadSkeleton({
 
       {/* Specialist Bench Cards */}
       <div
+        aria-hidden="true"
         className={cn(
           'grid gap-4',
           containerWidth >= 1200 ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'
         )}
       >
         {Array.from({ length: 6 }).map((_, idx) => (
-          <Card key={idx} className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+          <Card key={idx} className="mts-surface-card rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)]">
             <CardContent className="p-4 space-y-3.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
@@ -5948,13 +5998,13 @@ export function TechnicianManagerWorkloadSkeleton({
               </div>
               <div className="grid grid-cols-4 gap-2 pt-1">
                 {Array.from({ length: 4 }).map((__, s) => (
-                  <div key={s} className="p-2 rounded-lg bg-[var(--surface-secondary)] border border-[var(--border-subtle)] flex flex-col items-center gap-1">
+                  <div key={s} className="p-2 rounded-lg bg-[var(--raised)] border border-[var(--line)] flex flex-col items-center gap-1">
                     <Skeleton className="h-2.5 w-10" />
                     <Skeleton className="h-4 w-6" />
                   </div>
                 ))}
               </div>
-              <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+              <div className="space-y-2 pt-2 border-t border-[var(--line)]">
                 <Skeleton className="h-11 w-full rounded-xl" />
                 <Skeleton className="h-11 w-full rounded-xl" />
               </div>
@@ -5981,13 +6031,13 @@ export function TechnicianManagerAssignmentsSkeleton({
       role="status"
       aria-busy="true"
       aria-label="Loading repair assignment queue"
-      className="space-y-3"
+      className="space-y-3 motion-reduce:animate-none"
     >
       <span className="sr-only">Loading repair assignment queue...</span>
       {/* Mobile/Tablet Cards (< lg) */}
-      <div className="block lg:hidden space-y-3">
+      <div aria-hidden="true" className="block lg:hidden space-y-3">
         {Array.from({ length: Math.min(rows, 4) }).map((_, i) => (
-          <Card key={i} className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <Card key={i} className="mts-surface-card rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)]">
             <CardContent className="p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -5996,7 +6046,7 @@ export function TechnicianManagerAssignmentsSkeleton({
                 </div>
                 <Skeleton className="h-5 w-20 rounded-md" />
               </div>
-              <div className="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]">
+              <div className="space-y-1.5 pt-1 border-t border-[var(--line)]">
                 <Skeleton className="h-4 w-48" />
                 <Skeleton className="h-3 w-36" />
               </div>
@@ -6010,8 +6060,11 @@ export function TechnicianManagerAssignmentsSkeleton({
       </div>
 
       {/* Desktop 6-Col Table (>= lg) */}
-      <div className="mts-surface-card hidden lg:block rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
-        <div className="mts-table-header-row grid grid-cols-6 gap-3 px-4 py-3 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800">
+      <div
+        aria-hidden="true"
+        className="mts-surface-card hidden lg:block rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] overflow-hidden"
+      >
+        <div className="mts-table-header-row grid grid-cols-6 gap-3 px-4 py-3 bg-[var(--raised)] border-b border-[var(--line)]">
           <Skeleton className="h-3 w-20" />
           <Skeleton className="h-3 w-28" />
           <Skeleton className="h-3 w-16" />
@@ -6019,7 +6072,7 @@ export function TechnicianManagerAssignmentsSkeleton({
           <Skeleton className="h-3 w-20" />
           <Skeleton className="h-3 w-16 ml-auto" />
         </div>
-        <div className="divide-y divide-[var(--border-subtle)]">
+        <div className="divide-y divide-[var(--line)]">
           {Array.from({ length: rows }).map((_, i) => (
             <div key={i} className="grid grid-cols-6 gap-3 items-center px-4 py-3.5">
               <div className="space-y-1">
@@ -6057,13 +6110,13 @@ export function TechnicianManagerPrioritiesSkeleton({
       role="status"
       aria-busy="true"
       aria-label="Loading priority escalation queue"
-      className="space-y-3"
+      className="space-y-3 motion-reduce:animate-none"
     >
       <span className="sr-only">Loading priority escalation queue...</span>
       {/* Mobile/Tablet Cards (< lg) */}
-      <div className="block lg:hidden space-y-3">
+      <div aria-hidden="true" className="block lg:hidden space-y-3">
         {Array.from({ length: Math.min(rows, 4) }).map((_, i) => (
-          <Card key={i} className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <Card key={i} className="mts-surface-card rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)]">
             <CardContent className="p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <Skeleton className="h-4 w-24" />
@@ -6073,7 +6126,7 @@ export function TechnicianManagerPrioritiesSkeleton({
                 <Skeleton className="h-4 w-44" />
                 <Skeleton className="h-3 w-36" />
               </div>
-              <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]">
+              <div className="flex items-center justify-between pt-2 border-t border-[var(--line)]">
                 <Skeleton className="h-4 w-24" />
                 <Skeleton className="h-8 w-28 rounded-xl" />
               </div>
@@ -6083,8 +6136,11 @@ export function TechnicianManagerPrioritiesSkeleton({
       </div>
 
       {/* Desktop Table (>= lg) */}
-      <div className="mts-surface-card hidden lg:block rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
-        <div className="mts-table-header-row grid grid-cols-6 gap-3 px-4 py-3 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800">
+      <div
+        aria-hidden="true"
+        className="mts-surface-card hidden lg:block rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] overflow-hidden"
+      >
+        <div className="mts-table-header-row grid grid-cols-6 gap-3 px-4 py-3 bg-[var(--raised)] border-b border-[var(--line)]">
           <Skeleton className="h-3 w-20" />
           <Skeleton className="h-3 w-28" />
           <Skeleton className="h-3 w-20" />
@@ -6092,7 +6148,7 @@ export function TechnicianManagerPrioritiesSkeleton({
           <Skeleton className="h-3 w-20" />
           <Skeleton className="h-3 w-20 ml-auto" />
         </div>
-        <div className="divide-y divide-[var(--border-subtle)]">
+        <div className="divide-y divide-[var(--line)]">
           {Array.from({ length: rows }).map((_, i) => (
             <div key={i} className="grid grid-cols-6 gap-3 items-center px-4 py-3.5">
               <Skeleton className="h-3.5 w-24" />

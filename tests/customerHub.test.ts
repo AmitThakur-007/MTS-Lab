@@ -269,7 +269,11 @@ test('CustomerHub Responsive Layout: enforces fluid fixed tables, mobile auto-ca
   assert.ok(skeletons.includes('export function CustomerHubRecordsSkeleton'), 'SkeletonLoaders exports CustomerHubRecordsSkeleton');
   assert.match(skeletons, /hidden md:block xl:hidden/, 'CustomerHubRecordsSkeleton mirrors tablet 7-column layout');
   assert.match(skeletons, /hidden xl:block/, 'CustomerHubRecordsSkeleton mirrors desktop 10-column layout');
-  assert.match(hub, /statsLoading \? \(\s*<Skeleton/, 'KPI summary cards show inline Skeleton placeholders during statsLoading');
+  assert.match(
+    hub,
+    /statsLoading \? \([\s\S]{0,360}role="status"[\s\S]{0,320}<Skeleton/,
+    'KPI summary cards show inline Skeleton placeholders with accessible status during statsLoading'
+  );
 });
 
 // =========================================================================

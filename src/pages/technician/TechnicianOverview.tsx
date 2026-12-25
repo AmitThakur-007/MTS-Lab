@@ -32,6 +32,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SkeletonRegion } from '@/components/common/SkeletonShapes';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useRealtimeSync } from '@/services/realtime';
@@ -849,23 +850,23 @@ export default function TechnicianOverview() {
 
           <CardContent className="p-4 sm:p-5 space-y-4 flex-1 flex flex-col justify-between">
             {attendanceOverview.loading ? (
-              <div
-                role="status"
-                aria-busy="true"
-                aria-label="Loading attendance overview"
-                className="space-y-3 flex-1 flex flex-col justify-between"
+              <SkeletonRegion
+                label="Loading attendance overview..."
+                ariaLabel="Loading attendance overview"
+                className="flex-1 flex flex-col justify-between motion-reduce:animate-none"
               >
-                <span className="sr-only">Loading attendance overview...</span>
-                <div className="space-y-3">
-                  <Skeleton className="h-11 w-full rounded-2xl" />
-                  <div className="grid grid-cols-2 gap-2">
-                    <Skeleton className="h-14 rounded-xl" />
-                    <Skeleton className="h-14 rounded-xl" />
+                <div aria-hidden="true" className="space-y-3 flex-1 flex flex-col justify-between">
+                  <div className="space-y-3">
+                    <Skeleton className="h-11 w-full rounded-2xl" />
+                    <div className="grid grid-cols-2 gap-2">
+                      <Skeleton className="h-14 rounded-xl" />
+                      <Skeleton className="h-14 rounded-xl" />
+                    </div>
+                    <Skeleton className="h-14 w-full rounded-2xl" />
                   </div>
-                  <Skeleton className="h-14 w-full rounded-2xl" />
+                  <Skeleton className="h-9 w-full rounded-xl mt-2" />
                 </div>
-                <Skeleton className="h-9 w-full rounded-xl mt-2" />
-              </div>
+              </SkeletonRegion>
             ) : attendanceOverview.error ? (
               <div className="flex-1 flex flex-col items-center justify-center p-4 rounded-2xl bg-[var(--status-danger-bg)]/30 border border-[var(--status-danger-border)] text-center space-y-2.5">
                 <AlertCircle className="h-6 w-6 text-[var(--status-danger)]" />

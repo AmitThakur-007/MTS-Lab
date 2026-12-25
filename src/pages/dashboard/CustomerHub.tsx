@@ -866,7 +866,15 @@ export default function CustomerHub() {
           </div>
           <div className="mt-2 flex items-baseline gap-2 flex-wrap">
             {statsLoading ? (
-              <Skeleton className="h-8 w-14 my-0.5" />
+              <span
+                role="status"
+                aria-busy="true"
+                aria-label="Loading total customers count"
+                className="inline-flex items-center motion-reduce:animate-none"
+              >
+                <span className="sr-only">Loading metric...</span>
+                <Skeleton aria-hidden="true" className="h-8 w-14 my-0.5" />
+              </span>
             ) : (
               <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tabular-nums">
                 {stats.totalCustomers}
@@ -899,7 +907,15 @@ export default function CustomerHub() {
           </div>
           <div className="mt-2 flex items-baseline gap-2 flex-wrap">
             {statsLoading ? (
-              <Skeleton className="h-8 w-12 my-0.5" />
+              <span
+                role="status"
+                aria-busy="true"
+                aria-label="Loading added today count"
+                className="inline-flex items-center motion-reduce:animate-none"
+              >
+                <span className="sr-only">Loading metric...</span>
+                <Skeleton aria-hidden="true" className="h-8 w-12 my-0.5" />
+              </span>
             ) : (
               <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tabular-nums">
                 {stats.addedToday}
@@ -932,7 +948,15 @@ export default function CustomerHub() {
           </div>
           <div className="mt-2 flex items-baseline gap-2 flex-wrap">
             {statsLoading ? (
-              <Skeleton className="h-8 w-14 my-0.5" />
+              <span
+                role="status"
+                aria-busy="true"
+                aria-label="Loading added this month count"
+                className="inline-flex items-center motion-reduce:animate-none"
+              >
+                <span className="sr-only">Loading metric...</span>
+                <Skeleton aria-hidden="true" className="h-8 w-14 my-0.5" />
+              </span>
             ) : (
               <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tabular-nums">
                 {stats.addedThisMonth}
@@ -965,7 +989,15 @@ export default function CustomerHub() {
           </div>
           <div className="mt-2 flex items-baseline gap-2 flex-wrap">
             {statsLoading ? (
-              <Skeleton className="h-8 w-14 my-0.5" />
+              <span
+                role="status"
+                aria-busy="true"
+                aria-label="Loading customers with repairs count"
+                className="inline-flex items-center motion-reduce:animate-none"
+              >
+                <span className="sr-only">Loading metric...</span>
+                <Skeleton aria-hidden="true" className="h-8 w-14 my-0.5" />
+              </span>
             ) : (
               <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tabular-nums">
                 {stats.withRepairs}

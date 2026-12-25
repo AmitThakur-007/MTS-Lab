@@ -50,6 +50,7 @@ import { useDashboardSidebar } from '@/context/SidebarContext';
 import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 import { Tooltip } from '@/components/ui/tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SkeletonRegion } from '@/components/common/SkeletonShapes';
 import { TechnicianManagerPrioritiesSkeleton } from '@/components/common/SkeletonLoaders';
 
 interface PriorityManagementTabProps {
@@ -289,7 +290,7 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
             disabled={loading}
             className="mts-btn-secondary gap-2 shrink-0 w-full sm:w-auto h-9"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
             <span>Refresh</span>
           </Button>
         </div>
@@ -297,26 +298,29 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
 
       {/* Metric Highlight Banners */}
       {loading && repairs.length === 0 ? (
-        <div
-          role="status"
-          aria-busy="true"
-          aria-label="Loading priority summary cards"
-          className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 min-w-0"
+        <SkeletonRegion
+          label="Loading priority summary cards..."
+          ariaLabel="Loading priority summary cards"
+          className="motion-reduce:animate-none"
         >
-          <span className="sr-only">Loading priority summary cards...</span>
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Card key={i} className="mts-surface-card border-border min-w-0">
-              <CardContent className="p-3.5 sm:p-4 flex items-center justify-between gap-2 min-w-0">
-                <div className="min-w-0 flex-1 space-y-2">
-                  <Skeleton className="h-3 w-24" />
-                  <Skeleton className="h-7 w-12" />
-                  <Skeleton className="h-2.5 w-28" />
-                </div>
-                <Skeleton className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl shrink-0" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+          <div
+            aria-hidden="true"
+            className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 min-w-0"
+          >
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Card key={i} className="bg-[var(--surface)] border border-[var(--line)] shadow-[var(--shadow)] min-w-0">
+                <CardContent className="p-3.5 sm:p-4 flex items-center justify-between gap-2 min-w-0">
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-3 w-24" />
+                    <Skeleton className="h-7 w-12" />
+                    <Skeleton className="h-2.5 w-28" />
+                  </div>
+                  <Skeleton className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl shrink-0" />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </SkeletonRegion>
       ) : (
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 min-w-0">
         <Card className="border-[var(--bad)]/50 bg-red-500/5 min-w-0">
@@ -801,7 +805,7 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
                 >
                   {isSubmitting ? (
                     <>
-                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      <RefreshCw className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                       Updating...
                     </>
                   ) : (

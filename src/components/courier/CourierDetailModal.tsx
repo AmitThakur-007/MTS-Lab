@@ -33,6 +33,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SkeletonRegion } from '@/components/common/SkeletonShapes';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -566,11 +567,20 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
               <span>Activity & Audit Timeline</span>
             </div>
             {detailLoading ? (
-              <div className="space-y-2 p-3 rounded-xl border border-[var(--line)] bg-[var(--raised)]">
-                <Skeleton className="h-3.5 w-3/4 bg-[var(--line)] motion-reduce:animate-none" />
-                <Skeleton className="h-3 w-1/3 bg-[var(--line)] motion-reduce:animate-none" />
-                <Skeleton className="h-3.5 w-2/3 bg-[var(--line)] motion-reduce:animate-none" />
-              </div>
+              <SkeletonRegion
+                label="Loading shipment activity timeline..."
+                ariaLabel="Loading shipment activity timeline"
+                className="motion-reduce:animate-none"
+              >
+                <div
+                  aria-hidden="true"
+                  className="space-y-2 p-3 rounded-xl border border-[var(--line)] bg-[var(--raised)]"
+                >
+                  <Skeleton className="h-3.5 w-3/4" />
+                  <Skeleton className="h-3 w-1/3" />
+                  <Skeleton className="h-3.5 w-2/3" />
+                </div>
+              </SkeletonRegion>
             ) : shipment.logs && shipment.logs.length > 0 ? (
               <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--line)] divide-y divide-[var(--line)] bg-[var(--raised)]">
                 {shipment.logs.map((log: any) => (
