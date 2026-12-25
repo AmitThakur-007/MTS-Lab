@@ -187,3 +187,47 @@ test('Scenario 15: Critical test — Confirm that an unregistered email never tr
   assert.ok(!forgotRoute.includes(".from('Customer')"));
   assert.ok(!forgotRoute.includes(".from('Repair')"));
 });
+
+test('Scenario 16: ForgotPassword screen uses clean, inclusive copy with zero "staff" wording and full Light/Dark styling', async () => {
+  const forgotPage = fs.readFileSync(path.join(projectRoot, 'src/pages/ForgotPassword.tsx'), 'utf-8');
+
+  assert.equal(/\bstaff\b/i.test(forgotPage), false, 'ForgotPassword.tsx contains zero occurrences of "staff"');
+  assert.ok(!forgotPage.includes('Registered Staff Only'), 'Removes Registered Staff Only badge');
+  assert.ok(!forgotPage.includes('Password recovery is restricted to verified staff accounts'), 'Removes staff-only restriction banner');
+  assert.ok(forgotPage.includes('Email Address'), 'Uses inclusive Email Address label');
+  assert.ok(forgotPage.includes('Forgot Password?'), 'Keeps Forgot Password? heading');
+  assert.ok(forgotPage.includes('Send Recovery Code'), 'Keeps Send Recovery Code primary action');
+  assert.ok(forgotPage.includes('Return to Sign In'), 'Keeps Return to Sign In link');
+  assert.ok(forgotPage.includes('KeyRound') && forgotPage.includes('Mail'), 'Keeps KeyRound and Mail icons');
+  assert.ok(forgotPage.includes('dark:bg-[#111827]') && forgotPage.includes('dark:text-[#F8FAFC]'), 'Supports Dark mode tokens');
+
+  const React = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { MemoryRouter } = await import('react-router-dom');
+  const { ThemeProvider } = await import('../src/context/ThemeContext');
+  const { TooltipProvider } = await import('../src/components/ui/tooltip');
+  const { default: ForgotPassword } = await import('../src/pages/ForgotPassword');
+
+  const html = renderToStaticMarkup(
+    React.createElement(
+      ThemeProvider,
+      null,
+      React.createElement(
+        TooltipProvider,
+        null,
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/forgot-password'] },
+          React.createElement(ForgotPassword)
+        )
+      )
+    )
+  );
+
+  assert.equal(/\bstaff\b/i.test(html), false, 'Rendered ForgotPassword HTML contains zero occurrences of "staff"');
+  assert.ok(html.includes('Forgot Password?'));
+  assert.ok(html.includes("Enter the email address linked to your account and we&#x27;ll send a verification code to reset your password."));
+  assert.ok(html.includes('Email Address'));
+  assert.ok(html.includes('Send Recovery Code'));
+  assert.ok(html.includes('Return to Sign In'));
+});
