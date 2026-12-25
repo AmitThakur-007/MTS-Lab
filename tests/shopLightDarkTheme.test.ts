@@ -133,10 +133,10 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
     }
   });
 
-  await t.test('2. ThemeToggle toggles deterministically between Light and Dark using restrained Obsidian/Slate tokens', () => {
+  await t.test('2. ThemeToggle cycles deterministically across Light, Dark & Night using centralized semantic tokens', () => {
     const toggleCode = readRepoFile('src/components/common/ThemeToggle.tsx');
-    assert.match(toggleCode, /if\s*\(isDarkMode\)\s*\{\s*setUserPreference\('light'\);\s*\}\s*else\s*\{\s*setUserPreference\('dark'\);\s*\}/);
-    assert.match(toggleCode, /dark:bg-\[#111827\]/);
+    assert.match(toggleCode, /if\s*\(isNightMode\)\s*\{\s*setUserPreference\('light'\);\s*\}\s*else\s*if\s*\(isDarkMode\)\s*\{\s*setUserPreference\('night'\);\s*\}\s*else\s*\{\s*setUserPreference\('dark'\);\s*\}/);
+    assert.match(toggleCode, /bg-\[var\(--modal-surface\)\]/);
     assert.doesNotMatch(toggleCode, /\b(?:bg|text|border|ring)-cyan-\d+/);
   });
 
@@ -182,11 +182,11 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
     assert.ok(!footerCode.includes('themeMode'), 'Footer must never switch to adaptive/light mode');
     assert.ok(!footerCode.includes('ThemeToggle'), 'Footer must never render ThemeToggle');
 
-    // Adaptive surfaces on Navbar and solid #FFFFFF / #111827 surfaces with Obsidian active indicator on MobileBottomNav
+    // Adaptive surfaces on Navbar and semantic token surfaces on MobileBottomNav
     assert.match(navbarCode, /dark:bg-\[#090D16\]\/95/);
-    assert.match(mobileNavCode, /bg-\[#FFFFFF\]/);
-    assert.match(mobileNavCode, /dark:bg-\[#111827\]/);
-    assert.match(mobileNavCode, /bg-\[#111318\]/);
+    assert.match(mobileNavCode, /bg-\[var\(--surface\)\]/);
+    assert.match(mobileNavCode, /border-\[var\(--line\)\]/);
+    assert.match(mobileNavCode, /bg-\[var\(--brand-fill\)\]/);
   });
 
   await t.test('4. SSR rendering of Shop Discovery, Autocomplete, Hero/Static Banners, Services, Skeletons, and Adaptive Footer', () => {

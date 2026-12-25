@@ -77,6 +77,7 @@ interface ThemeContextType {
   globalTheme: GlobalThemeConfig;
   effectiveTheme: ThemeId;
   isDarkMode: boolean;
+  isNightMode: boolean;
   supportsAppearanceSwitch: boolean;
   isFestivalEnforced: boolean;
   isScheduledActive: boolean;
@@ -446,6 +447,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [effectiveTheme, userPreference, systemIsDark]
   );
 
+  const isNightMode = useMemo(
+    () =>
+      effectiveTheme === 'night' ||
+      (DUAL_APPEARANCE_FESTIVAL_THEMES.includes(effectiveTheme) && userPreference === 'night'),
+    [effectiveTheme, userPreference]
+  );
+
   // Apply theme classes to <html> root element
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -465,16 +473,17 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       'theme-festival-international-new-year'
     );
 
-    root.setAttribute('data-theme', isDarkMode ? 'dark' : 'light');
+    const resolvedMode = isNightMode ? 'night' : isDarkMode ? 'dark' : 'light';
+    root.setAttribute('data-theme', resolvedMode);
     root.setAttribute('data-theme-id', effectiveTheme);
     root.style.colorScheme = isDarkMode ? 'dark' : 'light';
 
     const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (metaThemeColor) {
       let metaHex = isDarkMode ? '#111116' : '#F3F3F6';
-      if (effectiveTheme === 'night') metaHex = '#05070C';
-      else if (effectiveTheme === 'christmas') metaHex = isDarkMode ? '#101813' : '#F7F9F7';
-      else if (effectiveTheme === 'international-new-year') metaHex = isDarkMode ? '#10182B' : '#F7F7FA';
+      if (effectiveTheme === 'night') metaHex = '#070709';
+      else if (effectiveTheme === 'christmas') metaHex = isNightMode ? '#070B08' : isDarkMode ? '#101813' : '#F7F9F7';
+      else if (effectiveTheme === 'international-new-year') metaHex = isNightMode ? '#07090F' : isDarkMode ? '#10182B' : '#F7F7FA';
       metaThemeColor.setAttribute('content', metaHex);
     }
 
@@ -506,16 +515,18 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       case 'christmas':
         root.classList.add('theme-festival', 'theme-festival-christmas');
         if (isDarkMode) root.classList.add('dark');
+        if (isNightMode) root.classList.add('theme-night');
         break;
       case 'international-new-year':
         root.classList.add('theme-festival', 'theme-festival-international-new-year');
         if (isDarkMode) root.classList.add('dark');
+        if (isNightMode) root.classList.add('theme-night');
         break;
       default:
         root.classList.add('theme-neutral-default');
         break;
     }
-  }, [effectiveTheme, isDarkMode]);
+  }, [effectiveTheme, isDarkMode, isNightMode]);
 
   // User preference setter with persistent storage
   const setUserPreference = useCallback((preference: ThemePreference) => {
@@ -525,8 +536,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         toast.info('Festival theme is active globally. Personal preferences resume when it ends.');
         return;
       }
-      if (!['light', 'dark', 'system'].includes(preference)) {
-        toast.info('Seasonal festival stays active. Choose Light, Dark, or System appearance.');
+      if (!['light', 'dark', 'night', 'system'].includes(preference)) {
+        toast.info('Seasonal festival stays active. Choose Light, Dark, Night, or System appearance.');
         return;
       }
     }
@@ -687,6 +698,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       globalTheme,
       effectiveTheme,
       isDarkMode,
+      isNightMode,
       supportsAppearanceSwitch,
       isFestivalEnforced,
       isScheduledActive,
@@ -714,6 +726,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       globalTheme,
       effectiveTheme,
       isDarkMode,
+      isNightMode,
       supportsAppearanceSwitch,
       isFestivalEnforced,
       isScheduledActive,

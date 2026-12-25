@@ -31,6 +31,7 @@ import {
   ChevronRight,
   Sun,
   Moon,
+  MoonStar,
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
@@ -121,6 +122,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const { 
     effectiveTheme, 
     isDarkMode,
+    isNightMode,
     supportsAppearanceSwitch,
     userPreference, 
     setUserPreference, 
@@ -1488,6 +1490,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 content={
                   isFestivalEnforced && !supportsAppearanceSwitch
                     ? "Festival theme active (Admin enforced)"
+                    : isNightMode
+                    ? "Appearance: Night (Click to switch)"
                     : isDarkMode
                     ? "Appearance: Dark (Click to switch)"
                     : "Appearance: Light (Click to switch)"
@@ -1501,6 +1505,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 >
                   {isFestivalEnforced && !supportsAppearanceSwitch ? (
                     <Palette className="h-4 w-4 text-[var(--warn)]" />
+                  ) : isNightMode ? (
+                    <MoonStar className="h-4 w-4 text-[var(--brand)]" />
                   ) : isDarkMode ? (
                     <Moon className="h-4 w-4 text-[var(--brand)]" />
                   ) : (
@@ -1524,7 +1530,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   <div className="p-2 mb-1.5 rounded-xl bg-[var(--warn-soft)] text-[11px] text-[var(--warn)] font-medium leading-relaxed">
                     <strong>{globalTheme.activeFestival.replace(/-/g, ' ').toUpperCase()}</strong> is active globally.{' '}
                     {supportsAppearanceSwitch
-                      ? 'Switch Light, Dark, or System appearance below.'
+                      ? 'Switch Light, Dark, Night, or System appearance below.'
                       : 'Active across all staff workstations.'}
                   </div>
                 )}
@@ -1596,12 +1602,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     onClick={() => setUserPreference('night')}
                     className={cn(
                       "rounded-xl h-9 px-2.5 font-medium text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
-                      userPreference === 'night' && !isFestivalEnforced && "bg-[var(--brand-soft)] text-[var(--brand)]"
+                      userPreference === 'night' && (!isFestivalEnforced || supportsAppearanceSwitch) && "bg-[var(--brand-soft)] text-[var(--brand)]"
                     )}
                   >
-                    <Moon className="h-4 w-4 text-[var(--info)]" />
+                    <MoonStar className="h-4 w-4 text-[var(--brand)]" />
                     <span className="flex-1">Night Mode</span>
-                    {userPreference === 'night' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--brand)]" />}
+                    {userPreference === 'night' && (!isFestivalEnforced || supportsAppearanceSwitch) && <Check className="h-3.5 w-3.5 text-[var(--brand)]" />}
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
 

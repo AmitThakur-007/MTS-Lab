@@ -29,6 +29,7 @@ import {
   Palette,
   Sun,
   Moon,
+  MoonStar,
   Calendar,
   LaptopMinimal,
   SlidersHorizontal,
@@ -109,9 +110,9 @@ const THEME_OPTIONS: {
   {
     id: 'night',
     label: 'Midnight Night',
-    description: 'Deep slate night theme tuned for extended evening shifts.',
-    icon: Moon,
-    swatch: 'bg-[#111116]',
+    description: 'Deep OLED-friendly near-black surfaces with reduced glare for dim shifts.',
+    icon: MoonStar,
+    swatch: 'bg-[#070709]',
   },
   {
     id: 'neutral-default',
@@ -881,18 +882,18 @@ export default function Settings() {
               onRetry={() => refreshGlobalTheme()}
             />
           ) : (
-            <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
+            <Card className="rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
               <CardHeader className="p-5 sm:p-6 pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                    <CardTitle className="text-lg sm:text-xl font-bold text-[var(--ink)]">
                       Display &amp; Color Theme
                     </CardTitle>
-                    <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                    <CardDescription className="text-xs sm:text-sm text-[var(--ink-2)] mt-0.5">
                       Personal preference applies immediately across all dashboard pages and persists across logins.
                     </CardDescription>
                   </div>
-                  <Badge variant="outline" className="text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
+                  <Badge variant="outline" className="text-xs font-semibold border-[var(--line)] text-[var(--ink)]">
                     Active: {effectiveTheme.replace(/-/g, ' ').toUpperCase()}
                   </Badge>
                 </div>
@@ -911,7 +912,7 @@ export default function Settings() {
                         <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
                           {globalTheme.festivalGreeting}.{' '}
                           {supportsAppearanceSwitch
-                            ? 'You can switch between Light, Dark, and System appearance below while keeping the seasonal theme active.'
+                            ? 'You can switch between Light, Dark, Night, and System appearance below while keeping the seasonal theme active.'
                             : 'Your saved personal theme preference will resume automatically once the scheduled festival theme ends.'}
                         </p>
                       </div>
@@ -987,14 +988,14 @@ export default function Settings() {
 
         {/* 3. Shop & Locale Information (Honest Read-Only Lab Context) */}
         <TabsContent value="workspace" className="space-y-6">
-          <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
+          <Card className="rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
             <CardHeader className="p-5 sm:p-6 pb-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                  <CardTitle className="text-lg sm:text-xl font-bold text-[var(--ink)]">
                     Workshop &amp; Regional Defaults
                   </CardTitle>
-                  <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                  <CardDescription className="text-xs sm:text-sm text-[var(--ink-2)] mt-0.5">
                     System-wide operational standards enforced across all MTS Lab stations.
                   </CardDescription>
                 </div>

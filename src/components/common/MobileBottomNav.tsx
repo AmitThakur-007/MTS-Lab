@@ -219,7 +219,7 @@ export default function MobileBottomNav() {
       aria-hidden={!isVisible}
       data-testid="mobile-bottom-nav"
       className={cn(
-        'lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#111827] shadow-[0_-4px_20px_-6px_rgba(17,19,24,0.08)] dark:shadow-[0_-4px_20px_-6px_rgba(0,0,0,0.5)] transition-all duration-300 ease-out pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] px-1.5 sm:px-4',
+        'lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--line)] bg-[var(--surface)] transition-all duration-300 ease-out pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] px-1.5 sm:px-4',
         isVisible
           ? 'translate-y-0 opacity-100 pointer-events-auto'
           : 'translate-y-full opacity-0 pointer-events-none'
@@ -245,17 +245,17 @@ export default function MobileBottomNav() {
               tabIndex={isVisible ? 0 : -1}
               aria-current={isActive ? 'page' : undefined}
               className={cn(
-                'group relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 sm:px-2 rounded-xl transition-colors duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
+                'group relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 sm:px-2 rounded-xl transition-colors duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]',
                 isActive
-                  ? 'bg-[#111318] dark:bg-[#1E293B] text-white dark:border dark:border-[#334155]'
-                  : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#1E293B] dark:hover:text-[#F8FAFC] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]/60'
+                  ? 'bg-[var(--brand-fill)] text-[var(--on-brand)]'
+                  : 'text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--raised)]'
               )}
             >
               <span className="flex items-center justify-center">
                 <Icon
                   className={cn(
                     'w-[18px] h-[18px] sm:w-5 sm:h-5 shrink-0',
-                    isActive ? 'text-white' : ''
+                    isActive ? 'text-[var(--on-brand)]' : ''
                   )}
                   strokeWidth={isActive ? 2.15 : 1.75}
                   aria-hidden="true"
@@ -264,7 +264,7 @@ export default function MobileBottomNav() {
               <span
                 className={cn(
                   'max-w-full whitespace-nowrap tracking-tight leading-tight text-[10px] min-[360px]:text-[11px] sm:text-xs',
-                  isActive ? 'font-semibold text-white' : 'font-medium'
+                  isActive ? 'font-semibold text-[var(--on-brand)]' : 'font-medium'
                 )}
               >
                 {item.label}

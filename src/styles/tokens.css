@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MTS LAB — Centralized Flat Design System Tokens (Light & Dark)
+   MTS LAB — Centralized Flat Design System Tokens (Light, Dark & Night)
    Authoritative 22-token palette for all authenticated role dashboards.
    ========================================================================== */
 
@@ -81,9 +81,49 @@
   --shadow: none;
 }
 
+[data-theme="night"],
+.theme-night {
+  color-scheme: dark;
+
+  /* Surfaces & Elevation (OLED-friendly deep charcoal/near-black neutrals) */
+  --bg: #070709;
+  --surface: #0E0E12;
+  --raised: #15151B;
+  --line: #23232C;
+  --line-strong: #353542;
+
+  /* Typography (controlled luminance to prevent halation & glare) */
+  --ink: #E6E6EE;
+  --ink-2: #9B9BAE;
+  /* Strictly ONLY for input placeholders and disabled text */
+  --ink-3: #78788A;
+
+  /* Brand (restrained neutral-aligned violet accent, zero neon glow) */
+  --brand: #A89DF5;
+  --brand-fill: #6455C8;
+  --brand-fill-hover: #7567D8;
+  --on-brand: #FFFFFF;
+  --brand-soft: #1C1A33;
+
+  /* Semantic Status */
+  --ok: #58C197;
+  --ok-soft: #0F261F;
+  --warn: #DFA34A;
+  --warn-soft: #261D0B;
+  --bad: #EA7B72;
+  --bad-soft: #2C1513;
+  --info: #6EA5DA;
+  --info-soft: #12202E;
+
+  /* Elevation Shadow (zero shadow in night mode; crisp 1px --line border separation) */
+  --shadow: none;
+}
+
 /* Optional Pure Black Sidebar Surface (Dark / Night / Tihar modes only) */
 html.dark[data-sidebar-surface="black"],
-html[data-theme="dark"][data-sidebar-surface="black"] {
+html[data-theme="dark"][data-sidebar-surface="black"],
+html[data-theme="night"][data-sidebar-surface="black"],
+html.theme-night[data-sidebar-surface="black"] {
   --sidebar-background: #000000;
   --sidebar: #000000;
 }

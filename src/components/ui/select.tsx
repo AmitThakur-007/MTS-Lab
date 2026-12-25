@@ -47,7 +47,7 @@ function SelectTrigger({
       data-size={size}
       className={sanitizeInputClassName(
         cn(
-          "flex w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] py-2 pr-2.5 pl-3 text-base md:text-sm text-[var(--ink)] transition-colors outline-none select-none focus-visible:outline-2 focus-visible:outline-[var(--brand)] focus-visible:outline-offset-[1px] disabled:cursor-not-allowed disabled:bg-[var(--raised)] disabled:text-[var(--ink-3)] aria-invalid:border-[var(--bad)] data-placeholder:text-[var(--ink-3)] data-[size=default]:h-9 data-[size=sm]:h-7.5 data-[size=sm]:rounded-[min(var(--radius-md),10px)] *:data-[slot=select-value]:truncate *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 hover:bg-[var(--raised)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 cursor-pointer",
+          "flex w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] py-2 pr-2.5 pl-3 text-base md:text-sm text-[var(--ink)] transition-colors outline-none select-none focus-visible:outline-2 focus-visible:outline-[var(--brand)] focus-visible:outline-offset-[1px] disabled:cursor-not-allowed disabled:bg-[var(--raised)] disabled:border-[var(--line)] disabled:text-[var(--ink-3)] aria-invalid:border-[var(--bad)] data-placeholder:text-[var(--ink-3)] data-[size=default]:h-9 data-[size=sm]:h-7.5 data-[size=sm]:rounded-[min(var(--radius-md),10px)] *:data-[slot=select-value]:truncate *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 hover:bg-[var(--raised)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 cursor-pointer",
           className,
           hasLightBg && !hasDarkBg && "mts-input-surface",
           hasLightBorder && !hasDarkBorder && "border-[var(--line-strong)]"
@@ -114,7 +114,7 @@ function SelectLabel({
   return (
     <div
       data-slot="select-label"
-      className={cn("px-2 py-1 text-xs font-semibold text-muted-foreground", className)}
+      className={cn("px-2 py-1 text-xs font-semibold text-[var(--ink-2)]", className)}
       {...props}
     />
   )
@@ -155,7 +155,7 @@ function SelectSeparator({
   return (
     <SelectPrimitive.Separator
       data-slot="select-separator"
-      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      className={cn("-mx-1 my-1 h-px bg-[var(--line)]", className)}
       {...props}
     />
   )
@@ -169,7 +169,7 @@ function SelectScrollUpButton({
     <SelectPrimitive.ScrollUpArrow
       data-slot="select-scroll-up-button"
       className={cn(
-        "top-0 z-10 hidden data-[visible=true]:flex w-full cursor-default items-center justify-center bg-popover py-1 text-muted-foreground [&_svg:not([class*='size-'])]:size-4",
+        "top-0 z-10 hidden data-[visible=true]:flex w-full cursor-default items-center justify-center bg-[var(--modal-surface)] py-1 text-[var(--ink-2)] [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
@@ -187,7 +187,7 @@ function SelectScrollDownButton({
     <SelectPrimitive.ScrollDownArrow
       data-slot="select-scroll-down-button"
       className={cn(
-        "bottom-0 z-10 hidden data-[visible=true]:flex w-full cursor-default items-center justify-center bg-popover py-1 text-muted-foreground [&_svg:not([class*='size-'])]:size-4",
+        "bottom-0 z-10 hidden data-[visible=true]:flex w-full cursor-default items-center justify-center bg-[var(--modal-surface)] py-1 text-[var(--ink-2)] [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}

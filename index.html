@@ -74,16 +74,19 @@
             isDark = themeToApply === 'dark' || themeToApply === 'night' || themeToApply === 'tihar';
           }
 
-          root.setAttribute('data-theme', isDark ? 'dark' : 'light');
+          var isNight = themeToApply === 'night' || (isDualFestival && storedPref === 'night');
+          var resolvedMode = isNight ? 'night' : (isDark ? 'dark' : 'light');
+
+          root.setAttribute('data-theme', resolvedMode);
           root.setAttribute('data-theme-id', themeToApply);
           root.style.colorScheme = isDark ? 'dark' : 'light';
 
           var metaColor = document.getElementById('mts-theme-color');
           if (metaColor) {
             var metaHex = '#F3F3F6';
-            if (themeToApply === 'night') metaHex = '#05070C';
-            else if (themeToApply === 'christmas') metaHex = isDark ? '#101813' : '#F7F9F7';
-            else if (themeToApply === 'international-new-year') metaHex = isDark ? '#10182B' : '#F7F7FA';
+            if (themeToApply === 'night') metaHex = '#070709';
+            else if (themeToApply === 'christmas') metaHex = isNight ? '#070B08' : (isDark ? '#101813' : '#F7F9F7');
+            else if (themeToApply === 'international-new-year') metaHex = isNight ? '#07090F' : (isDark ? '#10182B' : '#F7F7FA');
             else if (isDark) metaHex = '#111116';
             metaColor.setAttribute('content', metaHex);
           }
@@ -98,6 +101,9 @@
             root.classList.add('theme-festival', 'theme-festival-' + themeToApply);
             if (isDark) {
               root.classList.add('dark');
+            }
+            if (isNight) {
+              root.classList.add('theme-night');
             }
           } else {
             root.classList.add('theme-neutral-default');

@@ -166,9 +166,9 @@ export function HorizontalScrollStrip({
             disabled={!canScrollPrev}
             aria-label={`Scroll ${ariaLabel} left`}
             className={cn(
-              'hidden md:inline-flex items-center justify-center w-9 h-9 rounded-full border border-[#E2E8F0] dark:border-[#334155] bg-[#FFFFFF]/95 dark:bg-[#111827]/95 text-[#1E293B] dark:text-[#F8FAFC] shadow-sm transition-all duration-150 absolute -left-3 top-1/2 -translate-y-1/2 z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
+              'hidden md:inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] transition-all duration-150 absolute -left-3 top-1/2 -translate-y-1/2 z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]',
               canScrollPrev
-                ? 'opacity-100 hover:bg-[#111318] hover:text-white hover:border-[#111318] dark:hover:bg-[#1E293B]'
+                ? 'opacity-100 hover:bg-[var(--brand-fill)] hover:text-[var(--on-brand)] hover:border-[var(--brand-fill)]'
                 : 'opacity-0 pointer-events-none'
             )}
           >
@@ -191,7 +191,7 @@ export function HorizontalScrollStrip({
           onClickCapture={handleClickCapture}
           onKeyDown={handleKeyDown}
           className={cn(
-            'flex items-stretch gap-3 sm:gap-4 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-smooth motion-reduce:scroll-auto pb-1.5 w-full min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1] rounded-2xl touch-pan-x',
+            'flex items-stretch gap-3 sm:gap-4 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-smooth motion-reduce:scroll-auto pb-1.5 w-full min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] rounded-2xl touch-pan-x',
             isOverflowing && (isDragging ? 'cursor-grabbing select-none' : 'md:cursor-grab'),
             trackClassName
           )}
@@ -206,9 +206,9 @@ export function HorizontalScrollStrip({
             disabled={!canScrollNext}
             aria-label={`Scroll ${ariaLabel} right`}
             className={cn(
-              'hidden md:inline-flex items-center justify-center w-9 h-9 rounded-full border border-[#E2E8F0] dark:border-[#334155] bg-[#FFFFFF]/95 dark:bg-[#111827]/95 text-[#1E293B] dark:text-[#F8FAFC] shadow-sm transition-all duration-150 absolute -right-3 top-1/2 -translate-y-1/2 z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
+              'hidden md:inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] transition-all duration-150 absolute -right-3 top-1/2 -translate-y-1/2 z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]',
               canScrollNext
-                ? 'opacity-100 hover:bg-[#111318] hover:text-white hover:border-[#111318] dark:hover:bg-[#1E293B]'
+                ? 'opacity-100 hover:bg-[var(--brand-fill)] hover:text-[var(--on-brand)] hover:border-[var(--brand-fill)]'
                 : 'opacity-0 pointer-events-none'
             )}
           >
@@ -222,9 +222,9 @@ export function HorizontalScrollStrip({
           aria-hidden="true"
           className="mt-2.5 flex items-center justify-between gap-3"
         >
-          <div className="h-1 flex-1 max-w-[180px] rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] overflow-hidden">
+          <div className="h-1 flex-1 max-w-[180px] rounded-full bg-[var(--line)] overflow-hidden">
             <div
-              className="h-full rounded-full bg-[#111318] dark:bg-[#94A3B8] transition-all duration-150 motion-reduce:transition-none"
+              className="h-full rounded-full bg-[var(--ink-2)] transition-all duration-150 motion-reduce:transition-none"
               style={{
                 width: `${Math.max(24, Math.round(24 + scrollProgress * 76))}%`,
               }}
@@ -236,7 +236,7 @@ export function HorizontalScrollStrip({
               onClick={() => scrollByDirection(-1)}
               disabled={!canScrollPrev}
               aria-label={`Previous ${ariaLabel}`}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#111827] text-[#1E293B] dark:text-[#F8FAFC] disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] disabled:opacity-40 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -245,7 +245,7 @@ export function HorizontalScrollStrip({
               onClick={() => scrollByDirection(1)}
               disabled={!canScrollNext}
               aria-label={`Next ${ariaLabel}`}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#111827] text-[#1E293B] dark:text-[#F8FAFC] disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] disabled:opacity-40 cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>

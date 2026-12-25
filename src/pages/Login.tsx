@@ -415,7 +415,7 @@ export default function Login() {
   return (
     <div
       data-theme-mode={effectiveTheme}
-      className="relative min-h-dvh flex flex-col justify-between bg-background bg-slate-50 dark:bg-[#0B0F19] text-foreground transition-colors duration-200 selection:bg-cyan-600 selection:text-white dark:selection:bg-cyan-400 dark:selection:text-[#0B0F19] font-sans antialiased overflow-x-hidden"
+      className="relative min-h-dvh flex flex-col justify-between bg-[var(--bg)] text-[var(--ink)] transition-colors duration-200 selection:bg-[var(--brand-fill)] selection:text-[var(--on-brand)] font-sans antialiased overflow-x-hidden"
     >
       {/* Subtle Architectural Dot-Matrix Grid & Soft Radial Ambient Glow */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
@@ -583,7 +583,7 @@ export default function Login() {
                               setIdentity(e.target.value);
                               if (authError) setAuthError(null);
                             }}
-                            className="pl-10 pr-3.5 h-11 rounded-lg border-slate-300 dark:border-[#374151] bg-white dark:bg-[#0B0F19] text-slate-950 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus-visible:bg-white dark:focus-visible:bg-[#0B0F19] focus-visible:border-cyan-600 dark:focus-visible:border-cyan-400 focus-visible:ring-2 focus-visible:ring-cyan-600/20 dark:focus-visible:ring-cyan-400/25 transition-colors font-normal"
+                            className="pl-10 pr-3.5 h-11 rounded-lg border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus-visible:bg-[var(--surface)] focus-visible:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/20 transition-colors font-normal"
                             required
                             autoFocus
                             autoComplete="username"
@@ -626,7 +626,7 @@ export default function Login() {
                               setPassword(e.target.value);
                               if (authError) setAuthError(null);
                             }}
-                            className="pl-10 pr-11 h-11 rounded-lg border-slate-300 dark:border-[#374151] bg-white dark:bg-[#0B0F19] text-slate-950 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus-visible:bg-white dark:focus-visible:bg-[#0B0F19] focus-visible:border-cyan-600 dark:focus-visible:border-cyan-400 focus-visible:ring-2 focus-visible:ring-cyan-600/20 dark:focus-visible:ring-cyan-400/25 transition-colors font-normal"
+                            className="pl-10 pr-11 h-11 rounded-lg border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus-visible:bg-[var(--surface)] focus-visible:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/20 transition-colors font-normal"
                             required
                             autoComplete="current-password"
                             aria-invalid={Boolean(authError)}
@@ -724,7 +724,7 @@ export default function Login() {
                 >
                   <CardHeader className="px-6 sm:px-8 pt-8 pb-4 text-center space-y-2.5">
                     <div
-                      className="mx-auto w-11 h-11 rounded-xl bg-slate-100/90 dark:bg-[#0B0F19] border border-slate-200 dark:border-[#1F2937] text-cyan-700 dark:text-cyan-400 flex items-center justify-center mb-1"
+                      className="mx-auto w-11 h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center mb-1"
                       aria-hidden="true"
                     >
                       <ShieldCheck className="h-5 w-5" strokeWidth={1.75} />
@@ -762,7 +762,7 @@ export default function Login() {
                             onKeyDown={(e) => handleOtpKeyDown(index, e)}
                             onPaste={index === 0 ? handleOtpPaste : undefined}
                             aria-label={`Digit ${index + 1} of verification code`}
-                            className="w-10 h-12 sm:w-12 sm:h-13 text-center text-lg sm:text-xl font-bold font-mono tabular-nums rounded-lg border border-slate-300 dark:border-[#374151] bg-white dark:bg-[#0B0F19] text-slate-950 dark:text-slate-100 focus:border-cyan-600 dark:focus:border-cyan-400 focus:ring-2 focus:ring-cyan-600/20 dark:focus:ring-cyan-400/25 transition-colors outline-none disabled:opacity-40 disabled:bg-slate-100 dark:disabled:bg-[#1F2937]"
+                            className="w-10 h-12 sm:w-12 sm:h-13 text-center text-lg sm:text-xl font-bold font-mono tabular-nums rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 transition-colors outline-none disabled:opacity-40 disabled:bg-[var(--raised)]"
                           />
                         ))}
                       </div>
@@ -841,7 +841,7 @@ export default function Login() {
       </main>
 
       {/* Footer — padded horizontally on mobile to remain clear of floating WhatsApp trigger */}
-      <footer className="relative z-10 w-full py-4 px-20 sm:px-6 text-center text-xs text-slate-500 dark:text-slate-400 border-t border-border dark:border-[#1F2937] bg-white/75 dark:bg-[#0B0F19]/85 backdrop-blur-sm transition-colors">
+      <footer className="relative z-10 w-full py-4 px-20 sm:px-6 text-center text-xs text-[var(--ink-2)] border-t border-[var(--line)] bg-[var(--surface)]/85 backdrop-blur-sm transition-colors">
         &copy; {new Date().getFullYear()} MTS Lab. Mobile Technology Station.
       </footer>
     </div>

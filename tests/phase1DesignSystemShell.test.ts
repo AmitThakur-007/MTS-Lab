@@ -70,8 +70,12 @@ test('Phase 1 Global UI Design System, Theme Architecture, Shell & Banners', asy
     const preHydrationMatches = html.match(/mtslab-theme-preference/g) || [];
     assert.equal(preHydrationMatches.length, 1, 'index.html runs a single pre-hydration theme bootstrap script');
     assert.ok(html.includes('mts-theme-color'), 'index.html maintains dynamic theme-color meta element');
-    assert.match(themeContext, /setAttribute\('data-theme',\s*isDark\s*\?\s*'dark'\s*:\s*'light'\)/, 'ThemeContext syncs data-theme cleanly');
-    assert.match(themeContext, /style\.colorScheme\s*=\s*isDark\s*\?\s*'dark'\s*:\s*'light'/, 'ThemeContext syncs browser colorScheme');
+    assert.match(
+      themeContext,
+      /const\s+resolvedMode\s*=\s*isNightMode\s*\?\s*'night'\s*:\s*isDarkMode\s*\?\s*'dark'\s*:\s*'light'[\s\S]*?setAttribute\('data-theme',\s*resolvedMode\)/,
+      'ThemeContext syncs data-theme cleanly for light, dark, and night'
+    );
+    assert.match(themeContext, /style\.colorScheme\s*=\s*isDarkMode\s*\?\s*'dark'\s*:\s*'light'/, 'ThemeContext syncs browser colorScheme');
     assert.match(themeContext, /metaThemeColor/, 'ThemeContext syncs browser theme-color meta');
     assert.match(sonnerUi, /useAppTheme/, 'Sonner toaster reads active ThemeContext state');
     assert.match(sonnerUi, /--normal-bg":\s*"var\(--surface\)"/, 'Sonner toaster uses flat surface token');

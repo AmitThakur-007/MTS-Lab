@@ -24,8 +24,7 @@ import BrandLogo from '@/components/BrandLogo';
 import { Tooltip } from '@/components/ui/tooltip';
 
 export default function ResetPassword() {
-  const { effectiveTheme, setUserPreference } = useAppTheme();
-  const isDarkMode = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
+  const { isDarkMode, setUserPreference } = useAppTheme();
 
   const toggleTheme = () => {
     setUserPreference(isDarkMode ? 'light' : 'dark');

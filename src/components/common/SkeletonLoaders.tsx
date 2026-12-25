@@ -849,7 +849,7 @@ export function BatteryWarrantyMetricSkeleton() {
       {Array.from({ length: 6 }).map((_, idx) => (
         <div
           key={idx}
-          className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#11161f] p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs min-w-0"
+          className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 sm:p-4 flex items-center gap-3 min-w-0"
         >
           <Skeleton className="w-10 h-10 rounded-xl shrink-0 bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />
           <div className="space-y-2 flex-1 min-w-0">
@@ -881,7 +881,7 @@ export function BatteryWarrantyRecordsSkeleton({
         {Array.from({ length: Math.min(rows, 4) }).map((_, idx) => (
           <div
             key={idx}
-            className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-[#141a24] p-3.5 sm:p-4 space-y-3"
+            className="rounded-2xl border border-[var(--line)] bg-[var(--raised)] p-3.5 sm:p-4 space-y-3"
           >
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200/80 dark:border-zinc-800">
               <div className="space-y-1.5 flex-1">
@@ -925,7 +925,7 @@ export function BatteryWarrantyRecordsSkeleton({
       <div className="hidden lg:block mts-table-scroll">
         <table className="w-full lg:table-fixed text-left border-collapse">
           <thead>
-            <tr className="border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-[#0d1118]">
+            <tr className="border-b border-[var(--line)] bg-[var(--raised)]">
               {isSuperAdmin && (
                 <th className="py-3 pl-2 xl:pl-2.5 pr-1 w-7 xl:w-8">
                   <Skeleton className="h-4 w-4 rounded bg-slate-200 dark:bg-zinc-800 motion-reduce:animate-none" />

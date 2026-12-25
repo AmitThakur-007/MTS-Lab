@@ -332,80 +332,132 @@
     --shop-cta-text: #FFFFFF;
 }
 
+[data-theme="night"],
 .theme-night {
     color-scheme: dark;
-    --app-background: #05070C;
-    --sidebar-background: #070A11;
-    --workspace-background: #090C14;
-    --surface-primary: #0E131F;
-    --surface-secondary: #141B2B;
-    --surface-elevated: #161E30;
-    --surface-hover: #141B2B;
-    --border-default: rgba(255, 255, 255, 0.08);
-    --border-subtle: rgba(255, 255, 255, 0.06);
-    --text-primary: #F3F5F8;
-    --text-secondary: #9AA3B2;
-    --text-muted: #7D8797;
-    --text-disabled: #5F6878;
-    --accent-primary: #8B5CF6;
-    --accent-secondary: #6366F1;
-    --accent-light: #A78BFA;
-    --accent-hover: #7C3AED;
-    --nav-active-bg: #121826;
-    --nav-active-border: rgba(139, 92, 246, 0.40);
-    --nav-active-text: #F3F5F8;
-    --nav-active-icon: #A78BFA;
-    --nav-hover-bg: #141B2B;
-    --btn-secondary-bg: #141B2B;
-    --btn-secondary-hover: #1B2438;
-    --btn-secondary-border: rgba(255, 255, 255, 0.09);
-    --btn-secondary-text: #F3F5F8;
-    --skeleton-bg: rgba(255, 255, 255, 0.08);
-    --modal-surface: #0E131F;
-    --background: #090C14;
-    --foreground: #F3F5F8;
-    --card: #0E131F;
-    --card-foreground: #F3F5F8;
-    --popover: #0E131F;
-    --popover-foreground: #F3F5F8;
-    --primary: #38BDF8;
-    --primary-foreground: #020617;
-    --secondary: #141B2B;
-    --secondary-foreground: #F3F5F8;
-    --muted: #141B2B;
-    --muted-foreground: #9AA3B2;
-    --accent: #141B2B;
-    --accent-foreground: #F3F5F8;
-    --destructive: #EF4444;
-    --border: rgba(255, 255, 255, 0.08);
-    --input: rgba(255, 255, 255, 0.12);
-    --ring: #8B5CF6;
-    --sidebar: #070A11;
-    --sidebar-foreground: #F3F5F8;
-    --sidebar-primary: #8B5CF6;
-    --sidebar-primary-foreground: #F3F5F8;
-    --sidebar-accent: #141B2B;
-    --sidebar-accent-foreground: #F3F5F8;
-    --sidebar-border: rgba(255, 255, 255, 0.08);
-    --sidebar-ring: #8B5CF6;
-    --shop-bg: #090D16;
-    --shop-surface: #111827;
-    --shop-surface-secondary: #1E293B;
-    --shop-border: #1E293B;
-    --shop-border-strong: #334155;
-    --shop-text-primary: #F8FAFC;
-    --shop-text-secondary: #CBD5E1;
-    --shop-text-muted: #94A3B8;
-    --shop-brand-obsidian: #111318;
-    --shop-brand-slate: #1E293B;
-    --shop-brand-indigo: #312E81;
-    --shop-accent: #F8FAFC;
-    --shop-accent-strong: #CBD5E1;
+
+    /* Layout & Surfaces (inherited from src/styles/tokens.css OLED-neutral palette) */
+    --app-background: var(--bg);
+    --sidebar-background: var(--surface);
+    --workspace-background: var(--bg);
+    --surface-primary: var(--surface);
+    --surface-secondary: var(--raised);
+    --surface-elevated: var(--raised);
+    --surface-hover: var(--raised);
+
+    /* Borders & Hairlines */
+    --border-default: var(--line);
+    --border-subtle: var(--line);
+    --border-strong: var(--line-strong);
+
+    /* Text Tokens */
+    --text-primary: var(--ink);
+    --text-secondary: var(--ink-2);
+    --text-muted: var(--ink-2);
+    --text-disabled: var(--ink-3);
+
+    /* Brand Accent System */
+    --accent-primary: var(--brand);
+    --accent-secondary: var(--brand-fill);
+    --accent-light: var(--brand);
+    --accent-hover: var(--brand-fill-hover);
+    --accent-subtle: var(--brand-soft);
+    --accent-border: var(--line-strong);
+    --focus-ring: var(--brand);
+
+    /* Enterprise Tooltip Tokens (Night Mode: muted high-contrast light neutral to avoid glare) */
+    --tooltip-bg: #E6E6EE;
+    --tooltip-fg: #0E0E12;
+    --tooltip-border: #C4C4D0;
+    --tooltip-shadow: 0 4px 14px rgba(0, 0, 0, 0.52), 0 1px 3px rgba(0, 0, 0, 0.36);
+    --tooltip-kbd-bg: rgba(14, 14, 18, 0.08);
+    --tooltip-kbd-fg: #0E0E12;
+    --tooltip-kbd-border: rgba(14, 14, 18, 0.18);
+
+    /* Semantic Status Colors */
+    --status-success: var(--ok);
+    --status-success-bg: var(--ok-soft);
+    --status-success-border: transparent;
+    --status-warning: var(--warn);
+    --status-warning-bg: var(--warn-soft);
+    --status-warning-border: transparent;
+    --status-danger: var(--bad);
+    --status-danger-bg: var(--bad-soft);
+    --status-danger-border: transparent;
+    --status-info: var(--info);
+    --status-info-bg: var(--info-soft);
+    --status-info-border: transparent;
+
+    /* Interactive Button & Navigation States */
+    --nav-active-bg: var(--brand-soft);
+    --nav-active-border: transparent;
+    --nav-active-text: var(--brand);
+    --nav-active-icon: var(--brand);
+    --nav-hover-bg: var(--raised);
+    --btn-secondary-bg: var(--surface);
+    --btn-secondary-hover: var(--raised);
+    --btn-secondary-border: var(--line-strong);
+    --btn-secondary-text: var(--ink);
+    --skeleton-bg: var(--raised);
+
+    /* Modal & Overlay Surfaces */
+    --modal-surface: var(--surface);
+    --overlay-scrim: rgba(3, 3, 5, 0.80);
+    --shadow-shell: var(--shadow);
+    --shadow-popover: var(--shadow);
+
+    /* Shadcn / Tailwind Bridge Tokens */
+    --background: var(--bg);
+    --foreground: var(--ink);
+    --card: var(--surface);
+    --card-foreground: var(--ink);
+    --popover: var(--surface);
+    --popover-foreground: var(--ink);
+    --primary: var(--brand-fill);
+    --primary-foreground: var(--on-brand);
+    --secondary: var(--raised);
+    --secondary-foreground: var(--ink);
+    --muted: var(--raised);
+    --muted-foreground: var(--ink-2);
+    --accent: var(--raised);
+    --accent-foreground: var(--ink);
+    --destructive: var(--bad);
+    --border: var(--line);
+    --input: var(--line-strong);
+    --ring: var(--brand);
+    --chart-1: var(--brand);
+    --chart-2: var(--info);
+    --chart-3: var(--ok);
+    --chart-4: var(--warn);
+    --chart-5: var(--ink-2);
+    --sidebar: var(--surface);
+    --sidebar-foreground: var(--ink);
+    --sidebar-primary: var(--brand-fill);
+    --sidebar-primary-foreground: var(--on-brand);
+    --sidebar-accent: var(--raised);
+    --sidebar-accent-foreground: var(--ink);
+    --sidebar-border: var(--line);
+    --sidebar-ring: var(--brand);
+
+    /* Public Shop Storefront Semantic Tokens (Night Mode — Low-Glare OLED Neutral) */
+    --shop-bg: #070709;
+    --shop-surface: #0E0E12;
+    --shop-surface-secondary: #15151B;
+    --shop-border: #23232C;
+    --shop-border-strong: #353542;
+    --shop-text-primary: #E6E6EE;
+    --shop-text-secondary: #B9B9C8;
+    --shop-text-muted: #9B9BAE;
+    --shop-brand-obsidian: #070709;
+    --shop-brand-slate: #15151B;
+    --shop-brand-indigo: #26234A;
+    --shop-accent: #E6E6EE;
+    --shop-accent-strong: #B9B9C8;
     --shop-accent-amber: #B45309;
     --shop-accent-copper: #92400E;
-    --shop-cta-bg: #1E293B;
-    --shop-cta-hover: #334155;
-    --shop-cta-text: #FFFFFF;
+    --shop-cta-bg: #15151B;
+    --shop-cta-hover: #23232C;
+    --shop-cta-text: #E6E6EE;
 }
 
 .theme-festival-dashain {
@@ -846,6 +898,64 @@
     --shop-cta-text: #FFFFFF;
 }
 
+.theme-festival-christmas[data-theme="night"],
+.theme-festival-christmas.theme-night {
+    color-scheme: dark;
+    --bg: #070B08;
+    --surface: #0D1410;
+    --raised: #141E18;
+    --line: #213026;
+    --line-strong: #32483A;
+    --ink: #E6ECE8;
+    --ink-2: #A6B8AC;
+    --ink-3: #788C7F;
+    --brand: #6EE7A0;
+    --brand-fill: #14532D;
+    --brand-fill-hover: #196839;
+    --on-brand: #FFFFFF;
+    --brand-soft: #12291B;
+    --shadow: none;
+    --app-background: #070B08;
+    --sidebar-background: #08120C;
+    --workspace-background: #070B08;
+    --surface-primary: #0D1410;
+    --surface-secondary: #141E18;
+    --surface-elevated: #18251E;
+    --surface-hover: #18251E;
+    --border-default: #213026;
+    --border-subtle: rgba(255, 255, 255, 0.06);
+    --border-strong: #32483A;
+    --text-primary: #E6ECE8;
+    --text-secondary: #A6B8AC;
+    --text-muted: #93A79A;
+    --text-disabled: #788C7F;
+    --modal-surface: #0D1410;
+    --overlay-scrim: rgba(2, 6, 4, 0.82);
+    --background: #070B08;
+    --foreground: #E6ECE8;
+    --card: #0D1410;
+    --card-foreground: #E6ECE8;
+    --popover: #0D1410;
+    --popover-foreground: #E6ECE8;
+    --secondary: #141E18;
+    --secondary-foreground: #E6ECE8;
+    --muted: #141E18;
+    --muted-foreground: #A6B8AC;
+    --border: #213026;
+    --input: #32483A;
+    --sidebar: #08120C;
+    --sidebar-foreground: #E6ECE8;
+    --sidebar-border: #1A2A20;
+    --shop-bg: #070B08;
+    --shop-surface: #0D1410;
+    --shop-surface-secondary: #141E18;
+    --shop-border: #213026;
+    --shop-border-strong: #32483A;
+    --shop-text-primary: #E6ECE8;
+    --shop-text-secondary: #A6B8AC;
+    --shop-text-muted: #93A79A;
+}
+
 /* ==========================================================================
    International New Year Theme — Light Mode (#F7F7FA, Midnight Navy #10182B, Gold #D6B15E)
    ========================================================================== */
@@ -1050,6 +1160,64 @@
     --shop-cta-text: #10182B;
 }
 
+.theme-festival-international-new-year[data-theme="night"],
+.theme-festival-international-new-year.theme-night {
+    color-scheme: dark;
+    --bg: #07090F;
+    --surface: #0D1018;
+    --raised: #141925;
+    --line: #212838;
+    --line-strong: #333E54;
+    --ink: #E6E9F0;
+    --ink-2: #A6B0C4;
+    --ink-3: #788296;
+    --brand: #E5C878;
+    --brand-fill: #C7A34E;
+    --brand-fill-hover: #D6B15E;
+    --on-brand: #0B101C;
+    --brand-soft: #1B1F30;
+    --shadow: none;
+    --app-background: #07090F;
+    --sidebar-background: #080C16;
+    --workspace-background: #07090F;
+    --surface-primary: #0D1018;
+    --surface-secondary: #141925;
+    --surface-elevated: #1A2130;
+    --surface-hover: #1A2130;
+    --border-default: #212838;
+    --border-subtle: rgba(255, 255, 255, 0.06);
+    --border-strong: #333E54;
+    --text-primary: #E6E9F0;
+    --text-secondary: #A6B0C4;
+    --text-muted: #95A0B6;
+    --text-disabled: #788296;
+    --modal-surface: #0D1018;
+    --overlay-scrim: rgba(2, 4, 9, 0.82);
+    --background: #07090F;
+    --foreground: #E6E9F0;
+    --card: #0D1018;
+    --card-foreground: #E6E9F0;
+    --popover: #0D1018;
+    --popover-foreground: #E6E9F0;
+    --secondary: #141925;
+    --secondary-foreground: #E6E9F0;
+    --muted: #141925;
+    --muted-foreground: #A6B0C4;
+    --border: #212838;
+    --input: #333E54;
+    --sidebar: #080C16;
+    --sidebar-foreground: #E6E9F0;
+    --sidebar-border: #1A2233;
+    --shop-bg: #07090F;
+    --shop-surface: #0D1018;
+    --shop-surface-secondary: #141925;
+    --shop-border: #212838;
+    --shop-border-strong: #333E54;
+    --shop-text-primary: #E6E9F0;
+    --shop-text-secondary: #A6B0C4;
+    --shop-text-muted: #95A0B6;
+}
+
 /* ==========================================================================
    Seasonal Decorative Animations (GPU-Composited & Reduced-Motion Compliant)
    ========================================================================== */
@@ -1237,10 +1405,12 @@
 }
 
 /* ==========================================================================
-   MTS Lab — Token-Aligned Dark Mode Support for All Roles & Components
+   MTS Lab — Token-Aligned Dark & Night Mode Support for All Roles & Components
    ========================================================================== */
 .dark,
-[data-theme="dark"] {
+[data-theme="dark"],
+[data-theme="night"],
+.theme-night {
   color-scheme: dark;
 
   /* Form controls without explicit dark or transparent variants */
@@ -1255,6 +1425,13 @@
   input::placeholder,
   textarea::placeholder {
     color: var(--ink-3);
+  }
+
+  input[readonly]:not(.keep-white),
+  textarea[readonly]:not(.keep-white) {
+    background-color: var(--raised);
+    color: var(--ink-2);
+    border-color: var(--line);
   }
 
   /* Popovers, menus, selects and dialog containers */
@@ -1375,11 +1552,39 @@
     border-color: var(--line-strong);
   }
 
-  /* Native select dropdown and option styling in dark mode */
+  /* Native select dropdown and option styling in dark and night modes */
   select option {
     background-color: var(--surface-primary);
     color: var(--text-primary);
   }
+}
+
+/* Standardized browser autofill treatment across Light, Dark & Night modes */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+textarea:-webkit-autofill:active,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus,
+select:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--surface) inset !important;
+  box-shadow: 0 0 0 1000px var(--surface) inset !important;
+  -webkit-text-fill-color: var(--ink) !important;
+  caret-color: var(--ink);
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+/* Read-only inputs share subtle raised treatment in Light mode too */
+input[readonly]:not(.keep-white):not(.service-slip-root *),
+textarea[readonly]:not(.keep-white):not(.service-slip-root *) {
+  background-color: var(--raised);
+  color: var(--ink-2);
+  border-color: var(--line);
 }
 
 /* ==========================================================================
@@ -1437,26 +1642,30 @@
   border-color: #f1f5f9;
 }
 .dark .check-repair-price-button,
-[data-theme="dark"] .check-repair-price-button {
+[data-theme="dark"] .check-repair-price-button,
+[data-theme="night"] .check-repair-price-button {
   color: #071318 !important;
   background-color: #22D3EE !important;
   border: 1.5px solid #22D3EE !important;
 }
 .dark .check-repair-price-button:hover,
-[data-theme="dark"] .check-repair-price-button:hover {
+[data-theme="dark"] .check-repair-price-button:hover,
+[data-theme="night"] .check-repair-price-button:hover {
   color: #071318 !important;
   background-color: #67E8F9 !important;
   border-color: #67E8F9 !important;
   box-shadow: 0 10px 30px -4px rgba(34, 211, 238, 0.45) !important;
 }
 .dark .check-repair-price-button:active,
-[data-theme="dark"] .check-repair-price-button:active {
+[data-theme="dark"] .check-repair-price-button:active,
+[data-theme="night"] .check-repair-price-button:active {
   background-color: #06B6D4 !important;
   border-color: #06B6D4 !important;
   transform: scale(0.97);
 }
 .dark .check-repair-price-button:focus-visible,
-[data-theme="dark"] .check-repair-price-button:focus-visible {
+[data-theme="dark"] .check-repair-price-button:focus-visible,
+[data-theme="night"] .check-repair-price-button:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px #020617, 0 0 0 4px #FFFFFF !important;
 }
@@ -1476,26 +1685,30 @@
   border-color: rgba(255, 255, 255, 0.65);
 }
 .dark .track-repair-status-button,
-[data-theme="dark"] .track-repair-status-button {
+[data-theme="dark"] .track-repair-status-button,
+[data-theme="night"] .track-repair-status-button {
   color: #FFFFFF !important;
   background-color: rgba(255, 255, 255, 0.08) !important;
   border: 1.5px solid #FFFFFF !important;
   backdrop-filter: blur(12px);
 }
 .dark .track-repair-status-button:hover,
-[data-theme="dark"] .track-repair-status-button:hover {
+[data-theme="dark"] .track-repair-status-button:hover,
+[data-theme="night"] .track-repair-status-button:hover {
   color: #FFFFFF !important;
   background-color: rgba(255, 255, 255, 0.18) !important;
   border-color: #FFFFFF !important;
   box-shadow: 0 8px 25px -4px rgba(0, 0, 0, 0.6) !important;
 }
 .dark .track-repair-status-button:active,
-[data-theme="dark"] .track-repair-status-button:active {
+[data-theme="dark"] .track-repair-status-button:active,
+[data-theme="night"] .track-repair-status-button:active {
   background-color: rgba(255, 255, 255, 0.26) !important;
   transform: scale(0.97);
 }
 .dark .track-repair-status-button:focus-visible,
-[data-theme="dark"] .track-repair-status-button:focus-visible {
+[data-theme="dark"] .track-repair-status-button:focus-visible,
+[data-theme="night"] .track-repair-status-button:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px #020617, 0 0 0 4px #22D3EE !important;
 }
@@ -1701,15 +1914,18 @@
   background-color: var(--ink-2);
 }
 
-.dark .mts-table-scroll {
+.dark .mts-table-scroll,
+[data-theme="night"] .mts-table-scroll {
   scrollbar-color: var(--line-strong) transparent;
 }
 
-.dark .mts-table-scroll::-webkit-scrollbar-thumb {
+.dark .mts-table-scroll::-webkit-scrollbar-thumb,
+[data-theme="night"] .mts-table-scroll::-webkit-scrollbar-thumb {
   background-color: var(--line-strong);
 }
 
-.dark .mts-table-scroll::-webkit-scrollbar-thumb:hover {
+.dark .mts-table-scroll::-webkit-scrollbar-thumb:hover,
+[data-theme="night"] .mts-table-scroll::-webkit-scrollbar-thumb:hover {
   background-color: var(--ink-2);
 }
 
@@ -1749,7 +1965,9 @@
 }
 
 .dark .mts-sidebar-scroll:hover::-webkit-scrollbar-thumb,
-.dark .mts-sidebar-scroll:focus-within::-webkit-scrollbar-thumb {
+.dark .mts-sidebar-scroll:focus-within::-webkit-scrollbar-thumb,
+[data-theme="night"] .mts-sidebar-scroll:hover::-webkit-scrollbar-thumb,
+[data-theme="night"] .mts-sidebar-scroll:focus-within::-webkit-scrollbar-thumb {
   background-color: var(--line-strong);
 }
 
@@ -1855,7 +2073,8 @@
   mask-image: radial-gradient(ellipse 78% 68% at 50% 45%, #000 30%, transparent 100%);
 }
 
-.dark .mts-login-grid {
+.dark .mts-login-grid,
+[data-theme="night"] .mts-login-grid {
   background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
 }
 
@@ -1877,12 +2096,25 @@
   );
 }
 
+[data-theme="night"] .mts-login-radial {
+  background: radial-gradient(
+    circle at 50% 44%,
+    rgba(168, 157, 245, 0.06) 0%,
+    rgba(21, 21, 27, 0.08) 42%,
+    transparent 72%
+  );
+}
+
 .mts-auth-canvas {
-  background-color: #F8FAFC;
+  background-color: var(--bg);
 }
 
 .dark .mts-auth-canvas {
-  background-color: #090D16;
+  background-color: var(--bg);
+}
+
+[data-theme="night"] .mts-auth-canvas {
+  background-color: var(--bg);
 }
 
 /* ==========================================================================

@@ -19,7 +19,7 @@ function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
       data-slot="textarea"
       className={sanitizeInputClassName(
         cn(
-          "flex field-sizing-content min-h-16 w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-2 text-base text-[var(--ink)] transition-colors outline-none placeholder:text-[var(--ink-3)] focus-visible:outline-2 focus-visible:outline-[var(--brand)] focus-visible:outline-offset-[1px] disabled:cursor-not-allowed disabled:bg-[var(--raised)] disabled:text-[var(--ink-3)] aria-invalid:border-[var(--bad)] md:text-sm",
+          "flex field-sizing-content min-h-16 w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-2 text-base text-[var(--ink)] transition-colors outline-none placeholder:text-[var(--ink-3)] focus-visible:outline-2 focus-visible:outline-[var(--brand)] focus-visible:outline-offset-[1px] read-only:bg-[var(--raised)] read-only:text-[var(--ink-2)] read-only:border-[var(--line)] disabled:cursor-not-allowed disabled:bg-[var(--raised)] disabled:border-[var(--line)] disabled:text-[var(--ink-3)] aria-invalid:border-[var(--bad)] md:text-sm",
           className,
           hasLightBg && !hasDarkBg && "mts-input-surface",
           hasDarkText && !hasDarkVariantText && "text-[var(--ink)]",

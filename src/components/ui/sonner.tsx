@@ -6,9 +6,8 @@ import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon
 import { useAppTheme } from "@/context/ThemeContext"
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { effectiveTheme } = useAppTheme()
-  const isDark = effectiveTheme === "dark" || effectiveTheme === "night" || effectiveTheme === "tihar"
-  const resolvedTheme: ToasterProps["theme"] = isDark ? "dark" : "light"
+  const { isDarkMode } = useAppTheme()
+  const resolvedTheme: ToasterProps["theme"] = isDarkMode ? "dark" : "light"
 
   return (
     <Sonner

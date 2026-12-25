@@ -13,6 +13,7 @@ import {
   LayoutDashboard, 
   Settings, 
   Moon, 
+  MoonStar,
   Sun, 
   LogOut, 
   ArrowRight, 
@@ -69,7 +70,7 @@ interface CommandItem {
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const { user, logout } = useAuthStore();
-  const { effectiveTheme, setUserPreference } = useAppTheme();
+  const { effectiveTheme, isDarkMode, setUserPreference } = useAppTheme();
   const navigate = useNavigate();
 
   const [query, setQuery] = useState('');
@@ -547,10 +548,19 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         id: 'act-theme',
         category: 'Quick Actions',
         title: `Switch Theme (Currently: ${effectiveTheme.toUpperCase()})`,
-        subtitle: 'Toggle between Dark Mode and Light Mode',
-        icon: effectiveTheme === 'dark' ? Sun : Moon,
-        action: () => setUserPreference(effectiveTheme === 'dark' ? 'light' : 'dark'),
+        subtitle: isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+        icon: isDarkMode ? Sun : Moon,
+        action: () => setUserPreference(isDarkMode ? 'light' : 'dark'),
         keywords: ['theme', 'dark', 'light', 'mode'],
+      },
+      {
+        id: 'act-theme-night',
+        category: 'Quick Actions',
+        title: 'Switch to Night Mode (OLED)',
+        subtitle: 'Deep charcoal low-glare appearance for dim workspaces',
+        icon: MoonStar,
+        action: () => setUserPreference('night'),
+        keywords: ['theme', 'night', 'oled', 'midnight', 'dark', 'mode'],
       },
       {
         id: 'act-track',
@@ -574,7 +584,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         keywords: ['logout', 'signout', 'exit'],
       },
     ];
-  }, [effectiveTheme, setUserPreference, navigate, logout]);
+  }, [effectiveTheme, isDarkMode, setUserPreference, navigate, logout]);
 
   // Live Async Search for Repairs & Customers
   useEffect(() => {
