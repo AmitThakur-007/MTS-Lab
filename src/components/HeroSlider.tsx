@@ -472,7 +472,7 @@ export default function HeroSlider() {
             <div className="mts-home-hero-cta-row flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 pt-3">
               <Button
                 onClick={() => navigate('/services?focus=search')}
-                className="check-repair-price-button h-12 sm:h-13 px-7 sm:px-8 rounded-full shadow-xl flex items-center justify-center gap-2 group transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 text-sm sm:text-base font-extrabold whitespace-nowrap"
+                className="check-repair-price-button h-12 sm:h-13 px-7 sm:px-8 rounded-full shadow-xl flex items-center justify-center gap-2 group transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--footer-ring)] text-sm sm:text-base font-extrabold whitespace-nowrap"
               >
                 <span>Check Repair Price</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform shrink-0" />
@@ -480,7 +480,7 @@ export default function HeroSlider() {
 
               <Button
                 onClick={() => navigate('/track')}
-                className="track-repair-status-button h-12 sm:h-13 px-7 sm:px-8 rounded-full flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 text-sm sm:text-base font-bold whitespace-nowrap"
+                className="track-repair-status-button h-12 sm:h-13 px-7 sm:px-8 rounded-full flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--footer-ring)] text-sm sm:text-base font-bold whitespace-nowrap"
               >
                 <span>Track Repair Status</span>
               </Button>
@@ -701,7 +701,7 @@ export default function HeroSlider() {
               {/* Eyebrow / Category Badge */}
               {badgeText && (
                 <div
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/75 dark:bg-slate-900/85 backdrop-blur-md border text-slate-200 text-[11px] sm:text-xs font-bold uppercase tracking-wider shadow-sm transition-all duration-500"
+                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/75 backdrop-blur-md border text-slate-200 text-[11px] sm:text-xs font-bold uppercase tracking-wider shadow-sm transition-all duration-500"
                   style={{ borderColor: currentTheme.pillBorder }}
                 >
                   <BadgeIcon
@@ -758,7 +758,7 @@ export default function HeroSlider() {
                   {safeCtaUrl.startsWith('/') ? (
                     <Button
                       onClick={() => navigate(safeCtaUrl)}
-                      className="check-repair-price-button h-12 sm:h-13 px-7 sm:px-8 rounded-full shadow-xl flex items-center justify-center gap-2 group transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 text-sm sm:text-base font-extrabold whitespace-nowrap"
+                      className="check-repair-price-button h-12 sm:h-13 px-7 sm:px-8 rounded-full shadow-xl flex items-center justify-center gap-2 group transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--footer-ring)] text-sm sm:text-base font-extrabold whitespace-nowrap"
                       style={{
                         boxShadow: `0 10px 30px -5px ${currentTheme.accentGlow}`,
                       }}
@@ -771,7 +771,7 @@ export default function HeroSlider() {
                       href={safeCtaUrl}
                       target={currentSlide.ctaOpenInNewTab ? '_blank' : '_self'}
                       rel={currentSlide.ctaOpenInNewTab ? 'noopener noreferrer' : undefined}
-                      className="check-repair-price-button h-12 sm:h-13 px-7 sm:px-8 rounded-full shadow-xl inline-flex items-center justify-center gap-2 group transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 text-sm sm:text-base font-extrabold whitespace-nowrap"
+                      className="check-repair-price-button h-12 sm:h-13 px-7 sm:px-8 rounded-full shadow-xl inline-flex items-center justify-center gap-2 group transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--footer-ring)] text-sm sm:text-base font-extrabold whitespace-nowrap"
                       style={{
                         boxShadow: `0 10px 30px -5px ${currentTheme.accentGlow}`,
                       }}

@@ -328,6 +328,45 @@ export const InternationalNewYearArtwork: React.FC<{ className?: string }> = ({ 
   </svg>
 );
 
+// 7. Chhath Puja: Warm Sunset over Deep River Blue & Floating Ghat Diyo
+export const ChhathArtwork: React.FC<{ className?: string }> = ({ className }) => (
+  <svg
+    viewBox="0 0 120 120"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={cn("w-14 h-14 sm:w-16 sm:h-16 shrink-0 drop-shadow-md select-none", className)}
+    aria-label="Chhath Puja Sunset and River Reflection"
+    role="img"
+  >
+    {/* Warm horizon disc */}
+    <circle cx="60" cy="60" r="46" fill="#0F2E4D" />
+    <clipPath id="chhathBadgeClip">
+      <circle cx="60" cy="60" r="44" />
+    </clipPath>
+    <g clipPath="url(#chhathBadgeClip)">
+      {/* Sunset sky wash */}
+      <rect x="14" y="14" width="92" height="52" fill="#18426B" />
+      <rect x="14" y="38" width="92" height="28" fill="#7C2D12" opacity="0.55" />
+      <rect x="14" y="50" width="92" height="16" fill="#EA580C" opacity="0.65" />
+      {/* Setting sun */}
+      <circle cx="60" cy="60" r="22" fill="#FB923C" opacity="0.35" />
+      <circle cx="60" cy="62" r="15" fill="#FDBA74" />
+      <circle cx="60" cy="63" r="10.5" fill="#EA580C" />
+      {/* Deep river water */}
+      <rect x="14" y="66" width="92" height="40" fill="#0B1D33" />
+      {/* Sunset reflections on ripples */}
+      <path d="M40 74H80" stroke="#FB923C" strokeWidth="2.4" strokeLinecap="round" opacity="0.9" />
+      <path d="M46 81H74" stroke="#FDBA74" strokeWidth="2" strokeLinecap="round" opacity="0.75" />
+      <path d="M51 88H69" stroke="#FB923C" strokeWidth="1.6" strokeLinecap="round" opacity="0.6" />
+      <path d="M24 79H34M86 79H96M28 92H40M80 92H92" stroke="#3B6E9E" strokeWidth="1.4" strokeLinecap="round" opacity="0.55" />
+      {/* Small clay diyo floating on river */}
+      <path d="M51 96C51 100 55 102 60 102C65 102 69 100 69 96Z" fill="#B45309" />
+      <path d="M60 89C58 92 57.5 94 57.5 95.5C57.5 97 58.6 97.5 60 97.5C61.4 97.5 62.5 97 62.5 95.5C62.5 94 62 92 60 89Z" fill="#FDE68A" />
+    </g>
+    <circle cx="60" cy="60" r="44" stroke="#FB923C" strokeOpacity="0.65" strokeWidth="2" />
+  </svg>
+);
+
 export const FestivalDecorations: React.FC<FestivalDecorationsProps> = ({
   forcedTheme,
   forcedDarkMode,
@@ -782,6 +821,115 @@ export const FestivalDecorations: React.FC<FestivalDecorationsProps> = ({
           </div>
           <div className="hidden lg:flex items-center gap-2 shrink-0 pr-6 opacity-80">
             <InternationalNewYearArtwork className="w-10 h-10" />
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (active === 'chhath') {
+    if (variant === 'card-preview') {
+      return (
+        <div
+          className={cn(
+            "flex items-center gap-2.5 p-3 rounded-xl border select-none",
+            resolvedDark
+              ? "bg-[#0B1626] border-[#FB923C]/40 text-[#F4EFE9]"
+              : "bg-[#FFF7F0] border-[#EED8C5] text-[#0F253D]",
+            className
+          )}
+        >
+          <ChhathArtwork className="w-10 h-10" />
+          <div className="min-w-0">
+            <span className={cn("text-xs font-black tracking-wide block uppercase", resolvedDark ? "text-[#FDBA74]" : "text-[#C2410C]")}>
+              Chhath Puja
+            </span>
+            <span className={cn("text-[10px] font-medium truncate block", resolvedDark ? "text-[#B9C8D9]" : "text-[#3F5870]")}>
+              Warm sunset &amp; deep river blue
+            </span>
+          </div>
+        </div>
+      );
+    }
+
+    const displayGreeting =
+      customGreeting && !customGreeting.includes('Excellence & Precision at MTS Lab')
+        ? customGreeting
+        : 'छठ पर्वको शुभकामना | Happy Chhath Puja — Warmth & Gratitude';
+
+    return (
+      <section
+        data-testid="festival-banner-chhath"
+        className={cn(
+          "relative overflow-hidden rounded-2xl border p-3.5 sm:p-4 mb-4 sm:mb-6 select-none transition-colors",
+          resolvedDark
+            ? "bg-gradient-to-r from-[#0B1626] via-[#112238] to-[#2B1911] border-[#FB923C]/35 text-[#F4EFE9] shadow-none"
+            : "bg-gradient-to-r from-[#FFF7F0] via-[#FFEDD5]/70 to-[#E6F0F8] border-[#EED8C5] text-[#0F253D] shadow-sm",
+          className
+        )}
+        aria-label="Chhath Puja Greeting"
+      >
+        {/* Subtle non-blocking river-reflection ripple bars */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <span
+            className={cn(
+              "mts-chhath-ripple hidden sm:block absolute bottom-3 right-6 w-28 h-0.5 rounded-full",
+              resolvedDark ? "bg-[#FB923C]/50" : "bg-[#0E4D82]/30"
+            )}
+          />
+          <span
+            className={cn(
+              "mts-chhath-ripple hidden sm:block absolute bottom-5 right-10 w-20 h-0.5 rounded-full",
+              resolvedDark ? "bg-[#FDBA74]/40" : "bg-[#C2410C]/35"
+            )}
+            style={{ animationDelay: '1.8s' }}
+          />
+        </div>
+
+        <div className="relative z-10 flex items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <ChhathArtwork className="w-12 h-12 sm:w-14 sm:h-14" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span
+                  className={cn(
+                    "text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border",
+                    resolvedDark
+                      ? "bg-[#C2410C] text-[#FFFFFF] border-[#FB923C]/40"
+                      : "bg-[#0F2E4D] text-[#FFFFFF] border-transparent"
+                  )}
+                >
+                  Chhath Puja
+                </span>
+                <span
+                  className={cn(
+                    "text-xs sm:text-sm font-extrabold tracking-tight",
+                    resolvedDark ? "text-[#FDBA74]" : "text-[#C2410C]"
+                  )}
+                >
+                  Happy Chhath
+                </span>
+              </div>
+              <p
+                className={cn(
+                  "text-xs sm:text-sm font-bold mt-1 leading-snug line-clamp-2",
+                  resolvedDark ? "text-[#F4EFE9]" : "text-[#0F253D]"
+                )}
+              >
+                {displayGreeting}
+              </p>
+              <p
+                className={cn(
+                  "text-[11px] font-medium mt-0.5 hidden sm:block",
+                  resolvedDark ? "text-[#B9C8D9]" : "text-[#3F5870]"
+                )}
+              >
+                Wishing peace, health, and warm radiance to all our customers and team.
+              </p>
+            </div>
+          </div>
+          <div className="hidden lg:flex items-center gap-2 shrink-0 pr-6 opacity-80">
+            <ChhathArtwork className="w-10 h-10" />
           </div>
         </div>
       </section>

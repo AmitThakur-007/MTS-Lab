@@ -52,9 +52,9 @@ const statusConfig: Record<
 > = {
   PENDING: {
     label: 'Pending Queue',
-    color: 'bg-slate-500',
-    bgSoft: 'bg-slate-50 dark:bg-slate-850 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700',
-    textColor: 'text-slate-600 dark:text-slate-300',
+    color: 'bg-[var(--ink-2)]',
+    bgSoft: 'mts-repair-status-pending',
+    textColor: 'text-[var(--ink-2)]',
     icon: Clock,
     progress: 10,
     desc: 'Your device is cataloged in the service queue awaiting laboratory intake and diagnosis.',
@@ -62,8 +62,8 @@ const statusConfig: Record<
   RECEIVED: {
     label: 'Device Received',
     color: 'bg-amber-500',
-    bgSoft: 'bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800/70',
-    textColor: 'text-amber-600 dark:text-amber-400',
+    bgSoft: 'mts-repair-status-received',
+    textColor: 'text-[var(--warn)]',
     icon: Inbox,
     progress: 16,
     desc: 'Your device has been safely cataloged and checked into MTS Lab inventory.',
@@ -71,26 +71,26 @@ const statusConfig: Record<
   DIAGNOSING: {
     label: 'Diagnosis In Progress',
     color: 'bg-blue-600',
-    bgSoft: 'bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 border-blue-200 dark:border-blue-800/70',
-    textColor: 'text-blue-600 dark:text-blue-400',
+    bgSoft: 'mts-repair-status-diagnosing',
+    textColor: 'text-[var(--info)]',
     icon: Search,
     progress: 33,
     desc: 'Certified micro-engineers are inspecting device hardware, IC circuits, and display assemblies.',
   },
   IN_PROCESS: {
     label: 'Restoration In Progress',
-    color: 'bg-indigo-600',
-    bgSoft: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-200 border-indigo-200 dark:border-indigo-800/70',
-    textColor: 'text-indigo-600 dark:text-indigo-400',
+    color: 'bg-[var(--brand-fill)]',
+    bgSoft: 'mts-repair-status-in-process',
+    textColor: 'text-[var(--brand)]',
     icon: Wrench,
     progress: 50,
     desc: 'Active hardware repair, precision micro-soldering, and OEM component replacement in progress.',
   },
   IN_PROGRESS: {
     label: 'Restoration In Progress',
-    color: 'bg-indigo-600',
-    bgSoft: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-200 border-indigo-200 dark:border-indigo-800/70',
-    textColor: 'text-indigo-600 dark:text-indigo-400',
+    color: 'bg-[var(--brand-fill)]',
+    bgSoft: 'mts-repair-status-in-process',
+    textColor: 'text-[var(--brand)]',
     icon: Wrench,
     progress: 50,
     desc: 'Active hardware repair, precision micro-soldering, and OEM component replacement in progress.',
@@ -98,8 +98,8 @@ const statusConfig: Record<
   WAITING_FOR_PARTS: {
     label: 'Waiting For Parts',
     color: 'bg-purple-600',
-    bgSoft: 'bg-purple-50 dark:bg-purple-950/60 text-purple-900 dark:text-purple-200 border-purple-200 dark:border-purple-800/70',
-    textColor: 'text-purple-600 dark:text-purple-400',
+    bgSoft: 'mts-repair-status-parts',
+    textColor: 'text-[var(--brand)]',
     icon: Package,
     progress: 55,
     desc: 'Sourcing genuine Grade-A replacement components from logistics inventory.',
@@ -107,8 +107,8 @@ const statusConfig: Record<
   TESTING: {
     label: 'QA Testing',
     color: 'bg-orange-500',
-    bgSoft: 'bg-orange-50 dark:bg-orange-950/60 text-orange-900 dark:text-orange-200 border-orange-200 dark:border-orange-800/70',
-    textColor: 'text-orange-600 dark:text-orange-400',
+    bgSoft: 'mts-repair-status-testing',
+    textColor: 'text-[var(--warn)]',
     icon: ClipboardCheck,
     progress: 70,
     desc: 'Performing comprehensive 36-point diagnostic inspection and display touch calibration.',
@@ -116,8 +116,8 @@ const statusConfig: Record<
   REPAIRED: {
     label: 'Device Repaired',
     color: 'bg-teal-600',
-    bgSoft: 'bg-teal-50 dark:bg-teal-950/60 text-teal-900 dark:text-teal-200 border-teal-200 dark:border-teal-800/70',
-    textColor: 'text-teal-600 dark:text-teal-400',
+    bgSoft: 'mts-repair-status-repaired',
+    textColor: 'text-[var(--ok)]',
     icon: CheckCircle2,
     progress: 88,
     desc: 'Technical repair completed successfully and passed quality verification standards.',
@@ -125,8 +125,8 @@ const statusConfig: Record<
   READY_FOR_PICKUP: {
     label: 'Ready For Collection',
     color: 'bg-emerald-600',
-    bgSoft: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70',
-    textColor: 'text-emerald-600 dark:text-emerald-400',
+    bgSoft: 'mts-repair-status-ready',
+    textColor: 'text-[var(--ok)]',
     icon: MapPin,
     progress: 90,
     desc: 'Restoration verified. Your device is sanitized and packaged ready for counter pickup or return courier dispatch.',
@@ -134,8 +134,8 @@ const statusConfig: Record<
   READY_FOR_DELIVERY: {
     label: 'Ready For Collection',
     color: 'bg-emerald-600',
-    bgSoft: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70',
-    textColor: 'text-emerald-600 dark:text-emerald-400',
+    bgSoft: 'mts-repair-status-ready',
+    textColor: 'text-[var(--ok)]',
     icon: MapPin,
     progress: 90,
     desc: 'Restoration verified. Your device is packaged ready for counter pickup or courier handover.',
@@ -143,8 +143,8 @@ const statusConfig: Record<
   COURIER_DISPATCHED: {
     label: 'Return Courier Dispatched',
     color: 'bg-blue-700',
-    bgSoft: 'bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 border-blue-300 dark:border-blue-800/80 ring-2 ring-blue-500/20',
-    textColor: 'text-blue-700 dark:text-blue-400',
+    bgSoft: 'mts-repair-status-courier',
+    textColor: 'text-[var(--info)]',
     icon: Truck,
     progress: 95,
     desc: 'Repaired device has been safely packed and dispatched via courier logistics back to your destination.',
@@ -152,8 +152,8 @@ const statusConfig: Record<
   DISPATCHED_VIA_COURIER: {
     label: 'Return Courier Dispatched',
     color: 'bg-blue-700',
-    bgSoft: 'bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 border-blue-300 dark:border-blue-800/80 ring-2 ring-blue-500/20',
-    textColor: 'text-blue-700 dark:text-blue-400',
+    bgSoft: 'mts-repair-status-courier',
+    textColor: 'text-[var(--info)]',
     icon: Truck,
     progress: 95,
     desc: 'Repaired device has been safely packed and dispatched via courier logistics back to your destination.',
@@ -161,8 +161,8 @@ const statusConfig: Record<
   DELIVERED: {
     label: 'Delivered & Handed Over',
     color: 'bg-emerald-700',
-    bgSoft: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800/80',
-    textColor: 'text-emerald-700 dark:text-emerald-400',
+    bgSoft: 'mts-repair-status-delivered',
+    textColor: 'text-[var(--ok)]',
     icon: PackageCheck,
     progress: 100,
     desc: 'Device handed over to customer successfully.',
@@ -170,8 +170,8 @@ const statusConfig: Record<
   COMPLETED: {
     label: 'Delivered & Handed Over',
     color: 'bg-emerald-700',
-    bgSoft: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800/80',
-    textColor: 'text-emerald-700 dark:text-emerald-400',
+    bgSoft: 'mts-repair-status-delivered',
+    textColor: 'text-[var(--ok)]',
     icon: PackageCheck,
     progress: 100,
     desc: 'Device handed over to customer successfully.',
@@ -179,8 +179,8 @@ const statusConfig: Record<
   RE_PROBLEM: {
     label: 'Re-Check Inspection',
     color: 'bg-rose-600',
-    bgSoft: 'bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border-rose-300 dark:border-rose-800/80 ring-2 ring-rose-500/20',
-    textColor: 'text-rose-600 dark:text-rose-400',
+    bgSoft: 'mts-repair-status-reproblem',
+    textColor: 'text-[var(--bad)]',
     icon: AlertCircle,
     progress: 40,
     desc: 'Device received for priority post-delivery diagnostic inspection.',
@@ -188,8 +188,8 @@ const statusConfig: Record<
   REPROBLEM: {
     label: 'Re-Check Inspection',
     color: 'bg-rose-600',
-    bgSoft: 'bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border-rose-300 dark:border-rose-800/80 ring-2 ring-rose-500/20',
-    textColor: 'text-rose-600 dark:text-rose-400',
+    bgSoft: 'mts-repair-status-reproblem',
+    textColor: 'text-[var(--bad)]',
     icon: AlertCircle,
     progress: 40,
     desc: 'Device received for priority post-delivery diagnostic inspection.',
@@ -197,17 +197,17 @@ const statusConfig: Record<
   CANNOT_REPAIR: {
     label: 'Cannot Repair',
     color: 'bg-rose-600',
-    bgSoft: 'bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-800/70',
-    textColor: 'text-rose-600 dark:text-rose-400',
+    bgSoft: 'mts-repair-status-cannot-repair',
+    textColor: 'text-[var(--bad)]',
     icon: AlertCircle,
     progress: 100,
     desc: 'Catastrophic circuit damage exceeds viable safe restoration standards.',
   },
   CANCELLED: {
     label: 'Service Cancelled',
-    color: 'bg-slate-600',
-    bgSoft: 'bg-slate-50 dark:bg-slate-850 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700',
-    textColor: 'text-slate-600 dark:text-slate-300',
+    color: 'bg-[var(--ink-2)]',
+    bgSoft: 'mts-repair-status-cancelled',
+    textColor: 'text-[var(--ink-2)]',
     icon: AlertTriangle,
     progress: 100,
     desc: 'Repair service ticket was closed or cancelled by customer request.',
@@ -716,32 +716,32 @@ export default function Tracking() {
   })();
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-slate-900 selection:text-white overflow-x-hidden">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)] flex flex-col font-sans selection:bg-[var(--brand-fill)] selection:text-[var(--on-brand)] overflow-x-hidden">
       <main className="flex-1 pt-24 sm:pt-28 md:pt-32 pb-12 sm:pb-16 px-4 sm:px-6 lg:px-8">
         <div className="max-w-4xl mx-auto space-y-6 sm:space-y-8 min-w-0">
           {/* Header Banner */}
           <div className="text-center space-y-2 max-w-xl mx-auto">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-[11px] font-bold uppercase tracking-wider">
-              <ShieldCheck className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--raised)] border border-[var(--line-strong)] text-[var(--ink-2)] text-[11px] font-bold uppercase tracking-wider">
+              <ShieldCheck className="w-3.5 h-3.5 text-[var(--brand)]" />
               <span>MTS Lab Live Tracking Portal</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Track Your Repair</h1>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tracking-tight">Track Your Repair</h1>
+            <p className="text-xs sm:text-sm text-[var(--ink-2)]">
               Enter your repair number and registered phone number to check live diagnostic progress and delivery status.
             </p>
           </div>
 
           {/* Search Card */}
-          <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md bg-white dark:bg-slate-900 overflow-hidden max-w-2xl mx-auto">
+          <Card className="rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] bg-[var(--surface)] overflow-hidden max-w-2xl mx-auto">
             <CardContent className="p-5 sm:p-7">
               <form onSubmit={handleTrackSubmit} className="space-y-4" noValidate>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5 min-w-0">
                     <label
                       htmlFor="tracking-repair-number-input"
-                      className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
+                      className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5"
                     >
-                      <Hash className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                      <Hash className="w-3.5 h-3.5 text-[var(--ink-2)] shrink-0" />
                       <span>Repair Number</span>
                     </label>
                     <Input
@@ -753,16 +753,16 @@ export default function Tracking() {
                         if (errorState) setErrorState(null);
                       }}
                       autoComplete="off"
-                      className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono text-base md:text-sm pl-3.5 focus-visible:ring-slate-900 dark:focus-visible:ring-blue-500"
+                      className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line-strong)] text-[var(--ink)] placeholder:text-[var(--ink-3)] font-mono text-base md:text-sm pl-3.5 focus-visible:ring-[var(--brand)]"
                     />
                   </div>
 
                   <div className="space-y-1.5 min-w-0">
                     <label
                       htmlFor="tracking-phone-number-input"
-                      className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
+                      className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5"
                     >
-                      <Phone className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                      <Phone className="w-3.5 h-3.5 text-[var(--ink-2)] shrink-0" />
                       <span>Registered Phone Number</span>
                     </label>
                     <Input
@@ -776,7 +776,7 @@ export default function Tracking() {
                         if (errorState) setErrorState(null);
                       }}
                       autoComplete="tel"
-                      className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-base md:text-sm pl-3.5 focus-visible:ring-slate-900 dark:focus-visible:ring-blue-500"
+                      className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line-strong)] text-[var(--ink)] placeholder:text-[var(--ink-3)] text-base md:text-sm pl-3.5 focus-visible:ring-[var(--brand)]"
                     />
                   </div>
                 </div>
@@ -785,7 +785,7 @@ export default function Tracking() {
                   id="track-repair-submit-btn"
                   type="submit"
                   disabled={loading}
-                  className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-950 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-sm cursor-pointer transition-colors disabled:opacity-70"
+                  className="w-full h-11 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-bold text-xs sm:text-sm shadow-sm cursor-pointer transition-colors disabled:opacity-70"
                 >
                   {loading ? <RotateCw className="w-4 h-4 animate-spin mr-1.5" /> : <Search className="w-4 h-4 mr-1.5" />}
                   <span>{loading ? 'Searching Records...' : 'Track Repair'}</span>
@@ -796,15 +796,15 @@ export default function Tracking() {
               {errorState && !loading && (
                 <div
                   role="alert"
-                  className="mt-4 rounded-xl border border-rose-200 dark:border-rose-800/80 bg-rose-50/90 dark:bg-rose-950/40 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+                  className="mt-4 rounded-xl border border-[var(--bad)]/35 bg-[var(--bad-soft)] p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
                 >
                   <div className="flex items-start gap-3 min-w-0">
-                    <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                    <AlertCircle className="w-5 h-5 text-[var(--bad)] shrink-0 mt-0.5" />
                     <div className="min-w-0 space-y-0.5">
-                      <p className="text-xs sm:text-sm font-bold text-rose-950 dark:text-rose-100">
+                      <p className="text-xs sm:text-sm font-bold text-[var(--ink)]">
                         {errorState.title}
                       </p>
-                      <p className="text-xs text-rose-800 dark:text-rose-200 leading-relaxed break-words">
+                      <p className="text-xs text-[var(--ink-2)] leading-relaxed break-words">
                         {errorState.message}
                       </p>
                     </div>
@@ -815,7 +815,7 @@ export default function Tracking() {
                       variant="outline"
                       size="sm"
                       onClick={() => executeTracking(repairNumber, phoneNumber)}
-                      className="shrink-0 h-9 rounded-lg border-rose-300 dark:border-rose-700 bg-white dark:bg-rose-950/60 text-rose-900 dark:text-rose-100 hover:bg-rose-100 dark:hover:bg-rose-900/60 font-bold text-xs cursor-pointer"
+                      className="shrink-0 h-9 rounded-lg border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--raised)] font-bold text-xs cursor-pointer"
                     >
                       <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
                       Try Again
@@ -835,7 +835,7 @@ export default function Tracking() {
               className="space-y-4"
             >
               <span className="sr-only">Loading repair tracking details...</span>
-              <div className="mts-surface-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-5 shadow-xs">
+              <div className="mts-surface-card rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-6 space-y-5 shadow-[var(--shadow)]">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-2">
                     <Skeleton className="h-5 w-32 rounded-full" />
@@ -855,16 +855,16 @@ export default function Tracking() {
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                <div className="mts-surface-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 shadow-xs">
+                <div className="mts-surface-card rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 space-y-3 shadow-[var(--shadow)]">
                   <Skeleton className="h-4 w-44" />
                   <Skeleton className="h-14 w-full rounded-xl" />
                   <Skeleton className="h-14 w-full rounded-xl" />
                   <Skeleton className="h-14 w-full rounded-xl" />
                 </div>
-                <div className="mts-surface-card lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 shadow-xs">
+                <div className="mts-surface-card lg:col-span-2 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 space-y-3 shadow-[var(--shadow)]">
                   <Skeleton className="h-4 w-48" />
                   {Array.from({ length: 4 }).map((_, idx) => (
-                    <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-[var(--surface-secondary)]">
+                    <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-[var(--raised)]">
                       <Skeleton className="w-7 h-7 rounded-full shrink-0" />
                       <div className="space-y-1.5 flex-1">
                         <Skeleton className="h-3.5 w-44" />
@@ -885,7 +885,7 @@ export default function Tracking() {
                 {/* Multi-Device Selector Pills (if customer has multiple devices) */}
                 {trackingData?.devices && trackingData.devices.length > 1 && (
                   <div className="flex items-center gap-2 flex-wrap pb-1">
-                    <span className="text-xs font-bold text-slate-600 dark:text-slate-400 whitespace-nowrap">Your Devices:</span>
+                    <span className="text-xs font-bold text-[var(--ink-2)] whitespace-nowrap">Your Devices:</span>
                     {trackingData.devices.map((dev: any, idx: number) => (
                       <button
                         type="button"
@@ -894,8 +894,8 @@ export default function Tracking() {
                         className={cn(
                           'px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border max-w-full truncate',
                           selectedDeviceIndex === idx
-                            ? 'bg-slate-900 text-white border-slate-900 dark:bg-blue-600 dark:border-blue-600 shadow-xs'
-                            : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--brand-fill)] shadow-xs'
+                            : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line-strong)] hover:bg-[var(--raised)] hover:text-[var(--ink)]'
                         )}
                       >
                         Device #{idx + 1}: {formatDeviceName(dev.deviceBrand, dev.deviceModel).fullName}
@@ -906,37 +906,37 @@ export default function Tracking() {
 
                 {/* Pending Status Banner */}
                 {isPending && (
-                  <div className="bg-amber-50/90 dark:bg-amber-950/40 border-2 border-amber-300 dark:border-amber-800/80 rounded-2xl p-5 sm:p-6 text-amber-950 dark:text-amber-100 shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                  <div className="bg-[var(--warn-soft)] border-2 border-[var(--warn)]/40 rounded-2xl p-5 sm:p-6 text-[var(--ink)] shadow-[var(--shadow)] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
                     <div className="flex items-start gap-3.5 sm:gap-4">
-                      <div className="w-11 h-11 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-md shadow-amber-500/20">
+                      <div className="w-11 h-11 rounded-xl bg-amber-700 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
                         <Clock className="w-6 h-6" />
                       </div>
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-base sm:text-lg font-black text-amber-950 dark:text-amber-100 tracking-tight">
+                          <h3 className="text-base sm:text-lg font-black text-[var(--ink)] tracking-tight">
                             Your device is currently in Pending status.
                           </h3>
-                          <Badge className="bg-amber-500 hover:bg-amber-500 text-white text-[10px] font-extrabold uppercase px-2 py-0.5">
+                          <Badge className="bg-amber-700 hover:bg-amber-700 text-white text-[10px] font-extrabold uppercase px-2 py-0.5">
                             Pending
                           </Badge>
                         </div>
-                        <p className="text-xs sm:text-sm text-amber-900 dark:text-amber-200 font-semibold leading-relaxed">
+                        <p className="text-xs sm:text-sm text-[var(--ink-2)] font-semibold leading-relaxed">
                           For more information or assistance, please contact MTS Lab directly.
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto pt-3 lg:pt-0 border-t lg:border-t-0 border-amber-200/80 dark:border-amber-800/60">
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto pt-3 lg:pt-0 border-t lg:border-t-0 border-[var(--warn)]/25">
                       <a
                         href="tel:9869276668"
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold transition-colors shadow-xs shrink-0 flex-1 sm:flex-initial"
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs sm:text-sm font-bold transition-colors shadow-xs shrink-0 flex-1 sm:flex-initial"
                       >
                         <Phone className="w-4 h-4" />
                         <span>Call: 9869276668</span>
                       </a>
                       <a
                         href="tel:015364307"
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-950 dark:text-amber-100 border border-amber-300 dark:border-amber-700 text-xs sm:text-sm font-bold transition-colors shadow-xs shrink-0 flex-1 sm:flex-initial"
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--surface)] hover:bg-[var(--raised)] text-[var(--ink)] border border-[var(--line-strong)] text-xs sm:text-sm font-bold transition-colors shadow-xs shrink-0 flex-1 sm:flex-initial"
                       >
                         <Phone className="w-4 h-4" />
                         <span>Tel: 015364307</span>
@@ -947,26 +947,26 @@ export default function Tracking() {
 
                 {/* Delivered Completion Banner */}
                 {isDelivered && (
-                  <div className="bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-200 dark:border-emerald-800/80 rounded-2xl p-5 sm:p-6 text-emerald-950 dark:text-emerald-100 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div className="bg-[var(--ok-soft)] border-2 border-[var(--ok)]/40 rounded-2xl p-5 sm:p-6 text-[var(--ink)] shadow-[var(--shadow)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div className="flex items-start gap-3.5">
-                      <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-700 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
                         <CheckCircle2 className="w-6 h-6" />
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <h3 className="text-base sm:text-lg font-black text-emerald-950 dark:text-emerald-100">
+                          <h3 className="text-base sm:text-lg font-black text-[var(--ink)]">
                             Delivered & Handed Over
                           </h3>
-                          <Badge className="bg-emerald-600 text-white text-[10px] font-extrabold uppercase px-2 py-0.5">
+                          <Badge className="bg-emerald-700 text-white text-[10px] font-extrabold uppercase px-2 py-0.5">
                             Completed
                           </Badge>
                         </div>
-                        <p className="text-xs sm:text-sm text-emerald-800 dark:text-emerald-200 font-medium mt-1">
+                        <p className="text-xs sm:text-sm text-[var(--ink-2)] font-medium mt-1">
                           This device was successfully delivered and handed over to the customer.
                         </p>
                         {(activeRepair.deliveredAt || activeRepair.updatedAt) && (
-                          <div className="flex items-center gap-1.5 text-xs text-emerald-900 dark:text-emerald-300 font-bold mt-2">
-                            <Calendar className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                          <div className="flex items-center gap-1.5 text-xs text-[var(--ok)] font-bold mt-2">
+                            <Calendar className="w-3.5 h-3.5 text-[var(--ok)]" />
                             <span>Delivered on: {formatNepalDateOnly(activeRepair.deliveredAt || activeRepair.updatedAt)}</span>
                           </div>
                         )}
@@ -977,21 +977,21 @@ export default function Tracking() {
 
                 {/* Closed Terminal Status Banner (Cancelled / Cannot Repair) */}
                 {isClosedTerminal && (
-                  <div className="bg-rose-50/90 dark:bg-rose-950/40 border-2 border-rose-300 dark:border-rose-800/80 rounded-2xl p-5 sm:p-6 text-rose-950 dark:text-rose-100 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div className="bg-[var(--bad-soft)] border-2 border-[var(--bad)]/40 rounded-2xl p-5 sm:p-6 text-[var(--ink)] shadow-[var(--shadow)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div className="flex items-start gap-3.5">
-                      <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+                      <div className="w-10 h-10 rounded-xl bg-rose-700 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
                         <AlertCircle className="w-5 h-5" />
                       </div>
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-base sm:text-lg font-black text-rose-950 dark:text-rose-100">
+                          <h3 className="text-base sm:text-lg font-black text-[var(--ink)]">
                             {isCancelled ? 'Service Ticket Cancelled' : 'Device Cannot Be Repaired'}
                           </h3>
-                          <Badge className="bg-rose-600 text-white text-[10px] font-extrabold uppercase px-2 py-0.5">
+                          <Badge className="bg-rose-700 text-white text-[10px] font-extrabold uppercase px-2 py-0.5">
                             Closed
                           </Badge>
                         </div>
-                        <p className="text-xs sm:text-sm text-rose-900 dark:text-rose-200 font-medium leading-relaxed">
+                        <p className="text-xs sm:text-sm text-[var(--ink-2)] font-medium leading-relaxed">
                           {currentStatus.desc} Please contact MTS Lab reception for collection or assistance.
                         </p>
                       </div>
@@ -1001,25 +1001,25 @@ export default function Tracking() {
 
                 {/* Device Repaired — Ready for Pickup Banner */}
                 {isRepaired && !isDelivered && (
-                  <div className="bg-emerald-50/90 dark:bg-emerald-950/40 border-2 border-emerald-300 dark:border-emerald-800/80 rounded-2xl p-5 sm:p-6 text-emerald-950 dark:text-emerald-100 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div className="bg-[var(--ok-soft)] border-2 border-[var(--ok)]/40 rounded-2xl p-5 sm:p-6 text-[var(--ink)] shadow-[var(--shadow)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div className="flex items-start gap-3.5 sm:gap-4">
-                      <div className="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-md shadow-emerald-600/20">
+                      <div className="w-11 h-11 rounded-xl bg-emerald-700 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
                         <CheckCircle2 className="w-6 h-6" />
                       </div>
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-base sm:text-lg font-black text-emerald-950 dark:text-emerald-100 tracking-tight">
+                          <h3 className="text-base sm:text-lg font-black text-[var(--ink)] tracking-tight">
                             Your Device Is Repaired
                           </h3>
-                          <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[10px] font-extrabold uppercase px-2 py-0.5">
+                          <Badge className="bg-emerald-700 hover:bg-emerald-700 text-white text-[10px] font-extrabold uppercase px-2 py-0.5">
                             Ready for Pickup
                           </Badge>
                         </div>
-                        <p className="text-xs sm:text-sm text-emerald-900 dark:text-emerald-200 font-semibold leading-relaxed">
+                        <p className="text-xs sm:text-sm text-[var(--ink-2)] font-semibold leading-relaxed">
                           Your device has been successfully repaired and is ready for pickup. You can pick it up now.
                         </p>
                         {activeRepair.updatedAt && (
-                          <p className="text-[11px] text-emerald-800 dark:text-emerald-300 font-medium pt-0.5">
+                          <p className="text-[11px] text-[var(--ok)] font-medium pt-0.5">
                             Verified completed: {formatNepalDateOnly(activeRepair.updatedAt)}
                           </p>
                         )}
@@ -1029,30 +1029,30 @@ export default function Tracking() {
                 )}
 
                 {/* Main Status & Timeline Card */}
-                <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md bg-white dark:bg-slate-900 overflow-hidden">
-                  <div className="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <Card className="rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] bg-[var(--surface)] overflow-hidden">
+                  <div className="p-5 sm:p-6 border-b border-[var(--line)] bg-[var(--raised)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className={cn('px-2.5 py-0.5 rounded-full text-xs font-bold border', currentStatus.bgSoft)}>
                           {currentStatus.label}
                         </span>
                       </div>
-                      <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white mt-1.5">
+                      <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--ink)] mt-1.5">
                         {formatDeviceName(activeRepair.deviceBrand, activeRepair.deviceModel).fullName}
                       </h2>
                     </div>
 
-                    <div className="flex items-center gap-2 bg-white dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 self-start sm:self-auto shadow-2xs">
-                      <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase">Ticket:</span>
-                      <span className="font-mono font-black text-slate-900 dark:text-white text-sm">#{activeRepair.repairNumber}</span>
+                    <div className="flex items-center gap-2 bg-[var(--surface)] px-3 py-1.5 rounded-xl border border-[var(--line-strong)] self-start sm:self-auto shadow-2xs">
+                      <span className="text-xs text-[var(--ink-2)] font-bold uppercase">Ticket:</span>
+                      <span className="font-mono font-black text-[var(--ink)] text-sm">#{activeRepair.repairNumber}</span>
                       <Tooltip content={copied ? 'Copied!' : 'Copy Repair Number'}>
                         <button
                           type="button"
                           onClick={() => copyRepairNumber(activeRepair.repairNumber)}
-                          className="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer transition-colors p-1"
+                          className="text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer transition-colors p-1"
                           aria-label="Copy Repair Number"
                         >
-                          {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copied ? <Check className="w-3.5 h-3.5 text-[var(--ok)]" /> : <Copy className="w-3.5 h-3.5" />}
                         </button>
                       </Tooltip>
                     </div>
@@ -1060,7 +1060,7 @@ export default function Tracking() {
 
                   <CardContent className="p-5 sm:p-6 space-y-6">
                     {/* Status Description Message */}
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-medium leading-relaxed">
+                    <div className="p-3.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] text-xs sm:text-sm text-[var(--ink)] font-medium leading-relaxed">
                       {currentStatus.desc}
                     </div>
 
@@ -1068,7 +1068,7 @@ export default function Tracking() {
                     <div className="hidden sm:block pt-3 pb-2">
                       <div className="relative px-2">
                         {/* Background Track */}
-                        <div className="absolute top-5 left-8 right-8 h-1 bg-slate-200 dark:bg-slate-700 z-0 rounded-full" />
+                        <div className="absolute top-5 left-8 right-8 h-1 bg-[var(--line-strong)] z-0 rounded-full" />
                         {/* Active Progress Fill */}
                         <div
                           className="absolute top-5 left-8 h-1 bg-emerald-600 z-0 rounded-full transition-all duration-500 ease-out"
@@ -1092,10 +1092,10 @@ export default function Tracking() {
                                   className={cn(
                                     'w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs transition-all duration-200',
                                     isCompleted
-                                      ? 'bg-emerald-600 text-white shadow-xs'
+                                      ? 'bg-emerald-700 text-white shadow-xs'
                                       : isCurrent
-                                      ? 'bg-slate-900 dark:bg-blue-600 text-white ring-4 ring-slate-200 dark:ring-blue-900/50 shadow-md scale-105'
-                                      : 'bg-white dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-2 border-slate-200 dark:border-slate-700'
+                                      ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] ring-4 ring-[var(--brand-soft)] shadow-md scale-105'
+                                      : 'bg-[var(--surface)] text-[var(--ink-2)] border-2 border-[var(--line-strong)]'
                                   )}
                                 >
                                   {isCompleted ? (
@@ -1109,10 +1109,10 @@ export default function Tracking() {
                                     className={cn(
                                       'text-xs font-bold leading-tight',
                                       isCurrent
-                                        ? 'text-slate-900 dark:text-white font-extrabold'
+                                        ? 'text-[var(--ink)] font-extrabold'
                                         : isCompleted
-                                        ? 'text-emerald-700 dark:text-emerald-400'
-                                        : 'text-slate-400 dark:text-slate-500'
+                                        ? 'text-[var(--ok)]'
+                                        : 'text-[var(--ink-2)]'
                                     )}
                                   >
                                     {stage.label}
@@ -1121,10 +1121,10 @@ export default function Tracking() {
                                     className={cn(
                                       'text-[10px] block leading-tight font-medium',
                                       isCurrent
-                                        ? 'text-slate-600 dark:text-slate-400 font-semibold'
+                                        ? 'text-[var(--ink-2)] font-semibold'
                                         : isCompleted
-                                        ? 'text-emerald-600/80 dark:text-emerald-400/80'
-                                        : 'text-slate-400 dark:text-slate-500'
+                                        ? 'text-[var(--ok)]'
+                                        : 'text-[var(--ink-2)] opacity-80'
                                     )}
                                   >
                                     {getStageSubtext(idx, status)}
@@ -1139,7 +1139,7 @@ export default function Tracking() {
 
                     {/* Mobile Timeline (Vertical Stepper for clean responsive view) */}
                     <div className="block sm:hidden pt-2">
-                      <div className="relative pl-7 space-y-4 before:absolute before:left-[15px] before:top-3 before:bottom-3 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-700">
+                      <div className="relative pl-7 space-y-4 before:absolute before:left-[15px] before:top-3 before:bottom-3 before:w-0.5 before:bg-[var(--line-strong)]">
                         {REPAIR_TIMELINE_STAGES.map((stage, idx) => {
                           const status = getStageStatus(idx);
                           const StageIcon = stage.icon;
@@ -1151,12 +1151,12 @@ export default function Tracking() {
                               {/* Step Node Icon */}
                               <div
                                 className={cn(
-                                  'absolute -left-7 flex items-center justify-center w-8 h-8 rounded-full border-2 border-white dark:border-slate-900 shadow-xs transition-all',
+                                  'absolute -left-7 flex items-center justify-center w-8 h-8 rounded-full border-2 border-[var(--surface)] shadow-xs transition-all',
                                   isCompleted
-                                    ? 'bg-emerald-600 text-white'
+                                    ? 'bg-emerald-700 text-white'
                                     : isCurrent
-                                    ? 'bg-slate-900 dark:bg-blue-600 text-white ring-2 ring-slate-200 dark:ring-blue-900/50 scale-105'
-                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700'
+                                    ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] ring-2 ring-[var(--brand-soft)] scale-105'
+                                    : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line-strong)]'
                                 )}
                               >
                                 {isCompleted ? (
@@ -1171,10 +1171,10 @@ export default function Tracking() {
                                 className={cn(
                                   'ml-3 flex-1 rounded-xl p-3 border transition-all',
                                   isCurrent
-                                    ? 'bg-slate-50/90 dark:bg-slate-800/90 border-slate-300 dark:border-slate-700 ring-1 ring-slate-200 dark:ring-slate-700 shadow-2xs'
+                                    ? 'bg-[var(--raised)] border-[var(--brand)]/50 ring-1 ring-[var(--brand)]/25 shadow-2xs'
                                     : isCompleted
-                                    ? 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800'
-                                    : 'bg-white/60 dark:bg-slate-900/60 border-slate-100 dark:border-slate-800/80 opacity-75'
+                                    ? 'bg-[var(--surface)] border-[var(--line)]'
+                                    : 'bg-[var(--surface)]/75 border-[var(--line)] opacity-80'
                                 )}
                               >
                                 <div className="flex items-center justify-between gap-2">
@@ -1182,10 +1182,10 @@ export default function Tracking() {
                                     className={cn(
                                       'text-xs font-bold',
                                       isCurrent
-                                        ? 'text-slate-900 dark:text-white'
+                                        ? 'text-[var(--ink)]'
                                         : isCompleted
-                                        ? 'text-emerald-800 dark:text-emerald-400'
-                                        : 'text-slate-500 dark:text-slate-400'
+                                        ? 'text-[var(--ok)]'
+                                        : 'text-[var(--ink-2)]'
                                     )}
                                   >
                                     {stage.label}
@@ -1195,16 +1195,16 @@ export default function Tracking() {
                                     className={cn(
                                       'text-[9px] uppercase px-1.5 py-0 font-extrabold',
                                       isCurrent
-                                        ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600'
+                                        ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--brand-fill)]'
                                         : isCompleted
-                                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                                        : 'bg-slate-50 dark:bg-slate-800 text-slate-400 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                                        ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
+                                        : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
                                     )}
                                   >
                                     {getStageSubtext(idx, status)}
                                   </Badge>
                                 </div>
-                                <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium mt-0.5">
+                                <p className="text-[11px] text-[var(--ink-2)] font-medium mt-0.5">
                                   {stage.shortDesc}
                                 </p>
                               </div>
@@ -1217,72 +1217,72 @@ export default function Tracking() {
                 </Card>
 
                 {/* Device & Service Information Card */}
-                <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden w-full">
-                  <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 flex items-center justify-between">
+                <Card className="rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] bg-[var(--surface)] overflow-hidden w-full">
+                  <div className="p-4 sm:p-5 border-b border-[var(--line)] bg-[var(--raised)] flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Smartphone className="w-4 h-4 text-slate-700 dark:text-slate-300" />
-                      <h3 className="font-bold text-slate-900 dark:text-white text-sm">Device & Service Information</h3>
+                      <Smartphone className="w-4 h-4 text-[var(--ink-2)]" />
+                      <h3 className="font-bold text-[var(--ink)] text-sm">Device & Service Information</h3>
                     </div>
-                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 font-bold">#{activeRepair.repairNumber}</span>
+                    <span className="text-[11px] font-mono text-[var(--ink-2)] font-bold">#{activeRepair.repairNumber}</span>
                   </div>
                   <CardContent className="p-4 sm:p-6 space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 text-xs sm:text-sm">
-                      <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-100 dark:border-slate-700/80">
-                        <span className="text-slate-500 dark:text-slate-400 font-semibold block text-[11px] uppercase tracking-wider">Device Model</span>
-                        <span className="font-bold text-slate-900 dark:text-white text-sm mt-1 block">
+                      <div className="p-3.5 bg-[var(--raised)] rounded-xl border border-[var(--line)]">
+                        <span className="text-[var(--ink-2)] font-semibold block text-[11px] uppercase tracking-wider">Device Model</span>
+                        <span className="font-bold text-[var(--ink)] text-sm mt-1 block">
                           {formatDeviceName(activeRepair.deviceBrand, activeRepair.deviceModel).fullName}
                         </span>
                       </div>
-                      <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-100 dark:border-slate-700/80">
-                        <span className="text-slate-500 dark:text-slate-400 font-semibold block text-[11px] uppercase tracking-wider">Intake Method</span>
-                        <span className="font-bold text-slate-900 dark:text-white text-sm mt-1 block">
+                      <div className="p-3.5 bg-[var(--raised)] rounded-xl border border-[var(--line)]">
+                        <span className="text-[var(--ink-2)] font-semibold block text-[11px] uppercase tracking-wider">Intake Method</span>
+                        <span className="font-bold text-[var(--ink)] text-sm mt-1 block">
                           {isCourierDevice ? 'Courier Logistics Delivery' : 'Walk-in Counter Service'}
                         </span>
                       </div>
-                      <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-100 dark:border-slate-700/80">
-                        <span className="text-slate-500 dark:text-slate-400 font-semibold block text-[11px] uppercase tracking-wider">Intake Date</span>
-                        <span className="font-bold text-slate-900 dark:text-white text-sm mt-1 block">
+                      <div className="p-3.5 bg-[var(--raised)] rounded-xl border border-[var(--line)]">
+                        <span className="text-[var(--ink-2)] font-semibold block text-[11px] uppercase tracking-wider">Intake Date</span>
+                        <span className="font-bold text-[var(--ink)] text-sm mt-1 block">
                           {formatNepalDateOnly(activeRepair.createdAt) || 'Recorded'}
                         </span>
                       </div>
                     </div>
 
                     {activeRepair.problemDescription && (
-                      <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-100 dark:border-slate-700/80 space-y-1">
-                        <span className="text-slate-500 dark:text-slate-400 font-semibold block text-[11px] uppercase tracking-wider">Reported Issue / Fault</span>
-                        <p className="font-medium text-slate-800 dark:text-slate-200 text-xs sm:text-sm leading-relaxed">
+                      <div className="p-3.5 bg-[var(--raised)] rounded-xl border border-[var(--line)] space-y-1">
+                        <span className="text-[var(--ink-2)] font-semibold block text-[11px] uppercase tracking-wider">Reported Issue / Fault</span>
+                        <p className="font-medium text-[var(--ink)] text-xs sm:text-sm leading-relaxed">
                           {activeRepair.problemDescription}
                         </p>
                       </div>
                     )}
 
                     {activeRepair.conditionNotes && (
-                      <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-100 dark:border-slate-700/80 space-y-1">
-                        <span className="text-slate-500 dark:text-slate-400 font-semibold block text-[11px] uppercase tracking-wider">Physical Condition Notes</span>
-                        <p className="font-medium text-slate-800 dark:text-slate-200 text-xs sm:text-sm leading-relaxed">
+                      <div className="p-3.5 bg-[var(--raised)] rounded-xl border border-[var(--line)] space-y-1">
+                        <span className="text-[var(--ink-2)] font-semibold block text-[11px] uppercase tracking-wider">Physical Condition Notes</span>
+                        <p className="font-medium text-[var(--ink)] text-xs sm:text-sm leading-relaxed">
                           {activeRepair.conditionNotes}
                         </p>
                       </div>
                     )}
 
                     {activeRepair.accessoriesReceived && (
-                      <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-100 dark:border-slate-700/80 space-y-1">
-                        <span className="text-slate-500 dark:text-slate-400 font-semibold block text-[11px] uppercase tracking-wider">Accessories Received</span>
-                        <p className="font-medium text-slate-800 dark:text-slate-200 text-xs sm:text-sm">
+                      <div className="p-3.5 bg-[var(--raised)] rounded-xl border border-[var(--line)] space-y-1">
+                        <span className="text-[var(--ink-2)] font-semibold block text-[11px] uppercase tracking-wider">Accessories Received</span>
+                        <p className="font-medium text-[var(--ink)] text-xs sm:text-sm">
                           {activeRepair.accessoriesReceived}
                         </p>
                       </div>
                     )}
 
                     {activeRepair.returnCourierTrackingNumber && (
-                      <div className="p-3.5 bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-xl space-y-1">
-                        <div className="flex items-center gap-1.5 text-blue-900 dark:text-blue-300 font-bold text-xs">
-                          <Truck className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
+                      <div className="p-3.5 bg-[var(--info-soft)] border border-[var(--info)]/35 rounded-xl space-y-1">
+                        <div className="flex items-center gap-1.5 text-[var(--info)] font-bold text-xs">
+                          <Truck className="w-3.5 h-3.5 text-[var(--info)]" />
                           <span>Return Courier Tracking</span>
                         </div>
-                        <p className="text-xs text-blue-800 dark:text-blue-200 font-medium">
+                        <p className="text-xs text-[var(--ink-2)] font-medium">
                           {activeRepair.returnCourierCompany || 'Courier'}:{' '}
-                          <strong className="font-mono font-bold text-blue-950 dark:text-white">{activeRepair.returnCourierTrackingNumber}</strong>
+                          <strong className="font-mono font-bold text-[var(--ink)]">{activeRepair.returnCourierTrackingNumber}</strong>
                         </p>
                       </div>
                     )}
@@ -1290,19 +1290,19 @@ export default function Tracking() {
                 </Card>
 
                 {/* Diagnostic Activity Trace */}
-                <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden w-full">
-                  <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900/90">
+                <Card className="rounded-2xl border border-[var(--line)] shadow-[var(--shadow)] bg-[var(--surface)] overflow-hidden w-full">
+                  <div className="p-4 sm:p-5 border-b border-[var(--line)] flex items-center justify-between bg-[var(--raised)]">
                     <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-slate-800 text-white flex items-center justify-center shadow-xs">
-                        <History className="w-3.5 h-3.5 text-white" />
+                      <div className="w-7 h-7 rounded-lg bg-[var(--brand-fill)] text-[var(--on-brand)] flex items-center justify-center shadow-xs">
+                        <History className="w-3.5 h-3.5" />
                       </div>
                       <div>
-                        <h3 className="font-bold text-slate-900 dark:text-white text-sm">Diagnostic Activity Trace</h3>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">Chronological service log for your device</p>
+                        <h3 className="font-bold text-[var(--ink)] text-sm">Diagnostic Activity Trace</h3>
+                        <p className="text-[11px] text-[var(--ink-2)]">Chronological service log for your device</p>
                       </div>
                     </div>
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--ok)]/30">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--ok)] animate-pulse" />
                       Live
                     </span>
                   </div>
@@ -1325,7 +1325,7 @@ export default function Tracking() {
                       }
 
                       return (
-                        <div className="relative pl-5 sm:pl-6 space-y-4 before:absolute before:left-[9px] sm:before:left-[11px] before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-700">
+                        <div className="relative pl-5 sm:pl-6 space-y-4 before:absolute before:left-[9px] sm:before:left-[11px] before:top-2 before:bottom-2 before:w-0.5 before:bg-[var(--line-strong)]">
                           {repairLogs.map((log: any, idx: number) => {
                             const friendlyInfo = getCustomerFriendlyLogDetails(
                               log.action,
@@ -1343,14 +1343,14 @@ export default function Tracking() {
                               <div key={log.id || idx} className="relative flex items-start group">
                                 <div
                                   className={cn(
-                                    'absolute -left-[23px] sm:-left-[27px] flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 border-white dark:border-slate-900 shadow-2xs transition-all',
+                                    'absolute -left-[23px] sm:-left-[27px] flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 border-[var(--surface)] shadow-2xs transition-all',
                                     itemStatusText === 'Completed'
-                                      ? 'bg-emerald-600 text-white'
+                                      ? 'bg-emerald-700 text-white'
                                       : isLatest && itemStatusText === 'Active'
-                                      ? 'bg-slate-900 dark:bg-blue-600 text-white ring-2 ring-slate-200 dark:ring-blue-900/50'
+                                      ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] ring-2 ring-[var(--brand-soft)]'
                                       : itemStatusText === 'Closed'
-                                      ? 'bg-rose-600 text-white'
-                                      : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
+                                      ? 'bg-rose-700 text-white'
+                                      : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line-strong)]'
                                   )}
                                 >
                                   {itemStatusText === 'Completed' ? (
@@ -1365,12 +1365,12 @@ export default function Tracking() {
                                   )}
                                 </div>
 
-                                <div className="ml-2 sm:ml-3 flex-1 min-w-0 bg-slate-50/80 dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl p-3.5 sm:p-4 border border-slate-200/70 dark:border-slate-700/70 transition-colors">
+                                <div className="ml-2 sm:ml-3 flex-1 min-w-0 bg-[var(--raised)] hover:bg-[var(--surface)] rounded-xl p-3.5 sm:p-4 border border-[var(--line)] transition-colors">
                                   <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                                    <span className="text-xs font-bold text-slate-900 dark:text-white">{itemTitle}</span>
+                                    <span className="text-xs font-bold text-[var(--ink)]">{itemTitle}</span>
                                     <div className="flex items-center gap-2 flex-wrap">
                                       {nepalTimestamp && (
-                                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                        <span className="text-[11px] font-medium text-[var(--ink-2)]">
                                           {nepalTimestamp}
                                         </span>
                                       )}
@@ -1379,19 +1379,19 @@ export default function Tracking() {
                                         className={cn(
                                           'text-[10px] uppercase px-2 py-0.5 font-extrabold',
                                           itemStatusText === 'Completed'
-                                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                            ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
                                             : itemStatusText === 'Active'
-                                            ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600'
+                                            ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--brand-fill)]'
                                             : itemStatusText === 'Closed'
-                                            ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                                            : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                                            ? 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30'
+                                            : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)]'
                                         )}
                                       >
                                         {itemStatusText}
                                       </Badge>
                                     </div>
                                   </div>
-                                  <p className="text-xs text-slate-600 dark:text-slate-300 font-medium leading-relaxed break-words">
+                                  <p className="text-xs text-[var(--ink-2)] font-medium leading-relaxed break-words">
                                     {itemDesc}
                                   </p>
                                 </div>
@@ -1408,10 +1408,10 @@ export default function Tracking() {
           </AnimatePresence>
 
           {/* Support Banner */}
-          <div className="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+          <div className="bg-[var(--surface)] border border-[var(--line-strong)] text-[var(--ink)] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-[var(--shadow)]">
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-extrabold text-white">Need Help With Your Repair?</h3>
-              <p className="text-xs text-slate-300 mt-0.5">
+              <h3 className="text-sm sm:text-base font-extrabold text-[var(--ink)]">Need Help With Your Repair?</h3>
+              <p className="text-xs text-[var(--ink-2)] mt-0.5">
                 Call MTS Reception on 015364307 for live updates and collection assistance.
               </p>
             </div>
@@ -1419,7 +1419,7 @@ export default function Tracking() {
               id="call-mts-reception-button"
               href="tel:015364307"
               aria-label="Call MTS Reception at 015364307"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs shadow-xs transition-colors shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-bold text-xs shadow-xs transition-colors shrink-0"
             >
               <Phone className="w-3.5 h-3.5" />
               <span>Call MTS Reception (015364307)</span>

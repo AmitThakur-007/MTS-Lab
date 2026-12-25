@@ -70,7 +70,7 @@ interface CommandItem {
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const { user, logout } = useAuthStore();
-  const { effectiveTheme, isDarkMode, setUserPreference } = useAppTheme();
+  const { effectiveTheme, isDarkMode, isNightMode, setUserPreference } = useAppTheme();
   const navigate = useNavigate();
 
   const [query, setQuery] = useState('');
@@ -548,10 +548,15 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         id: 'act-theme',
         category: 'Quick Actions',
         title: `Switch Theme (Currently: ${effectiveTheme.toUpperCase()})`,
-        subtitle: isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-        icon: isDarkMode ? Sun : Moon,
-        action: () => setUserPreference(isDarkMode ? 'light' : 'dark'),
-        keywords: ['theme', 'dark', 'light', 'mode'],
+        subtitle: isNightMode
+          ? 'Switch to Light Mode'
+          : isDarkMode
+            ? 'Switch to Night Mode'
+            : 'Switch to Dark Mode',
+        icon: isNightMode ? Sun : isDarkMode ? MoonStar : Moon,
+        action: () =>
+          setUserPreference(isNightMode ? 'light' : isDarkMode ? 'night' : 'dark'),
+        keywords: ['theme', 'dark', 'light', 'night', 'mode'],
       },
       {
         id: 'act-theme-night',
@@ -584,7 +589,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         keywords: ['logout', 'signout', 'exit'],
       },
     ];
-  }, [effectiveTheme, isDarkMode, setUserPreference, navigate, logout]);
+  }, [effectiveTheme, isDarkMode, isNightMode, setUserPreference, navigate, logout]);
 
   // Live Async Search for Repairs & Customers
   useEffect(() => {

@@ -11,7 +11,8 @@ import {
   ShieldCheck,
   CheckCircle2,
   Sun,
-  Moon
+  Moon,
+  MoonStar
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,11 +28,20 @@ const RECOVERY_CODE_SENT_MESSAGE =
   'A 6-digit recovery code has been sent to your email.';
 
 export default function ForgotPassword() {
-  const { isDarkMode, setUserPreference } = useAppTheme();
+  const { isDarkMode, isNightMode, setUserPreference } = useAppTheme();
   const prefersReducedMotion = useReducedMotion();
 
+  const nextTheme = isNightMode ? 'light' : isDarkMode ? 'night' : 'dark';
+  const nextThemeLabel =
+    nextTheme === 'light'
+      ? 'Switch to Light Mode'
+      : nextTheme === 'night'
+        ? 'Switch to Night Mode'
+        : 'Switch to Dark Mode';
+  const currentThemeLabel = isNightMode ? 'Night' : isDarkMode ? 'Dark' : 'Light';
+
   const toggleTheme = () => {
-    setUserPreference(isDarkMode ? 'light' : 'dark');
+    setUserPreference(nextTheme);
   };
 
   const [email, setEmail] = useState('');
@@ -279,20 +289,22 @@ export default function ForgotPassword() {
 
           {/* Right: Theme Toggle + Back to Sign In */}
           <nav aria-label="Account recovery navigation" className="flex items-center gap-2 shrink-0">
-            <Tooltip content={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'} side="bottom" sideOffset={8}>
+            <Tooltip content={nextThemeLabel} side="bottom" sideOffset={8}>
               <button
                 type="button"
                 onClick={toggleTheme}
-                aria-label={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                aria-label={nextThemeLabel}
                 aria-pressed={isDarkMode}
                 className="inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-lg text-xs font-semibold text-[#475569] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F8FAFC] bg-slate-100/90 hover:bg-slate-200/75 dark:bg-[#111827] dark:hover:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#090D16]"
               >
-                {isDarkMode ? (
-                  <Sun className="h-4 w-4 text-amber-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                {isNightMode ? (
+                  <MoonStar className="h-4 w-4 text-violet-300 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                ) : isDarkMode ? (
+                  <Moon className="h-4 w-4 text-amber-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 ) : (
-                  <Moon className="h-4 w-4 text-[#0F172A] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <Sun className="h-4 w-4 text-[#0F172A] shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 )}
-                <span className="hidden sm:inline">{isDarkMode ? 'Light' : 'Dark'}</span>
+                <span className="hidden sm:inline">{currentThemeLabel}</span>
               </button>
             </Tooltip>
 

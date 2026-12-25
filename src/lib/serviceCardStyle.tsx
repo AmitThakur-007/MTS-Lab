@@ -463,10 +463,10 @@ export function renderServicePriceBadge(
   if (item.priceType === 'ON_INSPECTION') {
     return (
       <div className="flex flex-col min-w-0">
-        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-none mb-1">
+        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[var(--ink-3)] leading-none mb-1">
           Estimate
         </span>
-        <span className="text-xs sm:text-sm md:text-base font-extrabold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800/80 px-2 sm:px-2.5 py-0.5 rounded-lg inline-block w-fit whitespace-nowrap">
+        <span className="text-xs sm:text-sm md:text-base font-extrabold text-[var(--warn)] bg-[var(--warn-soft)] border border-[var(--line)] px-2 sm:px-2.5 py-0.5 rounded-lg inline-block w-fit whitespace-nowrap">
           On Inspection
         </span>
       </div>
@@ -476,10 +476,10 @@ export function renderServicePriceBadge(
   if (item.priceType === 'CONTACT_FOR_PRICE' || (!item.price && item.priceType !== 'FIXED')) {
     return (
       <div className="flex flex-col min-w-0">
-        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-none mb-1">
+        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[var(--ink-3)] leading-none mb-1">
           Quotation
         </span>
-        <span className="text-xs sm:text-sm md:text-base font-extrabold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 sm:px-2.5 py-0.5 rounded-lg inline-block w-fit whitespace-nowrap">
+        <span className="text-xs sm:text-sm md:text-base font-extrabold text-[var(--ink-2)] bg-[var(--raised)] border border-[var(--line)] px-2 sm:px-2.5 py-0.5 rounded-lg inline-block w-fit whitespace-nowrap">
           Contact
         </span>
       </div>
@@ -489,19 +489,19 @@ export function renderServicePriceBadge(
   if (item.priceType === 'STARTING_FROM') {
     return (
       <div className="flex flex-col min-w-0">
-        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-none mb-1">
+        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[var(--ink-3)] leading-none mb-1">
           Starting From
         </span>
         <div className="flex items-baseline gap-1.5 flex-wrap">
-          <span className="text-sm sm:text-base md:text-lg font-black text-slate-950 dark:text-white tracking-tight whitespace-nowrap">
+          <span className="text-sm sm:text-base md:text-lg font-black text-[var(--ink)] tracking-tight whitespace-nowrap">
             NPR {item.price.toLocaleString()}
           </span>
           {hasDiscount && (
             <>
-              <span className="text-xs sm:text-sm font-semibold text-slate-400 dark:text-slate-500 line-through whitespace-nowrap">
+              <span className="text-xs sm:text-sm font-semibold text-[var(--ink-3)] line-through whitespace-nowrap">
                 NPR {item.originalPrice!.toLocaleString()}
               </span>
-              <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/80 px-1.5 py-0.5 rounded whitespace-nowrap">
+              <span className="text-[10px] font-black text-[var(--ok)] bg-[var(--ok-soft)] border border-[var(--line)] px-1.5 py-0.5 rounded whitespace-nowrap">
                 -{discountPercent}%
               </span>
             </>
@@ -513,19 +513,19 @@ export function renderServicePriceBadge(
 
   return (
     <div className="flex flex-col min-w-0">
-      <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-none mb-1">
+      <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[var(--ink-3)] leading-none mb-1">
         Price
       </span>
       <div className="flex items-baseline gap-1.5 flex-wrap">
-        <span className="text-sm sm:text-base md:text-lg font-black text-slate-950 dark:text-white tracking-tight whitespace-nowrap">
+        <span className="text-sm sm:text-base md:text-lg font-black text-[var(--ink)] tracking-tight whitespace-nowrap">
           NPR {item.price.toLocaleString()}
         </span>
         {hasDiscount && (
           <>
-            <span className="text-xs sm:text-sm font-semibold text-slate-400 dark:text-slate-500 line-through whitespace-nowrap">
+            <span className="text-xs sm:text-sm font-semibold text-[var(--ink-3)] line-through whitespace-nowrap">
               NPR {item.originalPrice!.toLocaleString()}
             </span>
-            <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/80 px-1.5 py-0.5 rounded whitespace-nowrap">
+            <span className="text-[10px] font-black text-[var(--ok)] bg-[var(--ok-soft)] border border-[var(--line)] px-1.5 py-0.5 rounded whitespace-nowrap">
               -{discountPercent}%
             </span>
           </>

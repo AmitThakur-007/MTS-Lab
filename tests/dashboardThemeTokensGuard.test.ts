@@ -143,10 +143,12 @@ test('Dashboard Theme Tokens Guard (Phases 1–4 Regression Suite)', async (t) =
       '.theme-festival-holi',
       '.theme-festival-nepali-new-year',
     ]) {
-      const idx = indexCss.indexOf(`${cls} {`);
-      assert.ok(idx !== -1, `${cls} block must exist in src/index.css`);
-      const end = indexCss.indexOf('}', idx);
-      const block = indexCss.slice(idx, end);
+      const re = new RegExp(`^${cls.replace('.', '\\.')}(?:\\s*\\{|,)`, 'm');
+      const m = re.exec(indexCss);
+      assert.ok(m, `${cls} block must exist in src/index.css`);
+      const braceStart = indexCss.indexOf('{', m.index);
+      const end = indexCss.indexOf('}', braceStart);
+      const block = indexCss.slice(braceStart, end);
       for (const tok of requiredTokens) {
         assert.match(block, new RegExp(`${tok}\\s*:`), `${cls} must define ${tok}`);
       }

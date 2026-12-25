@@ -392,8 +392,7 @@ export function computeMobileViewportState({
 export default function WhatsAppChatWidget() {
   const location = useLocation();
   const prefersReducedMotion = useReducedMotion();
-  const { effectiveTheme } = useAppTheme();
-  const isDarkMode = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
+  const { isDarkMode } = useAppTheme();
 
   // State
   const [isOpen, setIsOpen] = useState(false);
@@ -896,7 +895,7 @@ export default function WhatsAppChatWidget() {
                 {/* Floating Tooltip positioned safely inward from screen edge */}
                 <div
                   role="tooltip"
-                  className={`hidden sm:block absolute top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-slate-900/95 dark:bg-slate-950/95 text-white text-xs font-semibold tracking-wide whitespace-nowrap shadow-xl border border-slate-700/80 pointer-events-none opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-200 ${
+                  className={`hidden sm:block absolute top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-[var(--tooltip-bg)] text-[var(--tooltip-fg)] text-xs font-semibold tracking-wide whitespace-nowrap shadow-xl border border-[var(--tooltip-border)] pointer-events-none opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-200 ${
                     isLeftAligned
                       ? 'left-full ml-3 -translate-x-1 group-hover:translate-x-0'
                       : 'right-full mr-3 translate-x-1 group-hover:translate-x-0'
@@ -907,8 +906,8 @@ export default function WhatsAppChatWidget() {
                   <div
                     className={`absolute top-1/2 -translate-y-1/2 border-4 border-transparent ${
                       isLeftAligned
-                        ? 'right-full border-r-slate-900 dark:border-r-slate-950'
-                        : 'left-full border-l-slate-900 dark:border-l-slate-950'
+                        ? 'right-full border-r-[var(--tooltip-bg)]'
+                        : 'left-full border-l-[var(--tooltip-bg)]'
                     }`}
                   />
                 </div>
@@ -981,7 +980,7 @@ export default function WhatsAppChatWidget() {
                 /* Mobile Targets (respects safe areas, compact 52-58dvh via CSS) */
                 w-[min(380px,calc(100vw-24px))] max-h-[min(560px,calc(100dvh-80px))] rounded-2xl
                 /* Colors & Border */
-                bg-white/98 dark:bg-[#0c1322]/98 text-slate-900 dark:text-slate-100 border border-slate-200/90 dark:border-slate-800 backdrop-blur-xl
+                bg-[var(--surface)]/98 text-[var(--ink)] border border-[var(--line)] backdrop-blur-xl
               `}
               style={panelInlineStyle}
             >
@@ -1013,7 +1012,7 @@ export default function WhatsAppChatWidget() {
                           Welcome to MTS LAB!
                         </span>
                       </div>
-                      <p className="text-[10.5px] md:text-[11px] text-slate-300 dark:text-slate-400 truncate">
+                      <p className="text-[10.5px] md:text-[11px] text-slate-300 truncate">
                         How can we help you today?
                       </p>
                     </div>
@@ -1084,17 +1083,17 @@ export default function WhatsAppChatWidget() {
                   id={positionMenuId}
                   role="region"
                   aria-label="Floating button position settings"
-                  className="flex-none px-3 py-2.5 md:px-4 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 space-y-2"
+                  className="flex-none px-3 py-2.5 md:px-4 bg-[var(--raised)] border-b border-[var(--line)] space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                    <span className="text-[11px] font-bold text-[var(--ink)]">
                       Floating Button Position
                     </span>
                     <button
                       type="button"
                       onClick={handleResetPosition}
                       disabled={position === DEFAULT_FLOATING_POSITION}
-                      className="inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
+                      className="inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-md border border-[var(--line-strong)] text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
                     >
                       <RotateCcw className="w-2.5 h-2.5" />
                       <span>Reset to Default</span>
@@ -1111,10 +1110,10 @@ export default function WhatsAppChatWidget() {
                           role="radio"
                           aria-checked={isActivePos}
                           onClick={() => handlePositionChange(opt.id)}
-                          className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border text-left flex items-center justify-between gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1] ${
+                          className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border text-left flex items-center justify-between gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
                             isActivePos
-                              ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                              : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-500/60'
+                              ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--brand-fill)] shadow-xs'
+                              : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:text-[var(--ink)] hover:border-[var(--brand)]'
                           }`}
                         >
                           <span className="truncate">{opt.label}</span>
@@ -1132,12 +1131,12 @@ export default function WhatsAppChatWidget() {
               <div ref={bodyRef} className="mts-wa-body flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-3.5 overscroll-contain">
                 {/* Welcome Message Speech Bubble */}
                 <div className="mts-wa-welcome-row flex items-start gap-2 md:gap-2.5">
-                  <div className="w-6 h-6 md:w-7 md:h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-6 h-6 md:w-7 md:h-7 rounded-lg bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--ok)]/25 flex items-center justify-center shrink-0 mt-0.5">
                     <MessageSquare className="w-3 h-3 md:w-3.5 md:h-3.5" />
                   </div>
-                  <div className="mts-wa-welcome flex-1 bg-slate-100 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/60 rounded-2xl rounded-tl-xs p-3 text-xs leading-relaxed text-slate-800 dark:text-slate-200 shadow-2xs">
+                  <div className="mts-wa-welcome flex-1 bg-[var(--raised)] border border-[var(--line)] rounded-2xl rounded-tl-xs p-3 text-xs leading-relaxed text-[var(--ink)] shadow-2xs">
                     <p className="font-medium text-[11px] md:text-[12px]">{WELCOME_MESSAGE}</p>
-                    <div className="hidden md:flex mt-1.5 items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+                    <div className="hidden md:flex mt-1.5 items-center justify-between text-[10px] text-[var(--ink-2)]">
                       <span>MTS Support Desk</span>
                       <span>Direct WhatsApp</span>
                     </div>
@@ -1146,7 +1145,7 @@ export default function WhatsAppChatWidget() {
 
                 {/* Quick Inquiry Options */}
                 <div className="space-y-1 md:space-y-1.5">
-                  <div className="flex items-center justify-between text-[10.5px] md:text-[11px] font-semibold text-slate-600 dark:text-slate-400 px-0.5">
+                  <div className="flex items-center justify-between text-[10.5px] md:text-[11px] font-semibold text-[var(--ink-2)] px-0.5">
                     <span>Quick Inquiries (click to edit):</span>
                   </div>
 
@@ -1160,13 +1159,13 @@ export default function WhatsAppChatWidget() {
                           type="button"
                           onClick={() => handleSelectInquiry(inquiry)}
                           aria-pressed={isSelected}
-                          className={`mts-wa-chip text-[11px] font-medium px-2.5 py-1.5 rounded-lg border transition-all duration-150 text-left active:scale-95 cursor-pointer flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                          className={`mts-wa-chip text-[11px] font-medium px-2.5 py-1.5 rounded-lg border transition-all duration-150 text-left active:scale-95 cursor-pointer flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
                             isSelected
-                              ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-800 dark:text-emerald-200 ring-1 ring-emerald-500/30 font-semibold'
-                              : 'bg-slate-100/90 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600'
+                              ? 'bg-[var(--ok-soft)] border-[var(--ok)] text-[var(--ok)] ring-1 ring-[var(--ok)]/30 font-semibold'
+                              : 'bg-[var(--raised)] hover:bg-[var(--surface)] text-[var(--ink-2)] hover:text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]'
                           }`}
                         >
-                          {isSelected && <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />}
+                          {isSelected && <Check className="w-3 h-3 text-[var(--ok)] shrink-0" />}
                           <span>{inquiry.label}</span>
                         </button>
                       );
@@ -1176,14 +1175,14 @@ export default function WhatsAppChatWidget() {
 
                 {/* Editable Textarea Input Area */}
                 <div className="space-y-1 pt-0.5 md:pt-1">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-300 px-0.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--ink-2)] px-0.5">
                     <label htmlFor="mts-whatsapp-message-input">Your Custom Message:</label>
                     <span
                       aria-live="polite"
                       className={`font-mono text-[10px] ${
                         charCount >= MAX_MESSAGE_LENGTH
-                          ? 'text-rose-600 dark:text-rose-400 font-bold'
-                          : 'text-slate-500 dark:text-slate-400'
+                          ? 'text-[var(--bad)] font-bold'
+                          : 'text-[var(--ink-2)]'
                       }`}
                     >
                       {charCount} / {MAX_MESSAGE_LENGTH}
@@ -1204,8 +1203,8 @@ export default function WhatsAppChatWidget() {
                       aria-describedby={validationError ? errorId : undefined}
                       className={`mts-wa-textarea w-full min-h-[72px] max-h-[130px] rounded-xl px-3 py-2 text-base md:text-xs font-medium leading-relaxed resize-none transition-all duration-150 outline-none ${
                         validationError
-                          ? 'border border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/20 dark:bg-rose-950/20 text-slate-900 dark:text-slate-100'
-                          : 'border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-emerald-500 dark:focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20'
+                          ? 'border border-[var(--bad)] ring-2 ring-[var(--bad)]/20 bg-[var(--bad-soft)] text-[var(--ink)]'
+                          : 'border border-[var(--line-strong)] bg-[var(--raised)] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20'
                       }`}
                     />
                   </div>
@@ -1215,9 +1214,9 @@ export default function WhatsAppChatWidget() {
                     <div
                       id={errorId}
                       role="alert"
-                      className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-[11px] flex items-center gap-1.5 animate-fadeIn"
+                      className="p-2 rounded-lg bg-[var(--bad-soft)] border border-[var(--bad)]/40 text-[var(--bad)] text-[11px] flex items-center gap-1.5 animate-fadeIn"
                     >
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[var(--bad)]" />
                       <span>{validationError}</span>
                     </div>
                   )}
@@ -1227,7 +1226,7 @@ export default function WhatsAppChatWidget() {
               {/* -------------------------------------------------------------------
                   SECTION C: FIXED FOOTER (Flex-none, always pinned)
                  ------------------------------------------------------------------- */}
-              <div className="mts-wa-footer flex-none p-3.5 md:p-4 bg-slate-50 dark:bg-slate-900/90 border-t border-slate-200 dark:border-slate-800 space-y-1.5 md:space-y-2">
+              <div className="mts-wa-footer flex-none p-3.5 md:p-4 bg-[var(--raised)] border-t border-[var(--line)] space-y-1.5 md:space-y-2">
                 <button
                   type="button"
                   onClick={() => handleSendToWhatsApp()}
@@ -1241,9 +1240,9 @@ export default function WhatsAppChatWidget() {
                   <ArrowUpRight className="w-4 h-4 opacity-80" />
                 </button>
 
-                <div className="mts-wa-footer-note flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 px-1">
+                <div className="mts-wa-footer-note flex items-center justify-between text-[10px] text-[var(--ink-2)] px-1">
                   <span>Continued securely in WhatsApp</span>
-                  <span className="text-slate-400 dark:text-slate-500">Press Send in app</span>
+                  <span className="text-[var(--ink-3)]">Press Send in app</span>
                 </div>
               </div>
             </motion.div>

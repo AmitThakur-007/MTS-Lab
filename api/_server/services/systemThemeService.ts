@@ -15,7 +15,8 @@ export type GlobalThemeId =
   | 'holi'
   | 'nepali-new-year'
   | 'christmas'
-  | 'international-new-year';
+  | 'international-new-year'
+  | 'chhath';
 
 export const VALID_THEMES: readonly GlobalThemeId[] = [
   'light',
@@ -28,6 +29,7 @@ export const VALID_THEMES: readonly GlobalThemeId[] = [
   'nepali-new-year',
   'christmas',
   'international-new-year',
+  'chhath',
 ] as const;
 
 export const FESTIVAL_THEMES: readonly GlobalThemeId[] = [
@@ -37,6 +39,7 @@ export const FESTIVAL_THEMES: readonly GlobalThemeId[] = [
   'nepali-new-year',
   'christmas',
   'international-new-year',
+  'chhath',
 ] as const;
 
 export interface FestivalSchedule {
@@ -55,7 +58,7 @@ export interface SystemThemeConfig {
   isScheduledActive: boolean;
   // Backward compatibility fields:
   festivalModeEnabled: boolean;
-  activeFestival: 'dashain' | 'tihar' | 'holi' | 'nepali-new-year' | 'christmas' | 'international-new-year';
+  activeFestival: 'dashain' | 'tihar' | 'holi' | 'nepali-new-year' | 'christmas' | 'international-new-year' | 'chhath';
   updatedAt: string;
   updatedBy?: string | null;
   updatedByName?: string | null;
@@ -68,6 +71,7 @@ export const DEFAULT_FESTIVAL_GREETINGS: Record<string, string> = {
   'nepali-new-year': 'नयाँ वर्षको हार्दिक मंगलमय शुभकामना | Happy Nepali New Year - Fresh Beginnings',
   christmas: 'Merry Christmas | Celebrate the Season with Excellence at MTS Lab Kathmandu',
   'international-new-year': 'Happy New Year | Welcome the New Year with Precision & Growth at MTS Lab Kathmandu',
+  chhath: 'छठ पर्वको शुभकामना | Happy Chhath Puja — Warmth & Gratitude',
 };
 
 const DEFAULT_CONFIG: SystemThemeConfig = {

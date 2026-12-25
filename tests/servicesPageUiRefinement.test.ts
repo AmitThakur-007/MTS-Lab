@@ -56,7 +56,7 @@ test('Trending bar is a single horizontally scrollable row with uniform pills an
   assert.ok(!trendingMarkup.includes('text-amber-500'), 'Trending tags must not contain mismatched orange icons');
   assert.ok(!trendingMarkup.includes('ChipIcon'), 'Trending tags must not render decorative icons');
   assert.ok(trendingMarkup.includes('executeSearch(text)'), 'Trending tags must preserve executeSearch click handler');
-  assert.ok(trendingMarkup.includes('dark:bg-slate-900') && trendingMarkup.includes('dark:bg-indigo-600'), 'Trending pills must support Light and Dark modes');
+  assert.ok(trendingMarkup.includes('bg-[var(--surface)]') && trendingMarkup.includes('bg-[var(--brand-fill)]'), 'Trending pills must use semantic theme tokens');
 });
 
 test('Device category pills and Filters & Brands preserve all 5 categories with clean Light/Dark contrast', () => {

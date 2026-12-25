@@ -13,7 +13,8 @@ export type ThemeId =
   | 'holi'
   | 'nepali-new-year'
   | 'christmas'
-  | 'international-new-year';
+  | 'international-new-year'
+  | 'chhath';
 
 export type ThemePreference = ThemeId | 'system' | 'global';
 
@@ -25,7 +26,8 @@ export type FestivalType =
   | 'holi'
   | 'nepali-new-year'
   | 'christmas'
-  | 'international-new-year';
+  | 'international-new-year'
+  | 'chhath';
 
 export interface FestivalSchedule {
   enabled: boolean;
@@ -61,12 +63,14 @@ export type ActiveTheme =
   | 'nepali-new-year'
   | 'christmas'
   | 'international-new-year'
+  | 'chhath'
   | 'festival-holi'
   | 'festival-dashain'
   | 'festival-tihar'
   | 'festival-nepali-new-year'
   | 'festival-christmas'
-  | 'festival-international-new-year';
+  | 'festival-international-new-year'
+  | 'festival-chhath';
 
 interface ThemeContextType {
   userPreference: ThemePreference;
@@ -140,6 +144,7 @@ export const VALID_THEME_IDS: readonly ThemeId[] = [
   'nepali-new-year',
   'christmas',
   'international-new-year',
+  'chhath',
 ] as const;
 
 export const FESTIVAL_THEME_IDS: readonly ThemeId[] = [
@@ -149,11 +154,17 @@ export const FESTIVAL_THEME_IDS: readonly ThemeId[] = [
   'nepali-new-year',
   'christmas',
   'international-new-year',
+  'chhath',
 ] as const;
 
 export const DUAL_APPEARANCE_FESTIVAL_THEMES: readonly ThemeId[] = [
+  'dashain',
+  'tihar',
+  'holi',
+  'nepali-new-year',
   'christmas',
   'international-new-year',
+  'chhath',
 ] as const;
 
 export function resolveThemeIsDark(
@@ -165,9 +176,9 @@ export function resolveThemeIsDark(
     if (userPreference === 'dark' || userPreference === 'night') return true;
     if (userPreference === 'light' || userPreference === 'neutral-default') return false;
     if (userPreference === 'system') return systemIsDark;
-    return themeId === 'international-new-year';
+    return themeId === 'tihar' || themeId === 'international-new-year';
   }
-  return themeId === 'dark' || themeId === 'night' || themeId === 'tihar';
+  return themeId === 'dark' || themeId === 'night';
 }
 
 function normalizeClientSchedule(raw: any): FestivalSchedule {
@@ -470,7 +481,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       'theme-festival-holi',
       'theme-festival-nepali-new-year',
       'theme-festival-christmas',
-      'theme-festival-international-new-year'
+      'theme-festival-international-new-year',
+      'theme-festival-chhath'
     );
 
     const resolvedMode = isNightMode ? 'night' : isDarkMode ? 'dark' : 'light';
@@ -482,8 +494,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (metaThemeColor) {
       let metaHex = isDarkMode ? '#111116' : '#F3F3F6';
       if (effectiveTheme === 'night') metaHex = '#070709';
+      else if (effectiveTheme === 'dashain') metaHex = isNightMode ? '#090707' : isDarkMode ? '#141010' : '#FCF6EE';
+      else if (effectiveTheme === 'tihar') metaHex = isNightMode ? '#06080D' : isDarkMode ? '#0B0F17' : '#FCF8F0';
+      else if (effectiveTheme === 'holi') metaHex = isNightMode ? '#090609' : isDarkMode ? '#140F14' : '#FDF6FA';
+      else if (effectiveTheme === 'nepali-new-year') metaHex = isNightMode ? '#060A08' : isDarkMode ? '#0D1411' : '#F7FAF5';
       else if (effectiveTheme === 'christmas') metaHex = isNightMode ? '#070B08' : isDarkMode ? '#101813' : '#F7F9F7';
       else if (effectiveTheme === 'international-new-year') metaHex = isNightMode ? '#07090F' : isDarkMode ? '#10182B' : '#F7F7FA';
+      else if (effectiveTheme === 'chhath') metaHex = isNightMode ? '#060B12' : isDarkMode ? '#0B1626' : '#FFF7F0';
       metaThemeColor.setAttribute('content', metaHex);
     }
 
@@ -501,26 +518,20 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         root.classList.add('theme-neutral-default');
         break;
       case 'dashain':
-        root.classList.add('theme-festival', 'theme-festival-dashain');
-        break;
       case 'tihar':
-        root.classList.add('dark', 'theme-festival', 'theme-festival-tihar');
-        break;
       case 'holi':
-        root.classList.add('theme-festival', 'theme-festival-holi');
-        break;
       case 'nepali-new-year':
-        root.classList.add('theme-festival', 'theme-festival-nepali-new-year');
-        break;
       case 'christmas':
-        root.classList.add('theme-festival', 'theme-festival-christmas');
-        if (isDarkMode) root.classList.add('dark');
-        if (isNightMode) root.classList.add('theme-night');
-        break;
       case 'international-new-year':
-        root.classList.add('theme-festival', 'theme-festival-international-new-year');
-        if (isDarkMode) root.classList.add('dark');
-        if (isNightMode) root.classList.add('theme-night');
+      case 'chhath':
+        root.classList.add('theme-festival', `theme-festival-${effectiveTheme}`);
+        if (isNightMode) {
+          root.classList.add('dark', 'theme-night');
+        } else if (isDarkMode) {
+          root.classList.add('dark');
+        } else {
+          root.classList.add('theme-light');
+        }
         break;
       default:
         root.classList.add('theme-neutral-default');

@@ -8,9 +8,9 @@
     <script>
       (function() {
         try {
-          var validThemes = ['light', 'dark', 'night', 'neutral-default', 'dashain', 'tihar', 'holi', 'nepali-new-year', 'christmas', 'international-new-year'];
-          var festivalThemes = ['dashain', 'tihar', 'holi', 'nepali-new-year', 'christmas', 'international-new-year'];
-          var dualAppearanceFestivals = ['christmas', 'international-new-year'];
+          var validThemes = ['light', 'dark', 'night', 'neutral-default', 'dashain', 'tihar', 'holi', 'nepali-new-year', 'christmas', 'international-new-year', 'chhath'];
+          var festivalThemes = ['dashain', 'tihar', 'holi', 'nepali-new-year', 'christmas', 'international-new-year', 'chhath'];
+          var dualAppearanceFestivals = ['dashain', 'tihar', 'holi', 'nepali-new-year', 'christmas', 'international-new-year', 'chhath'];
           var storedGlobal = localStorage.getItem('mtslab-global-theme');
           var storedPref = localStorage.getItem('mtslab-theme-preference') || 'global';
           var storedSidebarSurface = localStorage.getItem('mtslab-sidebar-surface');
@@ -56,7 +56,8 @@
             'theme-festival-holi',
             'theme-festival-nepali-new-year',
             'theme-festival-christmas',
-            'theme-festival-international-new-year'
+            'theme-festival-international-new-year',
+            'theme-festival-chhath'
           );
 
           var isDark = false;
@@ -68,10 +69,10 @@
             } else if (storedPref === 'system' && window.matchMedia) {
               isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
             } else {
-              isDark = themeToApply === 'international-new-year';
+              isDark = themeToApply === 'tihar' || themeToApply === 'international-new-year';
             }
           } else {
-            isDark = themeToApply === 'dark' || themeToApply === 'night' || themeToApply === 'tihar';
+            isDark = themeToApply === 'dark' || themeToApply === 'night';
           }
 
           var isNight = themeToApply === 'night' || (isDualFestival && storedPref === 'night');
@@ -85,8 +86,13 @@
           if (metaColor) {
             var metaHex = '#F3F3F6';
             if (themeToApply === 'night') metaHex = '#070709';
+            else if (themeToApply === 'dashain') metaHex = isNight ? '#090707' : (isDark ? '#141010' : '#FCF6EE');
+            else if (themeToApply === 'tihar') metaHex = isNight ? '#06080D' : (isDark ? '#0B0F17' : '#FCF8F0');
+            else if (themeToApply === 'holi') metaHex = isNight ? '#090609' : (isDark ? '#140F14' : '#FDF6FA');
+            else if (themeToApply === 'nepali-new-year') metaHex = isNight ? '#060A08' : (isDark ? '#0D1411' : '#F7FAF5');
             else if (themeToApply === 'christmas') metaHex = isNight ? '#070B08' : (isDark ? '#101813' : '#F7F9F7');
             else if (themeToApply === 'international-new-year') metaHex = isNight ? '#07090F' : (isDark ? '#10182B' : '#F7F7FA');
+            else if (themeToApply === 'chhath') metaHex = isNight ? '#060B12' : (isDark ? '#0B1626' : '#FFF7F0');
             else if (isDark) metaHex = '#111116';
             metaColor.setAttribute('content', metaHex);
           }
@@ -99,11 +105,12 @@
             root.classList.add('dark', 'theme-night');
           } else if (festivalThemes.indexOf(themeToApply) !== -1) {
             root.classList.add('theme-festival', 'theme-festival-' + themeToApply);
-            if (isDark) {
-              root.classList.add('dark');
-            }
             if (isNight) {
-              root.classList.add('theme-night');
+              root.classList.add('dark', 'theme-night');
+            } else if (isDark) {
+              root.classList.add('dark');
+            } else {
+              root.classList.add('theme-light');
             }
           } else {
             root.classList.add('theme-neutral-default');
@@ -200,18 +207,18 @@
     <!-- Root container with semantic crawler-readable fallback content -->
     <div id="root">
       <header style="max-width:960px; margin:0 auto; padding:24px 16px; font-family:system-ui,-apple-system,sans-serif;">
-        <h1 style="font-size:28px; font-weight:800; color:#0f172a; margin:0 0 8px;">MTS Lab – Mobile Technology Station Kathmandu</h1>
-        <p style="font-size:16px; color:#475569; margin:0 0 16px; line-height:1.5;">Advanced Smartphone Hardware, Laser Screen Line Repair, OCA Glass Replacement &amp; Chip-Level IC Microsoldering Laboratory in New Road, Kathmandu, Nepal.</p>
+        <h1 style="font-size:28px; font-weight:800; color:var(--ink,#0f172a); margin:0 0 8px;">MTS Lab – Mobile Technology Station Kathmandu</h1>
+        <p style="font-size:16px; color:var(--ink-2,#475569); margin:0 0 16px; line-height:1.5;">Advanced Smartphone Hardware, Laser Screen Line Repair, OCA Glass Replacement &amp; Chip-Level IC Microsoldering Laboratory in New Road, Kathmandu, Nepal.</p>
         <nav style="display:flex; gap:16px; flex-wrap:wrap; margin:16px 0;">
-          <a href="/services" style="color:#2563eb; font-weight:700;">Repair Price Catalog</a>
-          <a href="/track" style="color:#2563eb; font-weight:700;">Track Repair Status</a>
-          <a href="/about" style="color:#2563eb; font-weight:700;">About Our Lab</a>
-          <a href="/contact" style="color:#2563eb; font-weight:700;">Contact &amp; Location</a>
-          <a href="/shop" style="color:#2563eb; font-weight:700;">Hardware Shop</a>
+          <a href="/services" style="color:var(--brand,#2563eb); font-weight:700;">Repair Price Catalog</a>
+          <a href="/track" style="color:var(--brand,#2563eb); font-weight:700;">Track Repair Status</a>
+          <a href="/about" style="color:var(--brand,#2563eb); font-weight:700;">About Our Lab</a>
+          <a href="/contact" style="color:var(--brand,#2563eb); font-weight:700;">Contact &amp; Location</a>
+          <a href="/shop" style="color:var(--brand,#2563eb); font-weight:700;">Hardware Shop</a>
         </nav>
-        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px; margin-top:16px; font-size:14px; color:#334155;">
+        <div style="background:var(--surface,#f8fafc); border:1px solid var(--line,#e2e8f0); border-radius:12px; padding:16px; margin-top:16px; font-size:14px; color:var(--ink-2,#334155);">
           <p style="margin:0 0 4px;"><strong>Address:</strong> Pakosadak, New Road (Opposite People's Plaza back gate), Kathmandu 44600, Nepal.</p>
-          <p style="margin:0;"><strong>Hotline Phone:</strong> <a href="tel:9869276668" style="color:#059669; font-weight:700;">9869276668</a> | <strong>Landline:</strong> 015364307</p>
+          <p style="margin:0;"><strong>Hotline Phone:</strong> <a href="tel:9869276668" style="color:var(--ok,#059669); font-weight:700;">9869276668</a> | <strong>Landline:</strong> 015364307</p>
         </div>
       </header>
     </div>

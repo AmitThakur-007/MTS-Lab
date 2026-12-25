@@ -41,8 +41,8 @@ const leadershipMessages = [
     shortRole: 'CEO',
     image: sabitaPhoto,
     alt: 'Sabita Thakur - Chief Executive Officer (CEO) of MTS Lab',
-    badgeClass: 'bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-800',
-    dotColor: 'bg-indigo-500',
+    badgeClass: 'text-[var(--brand)] border-[var(--brand)]/35',
+    dotColor: 'bg-[var(--brand)]',
     objectPosition: 'object-[center_18%]',
     paragraphs: [
       'Welcome to MTS Lab.',
@@ -57,8 +57,8 @@ const leadershipMessages = [
     shortRole: 'Founder',
     image: manishPhoto,
     alt: 'Manish Thakur - Founder of MTS Lab',
-    badgeClass: 'bg-amber-50 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-800',
-    dotColor: 'bg-amber-500',
+    badgeClass: 'text-[var(--warn)] border-[var(--warn)]/35',
+    dotColor: 'bg-[var(--warn)]',
     objectPosition: 'object-[center_15%]',
     paragraphs: [
       'MTS Lab was established with a simple goal: to provide reliable, professional, and customer-focused mobile repair services.',
@@ -73,8 +73,8 @@ const leadershipMessages = [
     shortRole: 'Technical Head',
     image: amitPhoto,
     alt: 'Amit Thakur - Technical Head | Computer Engineer at MTS Lab',
-    badgeClass: 'bg-emerald-50 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800',
-    dotColor: 'bg-emerald-500',
+    badgeClass: 'text-[var(--ok)] border-[var(--ok)]/35',
+    dotColor: 'bg-[var(--ok)]',
     objectPosition: 'object-[center_15%]',
     paragraphs: [
       'At MTS Lab, technology and technical expertise are at the heart of everything we do.',
@@ -208,14 +208,14 @@ export default function About() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/60 dark:bg-slate-950 font-sans text-slate-800 dark:text-slate-100 leading-relaxed selection:bg-indigo-600 selection:text-white flex flex-col antialiased">
+    <div className="min-h-screen bg-[var(--bg)] font-sans text-[var(--ink)] leading-relaxed selection:bg-[var(--brand-fill)] selection:text-[var(--on-brand)] flex flex-col antialiased">
       {/* 1. Hero Section with Official MTS Logo & Core Positioning */}
-      <section className="relative pt-28 pb-20 md:pt-36 md:pb-28 bg-slate-900 border-b border-slate-800 overflow-hidden">
+      <section className="relative pt-28 pb-20 md:pt-36 md:pb-28 bg-[var(--surface)] border-b border-[var(--line)] overflow-hidden">
         {/* Background ambient mesh */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute -top-1/2 -right-1/4 w-[75%] h-[150%] rounded-full bg-[radial-gradient(circle_at_center,rgba(99,102,241,0.15),transparent_60%)] blur-3xl" />
-          <div className="absolute -bottom-1/2 -left-1/4 w-[75%] h-[150%] rounded-full bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.08),transparent_60%)] blur-3xl" />
-          <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-slate-900 via-slate-900/60 to-transparent" />
+          <div className="absolute -top-1/2 -right-1/4 w-[75%] h-[150%] rounded-full bg-[var(--brand-soft)] opacity-70 blur-3xl" />
+          <div className="absolute -bottom-1/2 -left-1/4 w-[75%] h-[150%] rounded-full bg-[var(--ok-soft)] opacity-50 blur-3xl" />
+          <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[var(--surface)] via-[var(--surface)]/60 to-transparent" />
         </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10 text-center">
@@ -227,7 +227,7 @@ export default function About() {
           >
             {/* Prominent Official MTS Logo Container */}
             <div className="inline-block relative">
-              <div className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-3xl p-2 bg-white shadow-2xl shadow-indigo-500/20 border-2 border-indigo-400/30 mx-auto flex items-center justify-center overflow-hidden transition-transform duration-300 hover:scale-105">
+              <div className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-3xl p-2 bg-white shadow-[var(--shadow)] border-2 border-[var(--brand)]/30 mx-auto flex items-center justify-center overflow-hidden transition-transform duration-300 hover:scale-105">
                 <picture className="w-full h-full block">
                   <source srcSet="/images/mts-lab-logo.webp" type="image/webp" />
                   <img
@@ -245,16 +245,16 @@ export default function About() {
             </div>
 
             <div className="space-y-3 max-w-4xl mx-auto">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/25 text-xs sm:text-sm font-bold tracking-wide shadow-inner">
-                <ShieldCheck className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[var(--brand-soft)] text-[var(--brand)] border border-[var(--brand)]/25 text-xs sm:text-sm font-bold tracking-wide shadow-2xs">
+                <ShieldCheck className="h-3.5 w-3.5 text-[var(--brand)] shrink-0" />
                 <span>Nepal’s First Wholesale Mobile Screen Refurb Lab</span>
               </div>
 
-              <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-white tracking-tight leading-tight select-none">
-                Nepal’s First <span className="bg-gradient-to-r from-indigo-400 via-purple-300 to-indigo-300 bg-clip-text text-transparent">Mobile Screen Refurb Lab</span>
+              <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-[var(--ink)] tracking-tight leading-tight select-none">
+                Nepal’s First <span className="text-[var(--brand)]">Mobile Screen Refurb Lab</span>
               </h1>
 
-              <p className="text-slate-300 text-sm sm:text-base md:text-lg max-w-3xl mx-auto font-medium leading-relaxed">
+              <p className="text-[var(--ink-2)] text-sm sm:text-base md:text-lg max-w-3xl mx-auto font-medium leading-relaxed">
                 Dedicated Screen Refurb &bull; Advanced Board-Level Repair &bull; Professional Smartphone Technical Services
               </p>
             </div>
@@ -272,11 +272,11 @@ export default function About() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
-            className="lg:col-span-8 bg-white dark:bg-slate-900 p-6 sm:p-8 md:p-10 rounded-[28px] sm:rounded-[36px] border border-slate-200/80 dark:border-slate-800 shadow-xl shadow-slate-100/60 dark:shadow-black/30 space-y-8"
+            className="lg:col-span-8 bg-[var(--surface)] p-6 sm:p-8 md:p-10 rounded-[28px] sm:rounded-[36px] border border-[var(--line)] shadow-[var(--shadow)] space-y-8"
           >
             {/* Header Identity Card */}
-            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5 pb-6 border-b border-slate-100 dark:border-slate-800">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white dark:bg-slate-800 p-1.5 shadow-sm border border-slate-200/80 dark:border-slate-700 shrink-0 flex items-center justify-center overflow-hidden">
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5 pb-6 border-b border-[var(--line)]">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white p-1.5 shadow-sm border border-[var(--line)] shrink-0 flex items-center justify-center overflow-hidden">
                 <picture className="w-full h-full block">
                   <source srcSet="/images/mts-lab-logo.webp" type="image/webp" />
                   <img
@@ -291,14 +291,14 @@ export default function About() {
                 </picture>
               </div>
               <div className="text-center sm:text-left space-y-1.5 min-w-0">
-                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-black uppercase tracking-wider border border-indigo-100/70 dark:border-indigo-800">
+                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[var(--brand-soft)] text-[var(--brand)] text-[11px] font-black uppercase tracking-wider border border-[var(--brand)]/25">
                   <Building2 className="w-3.5 h-3.5" />
                   <span>Kathmandu, Nepal</span>
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                <h2 className="text-2xl sm:text-3xl font-black text-[var(--ink)] tracking-tight">
                   MTS Lab
                 </h2>
-                <p className="text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400">
+                <p className="text-xs sm:text-sm font-bold text-[var(--brand)]">
                   Nepal’s First Wholesale Mobile Screen Refurb Lab
                 </p>
               </div>
@@ -306,13 +306,13 @@ export default function About() {
 
             {/* Section 1: Who We Are */}
             <div className="space-y-3">
-              <div className="flex items-center gap-2.5 text-slate-900 dark:text-white">
-                <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-100 dark:border-indigo-800">
+              <div className="flex items-center gap-2.5 text-[var(--ink)]">
+                <div className="w-8 h-8 rounded-xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0 border border-[var(--brand)]/25">
                   <Bookmark className="w-4 h-4" />
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold tracking-tight">Who We Are</h3>
               </div>
-              <div className="space-y-3 text-slate-600 dark:text-slate-300 text-sm sm:text-base font-normal leading-relaxed pl-0 sm:pl-10">
+              <div className="space-y-3 text-[var(--ink-2)] text-sm sm:text-base font-normal leading-relaxed pl-0 sm:pl-10">
                 <p>
                   MTS Lab is a reliable Kathmandu-based mobile phone repair service dedicated to providing professional and dependable solutions for smartphones and other mobile devices.
                 </p>
@@ -323,14 +323,14 @@ export default function About() {
             </div>
 
             {/* Section 2: Screen Refurb */}
-            <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2.5 text-slate-900 dark:text-white">
-                <div className="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 border border-purple-100 dark:border-purple-800">
+            <div className="space-y-3 pt-2 border-t border-[var(--line)]">
+              <div className="flex items-center gap-2.5 text-[var(--ink)]">
+                <div className="w-8 h-8 rounded-xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0 border border-[var(--brand)]/25">
                   <Layers className="w-4 h-4" />
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold tracking-tight">Screen Refurb</h3>
               </div>
-              <div className="space-y-3 text-slate-600 dark:text-slate-300 text-sm sm:text-base font-normal leading-relaxed pl-0 sm:pl-10">
+              <div className="space-y-3 text-[var(--ink-2)] text-sm sm:text-base font-normal leading-relaxed pl-0 sm:pl-10">
                 <p>
                   We operate a specialized screen refurb laboratory offering wholesale mobile display and screen refurb services for repair businesses, retail shops, and individual device owners.
                 </p>
@@ -341,14 +341,14 @@ export default function About() {
             </div>
 
             {/* Section 3: Professional Repair Services */}
-            <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2.5 text-slate-900 dark:text-white">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-800">
+            <div className="space-y-3 pt-2 border-t border-[var(--line)]">
+              <div className="flex items-center gap-2.5 text-[var(--ink)]">
+                <div className="w-8 h-8 rounded-xl bg-[var(--info-soft)] text-[var(--info)] flex items-center justify-center shrink-0 border border-[var(--info)]/25">
                   <Wrench className="w-4 h-4" />
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold tracking-tight">Professional Repair Services</h3>
               </div>
-              <div className="space-y-3 text-slate-600 dark:text-slate-300 text-sm sm:text-base font-normal leading-relaxed pl-0 sm:pl-10">
+              <div className="space-y-3 text-[var(--ink-2)] text-sm sm:text-base font-normal leading-relaxed pl-0 sm:pl-10">
                 <p>
                   We provide a wide range of mobile repair, screen refurb, and technical services, supported by experienced technicians, specialized equipment, and modern repair techniques. Our team handles various types of hardware and software problems across different mobile brands and models.
                 </p>
@@ -359,14 +359,14 @@ export default function About() {
             </div>
 
             {/* Section 4: Our Expertise */}
-            <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2.5 text-slate-900 dark:text-white">
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-100 dark:border-emerald-800">
+            <div className="space-y-3 pt-2 border-t border-[var(--line)]">
+              <div className="flex items-center gap-2.5 text-[var(--ink)]">
+                <div className="w-8 h-8 rounded-xl bg-[var(--ok-soft)] text-[var(--ok)] flex items-center justify-center shrink-0 border border-[var(--ok)]/25">
                   <Cpu className="w-4 h-4" />
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold tracking-tight">Our Expertise</h3>
               </div>
-              <div className="space-y-3 text-slate-600 dark:text-slate-300 text-sm sm:text-base font-normal leading-relaxed pl-0 sm:pl-10">
+              <div className="space-y-3 text-[var(--ink-2)] text-sm sm:text-base font-normal leading-relaxed pl-0 sm:pl-10">
                 <p>
                   Our technical expertise covers advanced board-level and hardware repair, precision micro-soldering, power IC troubleshooting, and component-level circuit diagnostics.
                 </p>
@@ -377,14 +377,14 @@ export default function About() {
             </div>
 
             {/* Section 5: Our Commitment & Customer Motto */}
-            <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2.5 text-slate-900 dark:text-white">
-                <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-100 dark:border-amber-800">
+            <div className="space-y-4 pt-2 border-t border-[var(--line)]">
+              <div className="flex items-center gap-2.5 text-[var(--ink)]">
+                <div className="w-8 h-8 rounded-xl bg-[var(--warn-soft)] text-[var(--warn)] flex items-center justify-center shrink-0 border border-[var(--warn)]/25">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold tracking-tight">Our Commitment</h3>
               </div>
-              <div className="space-y-3 text-slate-600 dark:text-slate-300 text-sm sm:text-base font-normal leading-relaxed pl-0 sm:pl-10">
+              <div className="space-y-3 text-[var(--ink-2)] text-sm sm:text-base font-normal leading-relaxed pl-0 sm:pl-10">
                 <p>
                   MTS Lab is committed to providing customers and industry partners with quality service, transparent communication, and professional technical support. From common mobile issues to advanced hardware, screen refurb, and board-level repairs, our goal is to provide practical, reliable, and professional repair solutions.
                 </p>
@@ -394,11 +394,11 @@ export default function About() {
               </div>
 
               {/* Motto Callout Card */}
-              <div className="mt-4 p-4 sm:p-5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-100/90 dark:border-indigo-800/60 flex items-start gap-3.5">
-                <Quote className="h-6 w-6 text-indigo-500 dark:text-indigo-400 shrink-0 mt-0.5" />
+              <div className="mt-4 p-4 sm:p-5 rounded-2xl bg-[var(--brand-soft)] border border-[var(--brand)]/25 flex items-start gap-3.5">
+                <Quote className="h-6 w-6 text-[var(--brand)] shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-900 dark:text-indigo-300">Our Motto</span>
-                  <p className="text-xs sm:text-sm md:text-base font-bold text-indigo-950 dark:text-indigo-100 leading-snug">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand)]">Our Motto</span>
+                  <p className="text-xs sm:text-sm md:text-base font-bold text-[var(--ink)] leading-snug">
                     “To provide you with reliable, professional, and customer-focused service.”
                   </p>
                 </div>
@@ -416,16 +416,16 @@ export default function About() {
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: 0.1 }}
-              className="bg-white dark:bg-slate-900 p-6 sm:p-7 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-md hover:shadow-lg transition-all space-y-3"
+              className="bg-[var(--surface)] p-6 sm:p-7 rounded-3xl border border-[var(--line)] shadow-[var(--shadow)] transition-all space-y-3"
             >
-              <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-100/70 dark:border-indigo-800">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center border border-[var(--brand)]/25">
                 <Layers className="h-6 w-6" />
               </div>
               <div className="space-y-1.5">
-                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                <h3 className="text-base sm:text-lg font-bold text-[var(--ink)]">
                   Wholesale Screen Refurb
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
+                <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed font-normal">
                   Dedicated screen refurb laboratory supporting mobile technicians, retail shops, and partners across Nepal with precision glass and display renewal.
                 </p>
               </div>
@@ -437,16 +437,16 @@ export default function About() {
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: 0.2 }}
-              className="bg-white dark:bg-slate-900 p-6 sm:p-7 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-md hover:shadow-lg transition-all space-y-3"
+              className="bg-[var(--surface)] p-6 sm:p-7 rounded-3xl border border-[var(--line)] shadow-[var(--shadow)] transition-all space-y-3"
             >
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-100/70 dark:border-emerald-800">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--ok-soft)] text-[var(--ok)] flex items-center justify-center border border-[var(--ok)]/25">
                 <Cpu className="h-6 w-6" />
               </div>
               <div className="space-y-1.5">
-                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                <h3 className="text-base sm:text-lg font-bold text-[var(--ink)]">
                   Advanced Board-Level Repair
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
+                <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed font-normal">
                   Expert micro-soldering, motherboard diagnostics, and component-level circuit troubleshooting for complex smartphone hardware issues.
                 </p>
               </div>
@@ -458,16 +458,16 @@ export default function About() {
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: 0.3 }}
-              className="bg-white dark:bg-slate-900 p-6 sm:p-7 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-md hover:shadow-lg transition-all space-y-3"
+              className="bg-[var(--surface)] p-6 sm:p-7 rounded-3xl border border-[var(--line)] shadow-[var(--shadow)] transition-all space-y-3"
             >
-              <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-100/70 dark:border-amber-800">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--warn-soft)] text-[var(--warn)] flex items-center justify-center border border-[var(--warn)]/25">
                 <ShieldCheck className="h-6 w-6" />
               </div>
               <div className="space-y-1.5">
-                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                <h3 className="text-base sm:text-lg font-bold text-[var(--ink)]">
                   Transparent & Reliable Service
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
+                <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed font-normal">
                   Honest problem diagnosis, clear customer communication, and disciplined repair standards for smartphone owners and industry partners.
                 </p>
               </div>
@@ -481,13 +481,13 @@ export default function About() {
       {/* 3. Leadership Messages Section */}
       <section className="py-14 sm:py-16 md:py-20 max-w-7xl mx-auto px-4 sm:px-6 w-full" id="leadership-messages">
         <div className="text-center space-y-3 mb-10 sm:mb-14">
-          <Badge className="bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-100 dark:border-indigo-800 px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest shadow-2xs">
+          <Badge className="bg-[var(--brand-soft)] text-[var(--brand)] hover:bg-[var(--brand-soft)] border border-[var(--brand)]/25 px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest shadow-2xs">
             Executive Vision & Direction
           </Badge>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-950 dark:text-white tracking-tight">
+          <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-[var(--ink)] tracking-tight">
             Leadership Messages
           </h2>
-          <p className="text-xs sm:text-sm md:text-base text-slate-500 dark:text-slate-400 font-medium max-w-2xl mx-auto leading-relaxed">
+          <p className="text-xs sm:text-sm md:text-base text-[var(--ink-2)] font-medium max-w-2xl mx-auto leading-relaxed">
             Our commitment to quality, technical excellence, and customer-focused service.
           </p>
         </div>
@@ -500,18 +500,18 @@ export default function About() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: i * 0.12 }}
-              className="group bg-white dark:bg-slate-900 rounded-[28px] sm:rounded-[32px] border border-slate-200/90 dark:border-slate-800 shadow-md hover:shadow-2xl hover:shadow-slate-200/80 dark:hover:shadow-black/50 transition-all duration-300 overflow-hidden flex flex-col justify-between"
+              className="group bg-[var(--surface)] rounded-[28px] sm:rounded-[32px] border border-[var(--line)] shadow-[var(--shadow)] transition-all duration-300 overflow-hidden flex flex-col justify-between"
             >
               <div className="p-5 sm:p-6 space-y-5">
                 {/* Profile Photo with Position Badge */}
-                <div className="relative aspect-[4/5] w-full rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 shadow-inner">
+                <div className="relative aspect-[4/5] w-full rounded-2xl overflow-hidden bg-[var(--raised)] shadow-inner">
                   {imgErrors[getTargetKey(leader.shortRole)] ? (
-                    <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-indigo-950 via-slate-900 to-purple-950 text-white p-5 text-center">
-                      <div className="w-14 h-14 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center text-lg font-black text-indigo-300 border border-white/15 mb-2 shadow-inner">
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-[var(--raised)] text-[var(--ink)] p-5 text-center border border-[var(--line)]">
+                      <div className="w-14 h-14 rounded-2xl bg-[var(--brand-soft)] flex items-center justify-center text-lg font-black text-[var(--brand)] border border-[var(--brand)]/25 mb-2 shadow-inner">
                         {leader.name.split(' ').map(n => n[0]).join('')}
                       </div>
-                      <p className="font-extrabold text-xs sm:text-sm text-white">{leader.name}</p>
-                      <p className="text-[11px] text-indigo-300 font-semibold mb-3">{leader.position}</p>
+                      <p className="font-extrabold text-xs sm:text-sm text-[var(--ink)]">{leader.name}</p>
+                      <p className="text-[11px] text-[var(--brand)] font-semibold mb-3">{leader.position}</p>
                       {canEditPhotos && (
                         <button
                           type="button"
@@ -521,7 +521,7 @@ export default function About() {
                             setActiveTarget(targetKey);
                             fileInputRef.current?.click();
                           }}
-                          className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] shadow-lg transition-all flex items-center gap-1.5 cursor-pointer"
+                          className="px-3 py-1.5 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-bold text-[11px] shadow-lg transition-all flex items-center gap-1.5 cursor-pointer"
                         >
                           <Camera className="w-3.5 h-3.5" />
                           <span>{getUploadLabel(leader.shortRole)}</span>
@@ -557,11 +557,11 @@ export default function About() {
                       />
                     </picture>
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/25 via-transparent to-transparent pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent pointer-events-none" />
 
                   {/* Position Pill Overlay on Photo */}
                   <div className="absolute top-3 left-3 right-3 flex justify-between items-center">
-                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-[11px] font-extrabold shadow-sm bg-white/95 dark:bg-slate-900/95 backdrop-blur-md ${leader.badgeClass}`}>
+                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-[11px] font-extrabold shadow-sm bg-[var(--surface)]/95 backdrop-blur-md ${leader.badgeClass}`}>
                       <span className={`w-1.5 h-1.5 rounded-full ${leader.dotColor} animate-pulse`} />
                       <span>{leader.shortRole}</span>
                     </span>
@@ -579,13 +579,13 @@ export default function About() {
                           fileInputRef.current?.click();
                         }}
                         disabled={!!isUploading}
-                        className="absolute bottom-3 right-3 px-2.5 py-1.5 rounded-xl bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 shadow-md border border-slate-200/90 dark:border-slate-700 transition-all z-20 flex items-center gap-1.5 text-[11px] font-bold tracking-tight backdrop-blur-md cursor-pointer"
+                        className="absolute bottom-3 right-3 px-2.5 py-1.5 rounded-xl bg-[var(--surface)]/95 hover:bg-[var(--raised)] text-[var(--ink)] hover:text-[var(--brand)] shadow-md border border-[var(--line-strong)] transition-all z-20 flex items-center gap-1.5 text-[11px] font-bold tracking-tight backdrop-blur-md cursor-pointer"
                       >
                         {isUploading === getTargetKey(leader.shortRole) ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600" />
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--brand)]" />
                         ) : (
                           <>
-                            <Camera className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                            <Camera className="w-3.5 h-3.5 text-[var(--brand)]" />
                             <span>{getChangeLabel(leader.shortRole)}</span>
                           </>
                         )}
@@ -595,21 +595,21 @@ export default function About() {
                 </div>
 
                 {/* Leader Identity Header */}
-                <div className="space-y-1 text-center sm:text-left border-b border-slate-100 dark:border-slate-800 pb-3">
-                  <h3 className="text-xl sm:text-2xl font-black text-slate-950 dark:text-white tracking-tight group-hover:text-indigo-950 dark:group-hover:text-indigo-300 transition-colors">
+                <div className="space-y-1 text-center sm:text-left border-b border-[var(--line)] pb-3">
+                  <h3 className="text-xl sm:text-2xl font-black text-[var(--ink)] tracking-tight group-hover:text-[var(--brand)] transition-colors">
                     {leader.name}
                   </h3>
-                  <p className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 tracking-wide uppercase">
+                  <p className="text-xs font-extrabold text-[var(--brand)] tracking-wide uppercase">
                     {leader.position}
                   </p>
                 </div>
 
                 {/* Leadership Message Content */}
                 <div className="space-y-3 relative">
-                  <Quote className="w-6 h-6 text-indigo-200/80 dark:text-indigo-900/40 absolute -top-1 -left-1 -z-0 opacity-60" />
-                  <div className="space-y-2.5 relative z-10 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium leading-relaxed text-justify">
+                  <Quote className="w-6 h-6 text-[var(--brand)]/20 absolute -top-1 -left-1 -z-0" />
+                  <div className="space-y-2.5 relative z-10 text-xs sm:text-sm text-[var(--ink-2)] font-medium leading-relaxed text-justify">
                     {leader.paragraphs.map((p, idx) => (
-                      <p key={idx} className={idx === 0 ? "font-semibold text-slate-800 dark:text-slate-200" : ""}>
+                      <p key={idx} className={idx === 0 ? "font-semibold text-[var(--ink)]" : ""}>
                         {p}
                       </p>
                     ))}
@@ -618,9 +618,9 @@ export default function About() {
               </div>
 
               {/* Card Footer Accent Bar */}
-              <div className="px-6 py-3.5 bg-slate-50/90 dark:bg-slate-950/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 font-bold">
+              <div className="px-6 py-3.5 bg-[var(--raised)] border-t border-[var(--line)] flex items-center justify-between text-[11px] text-[var(--ink-2)] font-bold">
                 <span>MTS Lab</span>
-                <span className="text-indigo-600 dark:text-indigo-400 font-black">Kathmandu</span>
+                <span className="text-[var(--brand)] font-black">Kathmandu</span>
               </div>
             </motion.div>
           ))}
@@ -628,17 +628,17 @@ export default function About() {
       </section>
 
       {/* 4. Contact & Support Section */}
-      <section className="py-14 sm:py-16 md:py-20 max-w-7xl mx-auto px-4 sm:px-6 border-t border-slate-200/60 dark:border-slate-800 w-full">
+      <section className="py-14 sm:py-16 md:py-20 max-w-7xl mx-auto px-4 sm:px-6 border-t border-[var(--line)] w-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
 
           {/* Informational Column */}
           <div className="lg:col-span-5 space-y-6 sm:space-y-8">
             <div className="space-y-2.5">
-              <Badge className="bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900 text-indigo-600 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800 px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest">
+              <Badge className="bg-[var(--brand-soft)] hover:bg-[var(--brand-soft)] text-[var(--brand)] border border-[var(--brand)]/25 px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest">
                 Support Desk
               </Badge>
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">Contact & Support</h2>
-              <p className="text-slate-500 dark:text-slate-400 font-medium leading-relaxed text-xs sm:text-sm md:text-base">
+              <h2 className="text-2xl sm:text-3xl font-black text-[var(--ink)] tracking-tight">Contact & Support</h2>
+              <p className="text-[var(--ink-2)] font-medium leading-relaxed text-xs sm:text-sm md:text-base">
                 Have hardware repair queries, wholesale screen refurb inquiries, or need technical assistance? Connect with our service desk directly.
               </p>
             </div>
@@ -647,15 +647,15 @@ export default function About() {
             <div className="space-y-4 sm:space-y-5">
 
               {/* Business Email */}
-              <div className="p-4 sm:p-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs flex gap-4 items-start">
-                <div className="p-2.5 sm:p-3 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-xl shrink-0 border border-indigo-100 dark:border-indigo-800">
+              <div className="p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line)] rounded-2xl shadow-xs flex gap-4 items-start">
+                <div className="p-2.5 sm:p-3 bg-[var(--brand-soft)] text-[var(--brand)] rounded-xl shrink-0 border border-[var(--brand)]/25">
                   <Mail className="h-5 w-5" />
                 </div>
                 <div className="space-y-1 min-w-0">
-                  <h4 className="text-[10px] sm:text-xs text-slate-400 dark:text-slate-500 font-black uppercase tracking-wider">Business Inquiry Email</h4>
+                  <h4 className="text-[10px] sm:text-xs text-[var(--ink-2)] font-black uppercase tracking-wider">Business Inquiry Email</h4>
                   <a
                     href="mailto:support@mobiletechnologystation.com.np"
-                    className="text-xs sm:text-sm md:text-base font-bold text-slate-800 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors block break-all underline decoration-slate-200 dark:decoration-slate-700 underline-offset-4"
+                    className="text-xs sm:text-sm md:text-base font-bold text-[var(--ink)] hover:text-[var(--brand)] transition-colors block break-all underline decoration-[var(--line-strong)] underline-offset-4"
                   >
                     support@mobiletechnologystation.com.np
                   </a>
@@ -663,22 +663,22 @@ export default function About() {
               </div>
 
               {/* Phone Contacts */}
-              <div className="p-4 sm:p-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs flex gap-4 items-start">
-                <div className="p-2.5 sm:p-3 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-xl shrink-0 border border-emerald-100 dark:border-emerald-800">
+              <div className="p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line)] rounded-2xl shadow-xs flex gap-4 items-start">
+                <div className="p-2.5 sm:p-3 bg-[var(--ok-soft)] text-[var(--ok)] rounded-xl shrink-0 border border-[var(--ok)]/25">
                   <PhoneCall className="h-5 w-5" />
                 </div>
                 <div className="space-y-1 min-w-0 w-full">
-                  <h4 className="text-[10px] sm:text-xs text-slate-400 dark:text-slate-500 font-black uppercase tracking-wider mb-1.5">Support Numbers</h4>
+                  <h4 className="text-[10px] sm:text-xs text-[var(--ink-2)] font-black uppercase tracking-wider mb-1.5">Support Numbers</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <a
                       href="tel:9869276668"
-                      className="border border-slate-200/80 dark:border-slate-700 hover:border-indigo-200 dark:hover:border-indigo-500 hover:bg-indigo-50/30 dark:hover:bg-indigo-950/30 p-2.5 rounded-xl block text-center text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                      className="border border-[var(--line-strong)] bg-[var(--raised)] hover:border-[var(--brand)]/40 hover:bg-[var(--brand-soft)] p-2.5 rounded-xl block text-center text-xs sm:text-sm font-bold text-[var(--ink)] hover:text-[var(--brand)] transition-colors"
                     >
                       9869276668 (Mob)
                     </a>
                     <a
                       href="tel:015364307"
-                      className="border border-slate-200/80 dark:border-slate-700 hover:border-indigo-200 dark:hover:border-indigo-500 hover:bg-indigo-50/30 dark:hover:bg-indigo-950/30 p-2.5 rounded-xl block text-center text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                      className="border border-[var(--line-strong)] bg-[var(--raised)] hover:border-[var(--brand)]/40 hover:bg-[var(--brand-soft)] p-2.5 rounded-xl block text-center text-xs sm:text-sm font-bold text-[var(--ink)] hover:text-[var(--brand)] transition-colors"
                     >
                       015364307 (Land)
                     </a>
@@ -691,20 +691,20 @@ export default function About() {
 
           {/* Map and Office Address Box */}
           <div className="lg:col-span-7 space-y-6">
-            <div className="bg-slate-900 rounded-[28px] sm:rounded-[32px] p-2 overflow-hidden shadow-2xl h-[380px] sm:h-[420px] relative border border-slate-800">
+            <div className="bg-[var(--surface)] rounded-[28px] sm:rounded-[32px] p-2 overflow-hidden shadow-[var(--shadow)] h-[380px] sm:h-[420px] relative border border-[var(--line)]">
 
               {/* Kathmandu Central Laboratory Location box */}
-              <div className="w-full h-full bg-slate-950 rounded-[24px] sm:rounded-[28px] overflow-hidden flex flex-col items-center justify-center p-6 text-center space-y-4">
+              <div className="w-full h-full bg-[var(--raised)] rounded-[24px] sm:rounded-[28px] overflow-hidden flex flex-col items-center justify-center p-6 text-center space-y-4 border border-[var(--line)]">
                 <div className="relative">
-                  <div className="absolute inset-0 bg-indigo-500/30 rounded-full blur-xl animate-pulse" />
-                  <div className="h-12 w-12 sm:h-14 sm:w-14 bg-indigo-600/20 text-indigo-400 rounded-full flex items-center justify-center border border-indigo-500/20 relative">
+                  <div className="absolute inset-0 bg-[var(--brand-soft)] rounded-full blur-xl animate-pulse" />
+                  <div className="h-12 w-12 sm:h-14 sm:w-14 bg-[var(--brand-soft)] text-[var(--brand)] rounded-full flex items-center justify-center border border-[var(--brand)]/25 relative">
                     <MapPin className="h-6 w-6 sm:h-7 sm:w-7 animate-bounce" />
                   </div>
                 </div>
 
                 <div className="space-y-1.5 max-w-sm mx-auto">
-                  <h3 className="text-base sm:text-lg font-bold text-white">Kathmandu Central Laboratory</h3>
-                  <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                  <h3 className="text-base sm:text-lg font-bold text-[var(--ink)]">Kathmandu Central Laboratory</h3>
+                  <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
                     New Road, Pako (Opposite side of people's plaza back gate), Kathmandu, Nepal
                   </p>
                 </div>

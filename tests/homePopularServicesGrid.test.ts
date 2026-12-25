@@ -86,9 +86,9 @@ test('Popular Repair Services cards support Light Mode, Dark Mode, and keyboard 
   assert.ok(sectionMatch, 'Services section must exist');
   const section = sectionMatch[0];
 
-  assert.ok(section.includes('bg-white dark:bg-slate-900'), 'Cards must support light and dark backgrounds');
-  assert.ok(section.includes('border-slate-200/90 dark:border-slate-800'), 'Cards must have light/dark borders');
-  assert.ok(section.includes('text-slate-900 dark:text-slate-100'), 'Card titles must have light/dark contrast');
-  assert.ok(section.includes('dark:text-slate-400'), 'Desktop descriptions must have high-contrast dark text');
+  assert.ok(section.includes('bg-[var(--surface)]'), 'Cards must use semantic surface background token');
+  assert.ok(section.includes('border-[var(--line)]'), 'Cards must use semantic line border token');
+  assert.ok(section.includes('text-[var(--ink)]'), 'Card titles must use semantic ink token');
+  assert.ok(section.includes('text-[var(--ink-3)]'), 'Desktop descriptions must use semantic muted ink token');
   assert.ok(section.includes('focus-visible:ring-2'), 'Cards must preserve keyboard focus-visible indicator');
 });

@@ -107,38 +107,40 @@ test('Christmas Festival & International New Year Themes — Integration & Regre
     assert.match(ctrlSrc, /<option value="christmas">Christmas Festival<\/option>/);
     assert.match(ctrlSrc, /<option value="international-new-year">International New Year<\/option>/);
 
-    // Skeleton matches 10-card catalog
+    // Skeleton matches 11-card catalog (including Chhath Puja)
     const skelHtml = renderToStaticMarkup(React.createElement(ThemeControllerSkeleton));
     const cardCount = (skelHtml.match(/rounded-2xl p-4 sm:p-5/g) || []).length;
-    assert.equal(cardCount, 10, 'ThemeControllerSkeleton renders 10 catalog cards');
+    assert.equal(cardCount, 11, 'ThemeControllerSkeleton renders 11 catalog cards');
   });
 
-  await t.test('2. Dual Light & Dark polarity resolution preserves seasonal themes without conflicts', () => {
-    assert.ok(DUAL_APPEARANCE_FESTIVAL_THEMES.includes('christmas'));
-    assert.ok(DUAL_APPEARANCE_FESTIVAL_THEMES.includes('international-new-year'));
-    assert.ok(!DUAL_APPEARANCE_FESTIVAL_THEMES.includes('nepali-new-year'));
+  await t.test('2. Dual Light, Dark & Night polarity resolution supports all 6 festivals while preserving defaults', () => {
+    for (const id of ['dashain', 'tihar', 'holi', 'nepali-new-year', 'christmas', 'international-new-year'] as const) {
+      assert.ok(DUAL_APPEARANCE_FESTIVAL_THEMES.includes(id), `${id} supports light/dark/night/system`);
+    }
 
-    // Christmas defaults to Light, supports Dark & System
-    assert.equal(resolveThemeIsDark('christmas', 'global', false), false);
-    assert.equal(resolveThemeIsDark('christmas', 'global', true), false);
-    assert.equal(resolveThemeIsDark('christmas', 'light', true), false);
-    assert.equal(resolveThemeIsDark('christmas', 'dark', false), true);
-    assert.equal(resolveThemeIsDark('christmas', 'system', false), false);
-    assert.equal(resolveThemeIsDark('christmas', 'system', true), true);
+    // Light-default festivals preserve light default and allow dark/system overrides
+    for (const id of ['dashain', 'holi', 'nepali-new-year', 'christmas'] as const) {
+      assert.equal(resolveThemeIsDark(id, 'global', false), false, `${id} global defaults to light`);
+      assert.equal(resolveThemeIsDark(id, 'global', true), false, `${id} global ignores OS dark by default`);
+      assert.equal(resolveThemeIsDark(id, 'light', true), false, `${id} allows light`);
+      assert.equal(resolveThemeIsDark(id, 'dark', false), true, `${id} allows dark`);
+      assert.equal(resolveThemeIsDark(id, 'night', false), true, `${id} allows night`);
+      assert.equal(resolveThemeIsDark(id, 'system', false), false, `${id} follows light OS`);
+      assert.equal(resolveThemeIsDark(id, 'system', true), true, `${id} follows dark OS`);
+    }
 
-    // International New Year defaults to Midnight Navy Dark, supports Light & System
-    assert.equal(resolveThemeIsDark('international-new-year', 'global', false), true);
-    assert.equal(resolveThemeIsDark('international-new-year', 'global', true), true);
-    assert.equal(resolveThemeIsDark('international-new-year', 'light', true), false);
-    assert.equal(resolveThemeIsDark('international-new-year', 'dark', false), true);
-    assert.equal(resolveThemeIsDark('international-new-year', 'system', false), false);
-    assert.equal(resolveThemeIsDark('international-new-year', 'system', true), true);
+    // Dark-default festivals preserve dark default and allow light/system overrides
+    for (const id of ['tihar', 'international-new-year'] as const) {
+      assert.equal(resolveThemeIsDark(id, 'global', false), true, `${id} global defaults to dark`);
+      assert.equal(resolveThemeIsDark(id, 'global', true), true, `${id} global stays dark`);
+      assert.equal(resolveThemeIsDark(id, 'light', true), false, `${id} allows light`);
+      assert.equal(resolveThemeIsDark(id, 'dark', false), true, `${id} allows dark`);
+      assert.equal(resolveThemeIsDark(id, 'night', false), true, `${id} allows night`);
+      assert.equal(resolveThemeIsDark(id, 'system', false), false, `${id} follows light OS`);
+      assert.equal(resolveThemeIsDark(id, 'system', true), true, `${id} follows dark OS`);
+    }
 
-    // Existing themes keep fixed polarity
-    assert.equal(resolveThemeIsDark('nepali-new-year', 'dark', true), false);
-    assert.equal(resolveThemeIsDark('dashain', 'dark', true), false);
-    assert.equal(resolveThemeIsDark('holi', 'dark', true), false);
-    assert.equal(resolveThemeIsDark('tihar', 'light', false), true);
+    // Base non-festival modes keep fixed polarity
     assert.equal(resolveThemeIsDark('dark', 'light', false), true);
     assert.equal(resolveThemeIsDark('night', 'light', false), true);
     assert.equal(resolveThemeIsDark('light', 'dark', true), false);

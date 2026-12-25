@@ -113,7 +113,7 @@ const POPULAR_REPAIR_CATEGORIES = [
     searchParam: 'Back Glass',
     desc: 'Precision rear housing and back glass panel replacement.',
     icon: BackGlassIcon,
-    accentColor: 'text-slate-700 bg-slate-100 border-slate-200/90 dark:text-slate-300 dark:bg-slate-800/80 dark:border-slate-700/80'
+    accentColor: 'text-[var(--ink-2)] bg-[var(--raised)] border-[var(--line)]'
   },
   {
     name: 'Speaker',
@@ -230,7 +230,7 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-[#fafafa] dark:bg-slate-950 text-slate-900 dark:text-slate-100 selection:bg-slate-900 selection:text-white overflow-x-hidden">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)] selection:bg-[var(--brand-fill)] selection:text-[var(--on-brand)] overflow-x-hidden">
       {/* ========================================================= */}
       {/* 1. HERO SECTION & DYNAMIC SMARTPHONE REPAIR SLIDESHOW     */}
       {/* ========================================================= */}
@@ -250,17 +250,17 @@ export default function Home() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
 
               {/* Quick Price Finder Bar */}
-              <div className="lg:col-span-8 p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-lg shadow-slate-900/5 dark:shadow-black/20 flex flex-col justify-center">
+              <div className="lg:col-span-8 p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--line)] shadow-lg shadow-slate-900/5 flex flex-col justify-center">
                 <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row items-center justify-between gap-4">
                   <div className="flex items-center gap-3 w-full sm:w-auto">
-                    <div className="w-10 h-10 rounded-xl bg-slate-950 dark:bg-blue-600 text-white flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-[var(--brand-fill)] text-[var(--on-brand)] flex items-center justify-center shrink-0">
                       <Search className="h-5 w-5" />
                     </div>
                     <div>
-                      <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-tight">
+                      <h3 className="font-bold text-sm sm:text-base text-[var(--ink)] leading-tight">
                         Repair Price Finder
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
+                      <p className="text-xs text-[var(--ink-3)] hidden sm:block">
                         Search rates for iPhone, Samsung, OnePlus & Xiaomi.
                       </p>
                     </div>
@@ -268,19 +268,19 @@ export default function Home() {
 
                   <div className="flex items-center gap-2 w-full sm:w-auto flex-1 max-w-md">
                     <div className="relative flex-1">
-                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500" />
+                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)]" />
                       <Input
                         id="home-quick-repair-search-input"
                         placeholder="Device or repair (e.g. S23 Display)..."
                         value={quickSearch}
                         onChange={(e) => setQuickSearch(e.target.value)}
-                        className="h-11 sm:h-12 pl-10 pr-4 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-base md:text-sm font-medium transition-all"
+                        className="h-11 sm:h-12 pl-10 pr-4 rounded-xl border-[var(--line-strong)] bg-[var(--raised)] focus:bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)] text-base md:text-sm font-medium transition-all"
                       />
                     </div>
                     <Button
                       type="submit"
                       id="home-quick-search-button"
-                      className="h-11 sm:h-12 px-5 sm:px-6 rounded-xl bg-slate-950 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-bold text-sm shrink-0 cursor-pointer shadow-sm"
+                      className="h-11 sm:h-12 px-5 sm:px-6 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-bold text-sm shrink-0 cursor-pointer shadow-sm"
                     >
                       Find Price
                     </Button>
@@ -289,9 +289,9 @@ export default function Home() {
               </div>
 
               {/* Dedicated Track Repair Card */}
-              <div className="lg:col-span-4 p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-slate-950 text-white border border-slate-800 shadow-lg flex items-center justify-between gap-3 sm:gap-4">
+              <div className="lg:col-span-4 p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-[#090D16] text-white border border-[var(--footer-border)] shadow-lg flex items-center justify-between gap-3 sm:gap-4">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-white/10 text-amber-400 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-white/10 text-[var(--footer-accent)] flex items-center justify-center shrink-0">
                     <History className="h-5 w-5" />
                   </div>
                   <div className="min-w-0">
@@ -307,12 +307,12 @@ export default function Home() {
                 <Link
                   to="/track"
                   id="home-track-repair-btn"
-                  className="inline-flex items-center justify-center gap-1.5 h-11 sm:h-12 px-4 sm:px-5 rounded-xl border border-transparent bg-white hover:bg-slate-100 active:bg-slate-200 active:scale-[0.98] text-slate-950 dark:bg-blue-600 dark:hover:bg-blue-700 dark:active:bg-blue-800 dark:text-white font-bold text-xs sm:text-sm whitespace-nowrap shrink-0 shadow-sm transition-all outline-none select-none cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-400 dark:focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 disabled:pointer-events-none disabled:opacity-60 aria-disabled:pointer-events-none aria-disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-1.5 h-11 sm:h-12 px-4 sm:px-5 rounded-xl border border-transparent bg-[var(--footer-accent)] hover:bg-[var(--footer-accent-hover)] active:scale-[0.98] text-[#090D16] font-bold text-xs sm:text-sm whitespace-nowrap shrink-0 shadow-sm transition-all outline-none select-none cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--footer-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#090D16] disabled:pointer-events-none disabled:opacity-60 aria-disabled:pointer-events-none aria-disabled:opacity-60"
                   aria-label="Track your repair status"
                 >
-                  <Search className="w-3.5 h-3.5 text-blue-600 dark:text-white shrink-0" aria-hidden="true" />
+                  <Search className="w-3.5 h-3.5 text-[#090D16] shrink-0" aria-hidden="true" />
                   <span>Track</span>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-500 dark:text-white shrink-0" aria-hidden="true" />
+                  <ChevronRight className="w-3.5 h-3.5 text-[#090D16] shrink-0" aria-hidden="true" />
                 </Link>
               </div>
 
@@ -324,14 +324,14 @@ export default function Home() {
           <section id="services" className="w-full space-y-6 sm:space-y-8">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div className="space-y-2">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 dark:bg-slate-800 text-white text-[11px] font-bold uppercase tracking-widest border border-slate-800 dark:border-slate-700">
-                  <Wrench className="h-3.5 w-3.5 text-amber-400" />
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-soft)] text-[var(--brand)] text-[11px] font-bold uppercase tracking-widest border border-[var(--line)]">
+                  <Wrench className="h-3.5 w-3.5 text-[var(--brand)]" />
                   MTS Lab Specialities
                 </div>
-                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-950 dark:text-white tracking-tight">
+                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[var(--ink)] tracking-tight">
                   Popular Repair Services
                 </h2>
-                <p className="text-slate-600 dark:text-slate-400 max-w-2xl text-base sm:text-lg font-medium">
+                <p className="text-[var(--ink-2)] max-w-2xl text-base sm:text-lg font-medium">
                   Select a category to view active repair price records and schedule service for your smartphone.
                 </p>
               </div>
@@ -339,7 +339,7 @@ export default function Home() {
               <Button
                 onClick={() => navigate('/services?focus=search')}
                 variant="outline"
-                className="h-11 px-5 rounded-xl border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-sm text-slate-900 dark:text-slate-200 gap-2 shrink-0 self-start md:self-auto"
+                className="h-11 px-5 rounded-xl border-[var(--line-strong)] bg-[var(--surface)] hover:bg-[var(--raised)] font-bold text-sm text-[var(--ink)] gap-2 shrink-0 self-start md:self-auto"
               >
                 View Full Price Catalogue <ArrowRight className="h-4 w-4" />
               </Button>
@@ -355,7 +355,7 @@ export default function Home() {
                     type="button"
                     onClick={() => handleCategoryClick(category.searchParam)}
                     aria-label={`Check ${category.name} repair prices`}
-                    className="group relative w-full min-w-0 aspect-square md:aspect-auto md:h-full rounded-2xl p-1 min-[375px]:p-1.5 sm:p-2.5 md:p-5 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md dark:shadow-black/25 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/70 dark:hover:bg-slate-800/80 md:hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-200 flex flex-col items-center md:items-start justify-center md:justify-start text-center md:text-left gap-1 min-[375px]:gap-1.5 sm:gap-2 md:gap-3.5 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fafafa] dark:focus-visible:ring-offset-slate-950"
+                    className="group relative w-full min-w-0 aspect-square md:aspect-auto md:h-full rounded-2xl p-1 min-[375px]:p-1.5 sm:p-2.5 md:p-5 bg-[var(--surface)] border border-[var(--line)] shadow-sm hover:shadow-md hover:border-[var(--line-strong)] hover:bg-[var(--raised)] md:hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-200 flex flex-col items-center md:items-start justify-center md:justify-start text-center md:text-left gap-1 min-[375px]:gap-1.5 sm:gap-2 md:gap-3.5 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)]"
                   >
                     <div
                       className={`w-7 h-7 min-[375px]:w-8 min-[375px]:h-8 sm:w-11 sm:h-11 md:w-12 md:h-12 rounded-xl md:rounded-2xl border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${category.accentColor}`}
@@ -363,13 +363,13 @@ export default function Home() {
                       <IconComponent className="w-4 h-4 min-[375px]:w-4.5 min-[375px]:h-4.5 sm:w-5 sm:h-5 md:w-6 md:h-6 shrink-0" aria-hidden="true" />
                     </div>
                     <div className="w-full min-w-0 md:space-y-1">
-                      <span className="md:hidden block w-full font-semibold text-[9px] min-[360px]:text-[10.5px] min-[375px]:text-[11px] min-[430px]:text-xs leading-[1.15] tracking-tight text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 text-center line-clamp-2 break-words transition-colors">
+                      <span className="md:hidden block w-full font-semibold text-[9px] min-[360px]:text-[10.5px] min-[375px]:text-[11px] min-[430px]:text-xs leading-[1.15] tracking-tight text-[var(--ink)] group-hover:text-[var(--brand)] text-center line-clamp-2 break-words transition-colors">
                         {category.mobileLabel}
                       </span>
-                      <span className="hidden md:block font-bold text-sm lg:text-[15px] leading-snug tracking-tight text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                      <span className="hidden md:block font-bold text-sm lg:text-[15px] leading-snug tracking-tight text-[var(--ink)] group-hover:text-[var(--brand)] transition-colors">
                         {category.name}
                       </span>
-                      <p className="hidden md:block text-xs leading-relaxed text-slate-500 dark:text-slate-400 line-clamp-2 font-normal">
+                      <p className="hidden md:block text-xs leading-relaxed text-[var(--ink-3)] line-clamp-2 font-normal">
                         {category.desc}
                       </p>
                     </div>
@@ -396,10 +396,10 @@ export default function Home() {
           {/* ========================================================= */}
           {/* 3. WHY CHOOSE MTS LAB (TRUST & QUALITY PILLARS)           */}
           {/* ========================================================= */}
-          <section className="p-8 sm:p-12 lg:p-16 rounded-[32px] sm:rounded-[48px] bg-slate-950 text-white relative overflow-hidden shadow-2xl">
+          <section className="p-8 sm:p-12 lg:p-16 rounded-[32px] sm:rounded-[48px] bg-[#090D16] border border-[var(--footer-border)] text-white relative overflow-hidden shadow-2xl">
             <div className="max-w-6xl mx-auto space-y-12 sm:space-y-16 relative z-10">
               <div className="text-center space-y-4 max-w-3xl mx-auto">
-                <Badge variant="secondary" className="px-3.5 py-1 rounded-full bg-white/10 text-white border border-white/20 text-xs font-bold uppercase tracking-widest">
+                <Badge variant="secondary" className="px-3.5 py-1 rounded-full bg-white/10 text-[var(--footer-accent)] border border-white/20 text-xs font-bold uppercase tracking-widest">
                   Engineering Precision
                 </Badge>
                 <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight">
@@ -419,7 +419,7 @@ export default function Home() {
                       className="p-6 rounded-2xl sm:rounded-3xl bg-white/5 border border-white/10 backdrop-blur-xs space-y-4 hover:bg-white/10 transition-colors"
                     >
                       <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
-                        <Icon className="h-6 w-6 text-amber-400" />
+                        <Icon className="h-6 w-6 text-[var(--footer-accent)]" />
                       </div>
                       <h3 className="text-xl font-bold text-white tracking-tight">
                         {pillar.title}
@@ -463,13 +463,13 @@ export default function Home() {
           {/* ========================================================= */}
           <section className="space-y-10">
             <div className="text-center space-y-3 max-w-2xl mx-auto">
-              <Badge variant="outline" className="px-3 py-1 rounded-full text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 text-[11px] font-bold uppercase tracking-widest bg-slate-50 dark:bg-slate-900">
+              <Badge variant="outline" className="px-3 py-1 rounded-full text-[var(--ink-2)] border-[var(--line-strong)] text-[11px] font-bold uppercase tracking-widest bg-[var(--raised)]">
                 Simple & Transparent
               </Badge>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-[var(--ink)] tracking-tight">
                 How MTS Lab Repair Works
               </h2>
-              <p className="text-slate-500 dark:text-slate-400 text-sm sm:text-base font-medium">
+              <p className="text-[var(--ink-2)] text-sm sm:text-base font-medium">
                 Get your smartphone repaired with 100% transparency and zero hidden surprises.
               </p>
             </div>
@@ -478,21 +478,21 @@ export default function Home() {
               {WORKFLOW_STEPS.map((step, idx) => (
                 <div
                   key={idx}
-                  className="p-6 rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm space-y-4 relative flex flex-col justify-between"
+                  className="p-6 rounded-2xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--line)] shadow-sm space-y-4 relative flex flex-col justify-between"
                 >
                   <div className="space-y-3">
-                    <span className="inline-block text-3xl sm:text-4xl font-black text-slate-300 dark:text-slate-600">
+                    <span className="inline-block text-3xl sm:text-4xl font-black text-[var(--ink-3)] opacity-60">
                       {step.step}
                     </span>
-                    <h3 className="font-bold text-lg text-slate-900 dark:text-white">
+                    <h3 className="font-bold text-lg text-[var(--ink)]">
                       {step.title}
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
                       {step.desc}
                     </p>
                   </div>
 
-                  <div className="w-8 h-1 bg-slate-900 dark:bg-blue-500 rounded-full mt-4" />
+                  <div className="w-8 h-1 bg-[var(--brand-fill)] rounded-full mt-4" />
                 </div>
               ))}
             </div>
@@ -501,10 +501,10 @@ export default function Home() {
           {/* ========================================================= */}
           {/* 5. CONTACT & DIRECT REPAIR INQUIRIES                      */}
           {/* ========================================================= */}
-          <section id="contact" className="p-8 sm:p-12 rounded-[32px] sm:rounded-[40px] bg-gradient-to-br from-slate-900 to-slate-950 text-white border border-slate-800 shadow-xl">
+          <section id="contact" className="p-8 sm:p-12 rounded-[32px] sm:rounded-[40px] bg-gradient-to-br from-[#111827] to-[#090D16] text-white border border-[var(--footer-border)] shadow-xl">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
               <div className="space-y-6">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-white text-xs font-bold uppercase tracking-widest">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[var(--footer-accent)] text-xs font-bold uppercase tracking-widest">
                   <PhoneCall className="h-3.5 w-3.5 text-emerald-400" />
                   We are here to help
                 </div>
@@ -541,14 +541,14 @@ export default function Home() {
               {/* Lab Location & Timings Card */}
               <div className="p-5 sm:p-7 md:p-8 rounded-2xl sm:rounded-3xl bg-white/10 border border-white/15 backdrop-blur-md space-y-5 sm:space-y-6">
                 <h3 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-                  <MapPin className="h-5 w-5 text-rose-400 shrink-0" />
+                  <MapPin className="h-5 w-5 text-[var(--footer-accent)] shrink-0" />
                   <span>Visit MTS Lab Service Center</span>
                 </h3>
 
                 <div className="space-y-3.5 sm:space-y-4 text-xs sm:text-sm text-slate-300">
                   <div className="flex flex-col xs:flex-row xs:items-start gap-1 xs:gap-3">
                     <span className="font-bold text-white xs:w-28 shrink-0 flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5 text-rose-400 shrink-0 hidden xs:inline" />
+                      <MapPin className="h-3.5 w-3.5 text-[var(--footer-accent)] shrink-0 hidden xs:inline" />
                       <span>Lab Address:</span>
                     </span>
                     <span className="text-slate-200">New Road, Kathmandu, Nepal (Near Central Square)</span>
@@ -558,12 +558,12 @@ export default function Home() {
 
                   <div className="flex flex-col xs:flex-row xs:items-start gap-1 xs:gap-3 min-w-0">
                     <span className="font-bold text-white xs:w-28 shrink-0 flex items-center gap-1.5">
-                      <Mail className="h-3.5 w-3.5 text-indigo-400 shrink-0 hidden xs:inline" />
+                      <Mail className="h-3.5 w-3.5 text-[var(--footer-accent)] shrink-0 hidden xs:inline" />
                       <span>Support Email Address:</span>
                     </span>
                     <a
                       href="mailto:support@mobiletechnologystation.com.np"
-                      className="text-indigo-300 hover:text-white hover:underline underline-offset-4 transition-colors font-medium break-all sm:break-normal inline-block min-w-0 max-w-full"
+                      className="text-[var(--footer-accent)] hover:text-white hover:underline underline-offset-4 transition-colors font-medium break-all sm:break-normal inline-block min-w-0 max-w-full"
                     >
                       support@mobiletechnologystation.com.np
                     </a>

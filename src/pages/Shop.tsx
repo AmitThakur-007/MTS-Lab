@@ -505,7 +505,7 @@ export default function Shop() {
   const ogImage = resolveAbsoluteSeoImageUrl(shopConfig?.seo?.ogImageUrl);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#090D16] text-slate-900 dark:text-slate-50 transition-colors">
+    <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--ink)] transition-colors">
       <PageSeo
         title={seoTitle}
         description={seoDescription}
@@ -528,18 +528,18 @@ export default function Shop() {
           <ShopPublicStorefrontSkeleton />
         ) : loadError && !catalog ? (
           <div className="w-full max-w-2xl mx-auto px-4 py-16">
-            <div className="rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-[#111827] p-8 text-center space-y-4 shadow-sm">
-              <div className="w-14 h-14 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+            <div className="rounded-3xl border border-[var(--bad)]/30 bg-[var(--surface)] p-8 text-center space-y-4 shadow-sm">
+              <div className="w-14 h-14 rounded-2xl bg-[var(--bad-soft)] text-[var(--bad)] flex items-center justify-center mx-auto">
                 <AlertTriangle className="w-7 h-7" />
               </div>
-              <h1 className="text-2xl sm:text-[28px] font-semibold tracking-tight text-[#1E293B] dark:text-[#F8FAFC]">
+              <h1 className="text-2xl sm:text-[28px] font-semibold tracking-tight text-[var(--ink)]">
                 Unable to Load Shop Catalog
               </h1>
-              <p className="text-sm text-[#475569] dark:text-[#CBD5E1] leading-relaxed">{loadError}</p>
+              <p className="text-sm text-[var(--ink-2)] leading-relaxed">{loadError}</p>
               <button
                 type="button"
                 onClick={() => fetchShopData()}
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#111318] hover:bg-[#1E293B] dark:bg-[#1E293B] dark:hover:bg-[#334155] dark:border dark:border-[#334155] text-white text-xs font-semibold cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] text-xs font-semibold cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
               >
                 <RefreshCw className="w-4 h-4" />
                 Retry Loading
@@ -582,10 +582,10 @@ export default function Shop() {
                           scrollToProducts();
                         }}
                         className={cn(
-                          'px-4 py-2 min-h-[44px] rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
+                          'px-4 py-2 min-h-[44px] rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]',
                           isActive
-                            ? 'bg-[#111318] text-white border-[#111318] dark:bg-[#1E293B] dark:hover:bg-[#334155] dark:text-[#F8FAFC] dark:border-[#334155] shadow-2xs'
-                            : 'bg-white dark:bg-[#111827] text-[#475569] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-[#1E293B] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] hover:text-[#1E293B] dark:hover:text-[#F8FAFC]'
+                            ? 'bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] border-[var(--brand-fill)] shadow-2xs'
+                            : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:bg-[var(--raised)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]'
                         )}
                       >
                         {pill.label}
@@ -603,10 +603,10 @@ export default function Shop() {
               >
                 <div className="flex items-center gap-1.5 px-0.5">
                   <Smartphone
-                    className="w-3.5 h-3.5 text-[#64748B] dark:text-[#94A3B8] shrink-0"
+                    className="w-3.5 h-3.5 text-[var(--ink-2)] shrink-0"
                     aria-hidden="true"
                   />
-                  <span className="text-[11px] font-semibold tracking-wide text-[#64748B] dark:text-[#94A3B8]">
+                  <span className="text-[11px] font-semibold tracking-wide text-[var(--ink-2)]">
                     Popular Devices
                   </span>
                 </div>
@@ -630,10 +630,10 @@ export default function Shop() {
                           }
                         }}
                         className={cn(
-                          'px-3.5 py-1.5 min-h-[40px] rounded-xl text-xs font-medium whitespace-nowrap transition-all cursor-pointer border shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
+                          'px-3.5 py-1.5 min-h-[40px] rounded-xl text-xs font-medium whitespace-nowrap transition-all cursor-pointer border shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]',
                           isPicked
-                            ? 'bg-[#111318] text-white border-[#111318] dark:bg-[#1E293B] dark:hover:bg-[#334155] dark:text-[#F8FAFC] dark:border-[#334155] font-semibold shadow-2xs'
-                            : 'bg-white dark:bg-[#111827] text-[#475569] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-[#1E293B] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] hover:text-[#1E293B] dark:hover:text-[#F8FAFC]'
+                            ? 'bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] border-[var(--brand-fill)] font-semibold shadow-2xs'
+                            : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:bg-[var(--raised)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]'
                         )}
                       >
                         {pick.label}
@@ -716,10 +716,10 @@ export default function Shop() {
                         scrollToProducts();
                       }}
                       className={cn(
-                        'px-4 py-2 min-h-[44px] rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
+                        'px-4 py-2 min-h-[44px] rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]',
                         active
-                          ? 'bg-[#111318] text-white border-[#111318] dark:bg-[#1E293B] dark:hover:bg-[#334155] dark:text-[#F8FAFC] dark:border-[#334155] shadow-2xs'
-                          : 'bg-white dark:bg-[#111827] text-[#475569] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-[#1E293B] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] hover:text-[#1E293B] dark:hover:text-[#F8FAFC]'
+                          ? 'bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] border-[var(--brand-fill)] shadow-2xs'
+                          : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:bg-[var(--raised)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]'
                       )}
                     >
                       {tab.label}
@@ -738,12 +738,12 @@ export default function Shop() {
               >
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold text-[#92400E] dark:text-[#F59E0B] tracking-wide">
+                    <p className="text-xs font-semibold text-[var(--brand)] tracking-wide">
                       Shop Catalog
                     </p>
                     <h2
                       id="heading-browse-categories"
-                      className="text-lg sm:text-[22px] font-semibold tracking-tight text-[#1E293B] dark:text-[#F8FAFC] mt-0.5"
+                      className="text-lg sm:text-[22px] font-semibold tracking-tight text-[var(--ink)] mt-0.5"
                     >
                       Browse Categories
                     </h2>
@@ -752,7 +752,7 @@ export default function Shop() {
                     <button
                       type="button"
                       onClick={() => setSelectedCategory('ALL')}
-                      className="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[#111318] dark:text-[#F8FAFC] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[var(--brand)] hover:underline cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                       Show All Categories
@@ -772,10 +772,10 @@ export default function Shop() {
                           scrollToProducts();
                         }}
                         className={cn(
-                          'group min-h-[48px] rounded-2xl border p-3 sm:p-3.5 text-left transition-all cursor-pointer flex items-center justify-between gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
+                          'group min-h-[48px] rounded-2xl border p-3 sm:p-3.5 text-left transition-all cursor-pointer flex items-center justify-between gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]',
                           isActive
-                            ? 'border-[#111318] dark:border-[#64748B] bg-[#F1F5F9] dark:bg-[#1E293B] shadow-2xs'
-                            : 'border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/75 hover:border-[#CBD5E1] dark:hover:border-[#334155]'
+                            ? 'border-[var(--brand)] bg-[var(--brand-soft)] shadow-2xs'
+                            : 'border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--raised)] hover:border-[var(--line-strong)]'
                         )}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -783,18 +783,18 @@ export default function Shop() {
                             className={cn(
                               'w-8 h-8 rounded-xl flex items-center justify-center transition-colors shrink-0',
                               isActive
-                                ? 'bg-[#111318] dark:bg-[#334155] text-white'
-                                : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]'
+                                ? 'bg-[var(--brand-fill)] text-[var(--on-brand)]'
+                                : 'bg-[var(--raised)] text-[var(--ink-2)]'
                             )}
                           >
                             <Tag className="w-4 h-4" />
                           </div>
-                          <span className="text-[13px] font-semibold text-[#1E293B] dark:text-[#F8FAFC] truncate">
+                          <span className="text-[13px] font-semibold text-[var(--ink)] truncate">
                             {cat.label}
                           </span>
                         </div>
                         {cat.count > 0 && (
-                          <span className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] tabular-nums shrink-0">
+                          <span className="text-[11px] font-medium text-[var(--ink-2)] tabular-nums shrink-0">
                             {cat.count}
                           </span>
                         )}
@@ -812,18 +812,18 @@ export default function Shop() {
               aria-labelledby="heading-shop-products"
               className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 space-y-5 scroll-mt-36 lg:scroll-mt-24"
             >
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-[#E2E8F0] dark:border-[#1E293B]">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-[var(--line)]">
                 <div>
-                  <p className="text-xs font-semibold text-[#92400E] dark:text-[#F59E0B] tracking-wide">
+                  <p className="text-xs font-semibold text-[var(--brand)] tracking-wide">
                     Devices, Parts &amp; Accessories
                   </p>
                   <h2
                     id="heading-shop-products"
-                    className="text-lg sm:text-[22px] font-semibold tracking-tight text-[#1E293B] dark:text-[#F8FAFC] mt-0.5"
+                    className="text-lg sm:text-[22px] font-semibold tracking-tight text-[var(--ink)] mt-0.5"
                   >
                     Shop Products
                   </h2>
-                  <p className="text-sm text-[#475569] dark:text-[#CBD5E1] mt-1 tabular-nums leading-relaxed">
+                  <p className="text-sm text-[var(--ink-2)] mt-1 tabular-nums leading-relaxed">
                     {hasActiveFilter
                       ? `Showing ${filteredProducts.length} matching shop product${filteredProducts.length === 1 ? '' : 's'}`
                       : `Explore ${shopProducts.length} verified shop product${shopProducts.length === 1 ? '' : 's'} with transparent NPR pricing`}
@@ -834,7 +834,7 @@ export default function Shop() {
                   <button
                     type="button"
                     onClick={clearAllFilters}
-                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#111827] text-xs font-semibold text-[#1E293B] dark:text-[#F8FAFC] hover:bg-[#111318] hover:text-white hover:border-[#111318] dark:hover:bg-[#1E293B] dark:hover:border-[#475569] transition-colors cursor-pointer self-start sm:self-auto"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--brand-fill)] hover:text-[var(--on-brand)] hover:border-[var(--brand-fill)] transition-colors cursor-pointer self-start sm:self-auto"
                   >
                     <X className="w-3.5 h-3.5" />
                     Clear Filters
@@ -845,17 +845,17 @@ export default function Shop() {
               {fetchingGrid ? (
                 <ShopProductGridSkeleton count={8} />
               ) : filteredProducts.length === 0 ? (
-                <div className="rounded-2xl sm:rounded-3xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-8 sm:p-12 text-center space-y-4">
-                  <div className="w-14 h-14 rounded-2xl bg-[#F1F5F9] dark:bg-[#1E293B] text-[#64748B] dark:text-[#94A3B8] flex items-center justify-center mx-auto">
+                <div className="rounded-2xl sm:rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-8 sm:p-12 text-center space-y-4">
+                  <div className="w-14 h-14 rounded-2xl bg-[var(--raised)] text-[var(--ink-2)] flex items-center justify-center mx-auto">
                     <Package className="w-7 h-7" />
                   </div>
                   <div className="space-y-1.5 max-w-md mx-auto">
-                    <h3 className="text-lg font-semibold text-[#1E293B] dark:text-[#F8FAFC]">
+                    <h3 className="text-lg font-semibold text-[var(--ink)]">
                       {shopProducts.length === 0
                         ? 'No shop products published yet'
                         : 'No matching shop products found'}
                     </h3>
-                    <p className="text-sm text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
+                    <p className="text-sm text-[var(--ink-2)] leading-relaxed">
                       {shopProducts.length === 0
                         ? 'New devices, components, and accessories will appear here once published from Shop Management.'
                         : 'Try clearing a category or device filter, or search for another product.'}
@@ -865,7 +865,7 @@ export default function Shop() {
                     <button
                       type="button"
                       onClick={clearAllFilters}
-                      className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#111318] hover:bg-[#1E293B] dark:bg-[#1E293B] dark:hover:bg-[#334155] dark:border dark:border-[#334155] text-white text-xs font-semibold cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] text-xs font-semibold cursor-pointer transition-colors"
                     >
                       Reset Shop Filters
                     </button>
@@ -899,26 +899,26 @@ export default function Shop() {
                     const availability = resolveShopProductAvailability(product);
                     const stockBadgeClass = {
                       emerald:
-                        'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70',
+                        'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/25',
                       amber:
-                        'bg-[#B45309]/10 text-[#92400E] border-[#B45309]/25 dark:bg-[#B45309]/20 dark:text-[#FCD34D] dark:border-[#B45309]/40',
+                        'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/25',
                       sky:
-                        'bg-[#312E81]/10 text-[#312E81] border-[#312E81]/20 dark:bg-[#312E81]/35 dark:text-[#C7D2FE] dark:border-[#4338CA]/40',
+                        'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/25',
                       cyan:
-                        'bg-[#F1F5F9] text-[#475569] border-[#E2E8F0] dark:bg-[#1E293B] dark:text-[#CBD5E1] dark:border-[#334155]',
+                        'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
                       rose:
-                        'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70',
+                        'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/25',
                     }[availability.tone];
 
                     return (
                       <article
                         key={product.id}
-                        className="group rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] overflow-hidden flex flex-col justify-between shadow-2xs hover:shadow-sm dark:hover:shadow-none hover:border-[#CBD5E1] dark:hover:border-[#334155] transition-all"
+                        className="group rounded-2xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden flex flex-col justify-between shadow-2xs hover:shadow-sm hover:border-[var(--line-strong)] transition-all"
                       >
                         <div>
                           <Link
                             to={`/shop/${product.slug || product.id}`}
-                            className="aspect-[4/3] bg-[#F8FAFC] dark:bg-slate-800/70 border-b border-[#E2E8F0] dark:border-[#1E293B] p-2.5 flex items-center justify-center overflow-hidden"
+                            className="aspect-[4/3] bg-[var(--raised)] border-b border-[var(--line)] p-2.5 flex items-center justify-center overflow-hidden"
                           >
                             {hasValidImage && realImageUrl ? (
                               <picture className="w-full h-full flex items-center justify-center">
@@ -942,7 +942,7 @@ export default function Shop() {
                                 />
                               </picture>
                             ) : (
-                              <div className="w-full h-full flex flex-col items-center justify-center text-[#64748B] dark:text-[#94A3B8] text-center px-2">
+                              <div className="w-full h-full flex flex-col items-center justify-center text-[var(--ink-3)] text-center px-2">
                                 <Package className="w-8 h-8 opacity-45" aria-hidden="true" />
                                 <span className="text-[11px] font-medium mt-1.5">
                                   No image available
@@ -952,11 +952,11 @@ export default function Shop() {
                           </Link>
 
                           <div className="p-2.5 sm:p-3.5 space-y-1.5">
-                            <p className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] truncate">
+                            <p className="text-[11px] font-medium text-[var(--ink-2)] truncate">
                               {compatibilityText}
                             </p>
                             <Link to={`/shop/${product.slug || product.id}`} className="block">
-                              <h3 className="text-[14px] sm:text-[15px] font-semibold text-[#1E293B] dark:text-[#F8FAFC] leading-snug line-clamp-2 min-h-[2.4rem] group-hover:text-[#111318] dark:group-hover:text-white transition-colors">
+                              <h3 className="text-[14px] sm:text-[15px] font-semibold text-[var(--ink)] leading-snug line-clamp-2 min-h-[2.4rem] group-hover:text-[var(--brand)] transition-colors">
                                 {product.name}
                               </h3>
                             </Link>
@@ -971,22 +971,22 @@ export default function Shop() {
                           </div>
                         </div>
 
-                        <div className="px-2.5 pb-2.5 sm:px-3.5 sm:pb-3.5 pt-2.5 border-t border-[#E2E8F0] dark:border-[#1E293B] space-y-2.5">
+                        <div className="px-2.5 pb-2.5 sm:px-3.5 sm:pb-3.5 pt-2.5 border-t border-[var(--line)] space-y-2.5">
                           {/* Visible NPR Price above Action Button */}
                           <div className="flex items-baseline gap-1.5 flex-wrap tabular-nums">
                             {Number.isFinite(effectivePrice) && effectivePrice > 0 ? (
                               <>
-                                <span className="text-sm sm:text-base font-bold text-[#111318] dark:text-white tracking-tight">
+                                <span className="text-sm sm:text-base font-bold text-[var(--ink)] tracking-tight">
                                   {formatNPR(effectivePrice, { decimals: 0 })}
                                 </span>
                                 {hasDiscount && (
-                                  <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8] line-through">
+                                  <span className="text-xs font-medium text-[var(--ink-3)] line-through">
                                     {formatNPR(basePrice, { decimals: 0 })}
                                   </span>
                                 )}
                               </>
                             ) : (
-                              <span className="text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                              <span className="text-xs font-semibold text-[var(--ink-2)]">
                                 {product.priceLabel || 'Price on Request'}
                               </span>
                             )}
@@ -994,7 +994,7 @@ export default function Shop() {
 
                           <Link
                             to={`/shop/${product.slug || product.id}`}
-                            className="w-full min-h-[44px] sm:min-h-[40px] rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#1E293B] text-[#1E293B] dark:text-[#F8FAFC] hover:bg-[#111318] hover:text-white hover:border-[#111318] dark:hover:bg-[#334155] dark:hover:border-[#475569] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
+                            className="w-full min-h-[44px] sm:min-h-[40px] rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--brand-fill)] hover:text-[var(--on-brand)] hover:border-[var(--brand-fill)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
                           >
                             <span>View Details</span>
                             <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -1020,12 +1020,12 @@ export default function Shop() {
             >
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold text-[#92400E] dark:text-[#F59E0B] tracking-wide">
+                  <p className="text-xs font-semibold text-[var(--brand)] tracking-wide">
                     Multi-Brand Store Coverage
                   </p>
                   <h2
                     id="heading-browse-devices"
-                    className="text-lg sm:text-[22px] font-semibold tracking-tight text-[#1E293B] dark:text-[#F8FAFC] mt-0.5"
+                    className="text-lg sm:text-[22px] font-semibold tracking-tight text-[var(--ink)] mt-0.5"
                   >
                     Browse Devices
                   </h2>
@@ -1037,7 +1037,7 @@ export default function Shop() {
                       setSelectedDeviceBrandKey('ALL');
                       setActiveDeviceFilter('all');
                     }}
-                    className="min-h-[36px] text-xs font-semibold text-[#111318] dark:text-[#F8FAFC] hover:underline cursor-pointer"
+                    className="min-h-[36px] text-xs font-semibold text-[var(--brand)] hover:underline cursor-pointer"
                   >
                     All Supported Devices
                   </button>
@@ -1063,27 +1063,27 @@ export default function Shop() {
                         scrollToProducts();
                       }}
                       className={cn(
-                        'min-h-[56px] rounded-2xl border p-3 sm:p-3.5 text-left transition-all cursor-pointer flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]',
+                        'min-h-[56px] rounded-2xl border p-3 sm:p-3.5 text-left transition-all cursor-pointer flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]',
                         isSelected
-                          ? 'border-[#111318] dark:border-[#64748B] bg-[#F1F5F9] dark:bg-[#1E293B] shadow-2xs'
-                          : 'border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/75 hover:border-[#CBD5E1] dark:hover:border-[#334155]'
+                          ? 'border-[var(--brand)] bg-[var(--brand-soft)] shadow-2xs'
+                          : 'border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--raised)] hover:border-[var(--line-strong)]'
                       )}
                     >
                       <div
                         className={cn(
                           'w-9 h-9 rounded-xl flex items-center justify-center shrink-0',
                           isSelected
-                            ? 'bg-[#111318] dark:bg-[#334155] text-white'
-                            : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]'
+                            ? 'bg-[var(--brand-fill)] text-[var(--on-brand)]'
+                            : 'bg-[var(--raised)] text-[var(--ink-2)]'
                         )}
                       >
                         <DeviceIcon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[13px] font-semibold text-[#1E293B] dark:text-[#F8FAFC] truncate">
+                        <p className="text-[13px] font-semibold text-[var(--ink)] truncate">
                           {grp.label}
                         </p>
-                        <p className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                        <p className="text-[11px] font-medium text-[var(--ink-2)] tabular-nums">
                           {count > 0 ? `${count} item${count === 1 ? '' : 's'}` : 'Filter'}
                         </p>
                       </div>
@@ -1099,12 +1099,12 @@ export default function Shop() {
               className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 space-y-5"
             >
               <div>
-                <p className="text-xs font-semibold text-[#92400E] dark:text-[#F59E0B] tracking-wide">
+                <p className="text-xs font-semibold text-[var(--brand)] tracking-wide">
                   Engineered Standards
                 </p>
                 <h2
                   id="heading-why-mts"
-                  className="text-lg sm:text-[22px] font-semibold tracking-tight text-[#1E293B] dark:text-[#F8FAFC] mt-0.5"
+                  className="text-lg sm:text-[22px] font-semibold tracking-tight text-[var(--ink)] mt-0.5"
                 >
                   Why Choose MTS LAB?
                 </h2>
@@ -1116,15 +1116,15 @@ export default function Shop() {
                   return (
                     <div
                       key={item.title}
-                      className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-4 sm:p-5 space-y-2.5"
+                      className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 space-y-2.5"
                     >
-                      <div className="w-9 h-9 rounded-xl bg-[#F1F5F9] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#1E293B] dark:text-[#CBD5E1] flex items-center justify-center">
+                      <div className="w-9 h-9 rounded-xl bg-[var(--raised)] border border-[var(--line-strong)] text-[var(--ink)] flex items-center justify-center">
                         <Icon className="w-4 h-4" />
                       </div>
-                      <h3 className="text-[15px] font-semibold text-[#1E293B] dark:text-[#F8FAFC]">
+                      <h3 className="text-[15px] font-semibold text-[var(--ink)]">
                         {item.title}
                       </h3>
-                      <p className="text-sm text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
+                      <p className="text-sm text-[var(--ink-2)] leading-relaxed">
                         {item.desc}
                       </p>
                     </div>
@@ -1138,25 +1138,25 @@ export default function Shop() {
               aria-labelledby="heading-compact-tracking"
               className="w-full max-w-7xl mx-auto px-3.5 sm:px-6"
             >
-              <div className="rounded-2xl sm:rounded-3xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-5 sm:p-7 shadow-2xs">
+              <div className="rounded-2xl sm:rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-7 shadow-2xs">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
                   <div className="lg:col-span-5 space-y-2">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#92400E] dark:text-[#F59E0B] tracking-wide">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand)] tracking-wide">
                       <ClipboardCheck className="w-3.5 h-3.5" />
                       <span>Live Status Lookup</span>
                     </div>
                     <h2
                       id="heading-compact-tracking"
-                      className="text-lg sm:text-[22px] font-semibold tracking-tight text-[#1E293B] dark:text-[#F8FAFC]"
+                      className="text-lg sm:text-[22px] font-semibold tracking-tight text-[var(--ink)]"
                     >
                       Track Your Repair Progress
                     </h2>
-                    <p className="text-sm text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
+                    <p className="text-sm text-[var(--ink-2)] leading-relaxed">
                       Enter your MTS LAB repair ticket number and registered phone number to view real-time bench status.
                     </p>
                     <Link
                       to="/track"
-                      className="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[#111318] dark:text-[#F8FAFC] hover:underline pt-1"
+                      className="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[var(--brand)] hover:underline pt-1"
                     >
                       Open Full Repair Tracker
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -1174,7 +1174,7 @@ export default function Shop() {
                         onChange={(e) => setTrackRepairNo(e.target.value)}
                         placeholder="Repair No. (e.g. MTS-1024)"
                         aria-label="Repair Number"
-                        className="sm:col-span-5 h-11 px-3.5 rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#1E293B] text-sm text-[#1E293B] dark:text-[#F8FAFC] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:outline-none focus:border-[#111318] dark:focus:border-[#94A3B8] focus:ring-2 focus:ring-[#1E293B]/15 tabular-nums"
+                        className="sm:col-span-5 h-11 px-3.5 rounded-xl border border-[var(--line-strong)] bg-[var(--raised)] text-sm text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 tabular-nums"
                       />
                       <input
                         type="tel"
@@ -1182,12 +1182,12 @@ export default function Shop() {
                         onChange={(e) => setTrackPhone(e.target.value)}
                         placeholder="Phone Number (10 digits)"
                         aria-label="Phone Number"
-                        className="sm:col-span-4 h-11 px-3.5 rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#1E293B] text-sm text-[#1E293B] dark:text-[#F8FAFC] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:outline-none focus:border-[#111318] dark:focus:border-[#94A3B8] focus:ring-2 focus:ring-[#1E293B]/15 tabular-nums"
+                        className="sm:col-span-4 h-11 px-3.5 rounded-xl border border-[var(--line-strong)] bg-[var(--raised)] text-sm text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 tabular-nums"
                       />
                       <button
                         type="submit"
                         disabled={trackLoading}
-                        className="sm:col-span-3 h-11 px-4 rounded-xl bg-[#111318] hover:bg-[#1E293B] dark:bg-[#1E293B] dark:hover:bg-[#334155] dark:border dark:border-[#334155] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
+                        className="sm:col-span-3 h-11 px-4 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
                       >
                         <Search className="w-3.5 h-3.5" />
                         <span>{trackLoading ? 'Checking...' : 'Track'}</span>
@@ -1195,30 +1195,30 @@ export default function Shop() {
                     </form>
 
                     {trackError && (
-                      <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                      <p className="text-xs font-medium text-[var(--bad)]">
                         {trackError}
                       </p>
                     )}
 
                     {trackResult && (
-                      <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/35 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="rounded-2xl border border-[var(--ok)]/30 bg-[var(--ok-soft)] p-3.5 flex flex-wrap items-center justify-between gap-3">
                         <div className="space-y-0.5 min-w-0">
                           <div className="flex items-center gap-2">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
-                            <span className="text-xs font-semibold text-[#1E293B] dark:text-[#F8FAFC] tabular-nums">
+                            <CheckCircle2 className="w-4 h-4 text-[var(--ok)] shrink-0" />
+                            <span className="text-xs font-semibold text-[var(--ink)] tabular-nums">
                               {trackResult.repairNumber || trackRepairNo}
                             </span>
-                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white dark:bg-[#111827] border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300">
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--ok)]/30 text-[var(--ok)]">
                               {String(trackResult.status || 'IN_PROGRESS').replace(/_/g, ' ')}
                             </span>
                           </div>
-                          <p className="text-xs text-[#475569] dark:text-[#CBD5E1] truncate">
+                          <p className="text-xs text-[var(--ink-2)] truncate">
                             {formatDeviceName(trackResult) || trackResult.deviceModel || 'Registered Device'}
                           </p>
                         </div>
                         <Link
                           to={`/track?repairNumber=${encodeURIComponent(trackResult.repairNumber || trackRepairNo)}&phone=${encodeURIComponent(trackPhone)}`}
-                          className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:underline inline-flex items-center gap-1 shrink-0"
+                          className="text-xs font-semibold text-[var(--ok)] hover:underline inline-flex items-center gap-1 shrink-0"
                         >
                           View Full Timeline
                           <ArrowRight className="w-3.5 h-3.5" />

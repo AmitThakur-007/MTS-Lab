@@ -99,7 +99,7 @@ export default function BrandLogo({
     <span
       className={cn(
         dims.box,
-        'inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-[#1F2937] bg-white dark:bg-[#111827] text-slate-900 dark:text-cyan-400 shadow-2xs shrink-0 select-none transition-colors',
+        'inline-flex items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] shadow-2xs shrink-0 select-none transition-colors',
         imgClassName
       )}
     >
@@ -189,20 +189,22 @@ export default function BrandLogo({
       ? 'text-white'
       : theme === 'light'
       ? 'text-slate-950'
-      : 'text-slate-950 dark:text-white';
+      : 'text-[var(--ink)]';
 
   const subColor =
     theme === 'dark'
       ? 'text-slate-400'
       : theme === 'light'
       ? 'text-slate-500'
-      : 'text-slate-500 dark:text-slate-400';
+      : 'text-[var(--ink-2)]';
 
   const content = (
     <div
       className={cn(
         'inline-flex items-center gap-2.5 sm:gap-3 group focus-visible:outline-none focus-visible:ring-2 rounded-xl transition-all',
-        theme === 'dark' ? 'focus-visible:ring-cyan-400' : 'focus-visible:ring-indigo-500',
+        theme === 'dark'
+          ? 'focus-visible:ring-[var(--footer-ring,#22D3EE)]'
+          : 'focus-visible:ring-[var(--brand)]',
         className
       )}
     >
@@ -224,10 +226,8 @@ export default function BrandLogo({
               className={cn(
                 'font-bold',
                 theme === 'dark'
-                  ? 'text-cyan-400'
-                  : theme === 'light'
-                  ? 'text-indigo-600'
-                  : 'text-indigo-600 dark:text-indigo-400'
+                  ? 'text-[var(--footer-accent,#22D3EE)]'
+                  : 'text-[var(--brand)]'
               )}
             >
               LAB

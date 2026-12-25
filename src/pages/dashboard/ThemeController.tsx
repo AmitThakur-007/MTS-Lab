@@ -40,6 +40,7 @@ import {
   NewYearArtwork,
   ChristmasArtwork,
   InternationalNewYearArtwork,
+  ChhathArtwork,
   FestivalDecorations,
 } from '@/components/theme/FestivalDecorations';
 import { ChristmasSnowfall } from '@/components/theme/ChristmasSnowfall';
@@ -258,6 +259,34 @@ const THEME_CATALOG: ThemeDefinition[] = [
     },
     artwork: <InternationalNewYearArtwork className="w-7 h-7" />,
   },
+  {
+    id: 'chhath',
+    name: 'Chhath Puja',
+    category: 'festival',
+    polarity: 'light',
+    supportsDualAppearance: true,
+    greeting: 'Happy Chhath Puja',
+    description: 'Sunset orange & deep river blue',
+    colorPreview: {
+      bg: '#FFF7F0',
+      sidebar: '#0F2E4D',
+      card: '#FFFFFF',
+      text: '#0F253D',
+      muted: '#3F5870',
+      accent: '#C2410C',
+      border: '#EED8C5',
+    },
+    alternateColorPreview: {
+      bg: '#0B1626',
+      sidebar: '#08111E',
+      card: '#112238',
+      text: '#F4EFE9',
+      muted: '#B9C8D9',
+      accent: '#FB923C',
+      border: '#233D5E',
+    },
+    artwork: <ChhathArtwork className="w-7 h-7" />,
+  },
 ];
 
 const FESTIVAL_IDS: readonly ThemeId[] = [
@@ -267,6 +296,7 @@ const FESTIVAL_IDS: readonly ThemeId[] = [
   'nepali-new-year',
   'christmas',
   'international-new-year',
+  'chhath',
 ];
 
 const KNOWN_DEFAULT_GREETINGS = new Set<string>([
@@ -277,6 +307,7 @@ const KNOWN_DEFAULT_GREETINGS = new Set<string>([
   'नयाँ वर्षको हार्दिक मंगलमय शुभकामना | Happy Nepali New Year - Fresh Beginnings',
   'Merry Christmas | Celebrate the Season with Excellence at MTS Lab Kathmandu',
   'Happy New Year | Welcome the New Year with Precision & Growth at MTS Lab Kathmandu',
+  'छठ पर्वको शुभकामना | Happy Chhath Puja — Warmth & Gratitude',
 ]);
 
 function extractDateInputValue(isoValue?: string): string {
@@ -1286,6 +1317,7 @@ export default function ThemeController() {
                     <option value="nepali-new-year">Nepali New Year</option>
                     <option value="christmas">Christmas Festival</option>
                     <option value="international-new-year">International New Year</option>
+                    <option value="chhath">Chhath Puja</option>
                   </select>
                 </div>
 

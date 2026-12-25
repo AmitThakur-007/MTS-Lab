@@ -865,7 +865,8 @@ router.post('/system-theme', authenticate, authorize(['SUPER_ADMIN']), async (re
       'holi',
       'nepali-new-year',
       'christmas',
-      'international-new-year'
+      'international-new-year',
+      'chhath'
     ];
 
     if (activeTheme !== undefined && !allowedThemes.includes(activeTheme)) {
@@ -953,7 +954,8 @@ router.post('/system-theme', authenticate, authorize(['SUPER_ADMIN']), async (re
       holi: 'Holi Festival',
       'nepali-new-year': 'Nepali New Year',
       christmas: 'Christmas Festival',
-      'international-new-year': 'International New Year'
+      'international-new-year': 'International New Year',
+      chhath: 'Chhath Puja'
     };
 
     const label = themeNameMap[updated.effectiveTheme] || updated.effectiveTheme;

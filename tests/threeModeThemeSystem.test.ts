@@ -107,7 +107,7 @@ test('Three-Mode Theme System (Light, Dark & Night Mode)', async (t) => {
     assert.match(selectUi, /bg-\[var\(--modal-surface\)\]/, 'select.tsx scroll buttons use --modal-surface');
 
     assert.match(sonner, /const\s*\{\s*isDarkMode\s*\}\s*=\s*useAppTheme\(\)/, 'sonner.tsx uses authoritative isDarkMode');
-    assert.match(resetPassword, /const\s*\{\s*isDarkMode,\s*setUserPreference\s*\}\s*=\s*useAppTheme\(\)/, 'ResetPassword.tsx uses authoritative isDarkMode');
+    assert.match(resetPassword, /const\s*\{\s*isDarkMode(?:,\s*isNightMode)?,\s*setUserPreference\s*\}\s*=\s*useAppTheme\(\)/, 'ResetPassword.tsx uses authoritative isDarkMode');
     assert.match(commandPalette, /act-theme-night/, 'CommandPalette exposes Night Mode action');
     assert.match(commandPalette, /isDarkMode/, 'CommandPalette uses isDarkMode');
     assert.match(themeToggle, /MoonStar/, 'ThemeToggle includes Night Mode icon');

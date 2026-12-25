@@ -174,9 +174,32 @@ test('6. Staff Dashboard Repairs & RepairDetails preserve filters, pagination, a
 
 test('7. Realtime synchronization tracks repair price changes and repair entity updates', () => {
   const realtime = fs.readFileSync(path.join(process.cwd(), 'src/services/realtime.ts'), 'utf8');
+  const serverRealtime = fs.readFileSync(path.join(process.cwd(), 'api/_server/services/realtimeSync.ts'), 'utf8');
+  const repairPricesRoute = fs.readFileSync(path.join(process.cwd(), 'api/_server/routes/repairPrices.ts'), 'utf8');
 
-  assert.ok(realtime.includes('RepairPrice') && realtime.includes('repairprice'), 'Realtime tablesToTrack must include RepairPrice');
-  assert.ok(realtime.includes("normalized.startsWith('repairprice')"), 'Realtime getEntityAliases must handle repairprice');
+  assert.ok(
+    repairPricesRoute.includes("broadcastServerChange('RepairPrice'"),
+    'repairPrices route must broadcast RepairPrice changes via server realtimeSync'
+  );
+  assert.ok(
+    serverRealtime.includes("PUBLIC_CHANNEL_NAME = 'mts_app_db_changes'") &&
+      serverRealtime.includes("'repairprice'"),
+    'Server realtimeSync must broadcast repairprice updates on the public mts_app_db_changes channel'
+  );
+  assert.ok(
+    realtime.includes("channel('mts_app_db_changes'") &&
+      realtime.includes("event: 'db_event'"),
+    'Client realtime service must listen for server broadcasts on mts_app_db_changes'
+  );
+  assert.ok(
+    !realtime.includes('postgres_changes'),
+    'Client realtime service must not restore direct postgres_changes database subscriptions'
+  );
+  assert.ok(
+    realtime.includes("normalized.startsWith('repairprice')") &&
+      realtime.includes("'repairprice', 'repairprices', 'repair_price', 'price', 'prices'"),
+    'Realtime getEntityAliases must handle repairprice aliases'
+  );
 });
 
 test('8. Backend repairPrices handler provides HTTP caching headers for public requests', () => {

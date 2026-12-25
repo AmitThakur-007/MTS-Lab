@@ -42,13 +42,13 @@ interface HomepageProductsShowcaseSectionProps {
 function getAvailabilityTextClass(status?: ShopAvailabilityStatus | null): string {
   switch (status) {
     case 'IN_STOCK':
-      return 'text-emerald-700 dark:text-emerald-400';
+      return 'text-[var(--ok)]';
     case 'LIMITED_STOCK':
-      return 'text-[#92400E] dark:text-[#FCD34D]';
+      return 'text-[var(--warn)]';
     case 'OUT_OF_STOCK':
-      return 'text-rose-700 dark:text-rose-400';
+      return 'text-[var(--bad)]';
     default:
-      return 'text-[#475569] dark:text-[#CBD5E1]';
+      return 'text-[var(--ink-2)]';
   }
 }
 
@@ -86,7 +86,7 @@ export function ShowcaseProductCard({
     item.itemType === 'EXISTING_PRODUCT' ? item.availabilityLabel : null;
 
   const mediaContent = (
-    <div className="aspect-[4/3] bg-[#F8FAFC] dark:bg-slate-800/70 border-b border-[#E2E8F0] dark:border-[#1E293B] p-3 flex items-center justify-center overflow-hidden">
+    <div className="aspect-[4/3] bg-[var(--raised)] border-b border-[var(--line)] p-3 flex items-center justify-center overflow-hidden">
       {hasValidImage ? (
         <picture className="w-full h-full flex items-center justify-center">
           {webpSource && <source srcSet={webpSource} type="image/webp" />}
@@ -101,7 +101,7 @@ export function ShowcaseProductCard({
           />
         </picture>
       ) : (
-        <div className="w-full h-full flex flex-col items-center justify-center text-[#64748B] dark:text-[#94A3B8] text-center px-2">
+        <div className="w-full h-full flex flex-col items-center justify-center text-[var(--ink-3)] text-center px-2">
           <Package className="w-8 h-8 opacity-45" aria-hidden="true" />
           <span className="text-[11px] font-medium mt-1.5">No image available</span>
         </div>
@@ -115,7 +115,7 @@ export function ShowcaseProductCard({
         href={item.destinationUrl!}
         target="_blank"
         rel="noopener noreferrer"
-        className="w-full min-h-[42px] rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#1E293B] text-[#1E293B] dark:text-[#F8FAFC] hover:bg-[#111318] hover:text-white hover:border-[#111318] dark:hover:bg-[#334155] dark:hover:border-[#475569] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
+        className="w-full min-h-[42px] rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--brand-fill)] hover:text-[var(--on-brand)] hover:border-[var(--brand-fill)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
       >
         <span>View Product</span>
         <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -123,7 +123,7 @@ export function ShowcaseProductCard({
     ) : (
       <Link
         to={item.destinationUrl!}
-        className="w-full min-h-[42px] rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#1E293B] text-[#1E293B] dark:text-[#F8FAFC] hover:bg-[#111318] hover:text-white hover:border-[#111318] dark:hover:bg-[#334155] dark:hover:border-[#475569] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
+        className="w-full min-h-[42px] rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--brand-fill)] hover:text-[var(--on-brand)] hover:border-[var(--brand-fill)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
       >
         <span>View Details</span>
         <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -135,7 +135,7 @@ export function ShowcaseProductCard({
     <article
       data-testid="homepage-showcase-card"
       className={cn(
-        'group rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] overflow-hidden flex flex-col justify-between shadow-2xs hover:shadow-sm dark:hover:shadow-none hover:border-[#CBD5E1] dark:hover:border-[#475569] transition-all duration-200 select-none',
+        'group rounded-2xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden flex flex-col justify-between shadow-2xs hover:shadow-sm hover:border-[var(--line-strong)] transition-all duration-200 select-none',
         layout === 'HORIZONTAL'
           ? 'w-[76%] min-[480px]:w-[46%] md:w-[31.5%] lg:w-[23.8%] shrink-0 snap-start'
           : 'w-full min-w-0 h-full'
@@ -158,7 +158,7 @@ export function ShowcaseProductCard({
 
         <div className="p-3 sm:p-4 space-y-1.5">
           {item.category && (
-            <p className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] truncate">
+            <p className="text-[11px] font-medium text-[var(--ink-3)] truncate">
               {item.category}
             </p>
           )}
@@ -166,25 +166,25 @@ export function ShowcaseProductCard({
           {hasDestination ? (
             item.isExternalUrl ? (
               <a href={item.destinationUrl!} target="_blank" rel="noopener noreferrer" className="block">
-                <h3 className="text-[14px] sm:text-[15px] font-semibold text-[#1E293B] dark:text-[#F8FAFC] leading-snug line-clamp-2 min-h-[2.45rem] group-hover:text-[#111318] dark:group-hover:text-white transition-colors">
+                <h3 className="text-[14px] sm:text-[15px] font-semibold text-[var(--ink)] leading-snug line-clamp-2 min-h-[2.45rem] group-hover:text-[var(--brand)] transition-colors">
                   {item.title}
                 </h3>
               </a>
             ) : (
               <Link to={item.destinationUrl!} className="block">
-                <h3 className="text-[14px] sm:text-[15px] font-semibold text-[#1E293B] dark:text-[#F8FAFC] leading-snug line-clamp-2 min-h-[2.45rem] group-hover:text-[#111318] dark:group-hover:text-white transition-colors">
+                <h3 className="text-[14px] sm:text-[15px] font-semibold text-[var(--ink)] leading-snug line-clamp-2 min-h-[2.45rem] group-hover:text-[var(--brand)] transition-colors">
                   {item.title}
                 </h3>
               </Link>
             )
           ) : (
-            <h3 className="text-[14px] sm:text-[15px] font-semibold text-[#1E293B] dark:text-[#F8FAFC] leading-snug line-clamp-2 min-h-[2.45rem]">
+            <h3 className="text-[14px] sm:text-[15px] font-semibold text-[var(--ink)] leading-snug line-clamp-2 min-h-[2.45rem]">
               {item.title}
             </h3>
           )}
 
           {item.shortDescription && (
-            <p className="text-xs text-[#475569] dark:text-[#CBD5E1] line-clamp-2 leading-relaxed">
+            <p className="text-xs text-[var(--ink-2)] line-clamp-2 leading-relaxed">
               {item.shortDescription}
             </p>
           )}
@@ -198,22 +198,22 @@ export function ShowcaseProductCard({
       </div>
 
       {(hasPrice || item.priceLabel || actionButton) && (
-        <div className="px-3 pb-3 sm:px-4 sm:pb-4 pt-2.5 border-t border-[#E2E8F0] dark:border-[#1E293B] space-y-2.5">
+        <div className="px-3 pb-3 sm:px-4 sm:pb-4 pt-2.5 border-t border-[var(--line)] space-y-2.5">
           {(hasPrice || item.priceLabel) && (
             <div className="flex items-baseline gap-1.5 flex-wrap tabular-nums">
               {hasPrice ? (
                 <>
-                  <span className="text-sm sm:text-base font-bold text-[#111318] dark:text-white tracking-tight">
+                  <span className="text-sm sm:text-base font-bold text-[var(--ink)] tracking-tight">
                     {formatNPR(item.price!, { decimals: 0 })}
                   </span>
                   {hasOriginalPrice && (
-                    <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8] line-through">
+                    <span className="text-xs font-medium text-[var(--ink-3)] line-through">
                       {formatNPR(item.originalPrice!, { decimals: 0 })}
                     </span>
                   )}
                 </>
               ) : (
-                <span className="text-xs font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                <span className="text-xs font-semibold text-[var(--ink-2)]">
                   {item.priceLabel}
                 </span>
               )}
@@ -264,7 +264,7 @@ export function ShowcaseServiceCard({
         href={item.destinationUrl!}
         target="_blank"
         rel="noopener noreferrer"
-        className="w-full min-h-[40px] rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#1E293B] text-[#1E293B] dark:text-[#F8FAFC] hover:bg-[#111318] hover:text-white hover:border-[#111318] dark:hover:bg-[#334155] dark:hover:border-[#475569] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
+        className="w-full min-h-[40px] rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--brand-fill)] hover:text-[var(--on-brand)] hover:border-[var(--brand-fill)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
       >
         <span>View Service</span>
         <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -272,7 +272,7 @@ export function ShowcaseServiceCard({
     ) : (
       <Link
         to={item.destinationUrl!}
-        className="w-full min-h-[40px] rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#1E293B] text-[#1E293B] dark:text-[#F8FAFC] hover:bg-[#111318] hover:text-white hover:border-[#111318] dark:hover:bg-[#334155] dark:hover:border-[#475569] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
+        className="w-full min-h-[40px] rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--brand-fill)] hover:text-[var(--on-brand)] hover:border-[var(--brand-fill)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
       >
         <span>View Service</span>
         <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -284,7 +284,7 @@ export function ShowcaseServiceCard({
     <article
       data-testid="homepage-showcase-service-card"
       className={cn(
-        'group rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] overflow-hidden flex flex-col justify-between shadow-2xs hover:shadow-sm dark:hover:shadow-none hover:border-[#CBD5E1] dark:hover:border-[#475569] transition-all duration-200 select-none',
+        'group rounded-2xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden flex flex-col justify-between shadow-2xs hover:shadow-sm hover:border-[var(--line-strong)] transition-all duration-200 select-none',
         layout === 'HORIZONTAL'
           ? 'w-[78%] min-[480px]:w-[46%] md:w-[31.5%] lg:w-[23.8%] shrink-0 snap-start'
           : 'w-full min-w-0 h-full'
@@ -292,7 +292,7 @@ export function ShowcaseServiceCard({
     >
       <div>
         {imageUrl ? (
-          <div className="aspect-[4/3] bg-[#F8FAFC] dark:bg-slate-800/70 border-b border-[#E2E8F0] dark:border-[#1E293B] p-3 flex items-center justify-center overflow-hidden">
+          <div className="aspect-[4/3] bg-[var(--raised)] border-b border-[var(--line)] p-3 flex items-center justify-center overflow-hidden">
             {hasValidImage ? (
               <picture className="w-full h-full flex items-center justify-center">
                 {webpSource && <source srcSet={webpSource} type="image/webp" />}
@@ -307,7 +307,7 @@ export function ShowcaseServiceCard({
                 />
               </picture>
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center text-[#64748B] dark:text-[#94A3B8]">
+              <div className="w-full h-full flex flex-col items-center justify-center text-[var(--ink-3)]">
                 <Wrench className="w-7 h-7 opacity-45" aria-hidden="true" />
               </div>
             )}
@@ -319,21 +319,21 @@ export function ShowcaseServiceCard({
             <div className="flex items-center gap-2 min-w-0">
               <div
                 className={cn(
-                  'w-9 h-9 rounded-xl flex items-center justify-center border border-[#E2E8F0] dark:border-[#1E293B] shrink-0',
-                  'bg-[#F8FAFC] dark:bg-slate-800/80'
+                  'w-9 h-9 rounded-xl flex items-center justify-center border border-[var(--line)] shrink-0',
+                  'bg-[var(--raised)]'
                 )}
               >
                 <CategoryIcon className={cn('w-4 h-4', catInfo.iconClass)} aria-hidden="true" />
               </div>
               {item.category && (
-                <span className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] truncate">
+                <span className="text-[11px] font-medium text-[var(--ink-3)] truncate">
                   {item.category}
                 </span>
               )}
             </div>
 
             {item.estimatedTime && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] shrink-0">
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ink-3)] shrink-0">
                 <Clock className="w-3 h-3" aria-hidden="true" />
                 {item.estimatedTime}
               </span>
@@ -341,7 +341,7 @@ export function ShowcaseServiceCard({
           </div>
 
           {deviceLabel && (
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] truncate">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--ink-3)] truncate">
               <DeviceIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{deviceLabel}</span>
             </div>
@@ -350,25 +350,25 @@ export function ShowcaseServiceCard({
           {hasDestination ? (
             item.isExternalUrl ? (
               <a href={item.destinationUrl!} target="_blank" rel="noopener noreferrer" className="block">
-                <h3 className="text-[15px] font-semibold text-[#1E293B] dark:text-[#F8FAFC] tracking-tight leading-snug line-clamp-2 min-h-[2.5rem] group-hover:text-[#111318] dark:group-hover:text-white transition-colors">
+                <h3 className="text-[15px] font-semibold text-[var(--ink)] tracking-tight leading-snug line-clamp-2 min-h-[2.5rem] group-hover:text-[var(--brand)] transition-colors">
                   {item.title}
                 </h3>
               </a>
             ) : (
               <Link to={item.destinationUrl!} className="block">
-                <h3 className="text-[15px] font-semibold text-[#1E293B] dark:text-[#F8FAFC] tracking-tight leading-snug line-clamp-2 min-h-[2.5rem] group-hover:text-[#111318] dark:group-hover:text-white transition-colors">
+                <h3 className="text-[15px] font-semibold text-[var(--ink)] tracking-tight leading-snug line-clamp-2 min-h-[2.5rem] group-hover:text-[var(--brand)] transition-colors">
                   {item.title}
                 </h3>
               </Link>
             )
           ) : (
-            <h3 className="text-[15px] font-semibold text-[#1E293B] dark:text-[#F8FAFC] tracking-tight leading-snug line-clamp-2 min-h-[2.5rem]">
+            <h3 className="text-[15px] font-semibold text-[var(--ink)] tracking-tight leading-snug line-clamp-2 min-h-[2.5rem]">
               {item.title}
             </h3>
           )}
 
           {item.shortDescription && (
-            <p className="text-xs text-[#475569] dark:text-[#CBD5E1] line-clamp-2 leading-relaxed">
+            <p className="text-xs text-[var(--ink-2)] line-clamp-2 leading-relaxed">
               {item.shortDescription}
             </p>
           )}
@@ -376,7 +376,7 @@ export function ShowcaseServiceCard({
       </div>
 
       {(pricePayload || actionButton) && (
-        <div className="px-3.5 pb-3.5 sm:px-4 sm:pb-4 pt-2.5 border-t border-[#E2E8F0] dark:border-[#1E293B] space-y-2.5">
+        <div className="px-3.5 pb-3.5 sm:px-4 sm:pb-4 pt-2.5 border-t border-[var(--line)] space-y-2.5">
           {pricePayload && (
             <div className="min-w-0 tabular-nums">{renderServicePriceBadge(pricePayload)}</div>
           )}
@@ -431,12 +431,12 @@ export function HomepageShowcaseSectionView({
       href={ctaUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#111827] text-[#1E293B] dark:text-[#F8FAFC] hover:bg-[#111318] hover:text-white hover:border-[#111318] dark:hover:bg-[#1E293B] dark:hover:border-[#475569] text-xs font-semibold transition-colors shrink-0 self-start sm:self-auto group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
+      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--brand-fill)] hover:text-[var(--on-brand)] hover:border-[var(--brand-fill)] text-xs font-semibold transition-colors shrink-0 self-start sm:self-auto group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
     >
       {isServiceSection ? (
-        <Wrench className="w-3.5 h-3.5 text-[#475569] dark:text-[#CBD5E1] group-hover:text-white transition-colors" aria-hidden="true" />
+        <Wrench className="w-3.5 h-3.5 text-[var(--ink-2)] group-hover:text-[var(--on-brand)] transition-colors" aria-hidden="true" />
       ) : (
-        <ShoppingBag className="w-3.5 h-3.5 text-[#475569] dark:text-[#CBD5E1] group-hover:text-white transition-colors" aria-hidden="true" />
+        <ShoppingBag className="w-3.5 h-3.5 text-[var(--ink-2)] group-hover:text-[var(--on-brand)] transition-colors" aria-hidden="true" />
       )}
       <span>{ctaLabel}</span>
       <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -444,12 +444,12 @@ export function HomepageShowcaseSectionView({
   ) : (
     <Link
       to={ctaUrl}
-      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#111827] text-[#1E293B] dark:text-[#F8FAFC] hover:bg-[#111318] hover:text-white hover:border-[#111318] dark:hover:bg-[#1E293B] dark:hover:border-[#475569] text-xs font-semibold transition-colors shrink-0 self-start sm:self-auto group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
+      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--brand-fill)] hover:text-[var(--on-brand)] hover:border-[var(--brand-fill)] text-xs font-semibold transition-colors shrink-0 self-start sm:self-auto group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
     >
       {isServiceSection ? (
-        <Wrench className="w-3.5 h-3.5 text-[#475569] dark:text-[#CBD5E1] group-hover:text-white transition-colors" aria-hidden="true" />
+        <Wrench className="w-3.5 h-3.5 text-[var(--ink-2)] group-hover:text-[var(--on-brand)] transition-colors" aria-hidden="true" />
       ) : (
-        <ShoppingBag className="w-3.5 h-3.5 text-[#475569] dark:text-[#CBD5E1] group-hover:text-white transition-colors" aria-hidden="true" />
+        <ShoppingBag className="w-3.5 h-3.5 text-[var(--ink-2)] group-hover:text-[var(--on-brand)] transition-colors" aria-hidden="true" />
       )}
       <span>{ctaLabel}</span>
       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -464,17 +464,17 @@ export function HomepageShowcaseSectionView({
     >
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-[#92400E] dark:text-[#F59E0B] tracking-wide">
+          <p className="text-xs font-semibold text-[var(--brand)] tracking-wide">
             {isServiceSection ? 'MTS Lab Repair Services' : 'MTS Lab Storefront'}
           </p>
           <h2
             id={`${domId}-heading`}
-            className="text-lg sm:text-[22px] font-semibold tracking-tight text-[#1E293B] dark:text-[#F8FAFC] mt-0.5"
+            className="text-lg sm:text-[22px] font-semibold tracking-tight text-[var(--ink)] mt-0.5"
           >
             {section.title}
           </h2>
           {section.subtitle && (
-            <p className="text-sm text-[#475569] dark:text-[#CBD5E1] mt-1 leading-relaxed">
+            <p className="text-sm text-[var(--ink-2)] mt-1 leading-relaxed">
               {section.subtitle}
             </p>
           )}
@@ -531,7 +531,7 @@ export function ShowcaseStaticSlotsBlock({
         const desktopWebp = desktopUrl ? getLocalWebpSource(desktopUrl) : null;
 
         const mediaNode = (
-          <div className="w-full bg-[#F8FAFC] dark:bg-[#090D16] flex items-center justify-center overflow-hidden">
+          <div className="w-full bg-[var(--raised)] flex items-center justify-center overflow-hidden">
             {mobileUrl && !mobileFailed && (
               <img
                 src={optimizeImageUrl(mobileUrl, { width: 900 })}
@@ -563,7 +563,7 @@ export function ShowcaseStaticSlotsBlock({
                 />
               </picture>
             ) : (
-              <div className="w-full min-h-[200px] sm:min-h-[260px] flex flex-col items-center justify-center text-[#64748B] dark:text-[#94A3B8] px-4 py-8 text-center">
+              <div className="w-full min-h-[200px] sm:min-h-[260px] flex flex-col items-center justify-center text-[var(--ink-3)] px-4 py-8 text-center">
                 <ImageIcon className="w-8 h-8 opacity-45" aria-hidden="true" />
                 <span className="text-xs font-medium mt-2">{slot.name}</span>
               </div>
@@ -573,21 +573,21 @@ export function ShowcaseStaticSlotsBlock({
 
         const captionNode =
           slot.heading || slot.description ? (
-            <div className="p-4 sm:p-5 border-t border-[#E2E8F0] dark:border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="p-4 sm:p-5 border-t border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="min-w-0 space-y-1">
                 {slot.heading && (
-                  <h3 className="text-base sm:text-lg font-semibold text-[#1E293B] dark:text-[#F8FAFC] leading-snug">
+                  <h3 className="text-base sm:text-lg font-semibold text-[var(--ink)] leading-snug">
                     {slot.heading}
                   </h3>
                 )}
                 {slot.description && (
-                  <p className="text-xs sm:text-sm text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
                     {slot.description}
                   </p>
                 )}
               </div>
               {slot.destinationUrl && (
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E293B] dark:text-[#F8FAFC] shrink-0">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ink)] shrink-0">
                   <span>Explore</span>
                   {slot.isExternalUrl ? (
                     <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -600,7 +600,7 @@ export function ShowcaseStaticSlotsBlock({
           ) : null;
 
         const cardBody = (
-          <figure className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] overflow-hidden shadow-2xs transition-colors">
+          <figure className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden shadow-2xs transition-colors">
             {mediaNode}
             {captionNode && <figcaption>{captionNode}</figcaption>}
           </figure>
@@ -615,7 +615,7 @@ export function ShowcaseStaticSlotsBlock({
               target="_blank"
               rel="noopener noreferrer"
               aria-label={slot.heading || slot.altText || slot.name}
-              className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
+              className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
             >
               {cardBody}
             </a>
@@ -625,7 +625,7 @@ export function ShowcaseStaticSlotsBlock({
               data-testid="homepage-static-slot"
               to={slot.destinationUrl}
               aria-label={slot.heading || slot.altText || slot.name}
-              className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1]"
+              className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
             >
               {cardBody}
             </Link>
@@ -760,26 +760,26 @@ export function HomepageProductsShowcaseSection({
         id={sectionId}
         aria-labelledby={`${sectionId}-heading`}
         className={cn(
-          'w-full max-w-full min-w-0 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-6 sm:p-8 text-center space-y-3',
+          'w-full max-w-full min-w-0 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 sm:p-8 text-center space-y-3',
           className
         )}
       >
-        <div className="w-10 h-10 rounded-xl bg-[#F1F5F9] dark:bg-[#1E293B] text-[#64748B] dark:text-[#94A3B8] flex items-center justify-center mx-auto">
+        <div className="w-10 h-10 rounded-xl bg-[var(--raised)] text-[var(--ink-3)] flex items-center justify-center mx-auto">
           <AlertTriangle className="w-5 h-5" aria-hidden="true" />
         </div>
         <div className="space-y-1">
           <h2
             id={`${sectionId}-heading`}
-            className="text-base font-semibold text-[#1E293B] dark:text-[#F8FAFC]"
+            className="text-base font-semibold text-[var(--ink)]"
           >
             Products &amp; Accessories
           </h2>
-          <p className="text-xs sm:text-sm text-[#475569] dark:text-[#CBD5E1]">{error}</p>
+          <p className="text-xs sm:text-sm text-[var(--ink-2)]">{error}</p>
         </div>
         <button
           type="button"
           onClick={() => fetchShowcase(false)}
-          className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl border border-[#E2E8F0] dark:border-[#334155] bg-white dark:bg-[#1E293B] text-xs font-semibold text-[#1E293B] dark:text-[#F8FAFC] hover:bg-[#111318] hover:text-white transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--brand-fill)] hover:text-[var(--on-brand)] hover:border-[var(--brand-fill)] transition-colors cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
           Retry
@@ -801,17 +801,17 @@ export function HomepageProductsShowcaseSection({
         id={sectionId}
         aria-labelledby={`${sectionId}-heading`}
         className={cn(
-          'w-full max-w-full min-w-0 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-6 sm:p-8 text-center space-y-2',
+          'w-full max-w-full min-w-0 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 sm:p-8 text-center space-y-2',
           className
         )}
       >
         <h2
           id={`${sectionId}-heading`}
-          className="text-base font-semibold text-[#1E293B] dark:text-[#F8FAFC]"
+          className="text-base font-semibold text-[var(--ink)]"
         >
           {data.heading || 'Products & Accessories'}
         </h2>
-        <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#94A3B8]">
+        <p className="text-xs sm:text-sm text-[var(--ink-3)]">
           No active products or accessories configured for this showcase yet.
         </p>
       </section>

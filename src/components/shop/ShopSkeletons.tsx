@@ -803,11 +803,11 @@ export function ShopSearchBarSkeleton() {
       role="status"
       aria-label="Loading shop search bar"
       data-testid="shop-search-bar-skeleton"
-      className="py-4 sm:py-5 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/70"
+      className="py-4 sm:py-5 border-b border-[var(--line)] bg-[var(--surface)]/90"
     >
       <span className="sr-only">Loading Shop search bar...</span>
       <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row items-stretch gap-2 p-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+        <div className="flex flex-col sm:flex-row items-stretch gap-2 p-2 rounded-2xl border border-[var(--line)] bg-[var(--raised)]">
           <Skeleton className="h-11 w-full sm:w-44 md:w-48 rounded-xl shrink-0" />
           <Skeleton className="h-11 flex-1 rounded-xl" />
           <Skeleton className="h-11 w-full sm:w-32 rounded-xl shrink-0" />
@@ -818,7 +818,7 @@ export function ShopSearchBarSkeleton() {
 }
 
 /**
- * Public Shop Hero Banner Carousel Skeleton (First section below header, Light & Dark compatible)
+ * Public Shop Hero Banner Carousel Skeleton (First section below header, Light, Dark & Night compatible)
  */
 export function ShopHeroCarouselSkeleton() {
   return (
@@ -852,7 +852,7 @@ export function ShopFilterSortBarSkeleton() {
       role="status"
       aria-label="Loading catalog filter controls"
       data-testid="shop-filter-sort-bar-skeleton"
-      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3"
+      className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3"
     >
       <span className="sr-only">Loading filter and sort toolbar...</span>
       <div className="flex flex-wrap items-center gap-2.5 flex-1">
@@ -929,8 +929,8 @@ export function ShopProductProfileSkeleton() {
           <Skeleton className="h-4 w-44" />
           <Skeleton className="h-9 w-full max-w-md" />
           <Skeleton className="h-4 w-3/4" />
-          <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+          <div className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-4 pb-4 border-b border-[var(--line)]">
               <Skeleton className="h-8 w-36" />
               <Skeleton className="h-5 w-28" />
             </div>
@@ -940,7 +940,7 @@ export function ShopProductProfileSkeleton() {
             </div>
             <Skeleton className="h-4 w-full" />
           </div>
-          <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-2.5">
+          <div className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5 space-y-2.5">
             {Array.from({ length: 5 }).map((_, idx) => (
               <Skeleton key={idx} className="h-9 w-full rounded-xl" />
             ))}
@@ -1252,7 +1252,7 @@ export function ShopCategoryListingSkeleton({ count = 6 }: { count?: number }) {
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-3.5 space-y-2.5"
+          className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 space-y-2.5"
         >
           <div className="flex items-center justify-between gap-2">
             <Skeleton className="w-9 h-9 rounded-xl shrink-0" />
@@ -1302,9 +1302,9 @@ export function ShopProductGridSkeleton({ count = 8 }: { count?: number }) {
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] overflow-hidden"
+          className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden"
         >
-          <div className="aspect-[4/3] bg-slate-100/80 dark:bg-slate-800/70 p-3 flex items-center justify-center">
+          <div className="aspect-[4/3] bg-[var(--raised)] p-3 flex items-center justify-center">
             <Skeleton className="w-full h-full rounded-xl" />
           </div>
           <div className="p-3 sm:p-4 space-y-2.5">
@@ -1331,7 +1331,7 @@ export function ShopProductGallerySkeleton() {
       className="space-y-3 min-w-0"
     >
       <span className="sr-only">Loading product images...</span>
-      <div className="w-full aspect-square rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 flex items-center justify-center">
+      <div className="w-full aspect-square rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5 flex items-center justify-center">
         <Skeleton className="w-full h-full rounded-2xl motion-reduce:animate-none" />
       </div>
       <div className="grid grid-cols-4 gap-3">
@@ -1358,21 +1358,21 @@ export function HomepageRecommendedServicesSkeleton({ count = 4 }: { count?: num
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="w-[78%] min-[480px]:w-[46%] md:w-[31.5%] lg:w-[24%] shrink-0 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-3.5 sm:p-4 min-h-[176px] sm:min-h-[192px] flex flex-col justify-between"
+          className="w-[78%] min-[480px]:w-[46%] md:w-[31.5%] lg:w-[24%] shrink-0 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 sm:p-4 min-h-[176px] sm:min-h-[192px] flex flex-col justify-between"
         >
           <div className="space-y-3">
             <div className="flex items-start justify-between">
-              <div className="w-9 h-9 rounded-xl bg-[#F1F5F9] dark:bg-[#1E293B] motion-reduce:animate-none" />
-              <div className="w-12 h-4 rounded bg-[#F1F5F9] dark:bg-[#1E293B] motion-reduce:animate-none" />
+              <div className="w-9 h-9 rounded-xl bg-[var(--raised)] motion-reduce:animate-none" />
+              <div className="w-12 h-4 rounded bg-[var(--raised)] motion-reduce:animate-none" />
             </div>
             <div className="space-y-2">
-              <div className="w-24 h-3 rounded bg-[#F1F5F9] dark:bg-[#1E293B] motion-reduce:animate-none" />
-              <div className="w-full h-4 rounded bg-[#F1F5F9] dark:bg-[#1E293B] motion-reduce:animate-none" />
+              <div className="w-24 h-3 rounded bg-[var(--raised)] motion-reduce:animate-none" />
+              <div className="w-full h-4 rounded bg-[var(--raised)] motion-reduce:animate-none" />
             </div>
           </div>
-          <div className="pt-2.5 border-t border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between">
-            <div className="w-20 h-5 rounded bg-[#F1F5F9] dark:bg-[#1E293B] motion-reduce:animate-none" />
-            <div className="w-7 h-7 rounded-lg bg-[#F1F5F9] dark:bg-[#1E293B] motion-reduce:animate-none" />
+          <div className="pt-2.5 border-t border-[var(--line)] flex items-center justify-between">
+            <div className="w-20 h-5 rounded bg-[var(--raised)] motion-reduce:animate-none" />
+            <div className="w-7 h-7 rounded-lg bg-[var(--raised)] motion-reduce:animate-none" />
           </div>
         </div>
       ))}
@@ -1404,16 +1404,16 @@ export function HomepageProductsShowcaseSkeleton({ count = 4 }: { count?: number
         {Array.from({ length: count }).map((_, idx) => (
           <div
             key={idx}
-            className="w-[76%] min-[480px]:w-[46%] md:w-[31.5%] lg:w-[24%] xl:w-[21%] shrink-0 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] overflow-hidden flex flex-col justify-between"
+            className="w-[76%] min-[480px]:w-[46%] md:w-[31.5%] lg:w-[24%] xl:w-[21%] shrink-0 rounded-2xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden flex flex-col justify-between"
           >
-            <div className="aspect-[4/3] bg-[#F8FAFC] dark:bg-slate-800/70 p-3 flex items-center justify-center">
+            <div className="aspect-[4/3] bg-[var(--raised)] p-3 flex items-center justify-center">
               <Skeleton className="w-full h-full rounded-xl motion-reduce:animate-none" />
             </div>
             <div className="p-3.5 space-y-2.5">
               <Skeleton className="h-3 w-20 motion-reduce:animate-none" />
               <Skeleton className="h-4 w-4/5 motion-reduce:animate-none" />
               <Skeleton className="h-3 w-full motion-reduce:animate-none" />
-              <div className="pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between gap-2">
+              <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between gap-2">
                 <Skeleton className="h-5 w-20 motion-reduce:animate-none" />
                 <Skeleton className="h-8 w-20 rounded-xl motion-reduce:animate-none" />
               </div>
@@ -1507,16 +1507,16 @@ export function HomepageGridSectionSkeleton({ count = 4 }: { count?: number }) {
         {Array.from({ length: count }).map((_, idx) => (
           <div
             key={idx}
-            className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] overflow-hidden flex flex-col justify-between"
+            className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden flex flex-col justify-between"
           >
-            <div className="aspect-[4/3] bg-[#F8FAFC] dark:bg-slate-800/70 p-3 flex items-center justify-center">
+            <div className="aspect-[4/3] bg-[var(--raised)] p-3 flex items-center justify-center">
               <Skeleton className="w-full h-full rounded-xl motion-reduce:animate-none" />
             </div>
             <div className="p-3.5 space-y-2.5">
               <Skeleton className="h-3 w-20 motion-reduce:animate-none" />
               <Skeleton className="h-4 w-4/5 motion-reduce:animate-none" />
               <Skeleton className="h-3 w-full motion-reduce:animate-none" />
-              <div className="pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between gap-2">
+              <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between gap-2">
                 <Skeleton className="h-5 w-20 motion-reduce:animate-none" />
                 <Skeleton className="h-8 w-20 rounded-xl motion-reduce:animate-none" />
               </div>
@@ -1543,7 +1543,7 @@ export function HomepageStaticSlotsSkeleton({ count = 1 }: { count?: number }) {
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] overflow-hidden"
+          className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden"
         >
           <Skeleton className="w-full aspect-[16/7] sm:aspect-[21/7] rounded-none motion-reduce:animate-none" />
           <div className="p-4 sm:p-5 space-y-2">

@@ -737,8 +737,8 @@ export default function Services() {
           subtitle: `${item.brand === 'Iphone' ? 'Apple' : item.brand} Hardware Series`,
           query: cleanDevice,
           icon: DevIcon,
-          iconClass: 'text-indigo-600 dark:text-indigo-400',
-          bgClass: 'bg-indigo-50 dark:bg-indigo-950/60'
+          iconClass: 'text-[var(--brand)]',
+          bgClass: 'bg-[var(--brand-soft)]'
         });
       }
 
@@ -916,11 +916,11 @@ export default function Services() {
   const renderRatingStars = (rating?: number | null, ratingCount?: number | null) => {
     if (!rating || rating <= 0) return null;
     return (
-      <div className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold text-amber-500 bg-amber-50/90 dark:bg-amber-950/60 border border-amber-200/70 dark:border-amber-800/80 px-1.5 py-0.5 rounded-md">
+      <div className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold text-[var(--warn)] bg-[var(--warn-soft)] border border-[var(--warn)]/30 px-1.5 py-0.5 rounded-md">
         <span>★</span>
-        <span className="text-slate-800 dark:text-amber-200 font-extrabold">{rating.toFixed(1)}</span>
+        <span className="text-[var(--ink)] font-extrabold">{rating.toFixed(1)}</span>
         {ratingCount !== undefined && ratingCount !== null && ratingCount > 0 && (
-          <span className="text-slate-500 dark:text-amber-300/70 font-medium">({ratingCount})</span>
+          <span className="text-[var(--ink-2)] font-medium">({ratingCount})</span>
         )}
       </div>
     );
@@ -930,7 +930,7 @@ export default function Services() {
   const renderPriceBadge = renderServicePriceBadge;
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-slate-950 dark:selection:bg-indigo-600 selection:text-white antialiased">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)] flex flex-col font-sans selection:bg-[var(--brand-fill)] selection:text-[var(--on-brand)] antialiased">
       <PageSeo
         title={STATIC_PAGES_SEO['/services'].title}
         description={STATIC_PAGES_SEO['/services'].description}
@@ -956,10 +956,10 @@ export default function Services() {
               <form
                 id="service-search-form"
                 onSubmit={handleSearchSubmit}
-                className="relative flex items-center gap-1 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/95 dark:border-slate-700/90 shadow-sm shadow-slate-200/60 dark:shadow-none focus-within:border-slate-900 dark:focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-slate-900/10 dark:focus-within:ring-indigo-400/20 transition-all p-1 sm:p-1.5"
+                className="relative flex items-center gap-1 bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-sm focus-within:border-[var(--brand)] focus-within:ring-2 focus-within:ring-[var(--brand)]/20 transition-all p-1 sm:p-1.5"
               >
                 <div className="relative flex-1 min-w-0 flex items-center min-h-[42px] sm:min-h-[44px] pl-2.5 sm:pl-3 pr-1">
-                  <Search className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true" />
+                  <Search className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-[var(--ink-3)] shrink-0" aria-hidden="true" />
 
                   <input
                     ref={searchInputRef}
@@ -1003,7 +1003,7 @@ export default function Services() {
                         setIsSuggestionsOpen(false);
                       }
                     }}
-                    className="w-full min-w-0 h-full border-0 focus:outline-none text-base md:text-sm font-medium px-2.5 sm:px-3 bg-transparent placeholder:text-slate-400 dark:placeholder:text-slate-500 placeholder:font-normal text-slate-950 dark:text-white"
+                    className="w-full min-w-0 h-full border-0 focus:outline-none text-base md:text-sm font-medium px-2.5 sm:px-3 bg-transparent placeholder:text-[var(--ink-3)] placeholder:font-normal text-[var(--ink)]"
                     aria-label="Search repair catalog"
                   />
 
@@ -1013,7 +1013,7 @@ export default function Services() {
                         type="button"
                         id="search-clear-btn"
                         onClick={handleClearSearch}
-                        className="flex items-center gap-1 px-2 py-1 text-xs font-semibold text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer shrink-0"
+                        className="flex items-center gap-1 px-2 py-1 text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] bg-[var(--raised)] hover:bg-[var(--line)] rounded-lg transition-colors cursor-pointer shrink-0"
                         aria-label="Clear search"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -1027,10 +1027,10 @@ export default function Services() {
                 <button
                   type="submit"
                   id="search-action-btn"
-                  className="h-9 sm:h-10 px-3 sm:px-5 rounded-xl bg-slate-950 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 active:scale-[0.98] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 dark:focus-visible:ring-indigo-400"
+                  className="h-9 sm:h-10 px-3 sm:px-5 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] active:scale-[0.98] text-[var(--on-brand)] font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                   aria-label="Search services"
                 >
-                  <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white/90 shrink-0" aria-hidden="true" />
+                  <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--on-brand)] opacity-90 shrink-0" aria-hidden="true" />
                   <span>Search</span>
                 </button>
               </form>
@@ -1039,11 +1039,11 @@ export default function Services() {
               {isSuggestionsOpen && autoSuggestions.length > 0 && (
                 <div 
                   id="search-autocomplete-dropdown"
-                  className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden z-50 divide-y divide-slate-100 dark:divide-slate-800 text-left"
+                  className="absolute top-full left-0 right-0 mt-2 bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-xl overflow-hidden z-50 divide-y divide-[var(--line)] text-left"
                 >
-                  <div className="px-3.5 py-2 bg-slate-50 dark:bg-slate-800/80 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <div className="px-3.5 py-2 bg-[var(--raised)] flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)]">
                     <span>Suggested Searches</span>
-                    <span className="text-[10px] font-medium text-slate-400">Click or press Enter to choose</span>
+                    <span className="text-[10px] font-medium text-[var(--ink-3)]">Click or press Enter to choose</span>
                   </div>
                   <div className="max-h-64 overflow-y-auto">
                     {autoSuggestions.map((item, idx) => {
@@ -1055,26 +1055,26 @@ export default function Services() {
                             executeSearch(item.query);
                             setIsSuggestionsOpen(false);
                           }}
-                          className={`px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors ${
-                            selectedSuggestionIndex === idx ? 'bg-slate-100 dark:bg-slate-800' : ''
+                          className={`px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-[var(--raised)] cursor-pointer transition-colors ${
+                            selectedSuggestionIndex === idx ? 'bg-[var(--raised)]' : ''
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${item.bgClass || 'bg-slate-100 dark:bg-slate-800'}`}>
-                              <SuggestionIcon className={`w-4 h-4 ${item.iconClass || 'text-slate-600 dark:text-slate-400'}`} />
+                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${item.bgClass || 'bg-[var(--raised)]'}`}>
+                              <SuggestionIcon className={`w-4 h-4 ${item.iconClass || 'text-[var(--ink-2)]'}`} />
                             </div>
                             <div className="min-w-0">
-                              <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">{item.title}</p>
-                              <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">{item.subtitle}</p>
+                              <p className="text-xs sm:text-sm font-bold text-[var(--ink)] truncate">{item.title}</p>
+                              <p className="text-[10px] sm:text-xs text-[var(--ink-2)] truncate">{item.subtitle}</p>
                             </div>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             {item.price !== undefined && item.price > 0 && (
-                              <span className="text-[11px] sm:text-xs font-black text-slate-900 dark:text-white whitespace-nowrap">
+                              <span className="text-[11px] sm:text-xs font-black text-[var(--ink)] whitespace-nowrap">
                                 {item.priceType === 'STARTING_FROM' ? 'From ' : ''}NPR {item.price.toLocaleString()}
                               </span>
                             )}
-                            <span className="text-[10px] font-black uppercase text-slate-400 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded shrink-0">
+                            <span className="text-[10px] font-black uppercase text-[var(--ink-2)] bg-[var(--raised)] border border-[var(--line)] px-2 py-0.5 rounded shrink-0">
                               {item.type}
                             </span>
                           </div>
@@ -1094,7 +1094,7 @@ export default function Services() {
               className="flex items-center gap-1.5 w-fit max-w-full mx-auto overflow-x-auto no-scrollbar scroll-smooth py-0.5"
               aria-label="Trending repair searches"
             >
-              <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 shrink-0 pr-0.5 select-none">
+              <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] shrink-0 pr-0.5 select-none">
                 TRENDING:
               </span>
               {POPULAR_SEARCH_KEYWORDS.map(({ text }) => {
@@ -1105,10 +1105,10 @@ export default function Services() {
                     type="button"
                     aria-pressed={isTrendingActive}
                     onClick={() => executeSearch(text)}
-                    className={`inline-flex items-center h-8 px-2.5 sm:px-3 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 dark:focus-visible:ring-indigo-400 ${
+                    className={`inline-flex items-center h-8 px-2.5 sm:px-3 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
                       isTrendingActive
-                        ? 'bg-slate-950 dark:bg-indigo-600 text-white border-slate-950 dark:border-indigo-500 shadow-2xs'
-                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200/90 dark:border-slate-700/90 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-950 dark:hover:text-white active:bg-slate-200/70 dark:active:bg-slate-700'
+                        ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-transparent shadow-2xs'
+                        : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:bg-[var(--raised)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
                     }`}
                   >
                     <span>{text}</span>
@@ -1124,9 +1124,9 @@ export default function Services() {
               <button
                 type="button"
                 onClick={() => navigate('/dashboard/repair-prices')}
-                className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-2 px-3 py-1.5 bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
               >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
+                <SlidersHorizontal className="w-3.5 h-3.5 opacity-90" />
                 <span>Admin: Manage Catalog & Prices</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
@@ -1140,7 +1140,7 @@ export default function Services() {
         <section 
           id="service-filters-section"
           aria-label="Service Filters and Hardware Navigation"
-          className="max-w-7xl mx-auto w-full space-y-2.5 bg-white dark:bg-slate-900 p-2.5 sm:px-3.5 sm:py-3 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs"
+          className="max-w-7xl mx-auto w-full space-y-2.5 bg-[var(--surface)] p-2.5 sm:px-3.5 sm:py-3 rounded-2xl border border-[var(--line)] shadow-2xs"
         >
           {/* Main Top Bar: Device Categories + Filters & Brands Toggle */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
@@ -1164,13 +1164,13 @@ export default function Services() {
                         aria-controls="services-catalog-results"
                         type="button"
                         onClick={() => handleDeviceTypeClick(dev.id)}
-                        className={`flex items-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-full text-xs font-semibold sm:font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 dark:focus-visible:ring-indigo-400 select-none ${
+                        className={`flex items-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-full text-xs font-semibold sm:font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] select-none ${
                           isSelected
-                            ? 'bg-slate-950 dark:bg-indigo-600 text-white border-slate-950 dark:border-indigo-500 shadow-2xs'
-                            : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-slate-200/90 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-950 dark:hover:text-white active:scale-[0.98]'
+                            ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-transparent shadow-2xs'
+                            : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)] hover:border-[var(--line-strong)] hover:text-[var(--ink)] active:scale-[0.98]'
                         }`}
                       >
-                        <Icon className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} aria-hidden="true" />
+                        <Icon className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[var(--on-brand)]' : 'text-[var(--ink-3)]'}`} aria-hidden="true" />
                         <span>{dev.label}</span>
                       </button>
                     </Tooltip>
@@ -1180,7 +1180,7 @@ export default function Services() {
             </div>
 
             {/* Right: Filters & Brands Toggle Button (Desktop, Tablet & Mobile triggers) */}
-            <div className="flex items-center gap-2 shrink-0 pt-2 md:pt-0 border-t border-slate-100 dark:border-slate-800 md:border-t-0">
+            <div className="flex items-center gap-2 shrink-0 pt-2 md:pt-0 border-t border-[var(--line)] md:border-t-0">
               
               {/* Dynamic Toggle Button */}
               <button
@@ -1195,17 +1195,17 @@ export default function Services() {
                     setIsFiltersExpanded(prev => !prev);
                   }
                 }}
-                className={`flex-1 md:flex-initial inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-full font-bold text-xs whitespace-nowrap transition-colors cursor-pointer border select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 dark:focus-visible:ring-indigo-400 ${
+                className={`flex-1 md:flex-initial inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-full font-bold text-xs whitespace-nowrap transition-colors cursor-pointer border select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
                   activeAdvancedFilterCount > 0 || isFiltersExpanded
-                    ? 'bg-slate-950 dark:bg-indigo-600 text-white border-slate-950 dark:border-indigo-500 shadow-2xs'
-                    : 'bg-slate-50 dark:bg-slate-800/90 text-slate-800 dark:text-slate-100 border-slate-200/90 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                    ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-transparent shadow-2xs'
+                    : 'bg-[var(--raised)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]'
                 }`}
               >
                 <SlidersHorizontal
                   className={`w-3.5 h-3.5 shrink-0 ${
                     activeAdvancedFilterCount > 0 || isFiltersExpanded
-                      ? 'text-white'
-                      : 'text-slate-500 dark:text-slate-300'
+                      ? 'text-[var(--on-brand)]'
+                      : 'text-[var(--ink-2)]'
                   }`}
                   aria-hidden="true"
                 />
@@ -1213,7 +1213,7 @@ export default function Services() {
                 
                 {/* Active Filter Counter Badge */}
                 {activeAdvancedFilterCount > 0 && (
-                  <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[11px] font-black rounded-full bg-white text-slate-950 dark:bg-slate-950 dark:text-white shrink-0">
+                  <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[11px] font-black rounded-full bg-[var(--surface)] text-[var(--ink)] shrink-0">
                     {activeAdvancedFilterCount}
                   </span>
                 )}
@@ -1221,9 +1221,9 @@ export default function Services() {
                 {/* Desktop & Tablet Chevron Indicator */}
                 <span className="hidden md:inline-block ml-0.5">
                   {isFiltersExpanded ? (
-                    <ChevronUp className={`w-3.5 h-3.5 ${activeAdvancedFilterCount > 0 || isFiltersExpanded ? 'text-white/90' : 'text-slate-400'}`} />
+                    <ChevronUp className={`w-3.5 h-3.5 ${activeAdvancedFilterCount > 0 || isFiltersExpanded ? 'text-[var(--on-brand)] opacity-90' : 'text-[var(--ink-3)]'}`} />
                   ) : (
-                    <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400" />
+                    <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-3)]" />
                   )}
                 </span>
               </button>
@@ -1235,7 +1235,7 @@ export default function Services() {
                     type="button"
                     onClick={handleResetAllFilters}
                     aria-label="Clear all active filters"
-                    className="h-9 px-3 rounded-full text-xs font-bold text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+                    className="h-9 px-3 rounded-full text-xs font-bold text-[var(--ink-2)] hover:text-[var(--ink)] bg-[var(--raised)] hover:bg-[var(--line)] border border-[var(--line)] transition-colors flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                     <span className="hidden sm:inline">Clear All</span>
@@ -1254,17 +1254,17 @@ export default function Services() {
               id="advanced-filters-panel"
               role="region"
               aria-label="Service Categories and Brand Filters"
-              className="pt-3 space-y-4 border-t border-slate-100 dark:border-slate-800 animate-in fade-in-50 slide-in-from-top-2 duration-200"
+              className="pt-3 space-y-4 border-t border-[var(--line)] animate-in fade-in-50 slide-in-from-top-2 duration-200"
             >
               
               {/* Service Categories Horizontal Browser */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-slate-400" />
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-[var(--ink-3)]" />
                     <span>Service Categories</span>
                     {selectedCategory !== 'all' && (
-                      <Badge variant="outline" className="text-[10px] bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 py-0 px-1.5">
+                      <Badge variant="outline" className="text-[10px] bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30 py-0 px-1.5">
                         {selectedCategory}
                       </Badge>
                     )}
@@ -1275,7 +1275,7 @@ export default function Services() {
                       <button
                         type="button"
                         onClick={() => handleCategoryClick('all')}
-                        className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                        className="text-xs font-bold text-[var(--brand)] hover:underline cursor-pointer"
                       >
                         All Categories
                       </button>
@@ -1288,7 +1288,7 @@ export default function Services() {
                         aria-label="Scroll categories left"
                         onClick={() => handleScrollCategories('left')}
                         disabled={!canScrollLeft}
-                        className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:pointer-events-none transition-all cursor-pointer"
+                        className="w-7 h-7 rounded-lg border border-[var(--line)] bg-[var(--raised)] flex items-center justify-center text-[var(--ink-2)] hover:text-[var(--ink)] hover:border-[var(--line-strong)] disabled:opacity-30 disabled:pointer-events-none transition-all cursor-pointer"
                       >
                         <ChevronLeft className="w-3.5 h-3.5" />
                       </button>
@@ -1297,7 +1297,7 @@ export default function Services() {
                         aria-label="Scroll categories right"
                         onClick={() => handleScrollCategories('right')}
                         disabled={!canScrollRight}
-                        className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:pointer-events-none transition-all cursor-pointer"
+                        className="w-7 h-7 rounded-lg border border-[var(--line)] bg-[var(--raised)] flex items-center justify-center text-[var(--ink-2)] hover:text-[var(--ink)] hover:border-[var(--line-strong)] disabled:opacity-30 disabled:pointer-events-none transition-all cursor-pointer"
                       >
                         <ChevronRight className="w-3.5 h-3.5" />
                       </button>
@@ -1308,10 +1308,10 @@ export default function Services() {
                 {/* Horizontal Scrollable Categories Container with Fade Masks */}
                 <div className="relative group/scroll">
                   {canScrollLeft && (
-                    <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-white dark:from-slate-900 to-transparent pointer-events-none z-10 hidden sm:block" />
+                    <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-[var(--surface)] to-transparent pointer-events-none z-10 hidden sm:block" />
                   )}
                   {canScrollRight && (
-                    <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-white dark:from-slate-900 to-transparent pointer-events-none z-10 hidden sm:block" />
+                    <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-[var(--surface)] to-transparent pointer-events-none z-10 hidden sm:block" />
                   )}
 
                   <div 
@@ -1330,13 +1330,13 @@ export default function Services() {
                           type="button"
                           aria-pressed={isSelected}
                           onClick={() => handleCategoryClick(cat.id)}
-                          className={`flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 dark:focus-visible:ring-indigo-400 select-none ${
+                          className={`flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] select-none ${
                             isSelected
-                              ? 'bg-slate-950 dark:bg-indigo-600 text-white border-slate-950 dark:border-indigo-600 shadow-xs'
-                              : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-950 dark:hover:text-white active:scale-95'
+                              ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-transparent shadow-xs'
+                              : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)] hover:border-[var(--line-strong)] hover:text-[var(--ink)] active:scale-95'
                           }`}
                         >
-                          <IconComponent className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
+                          <IconComponent className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[var(--on-brand)]' : 'text-[var(--ink-3)]'}`} />
                           <span>{cat.label}</span>
                         </button>
                       );
@@ -1346,12 +1346,12 @@ export default function Services() {
               </div>
 
               {/* Dynamic Brand Filter tailored to device selection */}
-              <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="space-y-1.5 pt-2 border-t border-[var(--line)]">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                    <Smartphone className="w-3.5 h-3.5 text-slate-400" />
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5">
+                    <Smartphone className="w-3.5 h-3.5 text-[var(--ink-3)]" />
                     <span>Filter by Brand</span>
-                    <span className="text-[10px] text-slate-400 font-normal">
+                    <span className="text-[10px] text-[var(--ink-3)] font-normal">
                       ({availableBrands.length - 1} compatible)
                     </span>
                   </span>
@@ -1360,7 +1360,7 @@ export default function Services() {
                     <button
                       type="button"
                       onClick={() => handleBrandClick('All Brands')}
-                      className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                      className="text-xs font-bold text-[var(--brand)] hover:underline cursor-pointer"
                     >
                       Reset Brand
                     </button>
@@ -1378,10 +1378,10 @@ export default function Services() {
                         type="button"
                         aria-pressed={isSelected}
                         onClick={() => handleBrandClick(brand)}
-                        className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 dark:focus-visible:ring-indigo-400 select-none ${
+                        className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] select-none ${
                           isSelected
-                            ? 'bg-slate-900 dark:bg-indigo-600 text-white border-slate-900 dark:border-indigo-600 shadow-2xs'
-                            : 'bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white'
+                            ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-transparent shadow-2xs'
+                            : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
                         }`}
                       >
                         {brand}
@@ -1405,7 +1405,7 @@ export default function Services() {
             id="available-services-header"
             className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 px-2.5 py-2 -mx-1.5 rounded-2xl transition-all duration-300 ${
               isResultsHighlighted
-                ? 'bg-indigo-50/90 dark:bg-indigo-950/50 ring-2 ring-indigo-500/40 dark:ring-indigo-400/50 shadow-xs'
+                ? 'bg-[var(--brand-soft)] ring-2 ring-[var(--brand)]/40 shadow-xs'
                 : 'bg-transparent ring-0'
             }`}
           >
@@ -1413,17 +1413,17 @@ export default function Services() {
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2
                   id="available-services-heading"
-                  className="text-lg sm:text-xl md:text-2xl font-black text-slate-950 dark:text-white tracking-tight"
+                  className="text-lg sm:text-xl md:text-2xl font-black text-[var(--ink)] tracking-tight"
                 >
                   {availableServicesHeading}
                 </h2>
-                <Badge variant="outline" className="font-extrabold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-xs px-2 py-0.5 shadow-2xs shrink-0">
+                <Badge variant="outline" className="font-extrabold text-[var(--ink-2)] bg-[var(--surface)] border-[var(--line-strong)] text-xs px-2 py-0.5 shadow-2xs shrink-0">
                   {totalItems} {totalItems === 1 ? 'service' : 'services'}
                 </Badge>
               </div>
               {activeQuery && (
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  Showing results for <span className="font-bold text-slate-950 dark:text-white">"{activeQuery}"</span>
+                <p className="text-xs font-semibold text-[var(--ink-2)]">
+                  Showing results for <span className="font-bold text-[var(--ink)]">"{activeQuery}"</span>
                   {searchAnalysis.recognizedRepairType && searchAnalysis.recognizedDevice && (
                     <span> • {searchAnalysis.recognizedRepairType.label}</span>
                   )}
@@ -1436,18 +1436,18 @@ export default function Services() {
 
             {/* Sorting & Reset Controls */}
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-              <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 shadow-2xs">
-                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
-                <span className="text-[11px] text-slate-400 dark:text-slate-500 font-normal">Sort:</span>
+              <div className="flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--line)] rounded-xl px-2.5 py-1.5 text-xs font-bold text-[var(--ink-2)] shadow-2xs">
+                <ArrowUpDown className="w-3.5 h-3.5 text-[var(--ink-3)]" />
+                <span className="text-[11px] text-[var(--ink-3)] font-normal">Sort:</span>
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as any)}
-                  className="bg-transparent border-0 font-bold text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer pr-1 text-base md:text-xs"
+                  className="bg-transparent border-0 font-bold text-[var(--ink)] focus:outline-none cursor-pointer pr-1 text-base md:text-xs"
                 >
-                  <option value="recommended" className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200">Recommended</option>
-                  <option value="priceLow" className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200">Price: Low to High</option>
-                  <option value="priceHigh" className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200">Price: High to Low</option>
-                  <option value="deviceAsc" className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200">Device: A to Z</option>
+                  <option value="recommended" className="bg-[var(--surface)] text-[var(--ink)]">Recommended</option>
+                  <option value="priceLow" className="bg-[var(--surface)] text-[var(--ink)]">Price: Low to High</option>
+                  <option value="priceHigh" className="bg-[var(--surface)] text-[var(--ink)]">Price: High to Low</option>
+                  <option value="deviceAsc" className="bg-[var(--surface)] text-[var(--ink)]">Device: A to Z</option>
                 </select>
               </div>
 
@@ -1458,7 +1458,7 @@ export default function Services() {
                   variant="outline"
                   size="sm"
                   onClick={() => resetSearchState({ focusInput: false })}
-                  className="text-xs font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer h-8 px-2.5 shrink-0"
+                  className="text-xs font-bold text-[var(--ink)] bg-[var(--surface)] border-[var(--line)] hover:bg-[var(--raised)] rounded-xl cursor-pointer h-8 px-2.5 shrink-0"
                 >
                   <X className="w-3.5 h-3.5 mr-1" />
                   Reset Search
@@ -1471,7 +1471,7 @@ export default function Services() {
                   variant="ghost"
                   size="sm"
                   onClick={handleResetAllFilters}
-                  className="text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 rounded-xl cursor-pointer h-8 px-2.5 shrink-0"
+                  className="text-xs font-bold text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--raised)] rounded-xl cursor-pointer h-8 px-2.5 shrink-0"
                 >
                   <RotateCcw className="w-3.5 h-3.5 mr-1" />
                   Reset
@@ -1483,20 +1483,20 @@ export default function Services() {
           {/* Active Filter Chips Bar */}
           {totalActiveFilterCount > 0 && (
             <div className="flex flex-wrap items-center gap-2 pt-1 pb-0.5">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1 flex items-center gap-1">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mr-1 flex items-center gap-1">
                 <Filter className="w-3 h-3" />
                 <span>Active Filters:</span>
               </span>
 
               {/* Device Chip */}
               {selectedDeviceType !== 'all' && (
-                <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold">
+                <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-[var(--brand-soft)] text-[var(--brand)] border border-[var(--brand)]/30 text-xs font-bold">
                   <span>Device: {DEVICE_OPTIONS.find(d => d.id === selectedDeviceType)?.label}</span>
                   <button
                     type="button"
                     onClick={() => handleDeviceTypeClick('all')}
                     aria-label="Remove device filter"
-                    className="p-0.5 hover:bg-indigo-200/60 dark:hover:bg-indigo-900 rounded-md transition-colors cursor-pointer"
+                    className="p-0.5 hover:bg-[var(--surface)]/60 rounded-md transition-colors cursor-pointer"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -1505,13 +1505,13 @@ export default function Services() {
 
               {/* Category Chip */}
               {selectedCategory !== 'all' && (
-                <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold">
+                <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--ok)]/30 text-xs font-bold">
                   <span>Category: {selectedCategory}</span>
                   <button
                     type="button"
                     onClick={() => handleCategoryClick('all')}
                     aria-label="Remove category filter"
-                    className="p-0.5 hover:bg-emerald-200/60 dark:hover:bg-emerald-900 rounded-md transition-colors cursor-pointer"
+                    className="p-0.5 hover:bg-[var(--surface)]/60 rounded-md transition-colors cursor-pointer"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -1520,13 +1520,13 @@ export default function Services() {
 
               {/* Brand Chip */}
               {selectedBrand !== 'All Brands' && (
-                <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-bold">
+                <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]/30 text-xs font-bold">
                   <span>Brand: {selectedBrand}</span>
                   <button
                     type="button"
                     onClick={() => handleBrandClick('All Brands')}
                     aria-label="Remove brand filter"
-                    className="p-0.5 hover:bg-amber-200/60 dark:hover:bg-amber-900 rounded-md transition-colors cursor-pointer"
+                    className="p-0.5 hover:bg-[var(--surface)]/60 rounded-md transition-colors cursor-pointer"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -1535,13 +1535,13 @@ export default function Services() {
 
               {/* Search Query Chip */}
               {activeQuery && (
-                <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                <span className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-[var(--raised)] text-[var(--ink)] border border-[var(--line)] text-xs font-bold">
                   <span>Search: "{activeQuery}"</span>
                   <button
                     type="button"
                     onClick={handleClearSearch}
                     aria-label="Remove search query filter"
-                    className="p-0.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md transition-colors cursor-pointer"
+                    className="p-0.5 hover:bg-[var(--line)] rounded-md transition-colors cursor-pointer"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -1551,7 +1551,7 @@ export default function Services() {
               <button
                 type="button"
                 onClick={handleResetAllFilters}
-                className="text-xs font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white underline ml-1 cursor-pointer"
+                className="text-xs font-bold text-[var(--ink-2)] hover:text-[var(--ink)] underline ml-1 cursor-pointer"
               >
                 Clear all
               </button>
@@ -1566,19 +1566,19 @@ export default function Services() {
               {Array.from({ length: 16 }).map((_, idx) => (
                 <div 
                   key={idx} 
-                  className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 p-2.5 sm:p-3.5 space-y-2 shadow-xs animate-pulse flex flex-col justify-between min-h-[170px] sm:min-h-[190px]"
+                  className="bg-[var(--surface)] rounded-2xl sm:rounded-3xl border border-[var(--line)] p-2.5 sm:p-3.5 space-y-2 shadow-xs animate-pulse motion-reduce:animate-none flex flex-col justify-between min-h-[170px] sm:min-h-[190px]"
                 >
                   <div className="flex justify-between items-start">
-                    <div className="h-8 w-8 sm:h-10 sm:w-10 bg-slate-100 dark:bg-slate-800 rounded-xl sm:rounded-2xl" />
-                    <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded-md w-12" />
+                    <div className="h-8 w-8 sm:h-10 sm:w-10 bg-[var(--raised)] rounded-xl sm:rounded-2xl" />
+                    <div className="h-4 bg-[var(--raised)] rounded-md w-12" />
                   </div>
                   <div className="space-y-1">
-                    <div className="h-2.5 bg-slate-100 dark:bg-slate-800 rounded w-1/2" />
-                    <div className="h-3.5 bg-slate-200 dark:bg-slate-700 rounded w-4/5" />
+                    <div className="h-2.5 bg-[var(--raised)] rounded w-1/2" />
+                    <div className="h-3.5 bg-[var(--line)] rounded w-4/5" />
                   </div>
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
-                    <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-16" />
-                    <div className="h-6 w-6 bg-slate-100 dark:bg-slate-800 rounded-lg sm:rounded-xl" />
+                  <div className="pt-2 border-t border-[var(--line)] flex justify-between items-center">
+                    <div className="h-4 bg-[var(--line)] rounded w-16" />
+                    <div className="h-6 w-6 bg-[var(--raised)] rounded-lg sm:rounded-xl" />
                   </div>
                 </div>
               ))}
@@ -1589,28 +1589,28 @@ export default function Services() {
           {/* 5. ERROR STATE                                            */}
           {/* ========================================================= */}
           {!loading && error && (
-            <div className="p-8 sm:p-12 text-center bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/60 rounded-3xl space-y-4 shadow-sm">
-              <div className="w-12 h-12 bg-rose-50 dark:bg-rose-950/60 border border-rose-200/60 dark:border-rose-800/80 rounded-2xl flex items-center justify-center mx-auto text-rose-600 dark:text-rose-400">
+            <div className="p-8 sm:p-12 text-center bg-[var(--surface)] border border-[var(--bad)]/40 rounded-3xl space-y-4 shadow-sm">
+              <div className="w-12 h-12 bg-[var(--bad-soft)] border border-[var(--bad)]/30 rounded-2xl flex items-center justify-center mx-auto text-[var(--bad)]">
                 <AlertCircle className="w-6 h-6" />
               </div>
               <div className="space-y-1 max-w-md mx-auto">
-                <h3 className="text-xl font-black text-slate-900 dark:text-white">Unable to load repair services</h3>
-                <p className="text-sm text-slate-600 dark:text-slate-400 font-medium">
+                <h3 className="text-xl font-black text-[var(--ink)]">Unable to load repair services</h3>
+                <p className="text-sm text-[var(--ink-2)] font-medium">
                   {error}
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                 <Button 
                   onClick={() => fetchPrices(false)} 
-                  className="rounded-xl bg-slate-950 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white font-bold px-6 cursor-pointer"
+                  className="rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-bold px-6 cursor-pointer"
                 >
                   Try again
                 </Button>
                 <a
                   href={`tel:${MTS_PHONE}`}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-600 font-bold text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--raised)] hover:bg-[var(--line)] text-[var(--ink)] border border-[var(--line-strong)] font-bold text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
                 >
-                  <PhoneCall className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <PhoneCall className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>Call MTS ({MTS_PHONE_DISPLAY})</span>
                 </a>
               </div>
@@ -1623,17 +1623,17 @@ export default function Services() {
           {!loading && !error && paginatedItems.length === 0 && (
             <div
               id="services-empty-state"
-              className="p-8 sm:p-12 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-6 shadow-xs max-w-2xl mx-auto"
+              className="p-8 sm:p-12 text-center bg-[var(--surface)] rounded-3xl border border-[var(--line)] space-y-6 shadow-xs max-w-2xl mx-auto"
             >
-              <div className="w-14 h-14 bg-amber-50 dark:bg-amber-950/60 border border-amber-200/60 dark:border-amber-800/80 rounded-2xl flex items-center justify-center mx-auto text-amber-600 dark:text-amber-400">
+              <div className="w-14 h-14 bg-[var(--warn-soft)] border border-[var(--warn)]/30 rounded-2xl flex items-center justify-center mx-auto text-[var(--warn)]">
                 <Search className="w-7 h-7" />
               </div>
               
               <div className="space-y-2">
-                <h3 className="text-xl sm:text-2xl font-black text-slate-950 dark:text-white tracking-tight">
+                <h3 className="text-xl sm:text-2xl font-black text-[var(--ink)] tracking-tight">
                   {emptyStateInfo.title}
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium leading-relaxed max-w-md mx-auto">
+                <p className="text-xs sm:text-sm text-[var(--ink-2)] font-medium leading-relaxed max-w-md mx-auto">
                   {emptyStateInfo.description}
                 </p>
 
@@ -1641,22 +1641,22 @@ export default function Services() {
                 {(selectedDeviceType !== 'all' || selectedCategory !== 'all' || selectedBrand !== 'All Brands' || activeQuery) && (
                   <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2">
                     {selectedDeviceType !== 'all' && (
-                      <Badge variant="outline" className="text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-bold">
+                      <Badge variant="outline" className="text-xs bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)] font-bold">
                         Device: {DEVICE_OPTIONS.find(d => d.id === selectedDeviceType)?.label}
                       </Badge>
                     )}
                     {selectedCategory !== 'all' && (
-                      <Badge variant="outline" className="text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-bold">
+                      <Badge variant="outline" className="text-xs bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)] font-bold">
                         Category: {selectedCategory}
                       </Badge>
                     )}
                     {selectedBrand !== 'All Brands' && (
-                      <Badge variant="outline" className="text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-bold">
+                      <Badge variant="outline" className="text-xs bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)] font-bold">
                         Brand: {selectedBrand}
                       </Badge>
                     )}
                     {activeQuery && (
-                      <Badge variant="outline" className="text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-bold">
+                      <Badge variant="outline" className="text-xs bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)] font-bold">
                         Query: "{activeQuery}"
                       </Badge>
                     )}
@@ -1665,14 +1665,14 @@ export default function Services() {
               </div>
 
               {/* Suggestions Box */}
-              <div className="text-left bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 rounded-2xl p-4 sm:p-5 space-y-2.5">
-                <span className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider block">
+              <div className="text-left bg-[var(--raised)] border border-[var(--line)] rounded-2xl p-4 sm:p-5 space-y-2.5">
+                <span className="text-xs font-black text-[var(--ink)] uppercase tracking-wider block">
                   Search Tips & Suggestions:
                 </span>
-                <ul className="text-xs text-slate-600 dark:text-slate-400 space-y-1.5 list-disc list-inside">
-                  <li>Check your spelling or try synonyms (e.g., <span className="font-semibold text-slate-800 dark:text-slate-200">"screen"</span> instead of <span className="font-semibold text-slate-800 dark:text-slate-200">"display"</span>, <span className="font-semibold text-slate-800 dark:text-slate-200">"battery"</span> instead of <span className="font-semibold text-slate-800 dark:text-slate-200">"charging"</span>).</li>
-                  <li>Search by specific device model (e.g., <span className="font-semibold text-slate-800 dark:text-slate-200">"iPhone 13"</span>, <span className="font-semibold text-slate-800 dark:text-slate-200">"Samsung S23"</span>, <span className="font-semibold text-slate-800 dark:text-slate-200">"MacBook Air"</span>).</li>
-                  <li>Search by issue or component (e.g., <span className="font-semibold text-slate-800 dark:text-slate-200">"green line"</span>, <span className="font-semibold text-slate-800 dark:text-slate-200">"camera"</span>, <span className="font-semibold text-slate-800 dark:text-slate-200">"water damage"</span>).</li>
+                <ul className="text-xs text-[var(--ink-2)] space-y-1.5 list-disc list-inside">
+                  <li>Check your spelling or try synonyms (e.g., <span className="font-semibold text-[var(--ink)]">"screen"</span> instead of <span className="font-semibold text-[var(--ink)]">"display"</span>, <span className="font-semibold text-[var(--ink)]">"battery"</span> instead of <span className="font-semibold text-[var(--ink)]">"charging"</span>).</li>
+                  <li>Search by specific device model (e.g., <span className="font-semibold text-[var(--ink)]">"iPhone 13"</span>, <span className="font-semibold text-[var(--ink)]">"Samsung S23"</span>, <span className="font-semibold text-[var(--ink)]">"MacBook Air"</span>).</li>
+                  <li>Search by issue or component (e.g., <span className="font-semibold text-[var(--ink)]">"green line"</span>, <span className="font-semibold text-[var(--ink)]">"camera"</span>, <span className="font-semibold text-[var(--ink)]">"water damage"</span>).</li>
                 </ul>
               </div>
 
@@ -1691,9 +1691,9 @@ export default function Services() {
 
                   <a
                     href={`tel:${MTS_PHONE}`}
-                    className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl bg-slate-950 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-xs transition-all"
+                    className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl bg-[var(--raised)] hover:bg-[var(--line)] border border-[var(--line-strong)] active:scale-[0.98] text-[var(--ink)] font-bold text-xs sm:text-sm shadow-xs transition-all"
                   >
-                    <PhoneCall className="w-4 h-4 text-emerald-400" />
+                    <PhoneCall className="w-4 h-4 text-emerald-600" />
                     <span>Call MTS Lab ({MTS_PHONE_DISPLAY})</span>
                   </a>
                 </div>
@@ -1704,7 +1704,7 @@ export default function Services() {
                       variant="outline"
                       size="sm"
                       onClick={() => handleBrandClick('All Brands')}
-                      className="text-xs font-bold text-slate-700 dark:text-slate-200 rounded-xl cursor-pointer"
+                      className="text-xs font-bold text-[var(--ink)] border-[var(--line-strong)] rounded-xl cursor-pointer"
                     >
                       Clear "{selectedBrand}" Brand Filter
                     </Button>
@@ -1715,7 +1715,7 @@ export default function Services() {
                       variant="ghost"
                       size="sm"
                       onClick={() => resetSearchState({ focusInput: true })}
-                      className="text-xs font-bold text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white cursor-pointer"
+                      className="text-xs font-bold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5 mr-1" />
                       Reset Search
@@ -1726,7 +1726,7 @@ export default function Services() {
                     variant="ghost"
                     size="sm"
                     onClick={handleResetAllFilters}
-                    className="text-xs font-bold text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                    className="text-xs font-bold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
                     Clear Search & Reset All Filters
@@ -1778,27 +1778,27 @@ export default function Services() {
                           navigate(serviceUrl);
                         }
                       }}
-                      className={`group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/80 dark:hover:border-indigo-500/80 p-2.5 sm:p-3.5 h-full flex flex-col justify-between hover:shadow-lg dark:hover:shadow-none hover:-translate-y-1 ${catInfo.cardHover} transition-all duration-200 cursor-pointer relative overflow-hidden select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 min-h-[170px] sm:min-h-[190px]`}
+                      className={`group bg-[var(--surface)] rounded-2xl sm:rounded-3xl border border-[var(--line)] hover:border-[var(--brand)] p-2.5 sm:p-3.5 h-full flex flex-col justify-between hover:shadow-lg hover:-translate-y-1 ${catInfo.cardHover} transition-all duration-200 cursor-pointer relative overflow-hidden select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] min-h-[170px] sm:min-h-[190px]`}
                     >
                       {/* Top: Category Icon Badge & Brand Pill */}
                       <div className="space-y-1.5 sm:space-y-2">
                         <div className="flex items-start justify-between gap-1.5">
                           {/* Category Icon */}
                           <div 
-                            className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl ${catInfo.bgClass} flex items-center justify-center border border-slate-100/90 dark:border-slate-800/80 group-hover:scale-105 transition-transform shrink-0 shadow-2xs`}
+                            className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl ${catInfo.bgClass} flex items-center justify-center border border-[var(--line)] group-hover:scale-105 transition-transform shrink-0 shadow-2xs`}
                           >
                             <CategoryIcon className={`w-4 h-4 sm:w-5 sm:h-5 ${catInfo.iconClass}`} />
                           </div>
 
                           {/* Brand Pill */}
-                          <span className="text-[9px] sm:text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 bg-slate-100/90 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 px-1.5 py-0.5 rounded-md tracking-wider truncate max-w-[70px] sm:max-w-[90px] shrink-0">
+                          <span className="text-[9px] sm:text-[10px] font-black uppercase text-[var(--ink-2)] bg-[var(--raised)] border border-[var(--line)] px-1.5 py-0.5 rounded-md tracking-wider truncate max-w-[70px] sm:max-w-[90px] shrink-0">
                             {item.brand}
                           </span>
                         </div>
 
                         {/* Device Model & Service Name */}
                         <div className="space-y-0.5">
-                          <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                          <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-[var(--ink-2)] truncate">
                             {isTablet ? (
                               <Tablet className="w-3 h-3 text-indigo-500 shrink-0" />
                             ) : isLaptop ? (
@@ -1806,19 +1806,19 @@ export default function Services() {
                             ) : isTv ? (
                               <Tv className="w-3 h-3 text-amber-500 shrink-0" />
                             ) : (
-                              <Smartphone className="w-3 h-3 text-slate-400 shrink-0" />
+                              <Smartphone className="w-3 h-3 text-[var(--ink-3)] shrink-0" />
                             )}
                             <span className="truncate">{fullDeviceName}</span>
                           </div>
 
-                          <h3 className="text-xs sm:text-sm font-black text-slate-950 dark:text-white tracking-tight leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-2 min-h-[2rem] sm:min-h-[2.25rem] flex items-center">
+                          <h3 className="text-xs sm:text-sm font-black text-[var(--ink)] tracking-tight leading-snug group-hover:text-[var(--brand)] transition-colors line-clamp-2 min-h-[2rem] sm:min-h-[2.25rem] flex items-center">
                             {displayServiceTitle}
                           </h3>
                         </div>
                       </div>
 
                       {/* Bottom: Complete Service Price & Subtle Click Indicator */}
-                      <div className="pt-2 sm:pt-2.5 mt-2 sm:mt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5">
+                      <div className="pt-2 sm:pt-2.5 mt-2 sm:mt-2.5 border-t border-[var(--line)] flex items-center justify-between gap-1.5">
                         {/* Always completely visible service price (never truncated or clipped) */}
                         <div className="min-w-0 flex-1">
                           {renderPriceBadge(item)}
@@ -1826,7 +1826,7 @@ export default function Services() {
 
                         {/* Click Action Indicator Icon */}
                         <div 
-                          className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg sm:rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-slate-950 dark:group-hover:bg-indigo-600 text-slate-400 group-hover:text-white dark:text-slate-400 dark:group-hover:text-white flex items-center justify-center shrink-0 transition-all duration-200 shadow-2xs"
+                          className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg sm:rounded-xl bg-[var(--raised)] group-hover:bg-[var(--brand-fill)] text-[var(--ink-3)] group-hover:text-[var(--on-brand)] flex items-center justify-center shrink-0 transition-all duration-200 shadow-2xs"
                           aria-hidden="true"
                         >
                           <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
@@ -1841,8 +1841,8 @@ export default function Services() {
               {/* 8. PAGINATION CONTROLS                                    */}
               {/* ========================================================= */}
               {totalPages > 1 && (
-                <div className="pt-4 pb-2 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-200/80 dark:border-slate-800">
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                <div className="pt-4 pb-2 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-[var(--line)]">
+                  <span className="text-xs font-bold text-[var(--ink-2)]">
                     Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1} – {Math.min(currentPage * ITEMS_PER_PAGE, totalItems)} of {totalItems} repair services
                   </span>
 
@@ -1853,7 +1853,7 @@ export default function Services() {
                       id="pagination-prev-btn"
                       onClick={() => handlePageChange(currentPage - 1)}
                       disabled={currentPage === 1}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-all shadow-2xs"
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--raised)] hover:text-[var(--ink)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-all shadow-2xs"
                       aria-label="Previous page"
                     >
                       <ChevronLeft className="w-4 h-4" />
@@ -1876,8 +1876,8 @@ export default function Services() {
                             onClick={() => handlePageChange(pageNum)}
                             className={`w-9 h-9 rounded-xl text-xs font-extrabold flex items-center justify-center transition-all cursor-pointer ${
                               isActive
-                                ? 'bg-slate-950 dark:bg-indigo-600 text-white shadow-xs'
-                                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                                ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] shadow-xs'
+                                : 'bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--line)] hover:bg-[var(--raised)] hover:text-[var(--ink)]'
                             }`}
                             aria-label={`Page ${pageNum}`}
                             aria-current={isActive ? 'page' : undefined}
@@ -1890,7 +1890,7 @@ export default function Services() {
                         (pageNum === totalPages - 1 && currentPage < totalPages - 2)
                       ) {
                         return (
-                          <span key={pageNum} className="px-1 text-slate-400 dark:text-slate-500 font-black text-xs">
+                          <span key={pageNum} className="px-1 text-[var(--ink-3)] font-black text-xs">
                             ...
                           </span>
                         );
@@ -1904,7 +1904,7 @@ export default function Services() {
                       id="pagination-next-btn"
                       onClick={() => handlePageChange(currentPage + 1)}
                       disabled={currentPage === totalPages}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-all shadow-2xs"
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--raised)] hover:text-[var(--ink)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-all shadow-2xs"
                       aria-label="Next page"
                     >
                       <span className="hidden sm:inline">Next</span>
@@ -1924,9 +1924,9 @@ export default function Services() {
         {/* ========================================================= */}
         {/* 10. DIRECT CONTACT & BOOKING ASSURANCE BANNER             */}
         {/* ========================================================= */}
-        <section className="bg-slate-950 text-white rounded-3xl p-6 sm:p-8 lg:p-10 border border-slate-800 shadow-xl relative overflow-hidden space-y-4">
+        <section className="bg-[#090D16] text-white rounded-3xl p-6 sm:p-8 lg:p-10 border border-[var(--footer-border)] shadow-xl relative overflow-hidden space-y-4">
           <div className="relative z-10 max-w-2xl space-y-2.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-amber-400 text-[11px] font-black uppercase tracking-wider">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[var(--footer-accent)] text-[11px] font-black uppercase tracking-wider">
               <Phone className="w-3.5 h-3.5" />
               <span>Need Custom Hardware Diagnostic?</span>
             </div>
@@ -1935,7 +1935,7 @@ export default function Services() {
               <h3 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white">
                 Contact MTS Lab Kathmandu directly for instant quotation & booking.
               </h3>
-              <p className="text-slate-400 text-xs sm:text-sm font-medium leading-relaxed">
+              <p className="text-slate-300 text-xs sm:text-sm font-medium leading-relaxed">
                 Our technicians are ready to verify your hardware model, discuss genuine replacement parts, and provide free 10-minute diagnostic inspection.
               </p>
             </div>
@@ -1945,9 +1945,9 @@ export default function Services() {
               <a
                 id="cta-call-mts"
                 href={`tel:${MTS_PHONE}`}
-                className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-2xl bg-white hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-slate-950 dark:text-white border border-slate-200 dark:border-slate-600 font-black text-xs sm:text-sm shadow-md transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 active:scale-[0.98]"
+                className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-2xl bg-[var(--footer-accent)] hover:bg-[var(--footer-accent-hover)] text-[#090D16] border border-transparent font-black text-xs sm:text-sm shadow-md transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--footer-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#090D16] active:scale-[0.98]"
               >
-                <PhoneCall className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <PhoneCall className="w-4 h-4 text-[#090D16] shrink-0" />
                 <span>Call MTS ({MTS_PHONE_DISPLAY})</span>
               </a>
 
@@ -1969,43 +1969,43 @@ export default function Services() {
         {/* 11. LAB TRUST & QUALITY METRICS                           */}
         {/* ========================================================= */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
-          <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl sm:rounded-3xl space-y-2.5 shadow-2xs hover:shadow-md transition-shadow">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-100/80 dark:border-emerald-800/80">
+          <div className="p-5 bg-[var(--surface)] border border-[var(--line)] rounded-2xl sm:rounded-3xl space-y-2.5 shadow-2xs hover:shadow-md transition-shadow">
+            <div className="w-10 h-10 rounded-xl bg-[var(--ok-soft)] text-[var(--ok)] flex items-center justify-center border border-[var(--ok)]/25">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div className="space-y-1">
-              <h4 className="font-black text-sm text-slate-950 dark:text-white">Certified Lab Quality</h4>
-              <p className="text-xs text-slate-600 dark:text-slate-400 font-medium leading-relaxed">Comprehensive diagnostic testing on original-grade replacement components.</p>
+              <h4 className="font-black text-sm text-[var(--ink)]">Certified Lab Quality</h4>
+              <p className="text-xs text-[var(--ink-2)] font-medium leading-relaxed">Comprehensive diagnostic testing on original-grade replacement components.</p>
             </div>
           </div>
 
-          <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl sm:rounded-3xl space-y-2.5 shadow-2xs hover:shadow-md transition-shadow">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-100/80 dark:border-blue-800/80">
+          <div className="p-5 bg-[var(--surface)] border border-[var(--line)] rounded-2xl sm:rounded-3xl space-y-2.5 shadow-2xs hover:shadow-md transition-shadow">
+            <div className="w-10 h-10 rounded-xl bg-[var(--info-soft)] text-[var(--info)] flex items-center justify-center border border-[var(--info)]/25">
               <Clock className="w-5 h-5" />
             </div>
             <div className="space-y-1">
-              <h4 className="font-black text-sm text-slate-950 dark:text-white">Fast Turnaround</h4>
-              <p className="text-xs text-slate-600 dark:text-slate-400 font-medium leading-relaxed">Glass change and battery swaps completed in 30-90 minutes at our hub.</p>
+              <h4 className="font-black text-sm text-[var(--ink)]">Fast Turnaround</h4>
+              <p className="text-xs text-[var(--ink-2)] font-medium leading-relaxed">Glass change and battery swaps completed in 30-90 minutes at our hub.</p>
             </div>
           </div>
 
-          <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl sm:rounded-3xl space-y-2.5 shadow-2xs hover:shadow-md transition-shadow">
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-100/80 dark:border-indigo-800/80">
+          <div className="p-5 bg-[var(--surface)] border border-[var(--line)] rounded-2xl sm:rounded-3xl space-y-2.5 shadow-2xs hover:shadow-md transition-shadow">
+            <div className="w-10 h-10 rounded-xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center border border-[var(--brand)]/25">
               <CheckCircle2 className="w-5 h-5" />
             </div>
             <div className="space-y-1">
-              <h4 className="font-black text-sm text-slate-950 dark:text-white">Genuine Parts</h4>
-              <p className="text-xs text-slate-600 dark:text-slate-400 font-medium leading-relaxed">Premium-grade AMOLED screens & high-density battery cells.</p>
+              <h4 className="font-black text-sm text-[var(--ink)]">Genuine Parts</h4>
+              <p className="text-xs text-[var(--ink-2)] font-medium leading-relaxed">Premium-grade AMOLED screens & high-density battery cells.</p>
             </div>
           </div>
 
-          <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl sm:rounded-3xl space-y-2.5 shadow-2xs hover:shadow-md transition-shadow">
-            <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 flex items-center justify-center border border-slate-200/80 dark:border-slate-700">
+          <div className="p-5 bg-[var(--surface)] border border-[var(--line)] rounded-2xl sm:rounded-3xl space-y-2.5 shadow-2xs hover:shadow-md transition-shadow">
+            <div className="w-10 h-10 rounded-xl bg-[var(--raised)] text-[var(--ink)] flex items-center justify-center border border-[var(--line)]">
               <Cpu className="w-5 h-5" />
             </div>
             <div className="space-y-1">
-              <h4 className="font-black text-sm text-slate-950 dark:text-white">Level 4 Micro-Soldering</h4>
-              <p className="text-xs text-slate-600 dark:text-slate-400 font-medium leading-relaxed">Motherboard IC reballing, power short repair, and precision laser line removal.</p>
+              <h4 className="font-black text-sm text-[var(--ink)]">Level 4 Micro-Soldering</h4>
+              <p className="text-xs text-[var(--ink-2)] font-medium leading-relaxed">Motherboard IC reballing, power short repair, and precision laser line removal.</p>
             </div>
           </div>
         </section>
@@ -2013,14 +2013,14 @@ export default function Services() {
         {/* ========================================================= */}
         {/* 12. PRICE DISCLAIMER & TERMS                              */}
         {/* ========================================================= */}
-        <section className="p-4 sm:p-6 bg-slate-100/80 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl space-y-2 text-slate-700 dark:text-slate-300">
+        <section className="p-4 sm:p-6 bg-[var(--raised)] border border-[var(--line)] rounded-2xl sm:rounded-3xl space-y-2 text-[var(--ink-2)]">
           <div className="flex items-center gap-2">
-            <Info className="w-4 h-4 text-slate-950 dark:text-amber-400 shrink-0" />
-            <h4 className="font-extrabold text-xs text-slate-950 dark:text-white uppercase tracking-wider">
+            <Info className="w-4 h-4 text-[var(--brand)] shrink-0" />
+            <h4 className="font-extrabold text-xs text-[var(--ink)] uppercase tracking-wider">
               Price Disclaimer & Physical Inspection Terms
             </h4>
           </div>
-          <p className="text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-400 font-medium">
+          <p className="text-xs sm:text-sm leading-relaxed text-[var(--ink-2)] font-medium">
             Listed prices represent standard laboratory estimates for genuine component replacement and technician labor. Actual pricing may vary slightly based on specific regional hardware variants, hidden liquid corrosion, frame warpage, or secondary IC board failures. A definitive quotation is verified after a complimentary 10-minute physical inspection at MTS Lab Kathmandu Hub.
           </p>
         </section>
@@ -2038,24 +2038,24 @@ export default function Services() {
             {/* Backdrop Blur Overlay */}
             <div 
               onClick={() => setIsMobileSheetOpen(false)}
-              className="fixed inset-0 bg-black/60 dark:bg-black/80 backdrop-blur-xs transition-opacity animate-in fade-in-0 duration-200"
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in-0 duration-200"
             />
 
             {/* Bottom Sheet Card */}
-            <div className="relative w-full max-h-[85vh] bg-white dark:bg-slate-900 rounded-t-3xl border-t border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col z-10 overflow-hidden outline-none animate-in slide-in-from-bottom duration-250">
+            <div className="relative w-full max-h-[85vh] bg-[var(--surface)] rounded-t-3xl border-t border-[var(--line)] shadow-2xl flex flex-col z-10 overflow-hidden outline-none animate-in slide-in-from-bottom duration-250">
               
               {/* Drag Handle Bar */}
-              <div className="w-12 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mt-3 mb-1 shrink-0" />
+              <div className="w-12 h-1.5 bg-[var(--line-strong)] rounded-full mx-auto mt-3 mb-1 shrink-0" />
 
               {/* Sheet Header */}
-              <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
+              <div className="px-5 py-3 border-b border-[var(--line)] flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2">
-                  <SlidersHorizontal className="w-4 h-4 text-amber-500" />
-                  <h3 id="mobile-sheet-title" className="text-base font-black text-slate-900 dark:text-white">
+                  <SlidersHorizontal className="w-4 h-4 text-[var(--brand)]" />
+                  <h3 id="mobile-sheet-title" className="text-base font-black text-[var(--ink)]">
                     Filters & Brands
                   </h3>
                   {activeAdvancedFilterCount > 0 && (
-                    <Badge className="bg-amber-400 text-slate-950 font-black text-[10px] px-1.5 py-0.2 rounded-full">
+                    <Badge className="bg-[var(--brand-fill)] text-[var(--on-brand)] font-black text-[10px] px-1.5 py-0.2 rounded-full">
                       {activeAdvancedFilterCount}
                     </Badge>
                   )}
@@ -2065,7 +2065,7 @@ export default function Services() {
                   type="button"
                   aria-label="Close filters"
                   onClick={() => setIsMobileSheetOpen(false)}
-                  className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-full bg-[var(--raised)] flex items-center justify-center text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--line)] transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2076,8 +2076,8 @@ export default function Services() {
                 
                 {/* 1. Device Form Selector in Mobile Sheet */}
                 <div className="space-y-2">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                    <Smartphone className="w-3.5 h-3.5 text-slate-400" />
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5">
+                    <Smartphone className="w-3.5 h-3.5 text-[var(--ink-3)]" />
                     <span>Hardware Device Form</span>
                   </span>
                   <div className="grid grid-cols-2 gap-2">
@@ -2091,11 +2091,11 @@ export default function Services() {
                           onClick={() => handleDeviceTypeClick(dev.id)}
                           className={`flex items-center gap-2 p-2.5 rounded-xl text-xs font-bold transition-all border text-left cursor-pointer ${
                             isSelected
-                              ? 'bg-slate-950 dark:bg-indigo-600 text-white border-slate-950 dark:border-indigo-600 shadow-xs'
-                              : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700'
+                              ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-transparent shadow-xs'
+                              : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)] hover:text-[var(--ink)]'
                           }`}
                         >
-                          <Icon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-amber-400' : 'text-slate-400'}`} />
+                          <Icon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-[var(--on-brand)]' : 'text-[var(--ink-3)]'}`} />
                           <span className="truncate">{dev.label}</span>
                         </button>
                       );
@@ -2106,15 +2106,15 @@ export default function Services() {
                 {/* 2. Service Categories in Mobile Sheet */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                      <Layers className="w-3.5 h-3.5 text-slate-400" />
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-[var(--ink-3)]" />
                       <span>Service Categories</span>
                     </span>
                     {selectedCategory !== 'all' && (
                       <button
                         type="button"
                         onClick={() => handleCategoryClick('all')}
-                        className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                        className="text-xs font-bold text-[var(--brand)] hover:underline"
                       >
                         Reset Category
                       </button>
@@ -2131,11 +2131,11 @@ export default function Services() {
                           onClick={() => handleCategoryClick(cat.id)}
                           className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
                             isSelected
-                              ? 'bg-slate-950 dark:bg-indigo-600 text-white border-slate-950 dark:border-indigo-600 shadow-xs'
-                              : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 active:scale-95'
+                              ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-transparent shadow-xs'
+                              : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)] hover:text-[var(--ink)] active:scale-95'
                           }`}
                         >
-                          <IconComponent className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
+                          <IconComponent className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[var(--on-brand)]' : 'text-[var(--ink-3)]'}`} />
                           <span>{cat.label}</span>
                         </button>
                       );
@@ -2146,15 +2146,15 @@ export default function Services() {
                 {/* 3. Filter by Brand in Mobile Sheet */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                      <Smartphone className="w-3.5 h-3.5 text-slate-400" />
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5">
+                      <Smartphone className="w-3.5 h-3.5 text-[var(--ink-3)]" />
                       <span>Filter by Brand</span>
                     </span>
                     {selectedBrand !== 'All Brands' && (
                       <button
                         type="button"
                         onClick={() => handleBrandClick('All Brands')}
-                        className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                        className="text-xs font-bold text-[var(--brand)] hover:underline"
                       >
                         Reset Brand
                       </button>
@@ -2171,8 +2171,8 @@ export default function Services() {
                           onClick={() => handleBrandClick(brand)}
                           className={`px-3 py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
                             isSelected
-                              ? 'bg-slate-900 dark:bg-indigo-600 text-white border-slate-900 dark:border-indigo-600'
-                              : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700'
+                              ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-transparent'
+                              : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)] hover:text-[var(--ink)]'
                           }`}
                         >
                           {brand}
@@ -2185,14 +2185,14 @@ export default function Services() {
               </div>
 
               {/* Sheet Sticky Footer Action Bar */}
-              <div className="p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3 shrink-0 pb-6 sm:pb-4">
+              <div className="p-4 bg-[var(--surface)] border-t border-[var(--line)] flex items-center gap-3 shrink-0 pb-6 sm:pb-4">
                 {totalActiveFilterCount > 0 && (
                   <button
                     type="button"
                     onClick={() => {
                       handleClearAdvancedFilters();
                     }}
-                    className="px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                    className="px-4 py-3 rounded-xl border border-[var(--line)] text-[var(--ink-2)] font-bold text-xs hover:bg-[var(--raised)] hover:text-[var(--ink)] transition-colors cursor-pointer shrink-0"
                   >
                     Clear Filters
                   </button>
@@ -2208,7 +2208,7 @@ export default function Services() {
                       window.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
                     }
                   }}
-                  className="flex-1 py-3 px-4 rounded-xl bg-slate-950 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-extrabold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="flex-1 py-3 px-4 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-extrabold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>Show {totalItems} {totalItems === 1 ? 'Service' : 'Services'}</span>
                   <ChevronRight className="w-4 h-4" />

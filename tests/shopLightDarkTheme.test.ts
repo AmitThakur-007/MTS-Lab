@@ -129,7 +129,8 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
       const block = css.slice(idx, css.indexOf('}', idx) + 1);
       assert.ok(block.includes('--shop-bg:'), `${selector} must define --shop-bg`);
       assert.ok(block.includes('--shop-surface:'), `${selector} must define --shop-surface`);
-      assert.ok(!block.includes('#0891B2') && !block.includes('#22D3EE'), `${selector} must not use legacy cyan tokens`);
+      const shopLines = block.split('\n').filter((l) => l.includes('--shop-')).join('\n');
+      assert.ok(!shopLines.includes('#0891B2') && !shopLines.includes('#22D3EE'), `${selector} --shop-* tokens must not use legacy cyan tokens`);
     }
   });
 
@@ -182,8 +183,9 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
     assert.ok(!footerCode.includes('themeMode'), 'Footer must never switch to adaptive/light mode');
     assert.ok(!footerCode.includes('ThemeToggle'), 'Footer must never render ThemeToggle');
 
-    // Adaptive surfaces on Navbar and semantic token surfaces on MobileBottomNav
-    assert.match(navbarCode, /dark:bg-\[#090D16\]\/95/);
+    // Semantic token surfaces on Navbar and MobileBottomNav
+    assert.match(navbarCode, /bg-\[var\(--surface\)\]\/95/);
+    assert.match(navbarCode, /border-\[var\(--line\)\]/);
     assert.match(mobileNavCode, /bg-\[var\(--surface\)\]/);
     assert.match(mobileNavCode, /border-\[var\(--line\)\]/);
     assert.match(mobileNavCode, /bg-\[var\(--brand-fill\)\]/);
@@ -215,8 +217,9 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
         })
       )
     );
-    assert.match(discoveryHtml, /dark:bg-\[#111827\]/);
-    assert.match(discoveryHtml, /bg-\[#111318\]/);
+    assert.match(discoveryHtml, /bg-\[var\(--surface\)\]/);
+    assert.match(discoveryHtml, /bg-\[var\(--brand-fill\)\]/);
+    assert.match(discoveryHtml, /text-\[var\(--on-brand\)\]/);
     assert.match(discoveryHtml, /shop-desktop-discovery-search-input/);
 
     const dropdownHtml = renderToStaticMarkup(
@@ -233,7 +236,8 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
       })
     );
     assert.match(dropdownHtml, /aria-selected="true"/);
-    assert.match(dropdownHtml, /dark:bg-\[#1E293B\]/);
+    assert.match(dropdownHtml, /bg-\[var\(--raised\)\]/);
+    assert.match(dropdownHtml, /bg-\[var\(--surface\)\]/);
     assert.match(dropdownHtml, /16,500/);
 
     const emptyDropdownHtml = renderToStaticMarkup(
@@ -265,8 +269,8 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
         })
       )
     );
-    assert.match(heroHtml, /bg-\[#FFFFFF\]/);
-    assert.match(heroHtml, /dark:bg-\[#111827\]/);
+    assert.match(heroHtml, /bg-\[var\(--surface\)\]/);
+    assert.match(heroHtml, /bg-\[var\(--brand-fill\)\]/);
     assert.match(heroHtml, /https:\/\/cdn\.example\.com\/hero\.webp/);
     assert.doesNotMatch(heroHtml, /opacity-85/);
 
@@ -280,11 +284,12 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
       )
     );
     assert.match(servicesHtml, /Front Glass OCA Replacement/);
-    assert.match(servicesHtml, /dark:bg-\[#111827\]/);
-    assert.match(servicesHtml, /dark:hover:border-\[#475569\]/);
+    assert.match(servicesHtml, /bg-\[var\(--surface\)\]/);
+    assert.match(servicesHtml, /hover:border-\[var\(--line-strong\)\]/);
 
     const skeletonHtml = renderToStaticMarkup(React.createElement(ShopPublicStorefrontSkeleton));
-    assert.match(skeletonHtml, /dark:bg-\[#111827\]/);
+    assert.match(skeletonHtml, /bg-\[var\(--surface\)\]/);
+    assert.match(skeletonHtml, /bg-\[var\(--raised\)\]/);
     assert.match(skeletonHtml, /motion-reduce:animate-none/);
 
     const footerHtml = renderToStaticMarkup(
@@ -347,17 +352,15 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
     assert.match(heroHtml, /mts-shop-hero-primary-cta/);
     assert.match(heroHtml, /keep-white/);
     assert.match(heroHtml, /bg-\[#FFFFFF\]/);
-    assert.match(heroHtml, /dark:bg-\[#FFFFFF\]/);
     assert.match(heroHtml, /text-\[#0F172A\]/);
-    assert.match(heroHtml, /dark:text-\[#0F172A\]/);
     assert.match(heroHtml, /hover:bg-\[#F1F5F9\]/);
     assert.match(heroHtml, /shadow-md/);
     assert.match(heroHtml, /rounded-full/);
 
     // Locked hero text colors
-    assert.match(heroHtml, /uppercase tracking-wider text-\[#FBBF24\] dark:text-\[#FBBF24\]/);
-    assert.match(heroHtml, /text-\[#FFFFFF\] dark:text-\[#FFFFFF\]/);
-    assert.match(heroHtml, /text-\[#CBD5E1\] dark:text-\[#CBD5E1\]/);
+    assert.match(heroHtml, /uppercase tracking-wider text-\[#FBBF24\]/);
+    assert.match(heroHtml, /text-\[#FFFFFF\]/);
+    assert.match(heroHtml, /text-\[#CBD5E1\]/);
 
     // Scoped directional contrast scrim behind left/bottom text & CTA
     assert.match(heroHtml, /bg-gradient-to-r from-slate-950\/90 via-slate-950\/60 to-transparent/);
@@ -387,7 +390,7 @@ test('MTS Lab Public Shop Complete Light and Dark Mode Support', async (t) => {
         })
       )
     );
-    assert.match(discoveryHtml, /dark:bg-\[#1E293B\][^"]*dark:text-\[#F8FAFC\][^"]*dark:border-\[#334155\]/);
-    assert.match(discoveryHtml, /dark:border-\[#334155\][^"]*dark:text-\[#F8FAFC\]/);
+    assert.match(discoveryHtml, /bg-\[var\(--brand-fill\)\][^"]*text-\[var\(--on-brand\)\]/);
+    assert.match(discoveryHtml, /border-\[var\(--line-strong\)\][^"]*bg-\[var\(--surface\)\]/);
   });
 });

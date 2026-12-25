@@ -41,19 +41,19 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       return (
         <div className="p-4 sm:p-6 max-w-2xl mx-auto my-8 font-sans antialiased">
-          <Card className="mts-surface-card p-6 sm:p-8 rounded-3xl border border-rose-200 dark:border-rose-900/70 bg-white dark:bg-slate-900 shadow-xl text-center space-y-5 transition-colors">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-100 dark:border-rose-900 flex items-center justify-center mx-auto text-rose-600 dark:text-rose-400 shadow-xs">
+          <Card className="mts-surface-card p-6 sm:p-8 rounded-3xl border border-[var(--bad)]/40 bg-[var(--surface)] shadow-xl text-center space-y-5 transition-colors">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 flex items-center justify-center mx-auto text-[var(--bad)] shadow-xs">
               <AlertTriangle className="h-7 w-7 sm:h-8 sm:w-8" />
             </div>
 
             <div className="space-y-2">
-              <span className="text-[10px] font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
+              <span className="text-[10px] font-black uppercase tracking-wider text-[var(--bad)]">
                 ERROR RECOVERY
               </span>
-              <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+              <h2 className="text-lg sm:text-xl font-black text-[var(--ink)]">
                 {this.props.fallbackTitle || 'An unexpected interface error occurred.'}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium max-w-md mx-auto leading-relaxed">
+              <p className="text-xs sm:text-sm text-[var(--ink-2)] font-medium max-w-md mx-auto leading-relaxed">
                 {this.props.fallbackMessage ||
                   'The application caught a rendering exception. Your session remains secure. You can retry this component or return to the dashboard.'}
               </p>
@@ -63,9 +63,9 @@ export class ErrorBoundary extends Component<Props, State> {
               <Button
                 type="button"
                 onClick={this.handleReset}
-                className="mts-btn-primary h-10 sm:h-11 px-5 sm:px-6 rounded-xl bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 font-bold text-xs sm:text-sm gap-2 shadow-sm cursor-pointer transition-all active:scale-95"
+                className="mts-btn-primary h-10 sm:h-11 px-5 sm:px-6 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-bold text-xs sm:text-sm gap-2 shadow-sm cursor-pointer transition-all active:scale-95"
               >
-                <RefreshCw className="h-4 w-4 text-cyan-400 dark:text-slate-950" />
+                <RefreshCw className="h-4 w-4" />
                 Retry Component
               </Button>
 
@@ -75,9 +75,9 @@ export class ErrorBoundary extends Component<Props, State> {
                 onClick={() => {
                   window.location.href = '/dashboard';
                 }}
-                className="mts-btn-secondary h-10 sm:h-11 px-4 sm:px-5 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 font-bold text-xs sm:text-sm gap-2 cursor-pointer"
+                className="mts-btn-secondary h-10 sm:h-11 px-4 sm:px-5 rounded-xl border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--raised)] font-bold text-xs sm:text-sm gap-2 cursor-pointer"
               >
-                <Home className="h-4 w-4 text-slate-400" />
+                <Home className="h-4 w-4 text-[var(--ink-2)]" />
                 Dashboard Home
               </Button>
             </div>

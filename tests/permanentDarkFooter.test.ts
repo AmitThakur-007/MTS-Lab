@@ -32,19 +32,20 @@ test('Permanent Dark Footer Standardization Across Every Public Page', async (t)
   await t.test('1. Footer uses permanent dark corporate palette with zero light-mode or AI glow effects', () => {
     const footerCode = readRepoFile('src/components/Footer.tsx');
 
-    // Required permanent dark tokens
+    // Required permanent dark base + themed footer accent/border/ring tokens
     for (const token of [
       'mts-site-footer',
       'bg-[#090D16]',
       'bg-[#111827]',
-      'border-[#1E293B]',
+      'border-[var(--footer-border)]',
       'text-[#F8FAFC]',
       'text-[#CBD5E1]',
       'text-[#94A3B8]',
       'text-[#64748B]',
-      '#22D3EE',
+      'var(--footer-accent)',
+      'var(--footer-ring)',
     ]) {
-      assert.ok(footerCode.includes(token), `Footer must include permanent dark token: ${token}`);
+      assert.ok(footerCode.includes(token), `Footer must include dark base / themed footer token: ${token}`);
     }
 
     // Forbidden light-mode switching or flashy AI effects
@@ -71,8 +72,9 @@ test('Permanent Dark Footer Standardization Across Every Public Page', async (t)
     const block = css.slice(idx, css.indexOf('}', idx) + 1);
     assert.match(block, /color-scheme:\s*dark;/);
     assert.match(block, /background-color:\s*#090D16;/);
-    assert.match(block, /--border:\s*#1E293B;/);
-    assert.match(block, /--ring:\s*#22D3EE;/);
+    assert.match(block, /--border:\s*var\(--footer-border,\s*#1E293B\);/);
+    assert.match(block, /--ring:\s*var\(--footer-ring,\s*#22D3EE\);/);
+    assert.match(block, /--accent:\s*var\(--footer-accent,\s*#22D3EE\);/);
   });
 
   await t.test('3. Every public page imports and renders the unified Footer without themeMode overrides', () => {
@@ -99,7 +101,7 @@ test('Permanent Dark Footer Standardization Across Every Public Page', async (t)
     assert.match(footerHtml, /mts-site-footer/);
     assert.match(footerHtml, /bg-\[#090D16\]/);
     assert.match(footerHtml, /bg-\[#111827\]/);
-    assert.match(footerHtml, /border-\[#1E293B\]/);
+    assert.match(footerHtml, /border-\[var\(--footer-border\)\]/);
     assert.match(footerHtml, /text-\[#F8FAFC\]/);
     assert.match(footerHtml, /text-\[#CBD5E1\]/);
     assert.match(footerHtml, /Terms &amp; Conditions/);
@@ -118,7 +120,7 @@ test('Permanent Dark Footer Standardization Across Every Public Page', async (t)
       )
     );
     assert.match(logoDarkHtml, /text-white/);
-    assert.match(logoDarkHtml, /text-cyan-400/);
+    assert.match(logoDarkHtml, /var\(--footer-accent,#22D3EE\)/);
     assert.doesNotMatch(logoDarkHtml, /text-indigo-600|text-slate-950/);
 
     const hoursFooterHtml = renderToStaticMarkup(
@@ -129,7 +131,7 @@ test('Permanent Dark Footer Standardization Across Every Public Page', async (t)
       )
     );
     assert.match(hoursFooterHtml, /text-\[#CBD5E1\]/);
-    assert.match(hoursFooterHtml, /text-\[#22D3EE\]/);
+    assert.match(hoursFooterHtml, /text-\[var\(--footer-accent\)\]/);
     assert.doesNotMatch(hoursFooterHtml, /text-slate-700|text-amber-700/);
   });
 });

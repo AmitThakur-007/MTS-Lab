@@ -65,23 +65,23 @@ export function ShopProductPreviewDialog({
 
   const statusTone =
     product.status === 'PUBLISHED'
-      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+      ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/25'
       : product.status === 'DRAFT'
-      ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+      ? 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/25'
       : product.status === 'UNPUBLISHED'
-      ? 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-      : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800';
+      ? 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
+      : 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/25';
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-24px)] max-w-4xl max-h-[90dvh] flex flex-col p-0 overflow-hidden rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
-        <DialogHeader className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/90 shrink-0">
+      <DialogContent className="w-[calc(100vw-24px)] max-w-4xl max-h-[90dvh] flex flex-col p-0 overflow-hidden rounded-3xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]">
+        <DialogHeader className="px-5 py-4 border-b border-[var(--line)] bg-[var(--raised)] shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
             <div className="min-w-0">
-              <DialogTitle className="text-base sm:text-lg font-extrabold text-zinc-900 dark:text-white truncate">
+              <DialogTitle className="text-base sm:text-lg font-extrabold text-[var(--ink)] truncate">
                 Product Preview · {product.name}
               </DialogTitle>
-              <DialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
+              <DialogDescription className="text-xs text-[var(--ink-2)]">
                 Slug: /{product.slug} {product.sku ? `· SKU: ${product.sku}` : ''}
               </DialogDescription>
             </div>
@@ -98,7 +98,7 @@ export function ShopProductPreviewDialog({
                     onOpenChange(false);
                     onEdit(product);
                   }}
-                  className="rounded-xl h-8 text-xs font-bold border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-900 hover:text-white dark:hover:bg-white dark:hover:text-zinc-950 cursor-pointer"
+                  className="rounded-xl h-8 text-xs font-bold border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--brand-fill)] hover:text-[var(--on-brand)] hover:border-[var(--brand-fill)] cursor-pointer"
                 >
                   Edit Product
                 </Button>
@@ -109,9 +109,9 @@ export function ShopProductPreviewDialog({
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {!isPublished && (
-            <div className="rounded-2xl border border-amber-300/70 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 px-4 py-3 flex items-start gap-3">
-              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <div className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+            <div className="rounded-2xl border border-[var(--warn)]/30 bg-[var(--warn-soft)] px-4 py-3 flex items-start gap-3">
+              <AlertTriangle className="w-4 h-4 text-[var(--warn)] shrink-0 mt-0.5" />
+              <div className="text-xs text-[var(--ink)] leading-relaxed">
                 <span className="font-bold">Internal Preview Only:</span> This product is currently{' '}
                 <span className="font-bold">{SHOP_PRODUCT_STATUS_LABELS[product.status]}</span> and is hidden from the public storefront until published.
               </div>
@@ -121,14 +121,14 @@ export function ShopProductPreviewDialog({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Gallery Column */}
             <div className="space-y-3">
-              <div className="aspect-square rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 overflow-hidden flex items-center justify-center relative">
+              <div className="aspect-square rounded-2xl border border-[var(--line)] bg-[var(--raised)] overflow-hidden flex items-center justify-center relative">
                 <SafeImage
                   src={activeImg?.url}
                   optimize={{ width: 800 }}
                   alt={activeImg?.altText || product.name}
                   className="w-full h-full object-contain p-2"
                   fallback={
-                    <div className="flex flex-col items-center gap-2 text-zinc-400 dark:text-zinc-500">
+                    <div className="flex flex-col items-center gap-2 text-[var(--ink-3)]">
                       <Package className="w-12 h-12 opacity-40" />
                       <span className="text-xs font-medium">
                         {activeImg?.url ? 'Image unavailable' : 'No product image uploaded'}
@@ -137,14 +137,14 @@ export function ShopProductPreviewDialog({
                   }
                 />
                 {product.isFeatured && (
-                  <Badge className="absolute top-3 left-3 bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-[10px] font-bold rounded-md">
+                  <Badge className="absolute top-3 left-3 bg-[var(--brand-fill)] text-[var(--on-brand)] text-[10px] font-bold rounded-md">
                     Featured
                   </Badge>
                 )}
               </div>
 
               {activeImg?.caption && (
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 italic px-1">
+                <p className="text-xs text-[var(--ink-2)] italic px-1">
                   {activeImg.caption}
                 </p>
               )}
@@ -157,10 +157,10 @@ export function ShopProductPreviewDialog({
                       type="button"
                       onClick={() => setSelectedImageUrl(img.url)}
                       className={cn(
-                        'aspect-square rounded-xl border overflow-hidden bg-zinc-50 dark:bg-zinc-900 transition-all cursor-pointer',
+                        'aspect-square rounded-xl border overflow-hidden bg-[var(--raised)] transition-all cursor-pointer',
                         selectedImageUrl === img.url
-                          ? 'border-zinc-950 dark:border-white ring-2 ring-zinc-950/20 dark:ring-white/25'
-                          : 'border-zinc-200 dark:border-zinc-800 opacity-75 hover:opacity-100'
+                          ? 'border-[var(--brand)] ring-2 ring-[var(--brand)]/25'
+                          : 'border-[var(--line)] opacity-75 hover:opacity-100'
                       )}
                     >
                       <SafeImage
@@ -168,7 +168,7 @@ export function ShopProductPreviewDialog({
                         optimize={{ width: 200 }}
                         alt={img.altText || product.name}
                         className="w-full h-full object-cover"
-                        fallback={<Package className="w-5 h-5 text-zinc-400 opacity-50 mx-auto my-auto" />}
+                        fallback={<Package className="w-5 h-5 text-[var(--ink-3)] opacity-50 mx-auto my-auto" />}
                       />
                     </button>
                   ))}
@@ -180,55 +180,55 @@ export function ShopProductPreviewDialog({
             <div className="space-y-4 min-w-0">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge variant="outline" className="text-[11px] font-bold rounded-lg border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300">
+                  <Badge variant="outline" className="text-[11px] font-bold rounded-lg border-[var(--line-strong)] text-[var(--ink-2)]">
                     {product.category || 'Uncategorized'}
                   </Badge>
                   {product.brand && (
-                    <Badge variant="secondary" className="text-[11px] font-semibold rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200">
+                    <Badge variant="secondary" className="text-[11px] font-semibold rounded-lg bg-[var(--raised)] text-[var(--ink)] border border-[var(--line)]">
                       {product.brand}
                     </Badge>
                   )}
                   {product.model && (
-                    <Badge variant="secondary" className="text-[11px] font-semibold rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200">
+                    <Badge variant="secondary" className="text-[11px] font-semibold rounded-lg bg-[var(--raised)] text-[var(--ink)] border border-[var(--line)]">
                       {product.model}
                     </Badge>
                   )}
                 </div>
-                <h2 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white tracking-tight leading-snug">
+                <h2 className="text-xl sm:text-2xl font-black text-[var(--ink)] tracking-tight leading-snug">
                   {product.name}
                 </h2>
                 {product.shortDescription && (
-                  <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
                     {product.shortDescription}
                   </p>
                 )}
               </div>
 
               {/* Price & Availability Card */}
-              <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/90 p-4 space-y-3">
+              <div className="rounded-2xl border border-[var(--line)] bg-[var(--raised)] p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
                       Display Pricing (Enquiry Catalog)
                     </p>
                     {product.showPublicPrice ? (
                       <div className="flex items-baseline gap-2 flex-wrap mt-1">
-                        <span className="text-2xl font-black text-zinc-950 dark:text-white">
+                        <span className="text-2xl font-black text-[var(--ink)]">
                           {formatNPR(product.discountPrice && product.discountPrice > 0 ? product.discountPrice : product.price)}
                         </span>
                         {product.discountPrice && product.discountPrice > 0 && product.discountPrice < product.price && (
-                          <span className="text-xs line-through text-zinc-400 dark:text-zinc-500 font-semibold">
+                          <span className="text-xs line-through text-[var(--ink-3)] font-semibold">
                             {formatNPR(product.price)}
                           </span>
                         )}
                         {product.priceLabel && (
-                          <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                          <span className="text-xs font-semibold text-[var(--ink-2)]">
                             · {product.priceLabel}
                           </span>
                         )}
                       </div>
                     ) : (
-                      <p className="text-base font-extrabold text-zinc-900 dark:text-white mt-1">
+                      <p className="text-base font-extrabold text-[var(--ink)] mt-1">
                         {product.priceLabel || 'Enquire for Price'}
                       </p>
                     )}
@@ -239,8 +239,8 @@ export function ShopProductPreviewDialog({
                     className={cn(
                       'text-[11px] font-bold rounded-lg shrink-0',
                       product.availabilityStatus === 'OUT_OF_STOCK'
-                        ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
-                        : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                        ? 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/25'
+                        : 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/25'
                     )}
                   >
                     {SHOP_AVAILABILITY_LABELS[product.availabilityStatus]}
@@ -248,15 +248,15 @@ export function ShopProductPreviewDialog({
                 </div>
 
                 {product.trackStock && (
-                  <div className="text-xs text-zinc-600 dark:text-zinc-300 flex items-center gap-1.5">
-                    <Box className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500" />
-                    <span>Stock recorded: <strong className="text-zinc-900 dark:text-white">{product.stockQuantity} units</strong></span>
+                  <div className="text-xs text-[var(--ink-2)] flex items-center gap-1.5">
+                    <Box className="w-3.5 h-3.5 text-[var(--ink-3)]" />
+                    <span>Stock recorded: <strong className="text-[var(--ink)]">{product.stockQuantity} units</strong></span>
                   </div>
                 )}
 
-                <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between gap-2 text-xs text-[var(--ink-2)]">
                   <span className="flex items-center gap-1.5">
-                    <MessageCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <MessageCircle className="w-3.5 h-3.5 text-[#15803d]" />
                     <span>{product.customEnquiryMessage || 'Enquire via WhatsApp or in-store visit (no online checkout).'}</span>
                   </span>
                 </div>
@@ -264,10 +264,10 @@ export function ShopProductPreviewDialog({
 
               {(product.fullDescription || product.description) && (
                 <div className="space-y-1.5">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">
                     Full Description
                   </h4>
-                  <p className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 whitespace-pre-line leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[var(--ink-2)] whitespace-pre-line leading-relaxed">
                     {product.fullDescription || product.description}
                   </p>
                 </div>
@@ -282,62 +282,62 @@ export function ShopProductPreviewDialog({
                 specs.technicalDetails ||
                 hasWarranty ||
                 specs.notes) && (
-                <div className="space-y-2.5 pt-2 border-t border-zinc-200 dark:border-zinc-800">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                <div className="space-y-2.5 pt-2 border-t border-[var(--line)]">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5">
                     <Layers className="w-3.5 h-3.5" />
                     Specifications & Technical Details
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     {specs.deviceCompatibility && (
-                      <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
-                        <span className="text-[10px] font-bold uppercase text-zinc-500 dark:text-zinc-400 block">Compatibility</span>
-                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">{specs.deviceCompatibility}</span>
+                      <div className="p-2.5 rounded-xl bg-[var(--raised)] border border-[var(--line)]">
+                        <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">Compatibility</span>
+                        <span className="font-semibold text-[var(--ink)]">{specs.deviceCompatibility}</span>
                       </div>
                     )}
                     {specs.condition && (
-                      <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
-                        <span className="text-[10px] font-bold uppercase text-zinc-500 dark:text-zinc-400 block">Condition</span>
-                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">{specs.condition}</span>
+                      <div className="p-2.5 rounded-xl bg-[var(--raised)] border border-[var(--line)]">
+                        <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">Condition</span>
+                        <span className="font-semibold text-[var(--ink)]">{specs.condition}</span>
                       </div>
                     )}
                     {specs.qualityGrade && (
-                      <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
-                        <span className="text-[10px] font-bold uppercase text-zinc-500 dark:text-zinc-400 block">Quality / Grade</span>
-                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">{specs.qualityGrade}</span>
+                      <div className="p-2.5 rounded-xl bg-[var(--raised)] border border-[var(--line)]">
+                        <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">Quality / Grade</span>
+                        <span className="font-semibold text-[var(--ink)]">{specs.qualityGrade}</span>
                       </div>
                     )}
                     {specs.packageContents && (
-                      <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
-                        <span className="text-[10px] font-bold uppercase text-zinc-500 dark:text-zinc-400 block">Package Contents</span>
-                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">{specs.packageContents}</span>
+                      <div className="p-2.5 rounded-xl bg-[var(--raised)] border border-[var(--line)]">
+                        <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">Package Contents</span>
+                        <span className="font-semibold text-[var(--ink)]">{specs.packageContents}</span>
                       </div>
                     )}
                     {hasWarranty && (
-                      <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 sm:col-span-2 flex items-start gap-2">
-                        <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                      <div className="p-2.5 rounded-xl bg-[var(--ok-soft)] border border-[var(--ok)]/25 sm:col-span-2 flex items-start gap-2">
+                        <ShieldCheck className="w-4 h-4 text-[var(--ok)] shrink-0 mt-0.5" />
                         <div>
-                          <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400 block">Warranty</span>
-                          <span className="font-semibold text-zinc-900 dark:text-zinc-100">{specs.warrantyInfo}</span>
+                          <span className="text-[10px] font-bold uppercase text-[var(--ok)] block">Warranty</span>
+                          <span className="font-semibold text-[var(--ink)]">{specs.warrantyInfo}</span>
                         </div>
                       </div>
                     )}
                     {specs.items?.map((spec) => (
                       <div
                         key={spec.id}
-                        className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2"
+                        className="p-2.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] flex items-center justify-between gap-2"
                       >
-                        <span className="text-zinc-500 dark:text-zinc-400 font-medium truncate">{spec.name}</span>
-                        <span className="font-bold text-zinc-900 dark:text-zinc-100 text-right">{spec.value}</span>
+                        <span className="text-[var(--ink-2)] font-medium truncate">{spec.name}</span>
+                        <span className="font-bold text-[var(--ink)] text-right">{spec.value}</span>
                       </div>
                     ))}
                   </div>
                   {specs.technicalDetails && (
-                    <p className="text-xs text-zinc-700 dark:text-zinc-300 bg-zinc-50 dark:bg-zinc-900 p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 whitespace-pre-line">
+                    <p className="text-xs text-[var(--ink-2)] bg-[var(--raised)] p-3 rounded-xl border border-[var(--line)] whitespace-pre-line">
                       {specs.technicalDetails}
                     </p>
                   )}
                   {specs.notes && (
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400 italic px-1">
+                    <p className="text-xs text-[var(--ink-2)] italic px-1">
                       Note: {specs.notes}
                     </p>
                   )}

@@ -40170,7 +40170,8 @@ var VALID_THEMES = [
   "holi",
   "nepali-new-year",
   "christmas",
-  "international-new-year"
+  "international-new-year",
+  "chhath"
 ];
 var FESTIVAL_THEMES = [
   "dashain",
@@ -40178,7 +40179,8 @@ var FESTIVAL_THEMES = [
   "holi",
   "nepali-new-year",
   "christmas",
-  "international-new-year"
+  "international-new-year",
+  "chhath"
 ];
 var DEFAULT_FESTIVAL_GREETINGS = {
   dashain: "\u092C\u0921\u093E \u0926\u0936\u0948\u0902\u0915\u094B \u0939\u093E\u0930\u094D\u0926\u093F\u0915 \u092E\u0902\u0917\u0932\u092E\u092F \u0936\u0941\u092D\u0915\u093E\u092E\u0928\u093E | Happy Dashain - Celebrating Prosperity & Renewal",
@@ -40186,7 +40188,8 @@ var DEFAULT_FESTIVAL_GREETINGS = {
   holi: "\u0939\u094B\u0932\u0940 \u092A\u0930\u094D\u0935\u0915\u094B \u0939\u093E\u0930\u094D\u0926\u093F\u0915 \u0936\u0941\u092D\u0915\u093E\u092E\u0928\u093E | Happy Holi - Festival of Vibrant Colors & Joy",
   "nepali-new-year": "\u0928\u092F\u093E\u0901 \u0935\u0930\u094D\u0937\u0915\u094B \u0939\u093E\u0930\u094D\u0926\u093F\u0915 \u092E\u0902\u0917\u0932\u092E\u092F \u0936\u0941\u092D\u0915\u093E\u092E\u0928\u093E | Happy Nepali New Year - Fresh Beginnings",
   christmas: "Merry Christmas | Celebrate the Season with Excellence at MTS Lab Kathmandu",
-  "international-new-year": "Happy New Year | Welcome the New Year with Precision & Growth at MTS Lab Kathmandu"
+  "international-new-year": "Happy New Year | Welcome the New Year with Precision & Growth at MTS Lab Kathmandu",
+  chhath: "\u091B\u0920 \u092A\u0930\u094D\u0935\u0915\u094B \u0936\u0941\u092D\u0915\u093E\u092E\u0928\u093E | Happy Chhath Puja \u2014 Warmth & Gratitude"
 };
 var DEFAULT_CONFIG = {
   activeTheme: "neutral-default",
@@ -41831,7 +41834,8 @@ router20.post("/system-theme", authenticate, authorize(["SUPER_ADMIN"]), async (
       "holi",
       "nepali-new-year",
       "christmas",
-      "international-new-year"
+      "international-new-year",
+      "chhath"
     ];
     if (activeTheme !== void 0 && !allowedThemes.includes(activeTheme)) {
       return res.status(400).json({
@@ -41907,7 +41911,8 @@ router20.post("/system-theme", authenticate, authorize(["SUPER_ADMIN"]), async (
       holi: "Holi Festival",
       "nepali-new-year": "Nepali New Year",
       christmas: "Christmas Festival",
-      "international-new-year": "International New Year"
+      "international-new-year": "International New Year",
+      chhath: "Chhath Puja"
     };
     const label = themeNameMap[updated.effectiveTheme] || updated.effectiveTheme;
     res.setHeader("Cache-Control", "no-store");

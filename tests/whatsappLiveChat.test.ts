@@ -146,8 +146,8 @@ test('10. Dark Mode & Light Mode support without hardcoded color clashes', () =>
   const content = fs.readFileSync(widgetPath, 'utf-8');
 
   assert.ok(content.includes('useAppTheme'), 'Consumes MTS Lab global ThemeContext');
-  assert.ok(content.includes('dark:bg-[#0c1322]'), 'Includes custom dark theme background');
-  assert.ok(content.includes('dark:text-slate-100'), 'Includes light text for dark mode');
+  assert.ok(content.includes('bg-[var(--surface)]/98'), 'Uses semantic surface token for panel background');
+  assert.ok(content.includes('text-[var(--ink)]'), 'Uses semantic ink token for panel text');
   assert.ok(content.includes('bg-[#25D366]'), 'Preserves official WhatsApp green brand color on CTA');
 });
 

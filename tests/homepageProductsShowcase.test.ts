@@ -200,8 +200,8 @@ test('Homepage Horizontal Curated Services & Products Showcase', async (t) => {
     assert.match(html, /Curated Repair Services/);
     assert.match(html, /Front Glass OCA Replacement 1/);
     assert.match(html, /Front Glass OCA Replacement 5/);
-    assert.match(html, /dark:bg-\[#111827\]/);
-    assert.match(html, /dark:hover:border-\[#475569\]/);
+    assert.match(html, /bg-\[var\(--surface\)\]/);
+    assert.match(html, /hover:border-\[var\(--line-strong\)\]/);
     assert.match(html, /role="region"/);
     assert.doesNotMatch(html, /<img\b/);
   });
@@ -287,12 +287,12 @@ test('Homepage Horizontal Curated Services & Products Showcase', async (t) => {
   await t.test('6. Showcase and horizontal services skeletons render accessible Light & Dark placeholders', () => {
     const srvSkeleton = renderToStaticMarkup(React.createElement(HomepageRecommendedServicesSkeleton));
     assert.match(srvSkeleton, /data-testid="homepage-recommended-services-skeleton"/);
-    assert.match(srvSkeleton, /dark:bg-\[#111827\]/);
+    assert.match(srvSkeleton, /bg-\[var\(--surface\)\]/);
     assert.match(srvSkeleton, /motion-reduce:animate-none/);
 
     const prodSkeleton = renderToStaticMarkup(React.createElement(HomepageProductsShowcaseSkeleton));
     assert.match(prodSkeleton, /data-testid="homepage-products-showcase-skeleton"/);
-    assert.match(prodSkeleton, /dark:bg-\[#111827\]/);
+    assert.match(prodSkeleton, /bg-\[var\(--surface\)\]/);
 
     const dashSkeleton = renderToStaticMarkup(React.createElement(ShopHomepageShowcaseDashboardSkeleton));
     assert.match(dashSkeleton, /data-testid="shop-homepage-showcase-dashboard-skeleton"/);
@@ -533,7 +533,7 @@ test('Homepage Horizontal Curated Services & Products Showcase', async (t) => {
     // Grid, Static Slot & Stack Skeletons render cleanly
     const gridSkeleton = renderToStaticMarkup(React.createElement(HomepageGridSectionSkeleton));
     assert.match(gridSkeleton, /data-testid="homepage-grid-section-skeleton"/);
-    assert.match(gridSkeleton, /dark:bg-\[#111827\]/);
+    assert.match(gridSkeleton, /bg-\[var\(--surface\)\]/);
 
     const slotSkeleton = renderToStaticMarkup(React.createElement(HomepageStaticSlotsSkeleton));
     assert.match(slotSkeleton, /data-testid="homepage-static-slots-skeleton"/);

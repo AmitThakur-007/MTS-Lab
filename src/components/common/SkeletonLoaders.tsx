@@ -2251,14 +2251,14 @@ export function ThemeControllerSkeleton() {
         </div>
       </div>
 
-      {/* 10 Theme Catalog Cards */}
+      {/* 11 Theme Catalog Cards */}
       <div className="space-y-4">
         <div className="space-y-1.5">
           <Skeleton className="h-5 w-52 motion-reduce:animate-none" />
           <Skeleton className="h-3.5 w-96 max-w-full motion-reduce:animate-none" />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          {Array.from({ length: 10 }).map((_, idx) => (
+          {Array.from({ length: 11 }).map((_, idx) => (
             <div
               key={idx}
               className="rounded-2xl p-4 sm:p-5 border border-[var(--line)] bg-[var(--surface)] space-y-3"

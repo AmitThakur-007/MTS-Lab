@@ -11,7 +11,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Sun,
-  Moon
+  Moon,
+  MoonStar
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,10 +25,19 @@ import BrandLogo from '@/components/BrandLogo';
 import { Tooltip } from '@/components/ui/tooltip';
 
 export default function ResetPassword() {
-  const { isDarkMode, setUserPreference } = useAppTheme();
+  const { isDarkMode, isNightMode, setUserPreference } = useAppTheme();
+
+  const nextTheme = isNightMode ? 'light' : isDarkMode ? 'night' : 'dark';
+  const nextThemeLabel =
+    nextTheme === 'light'
+      ? 'Switch to Light Theme'
+      : nextTheme === 'night'
+        ? 'Switch to Night Theme'
+        : 'Switch to Dark Theme';
+  const currentThemeLabel = isNightMode ? 'Night' : isDarkMode ? 'Dark' : 'Light';
 
   const toggleTheme = () => {
-    setUserPreference(isDarkMode ? 'light' : 'dark');
+    setUserPreference(nextTheme);
   };
 
   const [newPassword, setNewPassword] = useState('');
@@ -109,15 +119,22 @@ export default function ResetPassword() {
 
         <div className="flex items-center gap-2 sm:gap-3">
           {/* Global Theme Controller Toggle */}
-          <Tooltip content={isDarkMode ? 'Switch to Light Theme' : 'Switch to Dark Theme'}>
+          <Tooltip content={nextThemeLabel}>
             <button
               type="button"
               onClick={toggleTheme}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-lg hover:bg-muted border border-border cursor-pointer"
-              aria-label={isDarkMode ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+              aria-label={nextThemeLabel}
+              aria-pressed={isDarkMode}
             >
-              {isDarkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-slate-600" />}
-              <span className="hidden sm:inline">{isDarkMode ? 'Light' : 'Dark'}</span>
+              {isNightMode ? (
+                <MoonStar className="h-4 w-4 text-violet-300" />
+              ) : isDarkMode ? (
+                <Moon className="h-4 w-4 text-amber-400" />
+              ) : (
+                <Sun className="h-4 w-4 text-slate-600" />
+              )}
+              <span className="hidden sm:inline">{currentThemeLabel}</span>
             </button>
           </Tooltip>
 

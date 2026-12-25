@@ -106,39 +106,68 @@ test('Public Pages Dark Mode Coverage Audit', () => {
     assert.ok(fs.existsSync(fullPath), `${relPath} must exist`);
     const content = fs.readFileSync(fullPath, 'utf8');
 
-    // Count occurrences of dark: classes
-    const darkOccurrences = (content.match(/dark:/g) || []).length;
-    assert.ok(
-      darkOccurrences >= 3,
-      `Expected ${relPath} to have comprehensive dark: classes (found ${darkOccurrences})`
-    );
+    const SEMANTIC_MIGRATED = new Set([
+      'src/components/Navbar.tsx',
+      'src/pages/Home.tsx',
+      'src/pages/Services.tsx',
+      'src/pages/ServiceDetail.tsx',
+      'src/pages/Shop.tsx',
+      'src/pages/ShopProductDetailPage.tsx',
+      'src/pages/Tracking.tsx',
+      'src/pages/Contact.tsx',
+      'src/pages/About.tsx',
+    ]);
 
-    // Verify key slate/zinc/black surface variants are used in pages
-    if (relPath.includes('src/pages/')) {
-      const hasDarkSurface =
-        content.includes('dark:bg-slate-900') ||
-        content.includes('dark:bg-slate-950') ||
-        content.includes('dark:bg-slate-800') ||
-        content.includes('dark:bg-black') ||
-        content.includes('dark:bg-zinc-900') ||
-        content.includes('dark:bg-zinc-950');
+    if (SEMANTIC_MIGRATED.has(relPath)) {
       assert.ok(
-        hasDarkSurface,
-        `${relPath} should contain dark background surfaces (dark:bg-slate-900 / dark:bg-zinc-900 / dark:bg-black)`
+        content.includes('var(--surface)') && content.includes('var(--ink)'),
+        `${relPath} must use semantic theme tokens`
+      );
+      if (relPath.includes('src/pages/')) {
+        assert.ok(
+          content.includes('var(--bg)') && content.includes('var(--surface)'),
+          `${relPath} must use semantic page and surface background tokens`
+        );
+        assert.ok(
+          content.includes('var(--ink)') && content.includes('var(--ink-2)'),
+          `${relPath} must use semantic high-contrast ink tokens`
+        );
+      }
+    } else {
+      // Count occurrences of dark: classes on not-yet-migrated files
+      const darkOccurrences = (content.match(/dark:/g) || []).length;
+      assert.ok(
+        darkOccurrences >= 3,
+        `Expected ${relPath} to have comprehensive dark: classes (found ${darkOccurrences})`
       );
 
-      const hasDarkText =
-        content.includes('dark:text-white') ||
-        content.includes('dark:text-slate-100') ||
-        content.includes('dark:text-slate-200') ||
-        content.includes('dark:text-slate-300') ||
-        content.includes('dark:text-zinc-100') ||
-        content.includes('dark:text-zinc-200') ||
-        content.includes('dark:text-zinc-300');
-      assert.ok(
-        hasDarkText,
-        `${relPath} should contain high-contrast dark text classes`
-      );
+      // Verify key slate/zinc/black surface variants are used in pages
+      if (relPath.includes('src/pages/')) {
+        const hasDarkSurface =
+          content.includes('dark:bg-slate-900') ||
+          content.includes('dark:bg-slate-950') ||
+          content.includes('dark:bg-slate-800') ||
+          content.includes('dark:bg-black') ||
+          content.includes('dark:bg-zinc-900') ||
+          content.includes('dark:bg-zinc-950');
+        assert.ok(
+          hasDarkSurface,
+          `${relPath} should contain dark background surfaces (dark:bg-slate-900 / dark:bg-zinc-900 / dark:bg-black)`
+        );
+
+        const hasDarkText =
+          content.includes('dark:text-white') ||
+          content.includes('dark:text-slate-100') ||
+          content.includes('dark:text-slate-200') ||
+          content.includes('dark:text-slate-300') ||
+          content.includes('dark:text-zinc-100') ||
+          content.includes('dark:text-zinc-200') ||
+          content.includes('dark:text-zinc-300');
+        assert.ok(
+          hasDarkText,
+          `${relPath} should contain high-contrast dark text classes`
+        );
+      }
     }
   }
 
@@ -146,7 +175,7 @@ test('Public Pages Dark Mode Coverage Audit', () => {
   const footerContent = fs.readFileSync(path.resolve(process.cwd(), 'src/components/Footer.tsx'), 'utf8');
   assert.ok(footerContent.includes('bg-[#090D16]'), 'Footer must use permanent #090D16 background');
   assert.ok(footerContent.includes('bg-[#111827]'), 'Footer must use permanent #111827 secondary surface');
-  assert.ok(footerContent.includes('border-[#1E293B]'), 'Footer must use permanent #1E293B borders');
+  assert.ok(footerContent.includes('border-[var(--footer-border)]'), 'Footer must use themed footer border token');
   assert.ok(!footerContent.includes('bg-white'), 'Footer must never switch to white light mode');
   assert.ok(!footerContent.includes('themeMode'), 'Footer must not support adaptive/light themeMode');
 });
@@ -171,38 +200,38 @@ test('Home Page Track Repair Status Button Dark Mode Contrast & Parity', () => {
   const homePath = path.resolve(process.cwd(), 'src/pages/Home.tsx');
   const homeContent = fs.readFileSync(homePath, 'utf8');
 
-  // Verify Find Price primary blue tokens exist for comparison
+  // Verify Find Price primary brand tokens exist
   assert.ok(
     homeContent.includes('id="home-quick-search-button"') &&
-      homeContent.includes('dark:bg-blue-600 dark:hover:bg-blue-700'),
-    'Find Price button must preserve primary dark blue styling'
+      homeContent.includes('bg-[var(--brand-fill)]') &&
+      homeContent.includes('hover:bg-[var(--brand-fill-hover)]') &&
+      homeContent.includes('text-[var(--on-brand)]'),
+    'Find Price button must use semantic primary brand fill tokens'
   );
 
   const trackMatch = homeContent.match(/id="home-track-repair-btn"[\s\S]*?<\/Link>/);
   assert.ok(trackMatch, 'Track button (#home-track-repair-btn) must exist in Home.tsx');
   const trackMarkup = trackMatch[0];
 
-  // Preserves Light Mode crisp white surface & dark slate text
-  assert.ok(trackMarkup.includes('bg-white'), 'Track button must preserve light mode white background');
-  assert.ok(trackMarkup.includes('hover:bg-slate-100'), 'Track button must preserve light mode hover');
-  assert.ok(trackMarkup.includes('text-slate-950'), 'Track button must preserve light mode text contrast');
-
-  // Dark Mode matches Find Price primary blue + white text and interactive states
-  assert.ok(trackMarkup.includes('dark:bg-blue-600'), 'Track button must use dark:bg-blue-600');
-  assert.ok(trackMarkup.includes('dark:hover:bg-blue-700'), 'Track button must use dark:hover:bg-blue-700');
-  assert.ok(trackMarkup.includes('dark:active:bg-blue-800'), 'Track button must define dark:active state');
-  assert.ok(trackMarkup.includes('dark:text-white'), 'Track button text must be white in Dark Mode');
-  assert.ok(trackMarkup.includes('focus-visible:ring-2'), 'Track button must define visible focus ring');
+  // Uses themed high-contrast accent surface on the permanently dark card
+  assert.ok(trackMarkup.includes('bg-[var(--footer-accent)]'), 'Track button must use themed --footer-accent background');
+  assert.ok(trackMarkup.includes('hover:bg-[var(--footer-accent-hover)]'), 'Track button must use themed --footer-accent-hover background');
+  assert.ok(trackMarkup.includes('text-[#090D16]'), 'Track button text must use high-contrast #090D16 ink');
+  assert.ok(trackMarkup.includes('active:scale-[0.98]'), 'Track button must define active press state');
+  assert.ok(
+    trackMarkup.includes('focus-visible:ring-2') && trackMarkup.includes('focus-visible:ring-[var(--footer-ring)]'),
+    'Track button must define visible themed focus ring'
+  );
   assert.ok(
     trackMarkup.includes('disabled:opacity-60') && trackMarkup.includes('aria-disabled:opacity-60'),
     'Track button must define readable disabled state'
   );
 
-  // Both Search and ChevronRight icons must be white in Dark Mode
-  const darkWhiteIcons = trackMarkup.match(/dark:text-white/g) || [];
+  // Button label and both Search/ChevronRight icons must use high-contrast #090D16 ink
+  const darkInkTokens = trackMarkup.match(/text-\[#090D16\]/g) || [];
   assert.ok(
-    darkWhiteIcons.length >= 3,
-    `Track button and both icons must use dark:text-white (found ${darkWhiteIcons.length})`
+    darkInkTokens.length >= 3,
+    `Track button and both icons must use text-[#090D16] (found ${darkInkTokens.length})`
   );
 });
 

@@ -79,8 +79,8 @@ export function ShopWhatsAppButton({
       rel="noopener noreferrer"
       onClick={handleTrackInitiation}
       className={cn(
-        'inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-all duration-200 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E293B] dark:focus-visible:ring-[#CBD5E1] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#090D16]',
-        'bg-[#16a34a] hover:bg-[#15803d] dark:bg-[#25d366] dark:hover:bg-[#1fb958] text-white dark:text-[#081018] shadow-xs active:scale-[0.99]',
+        'inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-all duration-200 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)]',
+        'bg-[#15803d] hover:bg-[#166534] text-white shadow-xs active:scale-[0.99]',
         size === 'sm' && 'min-h-[38px] px-3.5 py-2 text-xs',
         size === 'md' && 'min-h-[44px] px-4 py-2 text-xs sm:text-sm',
         size === 'lg' && 'min-h-[48px] px-5 py-3 text-sm sm:text-base rounded-2xl',

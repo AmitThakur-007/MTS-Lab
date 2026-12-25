@@ -7,6 +7,7 @@ import {
   PartyPopper,
   MoonStar,
   CalendarHeart,
+  Sunrise,
   type LucideIcon,
 } from 'lucide-react';
 import type { FestivalType } from '@/context/ThemeContext';
@@ -59,6 +60,11 @@ export const FESTIVAL_BADGE_META: Record<FestivalType, FestivalBadgeMeta> = {
     icon: PartyPopper,
     badgeClassName: 'bg-[var(--brand-soft)] text-[var(--brand)] border-transparent',
   },
+  chhath: {
+    label: 'Chhath Puja',
+    icon: Sunrise,
+    badgeClassName: 'bg-[var(--warn-soft)] text-[var(--warn)] border-transparent',
+  },
 };
 
 const EXTENDED_FESTIVAL_ICONS: Record<string, FestivalBadgeMeta> = {
@@ -108,6 +114,9 @@ export function getFestivalBadgeMeta(festivalId?: string | null): FestivalBadgeM
   }
   if (key.includes('new-year') || key.includes('new year')) {
     return FESTIVAL_BADGE_META['international-new-year'];
+  }
+  if (key.includes('chhath')) {
+    return FESTIVAL_BADGE_META.chhath;
   }
 
   return {
