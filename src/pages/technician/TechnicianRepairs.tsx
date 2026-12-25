@@ -58,6 +58,8 @@ import { useRealtimeSync } from '@/services/realtime';
 import { formatTimeAgo } from '@/lib/timeUtils';
 import { getNepalCalendarInfo } from '@/lib/nepalDate';
 import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isForbiddenError, isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
 import { REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -122,6 +124,7 @@ export default function TechnicianRepairs() {
   // Core Data
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchForbidden, setFetchForbidden] = useState(false);
   const [repairs, setRepairs] = useState<any[]>([]);
   const [technicians, setTechnicians] = useState<any[]>([]);
 
@@ -169,12 +172,18 @@ export default function TechnicianRepairs() {
 
   // Fetch Repairs Data
   const fetchRepairsData = useCallback(async (isBackground = false) => {
-    if (!user?.id) return;
+    if (!user?.id) {
+      setLoading(false);
+      setFetchError('Please try again.');
+      setFetchForbidden(false);
+      return;
+    }
     const reqSeq = ++fetchSeqRef.current;
     try {
       if (!isBackground) {
         setLoading(true);
         setFetchError(null);
+        setFetchForbidden(false);
       }
 
       const params: any = {
@@ -206,8 +215,15 @@ export default function TechnicianRepairs() {
         );
         setRepairs(isolated);
         setFetchError(null);
+        setFetchForbidden(false);
       } else {
-        setFetchError("Couldn't load your repairs. Please retry.");
+        const reason = repairsRes.reason;
+        if (isSessionExpiredError(reason) || !useAuthStore.getState().token) {
+          return;
+        }
+        const loadErr = toLoadErrorState(reason);
+        setFetchError(loadErr.message);
+        setFetchForbidden(Boolean(loadErr.forbidden || isForbiddenError(reason)));
       }
 
       if (staffRes.status === 'fulfilled') {
@@ -216,8 +232,13 @@ export default function TechnicianRepairs() {
       }
     } catch (err: any) {
       if (reqSeq !== fetchSeqRef.current) return;
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) {
+        return;
+      }
       console.error('[TECHNICIAN REPAIRS FETCH ERROR]', err);
-      setFetchError(err?.message || 'Failed to retrieve assigned repair records.');
+      const loadErr = toLoadErrorState(err);
+      setFetchError(loadErr.message);
+      setFetchForbidden(Boolean(loadErr.forbidden));
     } finally {
       if (reqSeq === fetchSeqRef.current && !isBackground) setLoading(false);
     }
@@ -746,18 +767,12 @@ export default function TechnicianRepairs() {
 
       {/* 5. Repairs Display */}
       {fetchError && repairs.length === 0 ? (
-        <div className="mts-surface-card p-10 rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/30 text-center space-y-3">
-          <AlertCircle className="h-9 w-9 mx-auto text-[var(--status-danger)]" />
-          <h3 className="font-bold text-[var(--text-primary)] text-base">{fetchError}</h3>
-          <Button
-            size="sm"
-            variant="accent"
-            onClick={() => fetchRepairsData(false)}
-            className="rounded-xl font-semibold text-xs h-11 lg:h-9 px-4 cursor-pointer"
-          >
-            Retry
-          </Button>
-        </div>
+        <ErrorState
+          title="Couldn't load your repairs"
+          message={fetchError}
+          onRetry={fetchForbidden ? undefined : () => fetchRepairsData(false)}
+          compact
+        />
       ) : totalFilteredCount === 0 ? (
         <div className="mts-surface-card p-12 rounded-2xl border border-dashed text-center space-y-3">
           <Wrench className="h-10 w-10 mx-auto text-[var(--text-disabled)]" />

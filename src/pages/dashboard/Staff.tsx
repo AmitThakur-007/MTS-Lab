@@ -85,6 +85,8 @@ import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { Tooltip } from '@/components/ui/tooltip';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isSessionExpiredError, LoadErrorState, toLoadErrorState } from '@/lib/loadError';
 
 // Safe date formatter that will never throw RangeError on invalid or missing date
 const formatSafeDate = (dateVal: any, formatStr: string = 'MMM dd, yyyy', fallback: string = 'N/A'): string => {
@@ -204,7 +206,7 @@ export function StaffManagementContent() {
   const [hasLoaded, setHasLoaded] = useState(false);
   const hasLoadedRef = React.useRef(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<LoadErrorState | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'DISABLED'>('ALL');
@@ -246,6 +248,7 @@ export function StaffManagementContent() {
   });
 
   const fetchUsers = useCallback(async () => {
+    if (!useAuthStore.getState().token) return;
     if (!hasLoadedRef.current) {
       setLoading(true);
     } else {
@@ -259,9 +262,8 @@ export function StaffManagementContent() {
       setHasLoaded(true);
     } catch (err: any) {
       console.error('[FETCH STAFF DIRECTORY ERROR]', err);
-      const errorMsg = err?.message || 'Unable to load staff information. Please try again.';
-      setFetchError(errorMsg);
-      toast.error(errorMsg);
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
+      setFetchError(toLoadErrorState(err));
     } finally {
       setLoading(false);
       setIsRefreshing(false);
@@ -758,24 +760,15 @@ export function StaffManagementContent() {
       )}
     >
       {/* Network / Error Notice Banner */}
-      {fetchError && (
-        <div className="p-4 rounded-2xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[var(--bad)] shadow-sm min-w-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <AlertCircle className="h-5 w-5 text-[var(--bad)] shrink-0" />
-            <div className="text-xs sm:text-sm font-semibold break-words">
-              {fetchError}
-            </div>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            onClick={fetchUsers}
-            className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5 shrink-0 cursor-pointer"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Retry
-          </Button>
-        </div>
+      {fetchError && hasLoaded && (
+        <ErrorState
+          inline
+          title="Couldn't refresh staff directory"
+          message={fetchError.message}
+          onRetry={fetchError.forbidden ? undefined : fetchUsers}
+          isRetrying={isRefreshing}
+          className="bg-[var(--bad-soft)] border border-[var(--bad)]/30"
+        />
       )}
 
       {/* Top Header & Actions */}
@@ -820,7 +813,7 @@ export function StaffManagementContent() {
             <Users className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">{counts.total}</div>
+            <div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">{!hasLoaded && fetchError ? '—' : counts.total}</div>
             <div className="text-[11px] font-semibold text-[var(--ink-2)] uppercase tracking-wider break-words">Total Staff</div>
           </div>
         </div>
@@ -830,7 +823,7 @@ export function StaffManagementContent() {
             <UserCheck className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">{counts.active}</div>
+            <div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">{!hasLoaded && fetchError ? '—' : counts.active}</div>
             <div className="text-[11px] font-semibold text-[var(--ok)] uppercase tracking-wider break-words">Active Staff</div>
           </div>
         </div>
@@ -840,7 +833,7 @@ export function StaffManagementContent() {
             <UserX className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">{counts.disabled}</div>
+            <div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">{!hasLoaded && fetchError ? '—' : counts.disabled}</div>
             <div className="text-[11px] font-semibold text-[var(--bad)] uppercase tracking-wider break-words">Deactivated</div>
           </div>
         </div>
@@ -850,7 +843,7 @@ export function StaffManagementContent() {
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">{counts.admins}</div>
+            <div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">{!hasLoaded && fetchError ? '—' : counts.admins}</div>
             <div className="text-[11px] font-semibold text-[var(--brand)] uppercase tracking-wider break-words">Administrators</div>
           </div>
         </div>
@@ -891,7 +884,7 @@ export function StaffManagementContent() {
                   statusFilter === 'ALL' ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                 )}
               >
-                All ({counts.total})
+                All ({!hasLoaded && fetchError ? '—' : counts.total})
               </button>
               <button
                 type="button"
@@ -901,7 +894,7 @@ export function StaffManagementContent() {
                   statusFilter === 'ACTIVE' ? "bg-[var(--surface)] text-[var(--ok)] shadow-xs" : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                 )}
               >
-                Active ({counts.active})
+                Active ({!hasLoaded && fetchError ? '—' : counts.active})
               </button>
               <button
                 type="button"
@@ -911,7 +904,7 @@ export function StaffManagementContent() {
                   statusFilter === 'DISABLED' ? "bg-[var(--surface)] text-[var(--bad)] shadow-xs" : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                 )}
               >
-                Deactivated ({counts.disabled})
+                Deactivated ({!hasLoaded && fetchError ? '—' : counts.disabled})
               </button>
             </div>
 
@@ -967,7 +960,15 @@ export function StaffManagementContent() {
       </div>
 
       {/* Main Staff Content */}
-      {filteredUsers.length === 0 ? (
+      {!hasLoaded && fetchError ? (
+        <ErrorState
+          compact
+          title="Couldn't load staff directory"
+          message={fetchError.message}
+          onRetry={fetchError.forbidden ? undefined : fetchUsers}
+          isRetrying={isRefreshing}
+        />
+      ) : filteredUsers.length === 0 ? (
         <Card className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-8 sm:p-12 text-center shadow-sm">
           <div className="flex flex-col items-center justify-center space-y-3 max-w-sm mx-auto">
             <div className="w-14 h-14 rounded-2xl bg-[var(--raised)] flex items-center justify-center text-[var(--ink-3)]">

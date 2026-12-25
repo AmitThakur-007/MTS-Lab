@@ -104,6 +104,8 @@ import { StatCardSkeleton, ManagerWorkloadTrackerSkeleton } from '@/components/c
 import { SkeletonRegion, SkeletonResponsiveTable } from '@/components/common/SkeletonShapes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 
 
 const statusConfig: Record<string, { label: string; badge: string; bgSoft: string; textClass: string }> = {
@@ -141,6 +143,12 @@ export default function ManagerDashboard() {
   const [repairs, setRepairs] = useState<any[]>(hasCachedRepairs ? cachedRepairs : []);
   const [technicians, setTechnicians] = useState<any[]>([]);
   const [workload, setWorkload] = useState<any[]>(() => (hasCachedManager && Array.isArray(cachedManager.workload)) ? cachedManager.workload : []);
+  const [repairsLoaded, setRepairsLoaded] = useState<boolean>(hasCachedRepairs);
+  const [statsLoaded, setStatsLoaded] = useState<boolean>(hasCachedManager || hasCachedRepairs);
+  const [workloadLoaded, setWorkloadLoaded] = useState<boolean>(() => Boolean(hasCachedManager && Array.isArray(cachedManager.workload) && cachedManager.workload.length > 0));
+  const [repairsError, setRepairsError] = useState<LoadErrorState | null>(null);
+  const [statsError, setStatsError] = useState<LoadErrorState | null>(null);
+  const [workloadError, setWorkloadError] = useState<LoadErrorState | null>(null);
   const [stats, setStats] = useState<any>(() => {
     if (hasCachedManager && cachedManager.stats) {
       return cachedManager.stats;
@@ -243,27 +251,52 @@ export default function ManagerDashboard() {
   const fetchData = useCallback(async (silent = false) => {
     const seq = ++fetchSeqRef.current;
     try {
-      if (!silent) setLoading(true);
-      const [repairsRes, statsRes, workloadRes, staffRes, damageRes] = await Promise.all([
+      if (!silent) {
+        setLoading(true);
+        setRepairsError(null);
+        setStatsError(null);
+        setWorkloadError(null);
+      }
+      const [repairsSettled, statsSettled, workloadSettled, staffSettled, damageSettled] = await Promise.allSettled([
         api.get('/repairs'),
-        api.get('/manager/stats').catch(() => null),
-        api.get('/manager/workload').catch(() => []),
-        api.get('/staff').catch(() => []),
-        api.get('/repair-damage/overview').catch(() => null)
+        api.get('/manager/stats'),
+        api.get('/manager/workload'),
+        api.get('/staff'),
+        api.get('/repair-damage/overview'),
       ]);
       if (seq !== fetchSeqRef.current) return;
 
-      if (damageRes) setDamageOverview(damageRes);
+      const anyExpired = [repairsSettled, statsSettled, workloadSettled, staffSettled, damageSettled].some(
+        (res) => res.status === 'rejected' && isSessionExpiredError(res.reason)
+      );
+      if (anyExpired || !useAuthStore.getState().token) {
+        return;
+      }
 
-      const repairList = Array.isArray(repairsRes) ? repairsRes : (repairsRes?.repairs || []);
-      setRepairs(repairList);
-      useRepairCache.getState().setRepairs(repairList, user?.id);
+      if (damageSettled.status === 'fulfilled' && damageSettled.value) {
+        setDamageOverview(damageSettled.value);
+      }
 
+      let nextRepairList: any[] | null = null;
+      if (repairsSettled.status === 'fulfilled') {
+        const repairsRes = repairsSettled.value;
+        nextRepairList = Array.isArray(repairsRes) ? repairsRes : (repairsRes?.repairs || []);
+        setRepairs(nextRepairList);
+        setRepairsLoaded(true);
+        setRepairsError(null);
+        useRepairCache.getState().setRepairs(nextRepairList, user?.id);
+      } else {
+        setRepairsError(toLoadErrorState(repairsSettled.reason));
+      }
+
+      const statsRes = statsSettled.status === 'fulfilled' ? statsSettled.value : null;
       if (statsRes) {
         setStats(statsRes);
-      } else {
-        // Authoritative fallback local computation using unified repairStatus service
-        const m = calculateRepairMetrics(repairList);
+        setStatsLoaded(true);
+        setStatsError(null);
+      } else if (nextRepairList !== null) {
+        // Local fallback computation is only valid when repairs actually succeeded
+        const m = calculateRepairMetrics(nextRepairList);
         setStats({
           totalRepairs: m.totalRecords,
           pending: m.pending + m.received,
@@ -278,29 +311,44 @@ export default function ManagerDashboard() {
           highCount: m.highCount,
           totalRevenue: m.totalRevenue
         });
+        setStatsLoaded(true);
+        setStatsError(null);
+      } else if (statsSettled.status === 'rejected') {
+        setStatsError(toLoadErrorState(statsSettled.reason));
       }
 
-      if (Array.isArray(workloadRes) && workloadRes.length > 0) {
+      const workloadRes = workloadSettled.status === 'fulfilled' ? workloadSettled.value : null;
+      if (workloadSettled.status === 'fulfilled' && Array.isArray(workloadRes)) {
         setWorkload(workloadRes);
+        setWorkloadLoaded(true);
+        setWorkloadError(null);
+      } else if (workloadSettled.status === 'rejected') {
+        setWorkloadError(toLoadErrorState(workloadSettled.reason));
       }
 
-      useDashboardCache.getState().setManager({
-        stats: statsRes || stats,
-        workload: Array.isArray(workloadRes) ? workloadRes : [],
-      }, user?.id);
+      if (statsRes || Array.isArray(workloadRes)) {
+        useDashboardCache.getState().setManager({
+          stats: statsRes || stats,
+          workload: Array.isArray(workloadRes) ? workloadRes : workload,
+        }, user?.id);
+      }
 
-      const activeTechs = (Array.isArray(staffRes) ? staffRes : []).filter(
-        (s: any) => isTechnicianRole(s.role) && s.isActive !== false
-      );
-      setTechnicians(activeTechs);
-
+      if (staffSettled.status === 'fulfilled') {
+        const activeTechs = (Array.isArray(staffSettled.value) ? staffSettled.value : []).filter(
+          (s: any) => isTechnicianRole(s.role) && s.isActive !== false
+        );
+        setTechnicians(activeTechs);
+      }
     } catch (err: any) {
       if (seq !== fetchSeqRef.current) return;
-      if (err?.isSessionExpired || err?.status === 401 || !useAuthStore.getState().token) {
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) {
         return;
       }
       console.error("[MANAGER DASHBOARD ERROR]", err);
-      if (!silent) toast.error(err.message || "Failed to load manager dashboard.");
+      const loadErr = toLoadErrorState(err);
+      setRepairsError(loadErr);
+      setStatsError(loadErr);
+      setWorkloadError(loadErr);
     } finally {
       if (!silent && seq === fetchSeqRef.current) setLoading(false);
     }
@@ -754,6 +802,13 @@ export default function ManagerDashboard() {
             <StatCardSkeleton className="rounded-3xl" />
           </div>
         </SkeletonRegion>
+      ) : statsError && !statsLoaded ? (
+        <ErrorState
+          inline
+          title="Couldn't load repair summary"
+          message={statsError.message}
+          onRetry={statsError.forbidden ? undefined : () => fetchData(false)}
+        />
       ) : (
         <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 min-w-0">
           {/* Total Repairs */}
@@ -770,7 +825,7 @@ export default function ManagerDashboard() {
             <span>Total Repairs</span>
             <Layers className="h-4 w-4" />
           </div>
-          <div className="mt-2 text-2xl sm:text-3xl font-black">{stats.totalRepairs}</div>
+          <div className="mt-2 text-2xl sm:text-3xl font-black">{statsLoaded ? stats.totalRepairs : '—'}</div>
           <p className="text-[11px] font-medium opacity-70 mt-1">All registered jobs</p>
         </Card>
 
@@ -789,7 +844,7 @@ export default function ManagerDashboard() {
             <AlertTriangle className={cn("h-4 w-4", statusFilter === 'UNASSIGNED' ? "text-white" : "text-[var(--warn)]")} />
           </div>
           <div className={cn("mt-2 text-2xl sm:text-3xl font-black", statusFilter === 'UNASSIGNED' ? "text-white" : "text-[var(--warn)]")}>
-            {stats.unassigned}
+            {statsLoaded ? stats.unassigned : '—'}
           </div>
           <p className={cn("text-[11px] font-bold mt-1", statusFilter === 'UNASSIGNED' ? "text-amber-100" : "text-[var(--warn)]")}>
             Requires specialist
@@ -810,7 +865,7 @@ export default function ManagerDashboard() {
             <span className={statusFilter === 'IN_PROGRESS' ? 'text-white' : ''}>{REPAIR_STATUS_LABELS.IN_PROCESS}</span>
             <Wrench className={cn("h-4 w-4", statusFilter === 'IN_PROGRESS' ? "text-white" : "text-[var(--brand)]")} />
           </div>
-          <div className="mt-2 text-2xl sm:text-3xl font-black">{stats.inProgress}</div>
+          <div className="mt-2 text-2xl sm:text-3xl font-black">{statsLoaded ? stats.inProgress : '—'}</div>
           <p className="text-[11px] font-medium text-[var(--ink-3)] mt-1">Bench diagnostics</p>
         </Card>
 
@@ -828,7 +883,7 @@ export default function ManagerDashboard() {
             <span className={statusFilter === 'REPAIRED' ? 'text-white' : ''}>Repaired</span>
             <CheckCircle2 className={cn("h-4 w-4", statusFilter === 'REPAIRED' ? "text-white" : "text-[var(--ok)]")} />
           </div>
-          <div className="mt-2 text-2xl sm:text-3xl font-black">{stats.repaired + stats.ready}</div>
+          <div className="mt-2 text-2xl sm:text-3xl font-black">{statsLoaded ? (stats.repaired + stats.ready) : '—'}</div>
           <p className="text-[11px] font-medium text-[var(--ink-3)] mt-1">Ready for pickup</p>
         </Card>
 
@@ -846,7 +901,7 @@ export default function ManagerDashboard() {
             <span className={statusFilter === 'DELIVERED' ? 'text-white' : ''}>Delivered</span>
             <ShieldCheck className={cn("h-4 w-4", statusFilter === 'DELIVERED' ? "text-white" : "text-[var(--ink-2)]")} />
           </div>
-          <div className="mt-2 text-2xl sm:text-3xl font-black">{stats.delivered}</div>
+          <div className="mt-2 text-2xl sm:text-3xl font-black">{statsLoaded ? stats.delivered : '—'}</div>
           <p className="text-[11px] font-medium text-[var(--ink-3)] mt-1">Completed & billed</p>
         </Card>
 
@@ -865,7 +920,7 @@ export default function ManagerDashboard() {
             <RotateCcw className={cn("h-4 w-4", statusFilter === 'RE_PROBLEM' ? "text-white" : "text-[var(--bad)]")} />
           </div>
           <div className={cn("mt-2 text-2xl sm:text-3xl font-black", statusFilter === 'RE_PROBLEM' ? "text-white" : "text-[var(--bad)]")}>
-            {stats.reproblem}
+            {statsLoaded ? stats.reproblem : '—'}
           </div>
           <p className={cn("text-[11px] font-bold mt-1", statusFilter === 'RE_PROBLEM' ? "text-rose-100" : "text-[var(--bad)]")}>
             Re-problem cases
@@ -897,8 +952,25 @@ export default function ManagerDashboard() {
           </div>
         </CardHeader>
 
-        <CardContent className="p-4 sm:p-6 lg:p-8">
+        <CardContent className="p-4 sm:p-6 lg:p-8 space-y-4">
+          {workloadError && workload.length > 0 && (
+            <ErrorState
+              inline
+              title="Couldn't load workload"
+              message={workloadError.message}
+              onRetry={workloadError.forbidden ? undefined : () => fetchData(false)}
+            />
+          )}
           {loading && !hasCachedRepairs && workload.length === 0 ? (
+            <ManagerWorkloadTrackerSkeleton cards={6} />
+          ) : workloadError && workload.length === 0 ? (
+            <ErrorState
+              inline
+              title="Couldn't load workload"
+              message={workloadError.message}
+              onRetry={workloadError.forbidden ? undefined : () => fetchData(false)}
+            />
+          ) : !workloadLoaded ? (
             <ManagerWorkloadTrackerSkeleton cards={6} />
           ) : workload.length === 0 ? (
             <div className="text-center py-8 text-[var(--ink-3)] text-xs font-bold uppercase tracking-wider">
@@ -1222,6 +1294,13 @@ export default function ManagerDashboard() {
               mobileCardsCount={4}
             />
           </SkeletonRegion>
+        ) : repairsError && !repairsLoaded ? (
+          <ErrorState
+            title="Couldn't load repairs"
+            message={repairsError.message}
+            onRetry={repairsError.forbidden ? undefined : () => fetchData(false)}
+            compact
+          />
         ) : filteredRepairs.length === 0 ? (
           <Card className="rounded-[36px] border-[var(--line)] p-12 text-center bg-[var(--surface)]">
             <Smartphone className="h-12 w-12 text-[var(--ink-3)] mx-auto mb-3" />

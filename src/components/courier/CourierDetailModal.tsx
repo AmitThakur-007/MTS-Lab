@@ -34,6 +34,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SkeletonRegion } from '@/components/common/SkeletonShapes';
+import { ErrorState } from '@/components/common/ErrorState';
+import type { LoadErrorState } from '@/lib/loadError';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -52,6 +54,8 @@ interface CourierDetailModalProps {
   onOpenChange: (open: boolean) => void;
   shipment: any | null;
   detailLoading: boolean;
+  detailError?: LoadErrorState | null;
+  onRetryDetail?: () => void;
   activeTab: CourierTabFilter;
   copiedId: string | null;
   canArchive: boolean;
@@ -78,6 +82,8 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
   onOpenChange,
   shipment,
   detailLoading,
+  detailError = null,
+  onRetryDetail,
   activeTab,
   copiedId,
   canArchive,
@@ -581,19 +587,36 @@ export const CourierDetailModal: React.FC<CourierDetailModalProps> = ({
                   <Skeleton className="h-3.5 w-2/3" />
                 </div>
               </SkeletonRegion>
+            ) : detailError && (!shipment.logs || shipment.logs.length === 0) ? (
+              <ErrorState
+                compact
+                title="Couldn't load activity timeline"
+                message={detailError.message}
+                onRetry={detailError.forbidden ? undefined : onRetryDetail}
+              />
             ) : shipment.logs && shipment.logs.length > 0 ? (
-              <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--line)] divide-y divide-[var(--line)] bg-[var(--raised)]">
-                {shipment.logs.map((log: any) => (
-                  <div key={log.id} className="p-2.5 text-xs space-y-0.5">
-                    <p className="text-[var(--ink)] font-medium break-words">
-                      {log.message}
-                    </p>
-                    <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--ink-2)] tabular-nums">
-                      <span>{formatMilestoneLabel(log.status || '')}</span>
-                      <span>{safeFormatDate(log.createdAt)}</span>
+              <div className="space-y-2">
+                {detailError && (
+                  <ErrorState
+                    inline
+                    title="Couldn't refresh timeline"
+                    message={detailError.message}
+                    onRetry={detailError.forbidden ? undefined : onRetryDetail}
+                  />
+                )}
+                <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--line)] divide-y divide-[var(--line)] bg-[var(--raised)]">
+                  {shipment.logs.map((log: any) => (
+                    <div key={log.id} className="p-2.5 text-xs space-y-0.5">
+                      <p className="text-[var(--ink)] font-medium break-words">
+                        {log.message}
+                      </p>
+                      <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--ink-2)] tabular-nums">
+                        <span>{formatMilestoneLabel(log.status || '')}</span>
+                        <span>{safeFormatDate(log.createdAt)}</span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             ) : (
               <div className="p-3 rounded-xl border border-dashed border-[var(--line)] text-xs text-[var(--ink-2)]">

@@ -3,6 +3,7 @@ import { api } from '@/services/api';
 import { useRealtimeSync } from '@/services/realtime';
 import { normalizeBadgeCount } from '@/components/common/NavCountBadge';
 import { toast } from 'sonner';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 import {
   normalizeRole,
   isTechnicianRole as checkTechnicianRole,
@@ -98,10 +99,15 @@ export function useNavigationBadges(user?: UseNavigationBadgesUser | null) {
   const [counts, setCounts] = useState<NavigationBadgeCounts>(ZERO_BADGE_COUNTS);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [status, setStatus] = useState<BadgeSyncStatus>('idle');
+  const [notificationsLoading, setNotificationsLoading] = useState<boolean>(Boolean(userKey));
+  const [notificationsLoaded, setNotificationsLoaded] = useState<boolean>(false);
+  const [notificationsError, setNotificationsError] = useState<LoadErrorState | null>(null);
+  const [badgesError, setBadgesError] = useState<LoadErrorState | null>(null);
 
   const requestSeqRef = useRef(0);
   const activeUserKeyRef = useRef(userKey);
   const hasValidatedCountsRef = useRef(false);
+  const hasLoadedNotificationsRef = useRef(false);
   const localRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastVisibilityRefreshRef = useRef(0);
   const notificationsRef = useRef<any[]>([]);
@@ -117,9 +123,14 @@ export function useNavigationBadges(user?: UseNavigationBadgesUser | null) {
     activeUserKeyRef.current = userKey;
     requestSeqRef.current += 1;
     hasValidatedCountsRef.current = false;
+    hasLoadedNotificationsRef.current = false;
     setCounts(ZERO_BADGE_COUNTS);
     setNotifications([]);
     setStatus(userKey ? 'loading' : 'idle');
+    setNotificationsLoading(Boolean(userKey));
+    setNotificationsLoaded(false);
+    setNotificationsError(null);
+    setBadgesError(null);
   }, [userKey]);
 
   const refreshBadges = useCallback(async (opts?: { force?: boolean }) => {
@@ -127,6 +138,10 @@ export function useNavigationBadges(user?: UseNavigationBadgesUser | null) {
       setCounts(ZERO_BADGE_COUNTS);
       setNotifications([]);
       setStatus('idle');
+      setNotificationsLoading(false);
+      setNotificationsLoaded(false);
+      setNotificationsError(null);
+      setBadgesError(null);
       return;
     }
 
@@ -136,6 +151,9 @@ export function useNavigationBadges(user?: UseNavigationBadgesUser | null) {
 
     if (!hasValidatedCountsRef.current) {
       setStatus('loading');
+    }
+    if (!hasLoadedNotificationsRef.current) {
+      setNotificationsLoading(true);
     }
 
     const fetchOptions = force ? { forceFresh: true, ttl: 0 } : { ttl: 4000 };
@@ -149,19 +167,36 @@ export function useNavigationBadges(user?: UseNavigationBadgesUser | null) {
       return;
     }
 
+    // Do not set error state when session expired (401 redirect handles it)
+    if (
+      (badgesRes.status === 'rejected' && isSessionExpiredError(badgesRes.reason)) ||
+      (notifRes.status === 'rejected' && isSessionExpiredError(notifRes.reason))
+    ) {
+      setNotificationsLoading(false);
+      return;
+    }
+
     if (notifRes.status === 'fulfilled') {
       const rawNotifs = notifRes.value;
-      const list = Array.isArray(rawNotifs)
-        ? rawNotifs
-        : Array.isArray(rawNotifs?.notifications)
-        ? rawNotifs.notifications
-        : [];
-      setNotifications(list);
+      const isValidList = Array.isArray(rawNotifs) || Array.isArray(rawNotifs?.notifications);
+      if (isValidList) {
+        const list = Array.isArray(rawNotifs) ? rawNotifs : rawNotifs.notifications;
+        hasLoadedNotificationsRef.current = true;
+        setNotifications(list);
+        setNotificationsLoaded(true);
+        setNotificationsError(null);
+      } else {
+        setNotificationsError(toLoadErrorState(rawNotifs));
+      }
+    } else {
+      setNotificationsError(toLoadErrorState(notifRes.reason));
     }
+    setNotificationsLoading(false);
 
     if (badgesRes.status === 'fulfilled' && badgesRes.value && typeof badgesRes.value === 'object') {
       const payload = badgesRes.value;
       hasValidatedCountsRef.current = true;
+      setBadgesError(null);
       setCounts({
         unreadNotifications: safePositiveOrZero(payload.unreadNotifications),
         attendance: safePositiveOrZero(payload.attendance),
@@ -172,6 +207,7 @@ export function useNavigationBadges(user?: UseNavigationBadgesUser | null) {
       setStatus('ready');
     } else {
       // Preserve last validated counts on transient network failure instead of resetting to 0
+      setBadgesError(toLoadErrorState(badgesRes.status === 'rejected' ? badgesRes.reason : badgesRes.value));
       setStatus((prev) => (hasValidatedCountsRef.current ? prev : 'error'));
     }
   }, [userId, normalizedRole]);
@@ -286,6 +322,10 @@ export function useNavigationBadges(user?: UseNavigationBadgesUser | null) {
     counts,
     notifications,
     status,
+    notificationsLoading,
+    notificationsLoaded,
+    notificationsError,
+    badgesError,
     unreadCount: counts.unreadNotifications,
     pendingAccessCount: counts.securitySurveillance,
     pendingAttendanceCount: counts.attendance,

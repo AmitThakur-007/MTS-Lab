@@ -40,6 +40,8 @@ import { TransferRequestsTab } from '@/components/technician-manager/TransferReq
 import { TechnicianWorkloadTab } from '@/components/technician-manager/TechnicianWorkloadTab';
 import { RepairAssignmentsTab } from '@/components/technician-manager/RepairAssignmentsTab';
 import { PriorityManagementTab } from '@/components/technician-manager/PriorityManagementTab';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 
 type ManagerTabKey = 'overview' | 'transfers' | 'workload' | 'assignments' | 'priority';
 
@@ -123,6 +125,12 @@ export default function TechnicianManager() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [overviewLoaded, setOverviewLoaded] = useState(false);
+  const [transfersLoaded, setTransfersLoaded] = useState(false);
+  const [repairsLoaded, setRepairsLoaded] = useState(false);
+  const [overviewError, setOverviewError] = useState<LoadErrorState | null>(null);
+  const [transfersError, setTransfersError] = useState<LoadErrorState | null>(null);
+  const [repairsError, setRepairsError] = useState<LoadErrorState | null>(null);
 
   const [summary, setSummary] = useState<TechnicianSummary | null>(null);
   const [technicians, setTechnicians] = useState<TechnicianPerformance[]>([]);
@@ -149,38 +157,65 @@ export default function TechnicianManager() {
       }
       setError(null);
 
-      const [overviewRes, transfersRes, repairsRes] = await Promise.all([
-        api.get('/technician-manager/overview').catch((err) => {
-          console.error('Failed to load overview:', err);
-          return null;
-        }),
-        api.get('/technician-manager/transfers').catch((err) => {
-          console.error('Failed to load transfers:', err);
-          return { transfers: [] };
-        }),
-        api.get('/technician-manager/repairs?limit=1000').catch((err) => {
-          console.error('Failed to load repairs:', err);
-          return { repairs: [] };
-        })
+      const [overviewResult, transfersResult, repairsResult] = await Promise.allSettled([
+        api.get('/technician-manager/overview'),
+        api.get('/technician-manager/transfers'),
+        api.get('/technician-manager/repairs?limit=1000'),
       ]);
 
       if (reqSeq !== fetchSeqRef.current) return;
 
-      if (overviewRes) {
-        setSummary(overviewRes.summary || null);
-        setTechnicians(overviewRes.technicians || []);
-        hasLoadedRef.current = true;
+      const rejectedReasons = [overviewResult, transfersResult, repairsResult]
+        .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+        .map((r) => r.reason);
+
+      if (!useAuthStore.getState().token || rejectedReasons.some(isSessionExpiredError)) {
+        return;
       }
 
-      setTransfers(transfersRes?.transfers || []);
-      setRepairs(repairsRes?.repairs || []);
+      let anySucceeded = false;
+
+      if (overviewResult.status === 'fulfilled' && overviewResult.value) {
+        setSummary(overviewResult.value.summary || null);
+        setTechnicians(overviewResult.value.technicians || []);
+        setOverviewLoaded(true);
+        setOverviewError(null);
+        anySucceeded = true;
+      } else if (overviewResult.status === 'rejected') {
+        console.error('Failed to load overview:', overviewResult.reason);
+        setOverviewError(toLoadErrorState(overviewResult.reason));
+      }
+
+      if (transfersResult.status === 'fulfilled') {
+        setTransfers(transfersResult.value?.transfers || []);
+        setTransfersLoaded(true);
+        setTransfersError(null);
+        anySucceeded = true;
+      } else {
+        console.error('Failed to load transfers:', transfersResult.reason);
+        setTransfersError(toLoadErrorState(transfersResult.reason));
+      }
+
+      if (repairsResult.status === 'fulfilled') {
+        setRepairs(repairsResult.value?.repairs || []);
+        setRepairsLoaded(true);
+        setRepairsError(null);
+        anySucceeded = true;
+      } else {
+        console.error('Failed to load repairs:', repairsResult.reason);
+        setRepairsError(toLoadErrorState(repairsResult.reason));
+      }
+
+      if (anySucceeded) {
+        hasLoadedRef.current = true;
+      }
     } catch (err: any) {
       if (reqSeq !== fetchSeqRef.current) return;
+      if (!useAuthStore.getState().token || isSessionExpiredError(err)) return;
       console.error('TechnicianManager fetchData error:', err);
-      setError(err?.message || 'Failed to load technician management data.');
+      setError(toLoadErrorState(err).message);
     } finally {
       if (reqSeq === fetchSeqRef.current) {
-        hasLoadedRef.current = true;
         setLoading(false);
         setRefreshing(false);
       }
@@ -305,22 +340,25 @@ export default function TechnicianManager() {
 
   // Calculate Badges for Tabs
   const pendingTransfersCount = useMemo(() => {
+    if (!transfersLoaded) return undefined;
     return transfers.filter((t) => t.status === 'PENDING').length;
-  }, [transfers]);
+  }, [transfers, transfersLoaded]);
 
   const unassignedRepairsCount = useMemo(() => {
+    if (!repairsLoaded) return undefined;
     return repairs.filter(
       (r) => !r.technicianId && !TERMINAL_ASSIGNMENT_STATUSES.has(String(r.status || '').toUpperCase())
     ).length;
-  }, [repairs]);
+  }, [repairs, repairsLoaded]);
 
   const urgentRepairsCount = useMemo(() => {
+    if (!repairsLoaded) return undefined;
     return repairs.filter(
       (r) =>
         (r.priority === 'URGENT' || r.priority === 'HIGH') &&
         !TERMINAL_URGENT_STATUSES.has(String(r.status || '').toUpperCase())
     ).length;
-  }, [repairs]);
+  }, [repairs, repairsLoaded]);
 
   // Authorization Check Guard
   if (!isAuthorized) {
@@ -434,15 +472,12 @@ export default function TechnicianManager() {
 
       {/* Error Alert if any */}
       {error && (
-        <div className="p-4 rounded-xl border border-[var(--bad)]/30 bg-[var(--bad-soft)] text-[var(--bad)] text-sm flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" />
-            <span className="break-words">{error}</span>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => fetchData(false)} className="shrink-0 cursor-pointer">
-            Retry
-          </Button>
-        </div>
+        <ErrorState
+          inline
+          message={error}
+          onRetry={() => fetchData(false)}
+          isRetrying={refreshing || loading}
+        />
       )}
 
       {/* Mobile Navigation Selector (< 640px) — Zero Clipping & Full-Width Touch Target */}
@@ -543,6 +578,8 @@ export default function TechnicianManager() {
             technicians={technicians}
             loading={loading}
             refreshing={refreshing}
+            loaded={overviewLoaded}
+            error={overviewError}
             onSelectTechnicianQueue={() => setActiveTab('workload')}
             onOpenAssignModal={handleOpenAssignModal}
             onOpenPriorityModal={handleOpenPriorityModal}
@@ -557,6 +594,8 @@ export default function TechnicianManager() {
             transfers={transfers}
             technicians={technicians}
             loading={loading}
+            loaded={transfersLoaded}
+            error={transfersError}
             onRefresh={() => fetchData(false)}
             containerWidth={containerWidth}
           />
@@ -566,6 +605,8 @@ export default function TechnicianManager() {
           <TechnicianWorkloadTab
             technicians={technicians}
             loading={loading}
+            loaded={overviewLoaded}
+            error={overviewError}
             onRefresh={() => fetchData(false)}
             onOpenAssignModal={handleOpenAssignModal}
             onOpenPriorityModal={handleOpenPriorityModal}
@@ -578,6 +619,8 @@ export default function TechnicianManager() {
             repairs={repairs}
             technicians={technicians}
             loading={loading}
+            loaded={repairsLoaded}
+            error={repairsError}
             onRefresh={() => fetchData(false)}
             onAssignSubmit={handleAssignSubmit}
             initialSelectedRepair={selectedRepairForAssign}
@@ -590,6 +633,9 @@ export default function TechnicianManager() {
             repairs={repairs}
             technicians={technicians}
             loading={loading}
+            loaded={repairsLoaded}
+            techniciansLoaded={overviewLoaded}
+            error={repairsError}
             onRefresh={() => fetchData(false)}
             onPrioritySubmit={handlePrioritySubmit}
             initialSelectedRepair={selectedRepairForPriority}

@@ -26,6 +26,8 @@ import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { MonthlyMatrixTableSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import type { LoadErrorState } from '@/lib/loadError';
 
 export interface MonthlyStaffReport {
   user: {
@@ -59,6 +61,9 @@ interface MonthlyMatrixViewProps {
   selectedMonth: string; // "YYYY-MM"
   onMonthChange: (month: string) => void;
   onOpenStaffDetail: (userId: string, staffName: string) => void;
+  hasLoaded?: boolean;
+  error?: LoadErrorState | null;
+  onRetry?: () => void;
 }
 
 export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
@@ -67,6 +72,9 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
   selectedMonth,
   onMonthChange,
   onOpenStaffDetail,
+  hasLoaded = true,
+  error = null,
+  onRetry,
 }) => {
   const { isCollapsed } = useDashboardSidebar();
   const [selectedTagFilter, setSelectedTagFilter] = useState('ALL');
@@ -249,7 +257,7 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
                 Average Team Attendance
               </div>
               <div className="text-xl font-black text-slate-900 dark:text-white tabular-nums">
-                {isLoading ? '—' : `${averageRate}%`}
+                {isLoading || (!hasLoaded && Boolean(error)) ? '—' : `${averageRate}%`}
               </div>
             </div>
           </CardContent>
@@ -266,7 +274,7 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
                 Staff Members Tracked
               </div>
               <div className="text-xl font-black text-slate-900 dark:text-white tabular-nums">
-                {isLoading ? '—' : safeReport.length}
+                {isLoading || (!hasLoaded && Boolean(error)) ? '—' : safeReport.length}
               </div>
             </div>
           </CardContent>
@@ -283,7 +291,7 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
                 Top Monthly Attendee
               </div>
               <div className="text-sm font-black text-slate-900 dark:text-white truncate tabular-nums">
-                {isLoading || !topPerformer
+                {isLoading || !topPerformer || (!hasLoaded && Boolean(error))
                   ? '—'
                   : `${topPerformer.user.name} (${topPerformer.attendanceRate}%)`}
               </div>
@@ -317,8 +325,28 @@ export const MonthlyMatrixView: React.FC<MonthlyMatrixViewProps> = ({
           </div>
         </div>
 
+        {!isLoading && error && hasLoaded && filteredReport.length > 0 && (
+          <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800">
+            <ErrorState
+              inline
+              title="Couldn't refresh monthly report"
+              message={error.message}
+              onRetry={error.forbidden ? undefined : onRetry}
+            />
+          </div>
+        )}
+
         {isLoading ? (
           <MonthlyMatrixTableSkeleton rows={5} isCollapsed={isCollapsed} />
+        ) : error && (!hasLoaded || filteredReport.length === 0) ? (
+          <div className="p-4 sm:p-6">
+            <ErrorState
+              compact
+              title="Couldn't load monthly attendance"
+              message={error.message}
+              onRetry={error.forbidden ? undefined : onRetry}
+            />
+          </div>
         ) : filteredReport.length === 0 ? (
           <div className="p-10 sm:p-12 text-center text-slate-400 font-medium text-sm">
             No attendance records matching the selected filters for {format(currentDateObj, 'MMMM yyyy')}.

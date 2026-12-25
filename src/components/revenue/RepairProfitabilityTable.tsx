@@ -38,6 +38,9 @@ import { Pagination } from '@/components/common/Pagination';
 import { RevenueLedgerTableSkeleton } from '@/components/common/SkeletonLoaders';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { clampPage } from '@/lib/pagination';
+import { ErrorState } from '@/components/common/ErrorState';
+import { LoadErrorState, isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
+import { useAuthStore } from '@/store/authStore';
 
 const PAYMENT_RECORD_ROLES = new Set([
   'SUPER_ADMIN',
@@ -66,7 +69,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
   const [repairs, setRepairs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
   const [search, setSearch] = useState('');
   const [paymentStatusFilter, setPaymentStatusFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -89,6 +92,10 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
   const canRecordPayment = Boolean(userRole) && PAYMENT_RECORD_ROLES.has(normalizeRole(userRole));
 
   const fetchRepairs = async () => {
+    if (!useAuthStore.getState().token) {
+      setLoading(false);
+      return;
+    }
     const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
@@ -125,10 +132,9 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
       }
     } catch (err: any) {
       if (seq !== fetchSeqRef.current) return;
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.error('[FETCH REPAIR PROFITABILITY ERROR]', err);
-      const msg = err?.response?.data?.error || err?.message || 'Failed to load repair profitability ledger';
-      setLoadError(msg);
-      if (hasLoaded) toast.error(msg);
+      setLoadError(toLoadErrorState(err));
     } finally {
       if (seq === fetchSeqRef.current) {
         setLoading(false);
@@ -372,21 +378,27 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
       </CardHeader>
 
       <CardContent className="p-0 min-w-0">
+        {loadError && hasLoaded && (
+          <ErrorState
+            inline
+            title="Couldn't refresh repair profitability ledger"
+            message={loadError.message}
+            onRetry={loadError.forbidden ? undefined : fetchRepairs}
+            isRetrying={loading}
+            className="m-4 mb-0"
+          />
+        )}
         {isInitialLoading ? (
           <RevenueLedgerTableSkeleton rows={8} isCollapsed={isCollapsed} />
         ) : loadError && !hasLoaded ? (
-          <div className="p-6 text-center space-y-3">
-            <p className="text-xs font-bold text-[var(--bad)]">{loadError}</p>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={fetchRepairs}
-              className="rounded-xl text-xs font-bold h-8 px-3 cursor-pointer"
-            >
-              Retry
-            </Button>
-          </div>
+          <ErrorState
+            compact
+            title="Couldn't load repair profitability ledger"
+            message={loadError.message}
+            onRetry={loadError.forbidden ? undefined : fetchRepairs}
+            isRetrying={loading}
+            className="m-4"
+          />
         ) : repairs.length === 0 ? (
           <div className="py-12 px-4 text-center text-[var(--ink-3)] text-xs">
             No repair tickets match the selected filters.

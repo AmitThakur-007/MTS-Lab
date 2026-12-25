@@ -29,6 +29,8 @@ import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { ActiveStaffTableSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import type { LoadErrorState } from '@/lib/loadError';
 import { cn } from '@/lib/utils';
 
 export interface StaffUser {
@@ -54,6 +56,9 @@ export interface StaffUser {
 interface ActiveStaffSurveillanceProps {
   staff: StaffUser[];
   loading: boolean;
+  hasLoaded?: boolean;
+  error?: LoadErrorState | null;
+  onRetry?: () => void;
   onSelectUserForTimeline?: (userId: string) => void;
   onInspectDevices?: (userId: string) => void;
 }
@@ -69,6 +74,9 @@ function formatRoleFallback(role: string): string {
 export default function ActiveStaffSurveillance({
   staff,
   loading,
+  hasLoaded = true,
+  error = null,
+  onRetry,
   onSelectUserForTimeline,
   onInspectDevices,
 }: ActiveStaffSurveillanceProps) {
@@ -336,17 +344,17 @@ export default function ActiveStaffSurveillance({
             <div className="text-xs text-[var(--ink-2)] bg-[var(--raised)] px-3 py-1.5 rounded-md border border-[var(--line)] flex flex-wrap items-center gap-x-2 gap-y-1 max-w-full">
               <span className="inline-flex items-center gap-1 whitespace-nowrap">
                 <span className="font-medium text-[var(--ink-2)]">Online:</span>
-                <span className="font-semibold text-[var(--ok)] tabular-nums">{onlineCount}</span>
+                <span className="font-semibold text-[var(--ok)] tabular-nums">{!hasLoaded && error ? '—' : onlineCount}</span>
               </span>
               <span className="text-[var(--ink-3)]" aria-hidden="true">|</span>
               <span className="inline-flex items-center gap-1 whitespace-nowrap">
                 <span className="font-medium text-[var(--ink-2)]">Idle:</span>
-                <span className="font-semibold text-[var(--warn)] tabular-nums">{idleCount}</span>
+                <span className="font-semibold text-[var(--warn)] tabular-nums">{!hasLoaded && error ? '—' : idleCount}</span>
               </span>
               <span className="text-[var(--ink-3)]" aria-hidden="true">|</span>
               <span className="inline-flex items-center gap-1 whitespace-nowrap">
                 <span className="font-medium text-[var(--ink-2)]">Total:</span>
-                <span className="font-semibold text-[var(--ink)] tabular-nums">{staff.length}</span>
+                <span className="font-semibold text-[var(--ink)] tabular-nums">{!hasLoaded && error ? '—' : staff.length}</span>
               </span>
             </div>
           </div>
@@ -416,28 +424,59 @@ export default function ActiveStaffSurveillance({
       <CardContent className="p-0 min-w-0">
         {loading ? (
           <ActiveStaffTableSkeleton rows={6} isCollapsed={isCollapsed} />
+        ) : !hasLoaded && error ? (
+          <div className="p-4 sm:p-6">
+            <ErrorState
+              compact
+              title="Couldn't load staff surveillance"
+              message={error.message}
+              onRetry={error.forbidden ? undefined : onRetry}
+            />
+          </div>
         ) : filteredStaff.length === 0 ? (
-          <div className="text-center py-12 px-4 text-[var(--ink-2)]">
-            <p className="text-sm font-medium text-[var(--ink-2)]">
-              No staff members match the selected filters.
-            </p>
-            <p className="text-xs text-[var(--ink-3)] mt-1">
-              Try adjusting your search query, presence filter, or role selection.
-            </p>
-            {hasActiveFilters && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleResetFilters}
-                className="mt-3 h-8 px-3 text-xs"
-              >
-                Reset Filters
-              </Button>
+          <div className="space-y-4">
+            {error && (
+              <div className="px-4 pt-4">
+                <ErrorState
+                  inline
+                  title="Couldn't refresh staff surveillance"
+                  message={error.message}
+                  onRetry={error.forbidden ? undefined : onRetry}
+                />
+              </div>
             )}
+            <div className="text-center py-12 px-4 text-[var(--ink-2)]">
+              <p className="text-sm font-medium text-[var(--ink-2)]">
+                No staff members match the selected filters.
+              </p>
+              <p className="text-xs text-[var(--ink-3)] mt-1">
+                Try adjusting your search query, presence filter, or role selection.
+              </p>
+              {hasActiveFilters && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleResetFilters}
+                  className="mt-3 h-8 px-3 text-xs"
+                >
+                  Reset Filters
+                </Button>
+              )}
+            </div>
           </div>
         ) : (
           <>
+            {error && (
+              <div className="p-3 sm:p-4 border-b border-[var(--line)]">
+                <ErrorState
+                  inline
+                  title="Couldn't refresh staff surveillance"
+                  message={error.message}
+                  onRetry={error.forbidden ? undefined : onRetry}
+                />
+              </div>
+            )}
             {/* 1. MOBILE (< 768px): Stacked Full-Width Staff Cards */}
             <div className="md:hidden p-3 space-y-3 min-w-0" data-testid="active-staff-mobile-cards">
               {paginatedStaff.map((user) => (

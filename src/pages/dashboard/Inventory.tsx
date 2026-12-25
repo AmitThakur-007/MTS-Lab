@@ -92,6 +92,8 @@ import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { Tooltip } from '@/components/ui/tooltip';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 
 const REPAIR_CATEGORIES = [
   'Displays',
@@ -239,6 +241,11 @@ export default function Inventory() {
   const [locationsList, setLocationsList] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [itemsLoaded, setItemsLoaded] = useState(false);
+  const [statsLoaded, setStatsLoaded] = useState(false);
+  const [itemsError, setItemsError] = useState<LoadErrorState | null>(null);
+  const [statsError, setStatsError] = useState<LoadErrorState | null>(null);
+  const fetchSeqRef = useRef(0);
 
   // Hierarchy Navigation state
   // null at root -> displays Brand folders
@@ -396,53 +403,94 @@ export default function Inventory() {
 
   // Fetch Inventory Data
   const fetchData = async (isBackground = false) => {
+    const seq = ++fetchSeqRef.current;
     if (!isBackground) setLoading(true);
+    setItemsError(null);
+    setStatsError(null);
     try {
-      const [itemsRes, statsRes, catRes, foldersRes, supRes, locRes] = await Promise.all([
+      const [itemsRes, statsRes, catRes, foldersRes, supRes, locRes] = await Promise.allSettled([
         api.get('/inventory?status=ALL'),
-        api.get('/inventory/stats').catch(() => ({})),
-        api.get('/inventory/categories').catch(() => []),
-        api.get('/inventory/folders?status=ALL').catch(() => []),
-        api.get('/inventory/suppliers').catch(() => []),
-        api.get('/inventory/locations').catch(() => [])
+        api.get('/inventory/stats'),
+        api.get('/inventory/categories'),
+        api.get('/inventory/folders?status=ALL'),
+        api.get('/inventory/suppliers'),
+        api.get('/inventory/locations'),
       ]);
 
-      if (Array.isArray(itemsRes)) {
-        setItems(itemsRes);
-      }
-      if (statsRes && typeof statsRes.totalProducts === 'number') {
-        setStats(statsRes);
-      }
-      if (Array.isArray(catRes) && catRes.length > 0) {
-        const catNames = catRes.map((c: any) => c.name);
-        setCategories(Array.from(new Set([...REPAIR_CATEGORIES, ...catNames])));
-      }
-      if (Array.isArray(foldersRes)) {
-        setCustomFolders(foldersRes);
-      }
-      if (Array.isArray(supRes)) {
-        setSuppliersList(supRes);
-      }
-      if (Array.isArray(locRes)) {
-        setLocationsList(locRes);
+      if (seq !== fetchSeqRef.current) return;
+
+      const rejected = [itemsRes, statsRes, catRes, foldersRes, supRes, locRes]
+        .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+        .map((r) => r.reason);
+
+      if (!useAuthStore.getState().token || rejected.some(isSessionExpiredError)) {
+        return;
       }
 
-      // Cache inventory state
-      if (Array.isArray(itemsRes)) {
+      if (itemsRes.status === 'fulfilled' && Array.isArray(itemsRes.value)) {
+        setItems(itemsRes.value);
+        setItemsLoaded(true);
+      } else if (itemsRes.status === 'rejected') {
+        setItemsError(toLoadErrorState(itemsRes.reason));
+      }
+
+      if (statsRes.status === 'fulfilled' && statsRes.value && typeof statsRes.value.totalProducts === 'number') {
+        setStats(statsRes.value);
+        setStatsLoaded(true);
+      } else if (statsRes.status === 'rejected') {
+        setStatsError(toLoadErrorState(statsRes.reason));
+      }
+
+      if (catRes.status === 'fulfilled' && Array.isArray(catRes.value) && catRes.value.length > 0) {
+        const catNames = catRes.value.map((c: any) => c.name);
+        setCategories(Array.from(new Set([...REPAIR_CATEGORIES, ...catNames])));
+      }
+      if (foldersRes.status === 'fulfilled' && Array.isArray(foldersRes.value)) {
+        setCustomFolders(foldersRes.value);
+      }
+      if (supRes.status === 'fulfilled' && Array.isArray(supRes.value)) {
+        setSuppliersList(supRes.value);
+      }
+      if (locRes.status === 'fulfilled' && Array.isArray(locRes.value)) {
+        setLocationsList(locRes.value);
+      }
+
+      if (itemsRes.status === 'fulfilled' && Array.isArray(itemsRes.value)) {
         useDashboardCache.getState().setInventory({
-          items: itemsRes,
-          stats: statsRes && typeof statsRes.totalProducts === 'number' ? statsRes : undefined,
-          categories: Array.isArray(catRes) ? catRes.map((c: any) => c.name) : undefined,
-          folders: Array.isArray(foldersRes) ? foldersRes : undefined,
-          suppliers: Array.isArray(supRes) ? supRes : undefined,
-          locations: Array.isArray(locRes) ? locRes : undefined,
+          items: itemsRes.value,
+          stats:
+            statsRes.status === 'fulfilled' &&
+            statsRes.value &&
+            typeof statsRes.value.totalProducts === 'number'
+              ? statsRes.value
+              : undefined,
+          categories:
+            catRes.status === 'fulfilled' && Array.isArray(catRes.value)
+              ? catRes.value.map((c: any) => c.name)
+              : undefined,
+          folders:
+            foldersRes.status === 'fulfilled' && Array.isArray(foldersRes.value)
+              ? foldersRes.value
+              : undefined,
+          suppliers:
+            supRes.status === 'fulfilled' && Array.isArray(supRes.value)
+              ? supRes.value
+              : undefined,
+          locations:
+            locRes.status === 'fulfilled' && Array.isArray(locRes.value)
+              ? locRes.value
+              : undefined,
         }, user?.id);
       }
     } catch (err: any) {
-      console.error("[INVENTORY FETCH ERROR]", err);
-      toast.error(err.message || 'Failed to load inventory data');
+      if (seq !== fetchSeqRef.current) return;
+      if (!useAuthStore.getState().token || isSessionExpiredError(err)) return;
+      console.error('[INVENTORY FETCH ERROR]', err);
+      setItemsError(toLoadErrorState(err));
     } finally {
-      if (!isBackground) setLoading(false);
+      if (seq === fetchSeqRef.current && !isBackground) {
+        setLoading(false);
+      }
     }
   };
 
@@ -451,7 +499,11 @@ export default function Inventory() {
     const isCachedValid = cached.userId === user?.id && cached.items && cached.items.length > 0;
     if (isCachedValid) {
       setItems(cached.items);
-      if (cached.stats) setStats(cached.stats);
+      setItemsLoaded(true);
+      if (cached.stats) {
+        setStats(cached.stats);
+        setStatsLoaded(true);
+      }
       if (cached.categories && cached.categories.length > 0) {
         setCategories(Array.from(new Set([...REPAIR_CATEGORIES, ...cached.categories])));
       }
@@ -1601,13 +1653,24 @@ export default function Inventory() {
         </div>
       </div>
 
+      {statsError && (
+        <ErrorState
+          inline
+          message={statsError.message}
+          onRetry={statsError.forbidden ? undefined : () => fetchData(false)}
+          isRetrying={loading}
+        />
+      )}
+
       {/* Stats Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
         <Card className="rounded-3xl border-[var(--line)] bg-[var(--surface)] shadow-xs">
           <CardContent className="p-4 md:p-5 flex flex-col justify-between">
             <span className="text-[11px] font-black tracking-wider uppercase text-[var(--ink-3)]">Total Parts</span>
             <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-2xl md:text-3xl font-black text-[var(--ink)]">{stats.totalProducts}</span>
+              <span className="text-2xl md:text-3xl font-black text-[var(--ink)]">
+                {!statsLoaded && statsError ? '—' : stats.totalProducts}
+              </span>
               <Badge className="bg-[var(--raised)] text-[var(--ink-2)] border-none font-bold text-[10px]">Catalog</Badge>
             </div>
           </CardContent>
@@ -1617,7 +1680,9 @@ export default function Inventory() {
           <CardContent className="p-4 md:p-5 flex flex-col justify-between">
             <span className="text-[11px] font-black tracking-wider uppercase text-[var(--ink-3)]">Physical Units</span>
             <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-2xl md:text-3xl font-black text-[var(--ink)]">{stats.totalStockUnits}</span>
+              <span className="text-2xl md:text-3xl font-black text-[var(--ink)]">
+                {!statsLoaded && statsError ? '—' : stats.totalStockUnits}
+              </span>
               <Badge className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 font-bold text-[10px]">On Hand</Badge>
             </div>
           </CardContent>
@@ -1633,7 +1698,9 @@ export default function Inventory() {
           <CardContent className="p-4 md:p-5 flex flex-col justify-between">
             <span className="text-[11px] font-black tracking-wider uppercase text-[var(--warn)]">Low Stock Alert</span>
             <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-2xl md:text-3xl font-black text-[var(--warn)]">{stats.lowStockCount}</span>
+              <span className="text-2xl md:text-3xl font-black text-[var(--warn)]">
+                {!statsLoaded && statsError ? '—' : stats.lowStockCount}
+              </span>
               <Badge className="bg-[var(--warn-soft)] text-[var(--warn)] border-none font-bold text-[10px] flex items-center gap-1">
                 <AlertTriangle className="h-3 w-3" />
                 Alert
@@ -1652,7 +1719,9 @@ export default function Inventory() {
           <CardContent className="p-4 md:p-5 flex flex-col justify-between">
             <span className="text-[11px] font-black tracking-wider uppercase text-[var(--bad)]">Out of Stock</span>
             <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-2xl md:text-3xl font-black text-[var(--bad)]">{stats.outOfStockCount}</span>
+              <span className="text-2xl md:text-3xl font-black text-[var(--bad)]">
+                {!statsLoaded && statsError ? '—' : stats.outOfStockCount}
+              </span>
               <Badge className="bg-[var(--bad-soft)] text-[var(--bad)] border-none font-bold text-[10px] flex items-center gap-1">
                 <XCircle className="h-3 w-3" />
                 Empty
@@ -1665,7 +1734,7 @@ export default function Inventory() {
           <CardContent className="p-4 md:p-5 flex flex-col justify-between h-full">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-black tracking-wider uppercase text-[var(--brand)]">Stock Valuation</span>
-              {stats.profitMargin !== undefined && stats.profitMargin > 0 && (
+              {statsLoaded && stats.profitMargin !== undefined && stats.profitMargin > 0 && (
                 <span className="text-[10px] font-extrabold text-[var(--ok)] bg-[var(--ok-soft)] px-1.5 py-0.5 rounded-full border border-[var(--ok)]/30">
                   +{stats.profitMargin}% margin
                 </span>
@@ -1673,17 +1742,17 @@ export default function Inventory() {
             </div>
             <div className="mt-2 flex flex-col">
               <span className="text-xl md:text-2xl font-black text-[var(--ink)] truncate">
-                {stats.totalValuation > 0 ? formatNPR(stats.totalValuation) : 'N/A'}
+                {!statsLoaded && statsError ? '—' : stats.totalValuation > 0 ? formatNPR(stats.totalValuation) : 'N/A'}
               </span>
               <div className="flex items-center justify-between text-[10px] text-[var(--ink-2)] font-medium mt-1">
                 <span>Cost Basis</span>
-                {stats.totalSellingValuation && stats.totalSellingValuation > 0 && (
+                {statsLoaded && stats.totalSellingValuation && stats.totalSellingValuation > 0 && (
                   <span className="text-[var(--brand)] font-bold">
                     Retail: {formatNPR(stats.totalSellingValuation)}
                   </span>
                 )}
               </div>
-              {stats.archivedProductsCount !== undefined && stats.archivedProductsCount > 0 && (
+              {statsLoaded && stats.archivedProductsCount !== undefined && stats.archivedProductsCount > 0 && (
                 <div className="mt-1 pt-1 border-t border-[var(--line)] flex items-center justify-between text-[10px] text-[var(--ink-3)]">
                   <span>Archived ({stats.archivedProductsCount})</span>
                   <span>{formatNPR(stats.archivedValuation || 0)}</span>
@@ -1710,7 +1779,7 @@ export default function Inventory() {
             <Boxes className="h-4 w-4 text-[var(--ink-2)]" />
             <span>Spare Parts & Stock</span>
             <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--raised)] text-[var(--ink-2)]">
-              {stats.totalProducts}
+              {!statsLoaded && statsError ? '—' : stats.totalProducts}
             </span>
           </button>
           <button
@@ -1904,7 +1973,7 @@ export default function Inventory() {
                     { id: 'IN_STOCK', label: 'In Stock' },
                     { id: 'LOW_STOCK', label: 'Low Stock Alerts' },
                     { id: 'OUT_OF_STOCK', label: 'Out of Stock' },
-                    { id: 'ARCHIVED', label: `Archived (${stats.archivedProductsCount || 0})` }
+                    { id: 'ARCHIVED', label: `Archived (${!statsLoaded && statsError ? '—' : (stats.archivedProductsCount || 0)})` }
                   ].map(tab => (
                     <button
                       key={tab.id}
@@ -1929,13 +1998,13 @@ export default function Inventory() {
                   Device:
                 </span>
                 {[
-                  { id: 'ALL', label: 'All Hardware', icon: Boxes, count: stats.totalProducts },
-                  { id: 'Smartphone', label: 'Smartphones', icon: Smartphone, count: stats.deviceCounts?.Smartphone || 0 },
-                  { id: 'Tablet', label: 'Tablets', icon: Tablet, count: stats.deviceCounts?.Tablet || 0 },
-                  { id: 'iPad', label: 'iPads', icon: Tablet, count: stats.deviceCounts?.iPad || 0 },
-                  { id: 'Laptop', label: 'Laptops', icon: Laptop, count: stats.deviceCounts?.Laptop || 0 },
-                  { id: 'TV', label: 'TVs & Displays', icon: Tv, count: stats.deviceCounts?.TV || 0 },
-                  { id: 'Other', label: 'Other / Misc', icon: Package, count: stats.deviceCounts?.Other || 0 }
+                  { id: 'ALL', label: 'All Hardware', icon: Boxes, count: !statsLoaded && statsError ? undefined : stats.totalProducts },
+                  { id: 'Smartphone', label: 'Smartphones', icon: Smartphone, count: !statsLoaded && statsError ? undefined : (stats.deviceCounts?.Smartphone || 0) },
+                  { id: 'Tablet', label: 'Tablets', icon: Tablet, count: !statsLoaded && statsError ? undefined : (stats.deviceCounts?.Tablet || 0) },
+                  { id: 'iPad', label: 'iPads', icon: Tablet, count: !statsLoaded && statsError ? undefined : (stats.deviceCounts?.iPad || 0) },
+                  { id: 'Laptop', label: 'Laptops', icon: Laptop, count: !statsLoaded && statsError ? undefined : (stats.deviceCounts?.Laptop || 0) },
+                  { id: 'TV', label: 'TVs & Displays', icon: Tv, count: !statsLoaded && statsError ? undefined : (stats.deviceCounts?.TV || 0) },
+                  { id: 'Other', label: 'Other / Misc', icon: Package, count: !statsLoaded && statsError ? undefined : (stats.deviceCounts?.Other || 0) }
                 ].map(dev => {
                   const Icon = dev.icon;
                   const isSelected = deviceFilter === dev.id;
@@ -2006,6 +2075,14 @@ export default function Inventory() {
         </Card>
       ) : (
         <>
+          {itemsError && itemsLoaded && (
+            <ErrorState
+              inline
+              message={itemsError.message}
+              onRetry={itemsError.forbidden ? undefined : () => fetchData(false)}
+              isRetrying={loading}
+            />
+          )}
 
       {/* ========================================================= */}
       {/* 1. SEARCH RESULTS VIEW (If Search active) */}
@@ -2014,7 +2091,7 @@ export default function Inventory() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-black uppercase tracking-wider text-[var(--ink-2)]">
-              Search Results ({searchResults.length} matches found)
+              Search Results ({!itemsLoaded && itemsError ? '—' : searchResults.length} matches found)
             </h3>
             {searchResults.length > 0 && (
               <div className="flex items-center gap-2">
@@ -2030,7 +2107,14 @@ export default function Inventory() {
             )}
           </div>
 
-          {searchResults.length === 0 ? (
+          {itemsError && !itemsLoaded && items.length === 0 ? (
+            <ErrorState
+              compact
+              title="Couldn't load inventory"
+              message={itemsError.message}
+              onRetry={itemsError.forbidden ? undefined : () => fetchData(false)}
+            />
+          ) : searchResults.length === 0 ? (
             <Card className="rounded-3xl border-dashed border-2 border-[var(--line)] bg-[var(--surface)] p-12 text-center">
               <div className="max-w-md mx-auto space-y-3">
                 <Package className="h-12 w-12 text-[var(--ink-3)] mx-auto" />
@@ -2086,12 +2170,19 @@ export default function Inventory() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-black text-[var(--ink)]">Smartphone Brands ({brandList.length})</h3>
+                  <h3 className="text-base font-black text-[var(--ink)]">Smartphone Brands ({!itemsLoaded && itemsError ? '—' : brandList.length})</h3>
                   <p className="text-xs text-[var(--ink-2)] font-medium">Select a brand folder to explore supported device models and spare parts</p>
                 </div>
               </div>
 
-              {brandList.length === 0 ? (
+              {itemsError && !itemsLoaded && items.length === 0 ? (
+                <ErrorState
+                  compact
+                  title="Couldn't load inventory"
+                  message={itemsError.message}
+                  onRetry={itemsError.forbidden ? undefined : () => fetchData(false)}
+                />
+              ) : brandList.length === 0 ? (
                 <Card className="rounded-3xl border-dashed border-2 border-[var(--line)] bg-[var(--surface)] p-12 text-center">
                   <Folder className="h-12 w-12 text-[var(--ink-3)] mx-auto mb-3" />
                   <h3 className="text-lg font-bold text-[var(--ink)]">No Brand Folders Available</h3>
@@ -2200,7 +2291,7 @@ export default function Inventory() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-black text-[var(--ink)]">{navPath.brand} Models ({modelList.length})</h3>
+                  <h3 className="text-base font-black text-[var(--ink)]">{navPath.brand} Models ({!itemsLoaded && itemsError ? '—' : modelList.length})</h3>
                   <p className="text-xs text-[var(--ink-2)] font-medium">Select a device model to manage parts & stock</p>
                 </div>
                 {canManage && (
@@ -2216,7 +2307,14 @@ export default function Inventory() {
                 )}
               </div>
 
-              {modelList.length === 0 ? (
+              {itemsError && !itemsLoaded && items.length === 0 ? (
+                <ErrorState
+                  compact
+                  title="Couldn't load inventory"
+                  message={itemsError.message}
+                  onRetry={itemsError.forbidden ? undefined : () => fetchData(false)}
+                />
+              ) : modelList.length === 0 ? (
                 <Card className="rounded-3xl border-dashed border-2 border-[var(--line)] bg-[var(--surface)] p-12 text-center">
                   <Smartphone className="h-12 w-12 text-[var(--ink-3)] mx-auto mb-3" />
                   <h3 className="text-lg font-bold text-[var(--ink)]">No Models for {navPath.brand}</h3>
@@ -2325,7 +2423,7 @@ export default function Inventory() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-black text-[var(--ink)]">{navPath.brand} {navPath.model} Categories ({categoryList.length})</h3>
+                  <h3 className="text-base font-black text-[var(--ink)]">{navPath.brand} {navPath.model} Categories ({!itemsLoaded && itemsError ? '—' : categoryList.length})</h3>
                   <p className="text-xs text-[var(--ink-2)] font-medium">Select a part category to view parts and perform stock operations</p>
                 </div>
                 {canManage && (
@@ -2341,7 +2439,14 @@ export default function Inventory() {
                 )}
               </div>
 
-              {categoryList.length === 0 ? (
+              {itemsError && !itemsLoaded && items.length === 0 ? (
+                <ErrorState
+                  compact
+                  title="Couldn't load inventory"
+                  message={itemsError.message}
+                  onRetry={itemsError.forbidden ? undefined : () => fetchData(false)}
+                />
+              ) : categoryList.length === 0 ? (
                 <Card className="rounded-3xl border-dashed border-2 border-[var(--line)] bg-[var(--surface)] p-12 text-center">
                   <Layers className="h-12 w-12 text-[var(--ink-3)] mx-auto mb-3" />
                   <h3 className="text-lg font-bold text-[var(--ink)]">No Categories Found for {navPath.model}</h3>
@@ -2454,7 +2559,7 @@ export default function Inventory() {
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div>
                   <h3 className="text-base font-black text-[var(--ink)]">
-                    {navPath.brand} {navPath.model} &bull; {navPath.category} ({currentFolderItems.length})
+                    {navPath.brand} {navPath.model} &bull; {navPath.category} ({!itemsLoaded && itemsError ? '—' : currentFolderItems.length})
                   </h3>
                   <p className="text-xs text-[var(--ink-2)] font-medium">Physical spare parts and restoration stock</p>
                 </div>
@@ -2471,7 +2576,14 @@ export default function Inventory() {
                 </div>
               </div>
 
-              {currentFolderItems.length === 0 ? (
+              {itemsError && !itemsLoaded && items.length === 0 ? (
+                <ErrorState
+                  compact
+                  title="Couldn't load inventory"
+                  message={itemsError.message}
+                  onRetry={itemsError.forbidden ? undefined : () => fetchData(false)}
+                />
+              ) : currentFolderItems.length === 0 ? (
                 <Card className="rounded-3xl border-dashed border-2 border-[var(--line)] bg-[var(--surface)] p-12 text-center">
                   <Package className="h-12 w-12 text-[var(--ink-3)] mx-auto mb-3" />
                   <h3 className="text-lg font-bold text-[var(--ink)]">No Parts in {navPath.category}</h3>

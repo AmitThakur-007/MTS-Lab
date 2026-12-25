@@ -16,7 +16,6 @@ import {
   Target,
   FileBarChart2,
   TrendingUp,
-  RefreshCw
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -67,6 +66,8 @@ import {
   ChartSkeleton,
   TableSkeleton,
 } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import { LoadErrorState, isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
 
 const SECTION_ICON_MAP: Record<RevenueSectionId, React.ComponentType<{ className?: string }>> = {
   repairs: Layers,
@@ -113,7 +114,7 @@ export default function Revenue() {
   // Overview Data - prehydrated from cache if present
   const [overviewData, setOverviewData] = useState<any>(() => hasCachedRevenue ? cachedRevenue.summary : null);
   const [loading, setLoading] = useState<boolean>(!hasCachedRevenue);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
   const fetchSeqRef = useRef(0);
 
   const currentNepalYear = new Intl.DateTimeFormat('en-CA', {
@@ -123,7 +124,10 @@ export default function Revenue() {
 
   // Fetch Authoritative Financial Overview
   const fetchOverview = async () => {
-    if (!isAuthorized) return;
+    if (!isAuthorized || !useAuthStore.getState().token) {
+      setLoading(false);
+      return;
+    }
     const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
@@ -152,10 +156,9 @@ export default function Revenue() {
       }
     } catch (err: any) {
       if (seq !== fetchSeqRef.current) return;
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.error('[FETCH REVENUE OVERVIEW ERROR]', err);
-      const msg = err?.response?.data?.error || err?.message || 'Failed to load financial overview';
-      setLoadError(msg);
-      toast.error(msg);
+      setLoadError(toLoadErrorState(err));
     } finally {
       if (seq === fetchSeqRef.current) {
         setLoading(false);
@@ -164,8 +167,10 @@ export default function Revenue() {
   };
 
   useEffect(() => {
-    if (isAuthorized) {
+    if (isAuthorized && useAuthStore.getState().token) {
       fetchOverview();
+    } else {
+      setLoading(false);
     }
   }, [isAuthorized, timeframe, customStartDate, customEndDate, reportingMonth, technicianFilter, brandFilter, foundationRefreshSignal]);
 
@@ -401,41 +406,23 @@ export default function Revenue() {
       {loading && !overviewData ? (
         <RevenueOverviewSkeleton />
       ) : loadError && !overviewData ? (
-        <Card className="mts-surface-card p-6 rounded-2xl border-[var(--bad)]/30 bg-[var(--bad-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-[var(--bad)] shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="text-sm font-extrabold text-[var(--bad)]">
-                Unable to load Revenue Overview
-              </p>
-              <p className="text-xs text-[var(--bad)]">{loadError}</p>
-            </div>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            onClick={fetchOverview}
-            className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold h-9 px-4 gap-1.5 cursor-pointer shrink-0"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Retry
-          </Button>
-        </Card>
+        <ErrorState
+          compact
+          title="Couldn't load revenue overview"
+          message={loadError.message}
+          onRetry={loadError.forbidden ? undefined : fetchOverview}
+          isRetrying={loading}
+        />
       ) : (
         <div aria-busy={loading} className="space-y-6 sm:space-y-8 min-w-0">
           {loadError && (
-            <div className="p-3 rounded-xl border border-[var(--warn)]/30 bg-[var(--warn-soft)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--warn)]">
-              <span>Background refresh failed: {loadError}</span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={fetchOverview}
-                className="h-7 rounded-lg text-xs font-bold px-2.5 border-[var(--warn)]/30 cursor-pointer"
-              >
-                Retry
-              </Button>
-            </div>
+            <ErrorState
+              inline
+              title="Couldn't refresh revenue overview"
+              message={loadError.message}
+              onRetry={loadError.forbidden ? undefined : fetchOverview}
+              isRetrying={loading}
+            />
           )}
           <RevenueSummaryCards
             summary={summary}
@@ -507,6 +494,14 @@ export default function Revenue() {
         {activeSection === 'intelligence' && (
           loading && !overviewData ? (
             <LossMarginIntelligenceSkeleton />
+          ) : loadError && !overviewData ? (
+            <ErrorState
+              compact
+              title="Couldn't load financial intelligence"
+              message={loadError.message}
+              onRetry={loadError.forbidden ? undefined : fetchOverview}
+              isRetrying={loading}
+            />
           ) : (
             <div className="grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 min-w-0">
               {/* Top Profit Service */}

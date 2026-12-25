@@ -19,6 +19,7 @@ import { useAuthStore } from '@/store/authStore';
 import { toast } from 'sonner';
 import { useRealtimeSync } from '@/services/realtime';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 
 // Subcomponents
 import SecurityMetricsSummary from '@/components/security/SecurityMetricsSummary';
@@ -41,19 +42,27 @@ export default function SecuritySurveillance() {
     pendingAccessRequests: 0,
   });
   const [statsLoading, setStatsLoading] = useState(true);
+  const [statsLoaded, setStatsLoaded] = useState(false);
+  const [statsError, setStatsError] = useState<LoadErrorState | null>(null);
 
   // Staff state
   const [staff, setStaff] = useState<any[]>([]);
   const [staffLoading, setStaffLoading] = useState(true);
+  const [staffLoaded, setStaffLoaded] = useState(false);
+  const [staffError, setStaffError] = useState<LoadErrorState | null>(null);
 
   // Devices state
   const [devices, setDevices] = useState<any[]>([]);
   const [devicesLoading, setDevicesLoading] = useState(true);
+  const [devicesLoaded, setDevicesLoaded] = useState(false);
+  const [devicesError, setDevicesError] = useState<LoadErrorState | null>(null);
   const [selectedDeviceUserFilter, setSelectedDeviceUserFilter] = useState<string | null>(null);
 
   // Access Requests state
   const [requests, setRequests] = useState<any[]>([]);
   const [requestsLoading, setRequestsLoading] = useState(true);
+  const [requestsLoaded, setRequestsLoaded] = useState(false);
+  const [requestsError, setRequestsError] = useState<LoadErrorState | null>(null);
   const prevPendingRequests = useRef<number>(0);
 
   // Timeline selected user
@@ -67,18 +76,26 @@ export default function SecuritySurveillance() {
   const devicesSeqRef = useRef(0);
   const requestsSeqRef = useRef(0);
 
-  const fetchStats = async () => {
+  const fetchStats = async (): Promise<boolean> => {
+    if (!useAuthStore.getState().token) return false;
     const seq = ++statsSeqRef.current;
     try {
       const res = await api.get('/security/stats');
-      if (seq !== statsSeqRef.current) return;
+      if (seq !== statsSeqRef.current) return false;
       if (res && res.success && res.stats) {
         setStats(res.stats);
+        setStatsLoaded(true);
+        setStatsError(null);
+        return true;
       }
-    } catch (err) {
-      if (seq === statsSeqRef.current) {
-        console.warn('[SECURITY STATS ERROR]', err);
-      }
+      setStatsError(toLoadErrorState(res));
+      return false;
+    } catch (err: any) {
+      if (seq !== statsSeqRef.current) return false;
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return false;
+      console.warn('[SECURITY STATS ERROR]', err);
+      setStatsError(toLoadErrorState(err));
+      return false;
     } finally {
       if (seq === statsSeqRef.current) {
         setStatsLoading(false);
@@ -86,19 +103,26 @@ export default function SecuritySurveillance() {
     }
   };
 
-  const fetchStaff = async (silent = false) => {
+  const fetchStaff = async (silent = false): Promise<boolean> => {
+    if (!useAuthStore.getState().token) return false;
     const seq = ++staffSeqRef.current;
     if (!silent) setStaffLoading(true);
     try {
       const res = await api.get('/security/active-staff');
-      if (seq !== staffSeqRef.current) return;
+      if (seq !== staffSeqRef.current) return false;
       if (res && res.success) {
         setStaff(res.staff || []);
+        setStaffLoaded(true);
+        setStaffError(null);
+        return true;
       }
+      setStaffError(toLoadErrorState(res));
+      return false;
     } catch (err: any) {
-      if (seq === staffSeqRef.current && !silent) {
-        toast.error('Failed to load active staff surveillance data.');
-      }
+      if (seq !== staffSeqRef.current) return false;
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return false;
+      setStaffError(toLoadErrorState(err));
+      return false;
     } finally {
       if (seq === staffSeqRef.current && !silent) {
         setStaffLoading(false);
@@ -106,19 +130,26 @@ export default function SecuritySurveillance() {
     }
   };
 
-  const fetchDevices = async (silent = false) => {
+  const fetchDevices = async (silent = false): Promise<boolean> => {
+    if (!useAuthStore.getState().token) return false;
     const seq = ++devicesSeqRef.current;
     if (!silent) setDevicesLoading(true);
     try {
       const res = await api.get('/security/devices');
-      if (seq !== devicesSeqRef.current) return;
+      if (seq !== devicesSeqRef.current) return false;
       if (res && res.success) {
         setDevices(res.devices || []);
+        setDevicesLoaded(true);
+        setDevicesError(null);
+        return true;
       }
+      setDevicesError(toLoadErrorState(res));
+      return false;
     } catch (err: any) {
-      if (seq === devicesSeqRef.current && !silent) {
-        toast.error('Failed to load device control registry.');
-      }
+      if (seq !== devicesSeqRef.current) return false;
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return false;
+      setDevicesError(toLoadErrorState(err));
+      return false;
     } finally {
       if (seq === devicesSeqRef.current && !silent) {
         setDevicesLoading(false);
@@ -126,12 +157,13 @@ export default function SecuritySurveillance() {
     }
   };
 
-  const fetchRequests = async (silent = false) => {
+  const fetchRequests = async (silent = false): Promise<boolean> => {
+    if (!useAuthStore.getState().token) return false;
     const seq = ++requestsSeqRef.current;
     if (!silent) setRequestsLoading(true);
     try {
       const res = await api.get('/security/access-requests');
-      if (seq !== requestsSeqRef.current) return;
+      if (seq !== requestsSeqRef.current) return false;
       if (res && res.success) {
         const reqs = res.requests || [];
         const pendingCount = reqs.filter((r: any) => r.status === 'PENDING').length;
@@ -140,11 +172,17 @@ export default function SecuritySurveillance() {
         }
         prevPendingRequests.current = pendingCount;
         setRequests(reqs);
+        setRequestsLoaded(true);
+        setRequestsError(null);
+        return true;
       }
+      setRequestsError(toLoadErrorState(res));
+      return false;
     } catch (err: any) {
-      if (seq === requestsSeqRef.current && !silent) {
-        toast.error('Failed to load access requests.');
-      }
+      if (seq !== requestsSeqRef.current) return false;
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return false;
+      setRequestsError(toLoadErrorState(err));
+      return false;
     } finally {
       if (seq === requestsSeqRef.current && !silent) {
         setRequestsLoading(false);
@@ -152,13 +190,14 @@ export default function SecuritySurveillance() {
     }
   };
 
-  const loadAll = async (silent = false) => {
-    await Promise.all([
+  const loadAll = async (silent = false): Promise<boolean> => {
+    const results = await Promise.allSettled([
       fetchStats(),
       fetchStaff(silent),
       fetchDevices(silent),
       fetchRequests(silent),
     ]);
+    return results.every((r) => r.status === 'fulfilled' && r.value === true);
   };
 
   useEffect(() => {
@@ -172,9 +211,11 @@ export default function SecuritySurveillance() {
 
   const handleManualRefresh = async () => {
     setRefreshing(true);
-    await loadAll(true);
+    const allSucceeded = await loadAll(true);
     setRefreshing(false);
-    toast.success('Security & Surveillance data synchronized.');
+    if (allSucceeded) {
+      toast.success('Security & Surveillance data synchronized.');
+    }
   };
 
   const handleInspectUserDevices = (userId: string) => {
@@ -223,7 +264,13 @@ export default function SecuritySurveillance() {
       </div>
 
       {/* 5-Metric Command Center Summary Bar */}
-      <SecurityMetricsSummary stats={stats} loading={statsLoading} />
+      <SecurityMetricsSummary
+        stats={stats}
+        loading={statsLoading}
+        hasLoaded={statsLoaded}
+        error={statsError}
+        onRetry={fetchStats}
+      />
 
       {/* Tabbed Interactive Control Panels */}
       <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="space-y-4 min-w-0 w-full">
@@ -234,7 +281,9 @@ export default function SecuritySurveillance() {
             className="py-2 px-3 text-xs font-semibold data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--info)] data-[state=active]:shadow-xs rounded-lg flex items-center justify-center gap-2 min-w-0"
           >
             <Users className="w-4 h-4 shrink-0" />
-            <span className="truncate tabular-nums">Active Staff ({staff.filter(s => s.presenceStatus === 'ONLINE').length} Online)</span>
+            <span className="truncate tabular-nums">
+              Active Staff ({!staffLoaded && staffError ? '— Online' : `${staff.filter(s => s.presenceStatus === 'ONLINE').length} Online`})
+            </span>
           </TabsTrigger>
 
           <TabsTrigger
@@ -243,7 +292,9 @@ export default function SecuritySurveillance() {
             className="py-2 px-3 text-xs font-semibold data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--brand)] data-[state=active]:shadow-xs rounded-lg flex items-center justify-center gap-2 min-w-0"
           >
             <Laptop className="w-4 h-4 shrink-0" />
-            <span className="truncate tabular-nums">Device Control ({devices.length})</span>
+            <span className="truncate tabular-nums">
+              Device Control ({!devicesLoaded && devicesError ? '—' : devices.length})
+            </span>
           </TabsTrigger>
 
           <TabsTrigger
@@ -262,7 +313,7 @@ export default function SecuritySurveillance() {
           >
             <KeyRound className="w-4 h-4 shrink-0" />
             <span className="truncate">Access Requests</span>
-            {stats.pendingAccessRequests > 0 && (
+            {statsLoaded && stats.pendingAccessRequests > 0 && (
               <span className="ml-0.5 bg-amber-500 text-white font-bold text-[10px] px-1.5 py-0.5 leading-none rounded-full shrink-0 tabular-nums">
                 {stats.pendingAccessRequests}
               </span>
@@ -275,6 +326,9 @@ export default function SecuritySurveillance() {
           <ActiveStaffSurveillance
             staff={staff}
             loading={staffLoading}
+            hasLoaded={staffLoaded}
+            error={staffError}
+            onRetry={() => fetchStaff(false)}
             onSelectUserForTimeline={handleSelectUserTimeline}
             onInspectDevices={handleInspectUserDevices}
           />
@@ -285,6 +339,8 @@ export default function SecuritySurveillance() {
           <DeviceControlRegistry
             devices={devices}
             loading={devicesLoading}
+            hasLoaded={devicesLoaded}
+            error={devicesError}
             onRefresh={() => fetchDevices(false)}
             selectedUserIdFilter={selectedDeviceUserFilter}
             onClearUserFilter={() => setSelectedDeviceUserFilter(null)}
@@ -304,6 +360,8 @@ export default function SecuritySurveillance() {
           <AccessRequestsManager
             requests={requests}
             loading={requestsLoading}
+            hasLoaded={requestsLoaded}
+            error={requestsError}
             onRefresh={() => {
               fetchRequests(false);
               fetchStats();

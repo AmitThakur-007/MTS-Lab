@@ -52,7 +52,7 @@ test('Repair Details Dashboard — Skeletons, Dark Mode, Error Recovery & Respon
       })
     );
     assert.match(errHtml, /Unable to Load Repair Details/, 'ErrorState renders title');
-    assert.match(errHtml, /Retry Request/, 'ErrorState renders retry CTA');
+    assert.match(errHtml, /Retry/, 'ErrorState renders retry CTA');
     assert.match(errHtml, /Go Back/, 'ErrorState renders back navigation CTA');
   });
 

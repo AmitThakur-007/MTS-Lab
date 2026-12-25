@@ -33,6 +33,8 @@ import {
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SkeletonRegion } from '@/components/common/SkeletonShapes';
+import { ErrorState } from '@/components/common/ErrorState';
+import type { LoadErrorState } from '@/lib/loadError';
 import { StaffRosterItem } from './TodayRosterView';
 
 // 1. Edit / Correct Record Modal
@@ -205,6 +207,9 @@ interface StaffHistoryModalProps {
   isLoading: boolean;
   selectedMonth: string;
   onMonthChange: (m: string) => void;
+  hasLoaded?: boolean;
+  error?: LoadErrorState | null;
+  onRetry?: () => void;
 }
 
 export const StaffHistoryModal: React.FC<StaffHistoryModalProps> = ({
@@ -216,7 +221,12 @@ export const StaffHistoryModal: React.FC<StaffHistoryModalProps> = ({
   isLoading,
   selectedMonth,
   onMonthChange,
+  hasLoaded = true,
+  error = null,
+  onRetry,
 }) => {
+  const showUnavailable = isLoading || (!hasLoaded && Boolean(error)) || !hasLoaded;
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="mts-modal-surface w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-2xl max-h-[85vh] flex flex-col rounded-2xl sm:rounded-3xl p-0 overflow-hidden">
@@ -246,16 +256,20 @@ export const StaffHistoryModal: React.FC<StaffHistoryModalProps> = ({
         <div className="mts-modal-surface grid grid-cols-3 gap-2 sm:gap-3 p-3 sm:p-4 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 text-center">
           <div className="p-2 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-100 dark:border-emerald-800 min-w-0">
             <div className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase truncate">Days Present</div>
-            <div className="text-base sm:text-lg font-black text-emerald-950 dark:text-emerald-100 tabular-nums">{stats.presentCount}</div>
+            <div className="text-base sm:text-lg font-black text-emerald-950 dark:text-emerald-100 tabular-nums">
+              {showUnavailable ? '—' : stats.presentCount}
+            </div>
           </div>
           <div className="p-2 bg-rose-50 dark:bg-rose-950/40 rounded-xl border border-rose-100 dark:border-rose-800 min-w-0">
             <div className="text-[10px] font-bold text-rose-800 dark:text-rose-300 uppercase truncate">Days Absent</div>
-            <div className="text-base sm:text-lg font-black text-rose-950 dark:text-rose-100 tabular-nums">{stats.absentCount}</div>
+            <div className="text-base sm:text-lg font-black text-rose-950 dark:text-rose-100 tabular-nums">
+              {showUnavailable ? '—' : stats.absentCount}
+            </div>
           </div>
           <div className="p-2 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-100 dark:border-indigo-800 min-w-0">
             <div className="text-[10px] font-bold text-indigo-800 dark:text-indigo-300 uppercase truncate">Monthly Rate</div>
             <div className="text-base sm:text-lg font-black text-indigo-950 dark:text-indigo-100 tabular-nums">
-              {stats.attendanceRate !== null ? `${stats.attendanceRate}%` : '100%'}
+              {showUnavailable ? '—' : stats.attendanceRate !== null ? `${stats.attendanceRate}%` : '100%'}
             </div>
           </div>
         </div>
@@ -285,6 +299,15 @@ export const StaffHistoryModal: React.FC<StaffHistoryModalProps> = ({
                 </div>
               ))}
             </SkeletonRegion>
+          ) : error && (!hasLoaded || dailyLogs.length === 0) ? (
+            <div className="p-2 sm:p-4">
+              <ErrorState
+                compact
+                title="Couldn't load staff calendar"
+                message={error.message}
+                onRetry={error.forbidden ? undefined : onRetry}
+              />
+            </div>
           ) : dailyLogs.length === 0 ? (
             <div className="p-8 text-center text-slate-400 text-xs font-medium">
               No daily logs recorded for this month.

@@ -44,6 +44,8 @@ import { cn } from '@/lib/utils';
 import TechnicianHeader from './TechnicianHeader';
 import { formatDeviceName } from '@/lib/device';
 import { REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isForbiddenError, isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 import {
   detectDeviceCategory,
   getPriorityMeta,
@@ -80,6 +82,10 @@ export default function TechnicianOverview() {
 
   const [loading, setLoading] = useState(true);
   const [overviewError, setOverviewError] = useState<string | null>(null);
+  const [overviewForbidden, setOverviewForbidden] = useState(false);
+  const [statsError, setStatsError] = useState<LoadErrorState | null>(null);
+  const [repairsLoaded, setRepairsLoaded] = useState(false);
+  const [statsLoaded, setStatsLoaded] = useState(false);
   const [repairs, setRepairs] = useState<any[]>([]);
   const [serverStats, setServerStats] = useState<any>(null);
   const [transferRequests, setTransferRequests] = useState<{ incoming: any[]; outgoing: any[]; pendingIncomingCount: number }>({
@@ -95,6 +101,7 @@ export default function TechnicianOverview() {
     monthlyStats: { presentDays: number; absentDays: number; totalDays: number; attendanceRate: number };
     loading: boolean;
     error: string | null;
+    forbidden?: boolean;
   }>({
     todayStatus: null,
     checkInTime: null,
@@ -123,12 +130,19 @@ export default function TechnicianOverview() {
 
   // Fetch Dashboard Data
   const fetchOverviewData = useCallback(async (isBackground = false) => {
-    if (!user?.id) return;
+    if (!user?.id) {
+      setLoading(false);
+      setOverviewError('Please try again.');
+      setOverviewForbidden(false);
+      return;
+    }
     const reqSeq = ++fetchSeqRef.current;
     try {
       if (!isBackground) {
         setLoading(true);
         setOverviewError(null);
+        setOverviewForbidden(false);
+        setStatsError(null);
       }
 
       const [repairsRes, statsRes, transfersRes] = await Promise.allSettled([
@@ -139,6 +153,14 @@ export default function TechnicianOverview() {
 
       if (reqSeq !== fetchSeqRef.current) return;
 
+      const repairsAuthExpired =
+        repairsRes.status === 'rejected' && isSessionExpiredError(repairsRes.reason);
+      const statsAuthExpired =
+        statsRes.status === 'rejected' && isSessionExpiredError(statsRes.reason);
+      if ((repairsAuthExpired || statsAuthExpired) || !useAuthStore.getState().token) {
+        return;
+      }
+
       if (repairsRes.status === 'fulfilled') {
         const raw = repairsRes.value;
         const list = Array.isArray(raw) ? raw : (raw?.repairs || raw?.data || []);
@@ -148,13 +170,21 @@ export default function TechnicianOverview() {
           r.status !== 'CANCELLED'
         );
         setRepairs(isolated);
+        setRepairsLoaded(true);
         setOverviewError(null);
-      } else if (statsRes.status === 'rejected') {
-        setOverviewError("Couldn't load your dashboard. Please retry.");
+        setOverviewForbidden(false);
+      } else {
+        const loadErr = toLoadErrorState(repairsRes.reason);
+        setOverviewError(loadErr.message);
+        setOverviewForbidden(Boolean(loadErr.forbidden || isForbiddenError(repairsRes.reason)));
       }
 
       if (statsRes.status === 'fulfilled' && statsRes.value) {
         setServerStats(statsRes.value);
+        setStatsLoaded(true);
+        setStatsError(null);
+      } else if (statsRes.status === 'rejected') {
+        setStatsError(toLoadErrorState(statsRes.reason));
       }
 
       if (transfersRes.status === 'fulfilled' && transfersRes.value) {
@@ -166,11 +196,13 @@ export default function TechnicianOverview() {
       }
     } catch (err: any) {
       if (reqSeq !== fetchSeqRef.current) return;
-      if (err?.isSessionExpired || err?.status === 401 || !useAuthStore.getState().token) {
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) {
         return;
       }
       console.error('[TECHNICIAN OVERVIEW FETCH ERROR]', err);
-      setOverviewError(err?.message || 'Failed to load technician overview.');
+      const loadErr = toLoadErrorState(err);
+      setOverviewError(loadErr.message);
+      setOverviewForbidden(Boolean(loadErr.forbidden));
     } finally {
       if (reqSeq === fetchSeqRef.current && !isBackground) setLoading(false);
     }
@@ -179,11 +211,15 @@ export default function TechnicianOverview() {
   // Fetch Attendance Integration
   const fetchMyAttendance = useCallback(async () => {
     try {
-      setAttendanceOverview(prev => ({ ...prev, loading: true, error: null }));
+      setAttendanceOverview(prev => ({ ...prev, loading: true, error: null, forbidden: false }));
       const [res, timeRes] = await Promise.allSettled([
         api.get('/attendance/my'),
         api.get('/attendance/server-time'),
       ]);
+
+      if (res.status === 'rejected' && isSessionExpiredError(res.reason)) {
+        return;
+      }
 
       if (res.status === 'fulfilled' && res.value) {
         const data = res.value;
@@ -218,19 +254,26 @@ export default function TechnicianOverview() {
           monthlyStats: { presentDays: present, absentDays: absent, totalDays: total, attendanceRate: rate },
           loading: false,
           error: null,
+          forbidden: false,
         });
       } else {
+        const reason = res.status === 'rejected' ? res.reason : null;
+        const loadErr = toLoadErrorState(reason);
         setAttendanceOverview(prev => ({
           ...prev,
           loading: false,
-          error: 'Could not load attendance records.',
+          error: loadErr.message,
+          forbidden: Boolean(loadErr.forbidden || isForbiddenError(reason)),
         }));
       }
-    } catch {
+    } catch (err: any) {
+      if (isSessionExpiredError(err)) return;
+      const loadErr = toLoadErrorState(err);
       setAttendanceOverview(prev => ({
         ...prev,
         loading: false,
-        error: 'Could not load attendance records.',
+        error: loadErr.message,
+        forbidden: Boolean(loadErr.forbidden),
       }));
     }
   }, []);
@@ -375,21 +418,15 @@ export default function TechnicianOverview() {
     return <TechnicianOverviewSkeleton />;
   }
 
-  if (overviewError && repairs.length === 0) {
+  if (overviewError && !repairsLoaded && !statsLoaded && !attendanceOverview.todayStatus) {
     return (
       <div className="space-y-6 pb-20 w-full min-w-0 max-w-7xl mx-auto pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] overflow-x-clip">
-        <div className="mts-surface-card rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/30 p-8 text-center space-y-3">
-          <AlertCircle className="h-9 w-9 mx-auto text-[var(--status-danger)]" />
-          <h3 className="text-base font-bold text-[var(--text-primary)]">{overviewError}</h3>
-          <Button
-            variant="accent"
-            size="sm"
-            onClick={() => fetchOverviewData(false)}
-            className="rounded-xl text-xs font-semibold h-11 lg:h-9 px-4 cursor-pointer"
-          >
-            Retry
-          </Button>
-        </div>
+        <ErrorState
+          title="Couldn't load your dashboard"
+          message={overviewError}
+          onRetry={overviewForbidden ? undefined : () => fetchOverviewData(false)}
+          compact
+        />
       </div>
     );
   }
@@ -414,6 +451,15 @@ export default function TechnicianOverview() {
         }
       />
 
+      {overviewError && (
+        <ErrorState
+          inline
+          title="Couldn't load your repairs"
+          message={overviewError}
+          onRetry={overviewForbidden ? undefined : () => fetchOverviewData(false)}
+        />
+      )}
+
       {/* 2. 6-Card Dashboard Metric Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
         {/* Total Active Repairs */}
@@ -431,7 +477,7 @@ export default function TechnicianOverview() {
           </div>
           <div>
             <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
-              {metrics.totalActive}
+              {repairsLoaded ? metrics.totalActive : '—'}
             </div>
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Active Jobs</div>
           </div>
@@ -452,7 +498,7 @@ export default function TechnicianOverview() {
           </div>
           <div>
             <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
-              {metrics.pendingCount}
+              {repairsLoaded ? metrics.pendingCount : '—'}
             </div>
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Pending</div>
           </div>
@@ -473,7 +519,7 @@ export default function TechnicianOverview() {
           </div>
           <div>
             <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
-              {metrics.inProgressCount + metrics.testingCount}
+              {repairsLoaded ? (metrics.inProgressCount + metrics.testingCount) : '—'}
             </div>
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">In Progress</div>
           </div>
@@ -489,12 +535,12 @@ export default function TechnicianOverview() {
               <CheckCheck className="h-4 w-4" />
             </div>
             <Badge variant="outline" className="text-[10px] font-semibold bg-[var(--status-success-bg)] text-[var(--status-success)] border-[var(--status-success-border)] tabular-nums">
-              {metrics.completedToday} Today
+              {statsLoaded ? `${metrics.completedToday} Today` : '— Today'}
             </Badge>
           </div>
           <div>
             <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
-              {metrics.repairedLifetime}
+              {(statsLoaded || repairsLoaded) ? metrics.repairedLifetime : '—'}
             </div>
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">Completed</div>
           </div>
@@ -515,7 +561,7 @@ export default function TechnicianOverview() {
           </div>
           <div>
             <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums">
-              {metrics.waitingForPartsCount}
+              {repairsLoaded ? metrics.waitingForPartsCount : '—'}
             </div>
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-0.5">{REPAIR_STATUS_LABELS.WAITING_FOR_PARTS}</div>
           </div>
@@ -763,12 +809,20 @@ export default function TechnicianOverview() {
             </Button>
           </CardHeader>
 
-          <CardContent className="p-4 sm:p-5">
+          <CardContent className="p-4 sm:p-5 space-y-4">
+            {statsError && !statsLoaded && (
+              <ErrorState
+                inline
+                title="Couldn't load progress stats"
+                message={statsError.message}
+                onRetry={statsError.forbidden ? undefined : () => fetchOverviewData(false)}
+              />
+            )}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
               <div className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary)] block">Today</span>
                 <span className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums block mt-1">
-                  {metrics.completedToday}
+                  {statsLoaded ? metrics.completedToday : '—'}
                 </span>
                 <span className="text-[10px] text-[var(--text-muted)]">Completed</span>
               </div>
@@ -776,7 +830,7 @@ export default function TechnicianOverview() {
               <div className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--status-info)] block">This Week</span>
                 <span className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums block mt-1">
-                  {metrics.completedThisWeek}
+                  {statsLoaded ? metrics.completedThisWeek : '—'}
                 </span>
                 <span className="text-[10px] text-[var(--text-muted)]">Mon to today</span>
               </div>
@@ -784,7 +838,7 @@ export default function TechnicianOverview() {
               <div className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] block">This Month</span>
                 <span className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums block mt-1">
-                  {metrics.completedThisMonth}
+                  {statsLoaded ? metrics.completedThisMonth : '—'}
                 </span>
                 <span className="text-[10px] text-[var(--text-muted)]">This month</span>
               </div>
@@ -792,7 +846,7 @@ export default function TechnicianOverview() {
               <div className="p-4 rounded-2xl bg-[var(--status-success-bg)] border border-[var(--status-success-border)]">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--status-success)] block">All Time</span>
                 <span className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums block mt-1">
-                  {metrics.repairedLifetime}
+                  {(statsLoaded || repairsLoaded) ? metrics.repairedLifetime : '—'}
                 </span>
                 <span className="text-[10px] text-[var(--text-muted)]">Total done</span>
               </div>
@@ -868,18 +922,12 @@ export default function TechnicianOverview() {
                 </div>
               </SkeletonRegion>
             ) : attendanceOverview.error ? (
-              <div className="flex-1 flex flex-col items-center justify-center p-4 rounded-2xl bg-[var(--status-danger-bg)]/30 border border-[var(--status-danger-border)] text-center space-y-2.5">
-                <AlertCircle className="h-6 w-6 text-[var(--status-danger)]" />
-                <p className="text-xs font-semibold text-[var(--status-danger)]">{attendanceOverview.error}</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={fetchMyAttendance}
-                  className="rounded-xl text-xs font-semibold h-8 cursor-pointer"
-                >
-                  Retry
-                </Button>
-              </div>
+              <ErrorState
+                inline
+                title="Couldn't load attendance"
+                message={attendanceOverview.error}
+                onRetry={attendanceOverview.forbidden ? undefined : fetchMyAttendance}
+              />
             ) : (
               <>
                 <div className="space-y-3">

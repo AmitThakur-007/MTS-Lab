@@ -49,6 +49,8 @@ import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { SecurityModuleTableSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import type { LoadErrorState } from '@/lib/loadError';
 import { cn } from '@/lib/utils';
 import { Tooltip } from '@/components/ui/tooltip';
 
@@ -81,6 +83,8 @@ interface DeviceItem {
 interface DeviceControlRegistryProps {
   devices: DeviceItem[];
   loading: boolean;
+  hasLoaded?: boolean;
+  error?: LoadErrorState | null;
   onRefresh: () => void;
   selectedUserIdFilter?: string | null;
   onClearUserFilter?: () => void;
@@ -89,6 +93,8 @@ interface DeviceControlRegistryProps {
 export default function DeviceControlRegistry({
   devices,
   loading,
+  hasLoaded = true,
+  error = null,
   onRefresh,
   selectedUserIdFilter,
   onClearUserFilter,
@@ -264,13 +270,44 @@ export default function DeviceControlRegistry({
       <CardContent className="p-0 min-w-0">
         {loading ? (
           <SecurityModuleTableSkeleton rows={6} columns={7} isCollapsed={isCollapsed} />
+        ) : !hasLoaded && error ? (
+          <div className="p-4 sm:p-6">
+            <ErrorState
+              compact
+              title="Couldn't load devices"
+              message={error.message}
+              onRetry={error.forbidden ? undefined : onRefresh}
+            />
+          </div>
         ) : filteredDevices.length === 0 ? (
-          <div className="text-center py-10 px-4 text-[var(--ink-2)]">
-            <p className="text-sm font-medium text-[var(--ink-2)]">No registered devices match your criteria.</p>
-            <p className="text-xs text-[var(--ink-3)] mt-1">When staff log in from browsers, their workstations are registered here.</p>
+          <div className="space-y-4">
+            {error && (
+              <div className="px-4 pt-4">
+                <ErrorState
+                  inline
+                  title="Couldn't refresh devices"
+                  message={error.message}
+                  onRetry={error.forbidden ? undefined : onRefresh}
+                />
+              </div>
+            )}
+            <div className="text-center py-10 px-4 text-[var(--ink-2)]">
+              <p className="text-sm font-medium text-[var(--ink-2)]">No registered devices match your criteria.</p>
+              <p className="text-xs text-[var(--ink-3)] mt-1">When staff log in from browsers, their workstations are registered here.</p>
+            </div>
           </div>
         ) : (
           <>
+            {error && (
+              <div className="p-3 sm:p-4 border-b border-[var(--line)]">
+                <ErrorState
+                  inline
+                  title="Couldn't refresh devices"
+                  message={error.message}
+                  onRetry={error.forbidden ? undefined : onRefresh}
+                />
+              </div>
+            )}
             {/* Mobile & Tablet Cards */}
             <div className={cn(isCollapsed ? 'lg:hidden' : 'xl:hidden', 'p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0')}>
               {paginatedDevices.map((device) => {

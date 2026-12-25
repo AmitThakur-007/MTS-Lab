@@ -15,6 +15,7 @@ import { api } from '@/services/api';
 import { cn } from '@/lib/utils';
 import { normalizeRole, isManagementRole, isSuperAdminRole } from '@/lib/roles';
 import { DestructiveConfirmDialog } from '@/components/common/DestructiveConfirmDialog';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 
 // Subcomponents
 import { AttendanceHeader } from '@/components/attendance/AttendanceHeader';
@@ -105,8 +106,31 @@ export default function Attendance() {
   const [isLoading, setIsLoading] = useState(true);
   const hasLoadedInitialRef = useRef(false);
 
+  // Per-section load & error states
+  const [rosterLoaded, setRosterLoaded] = useState(false);
+  const [rosterError, setRosterError] = useState<LoadErrorState | null>(null);
+  const loadedRosterDateRef = useRef<string | null>(null);
+
+  const [monthlyLoaded, setMonthlyLoaded] = useState(false);
+  const [monthlyError, setMonthlyError] = useState<LoadErrorState | null>(null);
+  const loadedMonthlyMonthRef = useRef<string | null>(null);
+
+  const [recordsLoaded, setRecordsLoaded] = useState(false);
+  const [recordsError, setRecordsError] = useState<LoadErrorState | null>(null);
+
+  const [auditLoaded, setAuditLoaded] = useState(false);
+  const [auditError, setAuditError] = useState<LoadErrorState | null>(null);
+
+  const [personalLoaded, setPersonalLoaded] = useState(false);
+  const [personalError, setPersonalError] = useState<LoadErrorState | null>(null);
+  const loadedPersonalMonthRef = useRef<string | null>(null);
+
+  const [staffHistoryLoaded, setStaffHistoryLoaded] = useState(false);
+  const [staffHistoryError, setStaffHistoryError] = useState<LoadErrorState | null>(null);
+
   // 1. Fetch Server Time and NPT status
   const fetchServerTime = useCallback(async () => {
+    if (!useAuthStore.getState().token) return;
     try {
       const data = await api.get<any>('/attendance/server-time');
 
@@ -119,13 +143,18 @@ export default function Attendance() {
         setSecondsRemaining(data.secondsRemaining ?? data.secondsRemainingInWindow ?? 0);
         setSecondsUntilOpen(data.secondsUntilOpen ?? data.secondsUntilWindowOpens ?? 0);
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.warn('[SERVER TIME FETCH]', err);
     }
   }, []);
 
   // 2. Fetch Today Roster
   const fetchRoster = useCallback(async (targetDate: string) => {
+    if (!useAuthStore.getState().token) return;
+    if (loadedRosterDateRef.current !== null && loadedRosterDateRef.current !== targetDate) {
+      setRosterLoaded(false);
+    }
     try {
       const data = await api.get<any>(`/attendance/roster?date=${targetDate}`);
 
@@ -145,14 +174,22 @@ export default function Attendance() {
           });
         }
       }
-    } catch (err) {
+      loadedRosterDateRef.current = targetDate;
+      setRosterLoaded(true);
+      setRosterError(null);
+    } catch (err: any) {
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.error('[FETCH ROSTER ERROR]', err);
-      toast.error('Failed to load attendance roster.');
+      setRosterError(toLoadErrorState(err));
     }
   }, []);
 
   // 3. Fetch Monthly Report
   const fetchMonthlyReport = useCallback(async (month: string) => {
+    if (!useAuthStore.getState().token) return;
+    if (loadedMonthlyMonthRef.current !== null && loadedMonthlyMonthRef.current !== month) {
+      setMonthlyLoaded(false);
+    }
     try {
       const data = await api.get<{
         success: boolean;
@@ -162,55 +199,109 @@ export default function Attendance() {
       if (data && data.report) {
         setMonthlyReport(data.report);
       }
-    } catch (err) {
+      loadedMonthlyMonthRef.current = month;
+      setMonthlyLoaded(true);
+      setMonthlyError(null);
+    } catch (err: any) {
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.error('[FETCH MONTHLY ERROR]', err);
+      setMonthlyError(toLoadErrorState(err));
     }
   }, []);
 
   // 4. Fetch Attendance History & Audit Logs
   const fetchHistory = useCallback(async () => {
-    try {
-      const res = await api.get<any>('/attendance/history');
+    if (!useAuthStore.getState().token) return;
+    const [historyResult, auditResult] = await Promise.allSettled([
+      api.get<any>('/attendance/history'),
+      isAdminOrSuperAdmin
+        ? api.get<{ success: boolean; auditLogs: AuditLogItem[] }>('/attendance/audit-logs')
+        : Promise.resolve(null),
+    ]);
+
+    if (historyResult.status === 'fulfilled') {
+      const res = historyResult.value;
       if (res && Array.isArray(res.records)) {
         setHistoryRecords(res.records);
       } else if (Array.isArray(res)) {
         setHistoryRecords(res);
       }
+      setRecordsLoaded(true);
+      setRecordsError(null);
+    } else {
+      const err = historyResult.reason;
+      if (!isSessionExpiredError(err) && useAuthStore.getState().token) {
+        console.error('[FETCH HISTORY ERROR]', err);
+        setRecordsError(toLoadErrorState(err));
+      }
+    }
 
-      if (isAdminOrSuperAdmin) {
-        const audit = await api.get<{ success: boolean; auditLogs: AuditLogItem[] }>('/attendance/audit-logs');
+    if (isAdminOrSuperAdmin) {
+      if (auditResult.status === 'fulfilled') {
+        const audit = auditResult.value;
         if (audit && audit.auditLogs) {
           setAuditLogs(audit.auditLogs);
         }
+        setAuditLoaded(true);
+        setAuditError(null);
+      } else {
+        const err = auditResult.reason;
+        if (!isSessionExpiredError(err) && useAuthStore.getState().token) {
+          console.error('[FETCH AUDIT LOGS ERROR]', err);
+          setAuditError(toLoadErrorState(err));
+        }
       }
-    } catch (err) {
-      console.error('[FETCH HISTORY ERROR]', err);
     }
   }, [isAdminOrSuperAdmin]);
 
   // 5. Fetch Personal Attendance
   const fetchPersonalData = useCallback(async () => {
-    if (!user?.id) return;
-    try {
-      const myData = await api.get<{ success: boolean; today: any; recent: any[] }>('/attendance/my');
-      if (myData) {
-        setMyTodayRecord(myData.today || null);
-      }
-
-      const monthlyData = await api.get<{
+    if (!user?.id || !useAuthStore.getState().token) return;
+    if (loadedPersonalMonthRef.current !== null && loadedPersonalMonthRef.current !== selectedMonth) {
+      setPersonalLoaded(false);
+    }
+    const [myResult, monthlyResult] = await Promise.allSettled([
+      api.get<{ success: boolean; today: any; recent: any[] }>('/attendance/my'),
+      api.get<{
         success: boolean;
         dailyLogs: PersonalDailyLog[];
         stats: any;
-      }>(`/attendance/staff/${user.id}/monthly?month=${selectedMonth}`);
+      }>(`/attendance/staff/${user.id}/monthly?month=${selectedMonth}`),
+    ]);
 
+    let firstError: any = null;
+    if (myResult.status === 'fulfilled') {
+      const myData = myResult.value;
+      if (myData) {
+        setMyTodayRecord(myData.today || null);
+      }
+    } else if (!isSessionExpiredError(myResult.reason) && useAuthStore.getState().token) {
+      firstError = myResult.reason;
+    }
+
+    if (monthlyResult.status === 'fulfilled') {
+      const monthlyData = monthlyResult.value;
       if (monthlyData) {
         setMyDailyLogs(monthlyData.dailyLogs || []);
         if (monthlyData.stats) {
           setMyMonthlyStats(monthlyData.stats);
         }
       }
-    } catch (err) {
-      console.error('[FETCH PERSONAL ERROR]', err);
+    } else if (!isSessionExpiredError(monthlyResult.reason) && useAuthStore.getState().token) {
+      firstError = firstError || monthlyResult.reason;
+    }
+
+    if (myResult.status === 'rejected' && isSessionExpiredError(myResult.reason)) return;
+    if (monthlyResult.status === 'rejected' && isSessionExpiredError(monthlyResult.reason)) return;
+    if (!useAuthStore.getState().token) return;
+
+    if (firstError) {
+      console.error('[FETCH PERSONAL ERROR]', firstError);
+      setPersonalError(toLoadErrorState(firstError));
+    } else {
+      loadedPersonalMonthRef.current = selectedMonth;
+      setPersonalLoaded(true);
+      setPersonalError(null);
     }
   }, [user?.id, selectedMonth]);
 
@@ -220,7 +311,7 @@ export default function Attendance() {
       setIsLoading(true);
     }
     try {
-      await Promise.all([
+      await Promise.allSettled([
         fetchServerTime(),
         isManagement ? fetchRoster(selectedDate) : Promise.resolve(),
         isManagement ? fetchMonthlyReport(selectedMonth) : Promise.resolve(),
@@ -253,10 +344,20 @@ export default function Attendance() {
     const isCachedValid = cached.userId === user?.id && cached.roster && cached.roster.length > 0;
     if (isCachedValid) {
       setRoster(cached.roster);
+      setRosterLoaded(true);
       if (cached.stats) setStats(cached.stats);
-      if (cached.monthlyReport && cached.monthlyReport.length > 0) setMonthlyReport(cached.monthlyReport);
-      if (cached.historyRecords && cached.historyRecords.length > 0) setHistoryRecords(cached.historyRecords);
-      if (cached.auditLogs && cached.auditLogs.length > 0) setAuditLogs(cached.auditLogs);
+      if (cached.monthlyReport && cached.monthlyReport.length > 0) {
+        setMonthlyReport(cached.monthlyReport);
+        setMonthlyLoaded(true);
+      }
+      if (cached.historyRecords && cached.historyRecords.length > 0) {
+        setHistoryRecords(cached.historyRecords);
+        setRecordsLoaded(true);
+      }
+      if (cached.auditLogs && cached.auditLogs.length > 0) {
+        setAuditLogs(cached.auditLogs);
+        setAuditLoaded(true);
+      }
       hasLoadedInitialRef.current = true;
       setIsLoading(false);
       // Quiet background revalidation
@@ -352,6 +453,8 @@ export default function Attendance() {
       stats: { presentCount: 0, absentCount: 0, attendanceRate: 100 },
       month: selectedMonth,
     });
+    setStaffHistoryLoaded(false);
+    setStaffHistoryError(null);
     setIsStaffHistoryOpen(true);
     setIsLoadingStaffHistory(true);
 
@@ -371,9 +474,12 @@ export default function Attendance() {
           month: selectedMonth,
         });
       }
-    } catch (err) {
+      setStaffHistoryLoaded(true);
+      setStaffHistoryError(null);
+    } catch (err: any) {
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.error('[STAFF HISTORY MODAL ERROR]', err);
-      toast.error('Failed to load staff monthly calendar.');
+      setStaffHistoryError(toLoadErrorState(err));
     } finally {
       setIsLoadingStaffHistory(false);
     }
@@ -382,13 +488,25 @@ export default function Attendance() {
   // Handle Month Change in Staff History Modal
   const handleStaffHistoryMonthChange = async (newMonth: string) => {
     if (!selectedStaffHistory) return;
+    const targetUserId = selectedStaffHistory.userId;
+    setSelectedStaffHistory((prev) =>
+      prev
+        ? {
+            ...prev,
+            month: newMonth,
+            dailyLogs: [],
+          }
+        : null
+    );
+    setStaffHistoryLoaded(false);
+    setStaffHistoryError(null);
     setIsLoadingStaffHistory(true);
     try {
       const data = await api.get<{
         success: boolean;
         dailyLogs: any[];
         stats: any;
-      }>(`/attendance/staff/${selectedStaffHistory.userId}/monthly?month=${newMonth}`);
+      }>(`/attendance/staff/${targetUserId}/monthly?month=${newMonth}`);
 
       if (data) {
         setSelectedStaffHistory((prev) =>
@@ -402,8 +520,12 @@ export default function Attendance() {
             : null
         );
       }
-    } catch (err) {
+      setStaffHistoryLoaded(true);
+      setStaffHistoryError(null);
+    } catch (err: any) {
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.error('[STAFF HISTORY MONTH CHANGE]', err);
+      setStaffHistoryError(toLoadErrorState(err));
     } finally {
       setIsLoadingStaffHistory(false);
     }
@@ -563,6 +685,9 @@ export default function Attendance() {
           selectedMonth={selectedMonth}
           onMonthChange={setSelectedMonth}
           isLoading={isLoading}
+          hasLoaded={personalLoaded}
+          error={personalError}
+          onRetry={() => fetchPersonalData()}
         />
       </div>
     );
@@ -593,7 +718,12 @@ export default function Attendance() {
       />
 
       {/* 2. Executive KPI Cards */}
-      <AttendanceStats stats={stats} isLoading={isLoading} />
+      <AttendanceStats
+        stats={stats}
+        isLoading={isLoading}
+        hasLoaded={rosterLoaded}
+        error={rosterError}
+      />
 
       {/* 3. Responsive Navigation Tabs (Zero horizontal overflow) */}
       <div className="mts-surface-secondary w-full min-w-0 p-1.5 bg-[var(--raised)] rounded-2xl border border-[var(--line)]">
@@ -612,7 +742,7 @@ export default function Attendance() {
             <Users className="w-4 h-4 shrink-0" />
             <span className="truncate">Today&apos;s Roster</span>
             <Badge className="bg-[var(--brand-soft)] text-[var(--brand)] text-[10px] font-mono tabular-nums font-bold px-1.5 py-0 shrink-0">
-              {roster.length}
+              {rosterLoaded || !rosterError ? roster.length : '—'}
             </Badge>
           </Button>
 
@@ -694,6 +824,9 @@ export default function Attendance() {
             setPurgingStaff({ userId, staffName });
             setIsPurgeModalOpen(true);
           }}
+          hasLoaded={rosterLoaded}
+          error={rosterError}
+          onRetry={() => fetchRoster(selectedDate)}
         />
       )}
 
@@ -707,6 +840,9 @@ export default function Attendance() {
             fetchMonthlyReport(m);
           }}
           onOpenStaffDetail={handleOpenStaffHistory}
+          hasLoaded={monthlyLoaded}
+          error={monthlyError}
+          onRetry={() => fetchMonthlyReport(selectedMonth)}
         />
       )}
 
@@ -724,6 +860,12 @@ export default function Attendance() {
           }}
           onDeleteRecord={handleRequestDeleteRecord}
           onRefresh={fetchHistory}
+          hasLoaded={recordsLoaded}
+          error={recordsError}
+          onRetry={() => fetchHistory()}
+          auditLoaded={auditLoaded}
+          auditError={auditError}
+          onRetryAudit={() => fetchHistory()}
         />
       )}
 
@@ -739,6 +881,9 @@ export default function Attendance() {
           selectedMonth={selectedMonth}
           onMonthChange={setSelectedMonth}
           isLoading={isLoading}
+          hasLoaded={personalLoaded}
+          error={personalError}
+          onRetry={() => fetchPersonalData()}
         />
       )}
 
@@ -759,6 +904,8 @@ export default function Attendance() {
           onClose={() => {
             setIsStaffHistoryOpen(false);
             setSelectedStaffHistory(null);
+            setStaffHistoryError(null);
+            setStaffHistoryLoaded(false);
           }}
           staffName={selectedStaffHistory.staffName}
           userId={selectedStaffHistory.userId}
@@ -767,6 +914,9 @@ export default function Attendance() {
           isLoading={isLoadingStaffHistory}
           selectedMonth={selectedStaffHistory.month}
           onMonthChange={handleStaffHistoryMonthChange}
+          hasLoaded={staffHistoryLoaded}
+          error={staffHistoryError}
+          onRetry={() => handleStaffHistoryMonthChange(selectedStaffHistory.month)}
         />
       )}
 

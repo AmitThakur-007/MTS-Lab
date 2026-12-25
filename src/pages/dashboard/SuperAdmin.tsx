@@ -69,6 +69,9 @@ import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { SuperAdminAuditTableSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import { Skeleton } from '@/components/ui/skeleton';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 
 export default function SuperAdmin() {
   const { isCollapsed } = useDashboardSidebar();
@@ -85,6 +88,9 @@ export default function SuperAdmin() {
   const [confirmText, setConfirmText] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [history, setHistory] = useState<any[]>(() => cachedSuperAdmin.history || []);
+  const [historyLoading, setHistoryLoading] = useState(() => (cachedSuperAdmin.history || []).length === 0);
+  const [historyLoaded, setHistoryLoaded] = useState(() => (cachedSuperAdmin.history || []).length > 0);
+  const [historyError, setHistoryError] = useState<LoadErrorState | null>(null);
   const [historyPage, setHistoryPage] = useState(1);
   const navigate = useNavigate();
 
@@ -97,6 +103,9 @@ export default function SuperAdmin() {
     allowFork: true
   });
   const [sharingHistory, setSharingHistory] = useState<any[]>(() => cachedSuperAdmin.sharingHistory || []);
+  const [sharingLoading, setSharingLoading] = useState(() => (cachedSuperAdmin.sharingHistory || []).length === 0);
+  const [sharingLoaded, setSharingLoaded] = useState(() => (cachedSuperAdmin.sharingHistory || []).length > 0);
+  const [sharingError, setSharingError] = useState<LoadErrorState | null>(null);
   const [sharingPage, setSharingPage] = useState(1);
   const [shareLoading, setShareLoading] = useState(false);
 
@@ -210,7 +219,7 @@ export default function SuperAdmin() {
   const [auditLimit] = useState(15);
   const [auditLoading, setAuditLoading] = useState(false);
   const [hasAuditLoaded, setHasAuditLoaded] = useState(() => (cachedSuperAdmin.auditLogs || []).length > 0);
-  const [auditError, setAuditError] = useState<string | null>(null);
+  const [auditError, setAuditError] = useState<LoadErrorState | null>(null);
   const auditSeqRef = useRef(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterAction, setFilterAction] = useState('ALL');
@@ -243,25 +252,48 @@ export default function SuperAdmin() {
   };
 
   const fetchHistory = async () => {
+    if (!useAuthStore.getState().token) return;
+    setHistoryError(null);
     try {
       const data = await api.get('/admin/deletion-history');
-      setHistory(data || []);
-      useDashboardCache.getState().setSuperAdmin({ history: data || [] }, user?.id);
-    } catch (err) {
+      if (Array.isArray(data) || Array.isArray(data?.history)) {
+        const list = Array.isArray(data) ? data : (data.history || []);
+        setHistory(list);
+        setHistoryLoaded(true);
+        setHistoryError(null);
+        useDashboardCache.getState().setSuperAdmin({ history: list }, user?.id);
+      } else {
+        setHistoryError(toLoadErrorState(data));
+      }
+    } catch (err: any) {
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.error(err);
+      setHistoryError(toLoadErrorState(err));
+    } finally {
+      setHistoryLoading(false);
     }
   };
 
   const fetchShareHistory = async () => {
+    if (!useAuthStore.getState().token) return;
+    setSharingError(null);
     try {
       const response = await api.get('/share/history');
       if (response && (response.success || Array.isArray(response) || Array.isArray(response.data))) {
         const list = Array.isArray(response) ? response : (response.data || response.items || []);
         setSharingHistory(list);
+        setSharingLoaded(true);
+        setSharingError(null);
         useDashboardCache.getState().setSuperAdmin({ sharingHistory: list }, user?.id);
+      } else {
+        setSharingError(toLoadErrorState(response));
       }
     } catch (err: any) {
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.error("[SHARE HISTORY LOAD ERROR]", err);
+      setSharingError(toLoadErrorState(err));
+    } finally {
+      setSharingLoading(false);
     }
   };
 
@@ -275,6 +307,7 @@ export default function SuperAdmin() {
     targetStartDate = filterStartDate,
     targetEndDate = filterEndDate
   ) => {
+    if (!useAuthStore.getState().token) return;
     const seq = ++auditSeqRef.current;
     setAuditLoading(true);
     setAuditError(null);
@@ -300,6 +333,7 @@ export default function SuperAdmin() {
         if (res.page && res.page !== targetPage) {
           setAuditPage(res.page);
         }
+        setHasAuditLoaded(true);
         setAuditError(null);
         if (targetPage === 1 && !targetSearch && targetAction === 'ALL') {
           useDashboardCache.getState().setSuperAdmin({
@@ -309,17 +343,16 @@ export default function SuperAdmin() {
           }, user?.id);
         }
       } else {
-        throw new Error(res?.error || 'Invalid response from audit logs server');
+        setAuditError(toLoadErrorState(res));
       }
     } catch (err: any) {
       if (seq !== auditSeqRef.current) return;
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.error("[AUDIT LOGS LOAD ERROR]", err);
-      const errMsg = err?.message || 'Failed to load audit logs. Please check your connection or permissions.';
-      setAuditError(errMsg);
+      setAuditError(toLoadErrorState(err));
     } finally {
       if (seq === auditSeqRef.current) {
         setAuditLoading(false);
-        setHasAuditLoaded(true);
       }
     }
   };
@@ -345,8 +378,7 @@ export default function SuperAdmin() {
   }, [sharingHistory.length, sharingPage]);
 
   useEffect(() => {
-    fetchHistory();
-    fetchShareHistory();
+    void Promise.allSettled([fetchHistory(), fetchShareHistory()]);
   }, []);
 
   useEffect(() => {
@@ -534,9 +566,11 @@ export default function SuperAdmin() {
           </Button>
           <DashboardRefreshButton
             onRefresh={async () => {
-              await fetchHistory();
-              await fetchShareHistory();
-              await fetchAuditLogs();
+              await Promise.allSettled([
+                fetchHistory(),
+                fetchShareHistory(),
+                fetchAuditLogs(),
+              ]);
             }}
             size="default"
             label="Refresh Hub"
@@ -550,7 +584,9 @@ export default function SuperAdmin() {
           <TabsTrigger value="audit-logs" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] data-[state=active]:shadow-sm whitespace-normal text-left">
             <Shield className="h-4 w-4 mr-1.5 text-[var(--brand)] shrink-0" />
             <span>Activity &amp; Security Logs</span>
-            <span className="ml-1.5 text-[10px] font-mono font-black bg-[var(--line)] text-[var(--ink-2)] px-1.5 py-0.5 rounded-md tabular-nums">{auditTotal}</span>
+            <span className="ml-1.5 text-[10px] font-mono font-black bg-[var(--line)] text-[var(--ink-2)] px-1.5 py-0.5 rounded-md tabular-nums">
+              {!hasAuditLoaded && auditError ? '—' : auditTotal}
+            </span>
           </TabsTrigger>
           <TabsTrigger value="theme-controller" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] data-[state=active]:shadow-sm whitespace-normal text-left">
             <Palette className="h-4 w-4 mr-1.5 text-[var(--bad)] shrink-0" />
@@ -654,7 +690,9 @@ export default function SuperAdmin() {
                 </Tooltip>
                 <div className="px-3.5 py-2 bg-[var(--surface)] rounded-2xl border border-[var(--line)] text-right ml-auto sm:ml-0">
                   <div className="text-[10px] uppercase font-bold text-[var(--ink-2)]">Total Entries</div>
-                  <div className="text-lg sm:text-xl font-black text-[var(--ok)] tabular-nums">{auditTotal.toLocaleString()}</div>
+                  <div className="text-lg sm:text-xl font-black text-[var(--ok)] tabular-nums">
+                    {!hasAuditLoaded && auditError ? '—' : auditTotal.toLocaleString()}
+                  </div>
                 </div>
               </div>
             </CardHeader>
@@ -811,19 +849,14 @@ export default function SuperAdmin() {
                   aria-busy={isAuditRefreshing}
                   className="border border-[var(--line)] rounded-2xl overflow-hidden min-w-0 w-full bg-[var(--surface)]"
                 >
-                  {auditError ? (
-                    <div className="py-12 px-4 text-center text-[var(--bad)]">
-                      <AlertTriangle className="h-8 w-8 mx-auto mb-2 text-[var(--bad)] shrink-0" />
-                      <p className="font-bold text-xs text-[var(--bad)]">{auditError}</p>
-                      <p className="text-[11px] text-[var(--ink-2)] mt-1">Unable to load audit logs from the database.</p>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => fetchAuditLogs()}
-                        className="mt-3 h-8 px-4 text-xs font-bold border-[var(--bad)]/30 text-[var(--bad)] hover:bg-[var(--bad-soft)] cursor-pointer"
-                      >
-                        Retry
-                      </Button>
+                  {auditError && auditLogs.length === 0 ? (
+                    <div className="p-4 sm:p-6">
+                      <ErrorState
+                        compact
+                        title="Couldn't load audit logs"
+                        message={auditError.message}
+                        onRetry={auditError.forbidden ? undefined : () => fetchAuditLogs()}
+                      />
                     </div>
                   ) : auditLogs.length === 0 ? (
                     <div className="py-12 px-4 text-center text-[var(--ink-3)]">
@@ -847,6 +880,16 @@ export default function SuperAdmin() {
                     </div>
                   ) : (
                     <div className={isAuditRefreshing ? 'opacity-65 transition-opacity pointer-events-none' : 'transition-opacity'}>
+                      {auditError && (
+                        <div className="p-3 sm:p-4 border-b border-[var(--line)]">
+                          <ErrorState
+                            inline
+                            title="Couldn't refresh audit logs"
+                            message={auditError.message}
+                            onRetry={auditError.forbidden ? undefined : () => fetchAuditLogs()}
+                          />
+                        </div>
+                      )}
                       {/* Mobile & Tablet (< 1280px / xl): Structured Responsive Cards with all 7 fields */}
                       <div className="xl:hidden">
                         {isSuperAdmin && auditLogs.length > 0 && (
@@ -1285,33 +1328,35 @@ export default function SuperAdmin() {
                   )}
 
                   {/* Pagination footer */}
-                  <div className="bg-[var(--raised)] p-3.5 sm:p-4 border-t border-[var(--line)] flex flex-col sm:flex-row justify-between items-center gap-3">
-                    <div className="text-xs text-[var(--ink-2)] font-semibold tabular-nums text-center sm:text-left">
-                      Page <b>{auditPage}</b> of <b>{auditTotalPages}</b> &bull; Showing{' '}
-                      <b>{auditTotal === 0 ? 0 : (auditPage - 1) * auditLimit + 1}</b>–<b>{Math.min(auditPage * auditLimit, auditTotal)}</b> of{' '}
-                      <b>{auditTotal}</b> logs
+                  {!(auditError && auditLogs.length === 0) && (
+                    <div className="bg-[var(--raised)] p-3.5 sm:p-4 border-t border-[var(--line)] flex flex-col sm:flex-row justify-between items-center gap-3">
+                      <div className="text-xs text-[var(--ink-2)] font-semibold tabular-nums text-center sm:text-left">
+                        Page <b>{auditPage}</b> of <b>{auditTotalPages}</b> &bull; Showing{' '}
+                        <b>{auditTotal === 0 ? 0 : (auditPage - 1) * auditLimit + 1}</b>–<b>{Math.min(auditPage * auditLimit, auditTotal)}</b> of{' '}
+                        <b>{auditTotal}</b> logs
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={auditPage <= 1 || auditLoading}
+                          onClick={() => setAuditPage(p => Math.max(1, p - 1))}
+                          className="h-9 px-3 rounded-xl font-bold text-xs shrink-0 cursor-pointer"
+                        >
+                          <ChevronLeft className="h-4 w-4 mr-1 shrink-0" /> Previous
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={auditPage >= auditTotalPages || auditLoading}
+                          onClick={() => setAuditPage(p => Math.min(auditTotalPages, p + 1))}
+                          className="h-9 px-3 rounded-xl font-bold text-xs shrink-0 cursor-pointer"
+                        >
+                          Next <ChevronRight className="h-4 w-4 ml-1 shrink-0" />
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={auditPage <= 1 || auditLoading}
-                        onClick={() => setAuditPage(p => Math.max(1, p - 1))}
-                        className="h-9 px-3 rounded-xl font-bold text-xs shrink-0 cursor-pointer"
-                      >
-                        <ChevronLeft className="h-4 w-4 mr-1 shrink-0" /> Previous
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={auditPage >= auditTotalPages || auditLoading}
-                        onClick={() => setAuditPage(p => Math.min(auditTotalPages, p + 1))}
-                        className="h-9 px-3 rounded-xl font-bold text-xs shrink-0 cursor-pointer"
-                      >
-                        Next <ChevronRight className="h-4 w-4 ml-1 shrink-0" />
-                      </Button>
-                    </div>
-                  </div>
+                  )}
                 </div>
               )}
             </CardContent>
@@ -1441,8 +1486,29 @@ export default function SuperAdmin() {
                   </div>
                 </CardHeader>
                 <CardContent className="p-5 sm:p-8 pt-2 space-y-4 min-w-0">
-                  {history.length > 0 ? (
+                  {historyLoading && !historyLoaded ? (
+                    <div role="status" aria-label="Loading purge history" className="space-y-3">
+                      <span className="sr-only">Loading purge history</span>
+                      <Skeleton className="h-20 w-full rounded-2xl" />
+                      <Skeleton className="h-20 w-full rounded-2xl" />
+                    </div>
+                  ) : !historyLoaded && historyError ? (
+                    <ErrorState
+                      compact
+                      title="Couldn't load purge history"
+                      message={historyError.message}
+                      onRetry={historyError.forbidden ? undefined : () => { setHistoryLoading(true); fetchHistory(); }}
+                    />
+                  ) : history.length > 0 ? (
                     <>
+                      {historyError && (
+                        <ErrorState
+                          inline
+                          title="Couldn't refresh purge history"
+                          message={historyError.message}
+                          onRetry={historyError.forbidden ? undefined : () => fetchHistory()}
+                        />
+                      )}
                       {paginatedHistory.map((event, i) => (
                         <div key={event.id || i} className="p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] space-y-1">
                           <div className="flex items-center gap-2 text-[var(--bad)] font-black text-xs">
@@ -1534,8 +1600,29 @@ export default function SuperAdmin() {
               {/* Published Shares */}
               <div className="pt-6 border-t border-[var(--line)] space-y-4">
                 <h3 className="text-lg font-black text-[var(--ink)] uppercase">Published Applet Shares</h3>
-                {sharingHistory.length > 0 ? (
+                {sharingLoading && !sharingLoaded ? (
+                  <div role="status" aria-label="Loading published shares" className="grid sm:grid-cols-2 gap-4">
+                    <span className="sr-only">Loading published shares</span>
+                    <Skeleton className="h-24 w-full rounded-2xl" />
+                    <Skeleton className="h-24 w-full rounded-2xl" />
+                  </div>
+                ) : !sharingLoaded && sharingError ? (
+                  <ErrorState
+                    compact
+                    title="Couldn't load published shares"
+                    message={sharingError.message}
+                    onRetry={sharingError.forbidden ? undefined : () => { setSharingLoading(true); fetchShareHistory(); }}
+                  />
+                ) : sharingHistory.length > 0 ? (
                   <>
+                    {sharingError && (
+                      <ErrorState
+                        inline
+                        title="Couldn't refresh published shares"
+                        message={sharingError.message}
+                        onRetry={sharingError.forbidden ? undefined : () => fetchShareHistory()}
+                      />
+                    )}
                     <div className="grid sm:grid-cols-2 gap-4">
                       {paginatedSharing.map((item, index) => (
                         <div key={item.id || index} className="p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] space-y-2 min-w-0">

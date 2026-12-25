@@ -4,7 +4,6 @@ import {
   RefreshCw,
   Eye,
   Edit3,
-  AlertCircle,
   Package,
   TrendingUp,
   TrendingDown,
@@ -42,6 +41,9 @@ import { Pagination } from '@/components/common/Pagination';
 import { ProductProfitabilitySkeleton } from '@/components/common/SkeletonLoaders';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { toast } from 'sonner';
+import { ErrorState } from '@/components/common/ErrorState';
+import { LoadErrorState, isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
+import { useAuthStore } from '@/store/authStore';
 
 const ProductProfitabilityDetailModal = lazy(() =>
   import('./ProductProfitabilityDetailModal').then((m) => ({
@@ -69,7 +71,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
   const { isCollapsed } = useDashboardSidebar();
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
   const [calculation, setCalculation] = useState<AllocationReconciliationResult | null>(null);
   const [rawLines, setRawLines] = useState<any[]>([]);
   const fetchSeqRef = useRef(0);
@@ -92,6 +94,10 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
   const [savingEdit, setSavingEdit] = useState(false);
 
   const fetchProfitability = async () => {
+    if (!useAuthStore.getState().token) {
+      setLoading(false);
+      return;
+    }
     const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
@@ -107,12 +113,13 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
         setCalculation(res.calculation || null);
         setRawLines(res.unitEconomicsLines || []);
         setHasLoaded(true);
+      } else {
+        throw new Error(res?.error || 'Failed to load product/service profitability');
       }
     } catch (err: any) {
       if (seq !== fetchSeqRef.current) return;
-      const msg = err?.response?.data?.error || 'Failed to load product/service profitability';
-      setLoadError(msg);
-      toast.error(msg);
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
+      setLoadError(toLoadErrorState(err));
     } finally {
       if (seq === fetchSeqRef.current) {
         setLoading(false);
@@ -362,24 +369,29 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
       </CardHeader>
 
       <CardContent className="p-0 min-w-0" aria-busy={loading}>
+        {loadError && hasLoaded && (
+          <ErrorState
+            inline
+            title="Couldn't refresh product profitability"
+            message={loadError.message}
+            onRetry={loadError.forbidden ? undefined : fetchProfitability}
+            isRetrying={loading}
+            className="m-4 mb-0"
+          />
+        )}
         {loading && !hasLoaded ? (
           <div className="p-4 sm:p-5">
             <ProductProfitabilitySkeleton isCollapsed={isCollapsed} />
           </div>
         ) : loadError && !hasLoaded ? (
-          <div className="py-12 px-4 text-center space-y-2.5">
-            <AlertCircle className="w-7 h-7 text-[var(--bad)] mx-auto" />
-            <p className="text-sm font-bold text-[var(--ink)]">{loadError}</p>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={fetchProfitability}
-              className="rounded-xl text-xs font-bold cursor-pointer"
-            >
-              Retry Loading
-            </Button>
-          </div>
+          <ErrorState
+            compact
+            title="Couldn't load product profitability"
+            message={loadError.message}
+            onRetry={loadError.forbidden ? undefined : fetchProfitability}
+            isRetrying={loading}
+            className="m-4"
+          />
         ) : paginated.data.length === 0 ? (
           <div className="py-12 px-4 text-center space-y-2">
             <p className="text-sm font-bold text-[var(--ink-2)]">

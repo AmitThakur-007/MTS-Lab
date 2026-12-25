@@ -15,6 +15,8 @@ import { cn } from '@/lib/utils';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { PersonalAttendanceSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import type { LoadErrorState } from '@/lib/loadError';
 
 export interface PersonalDailyLog {
   date: string;
@@ -46,6 +48,9 @@ interface PersonalAttendanceViewProps {
   selectedMonth: string;
   onMonthChange: (month: string) => void;
   isLoading?: boolean;
+  hasLoaded?: boolean;
+  error?: LoadErrorState | null;
+  onRetry?: () => void;
 }
 
 export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
@@ -58,6 +63,9 @@ export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
   selectedMonth,
   onMonthChange,
   isLoading = false,
+  hasLoaded = true,
+  error = null,
+  onRetry,
 }) => {
   const [logsPage, setLogsPage] = useState(1);
 
@@ -83,6 +91,7 @@ export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
   const todayStatus = todayRecord?.status || 'NOT_MARKED';
   const todayCheckInTime = todayRecord?.checkInTime || todayRecord?.time;
   const markedBy = todayRecord?.markedByName;
+  const showUnavailable = !hasLoaded && Boolean(error);
 
   return (
     <div className="space-y-4 sm:space-y-6 w-full min-w-0 max-w-full">
@@ -104,7 +113,9 @@ export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
               Hello, {userName}
             </h2>
             <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed font-medium">
-              {isCheckedInToday
+              {showUnavailable
+                ? `We couldn't load your latest attendance summary.`
+                : isCheckedInToday
                 ? `Your presence for today has been authoritatively verified by Lab Management.`
                 : isAbsentToday
                 ? `You have been recorded as Absent for today by Lab Management.`
@@ -114,7 +125,21 @@ export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
 
           {/* Verification Status Display */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0 w-full md:w-auto">
-            {isCheckedInToday ? (
+            {showUnavailable ? (
+              <div className="flex items-center gap-3 sm:gap-3.5 px-4 sm:px-5 py-3.5 sm:py-4 bg-[var(--bad-soft)] border border-[var(--bad)]/30 rounded-xl w-full md:w-auto min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--bad)] flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-bold text-[var(--bad)] uppercase tracking-wider truncate">
+                    Morning Attendance
+                  </div>
+                  <div className="text-xs sm:text-sm font-bold text-[var(--ink)]">
+                    Status Unavailable
+                  </div>
+                </div>
+              </div>
+            ) : isCheckedInToday ? (
               <div className="flex items-center gap-3 sm:gap-3.5 px-4 sm:px-5 py-3.5 sm:py-4 bg-[var(--ok-soft)] border border-[var(--line)] rounded-xl w-full md:w-auto min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--ok)] flex items-center justify-center shrink-0">
                   <CheckCircle2 className="w-5 h-5" />
@@ -187,7 +212,13 @@ export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
                 Days Present ({selectedMonth})
               </div>
               <div className="text-2xl font-bold text-[var(--ink)] tabular-nums">
-                {monthlyStats.presentCount} <span className="text-sm font-semibold text-[var(--ink-2)]">days</span>
+                {showUnavailable ? (
+                  '—'
+                ) : (
+                  <>
+                    {monthlyStats.presentCount} <span className="text-sm font-semibold text-[var(--ink-2)]">days</span>
+                  </>
+                )}
               </div>
             </div>
           </CardContent>
@@ -204,7 +235,13 @@ export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
                 Days Absent ({selectedMonth})
               </div>
               <div className="text-2xl font-bold text-[var(--ink)] tabular-nums">
-                {monthlyStats.absentCount} <span className="text-sm font-semibold text-[var(--ink-2)]">days</span>
+                {showUnavailable ? (
+                  '—'
+                ) : (
+                  <>
+                    {monthlyStats.absentCount} <span className="text-sm font-semibold text-[var(--ink-2)]">days</span>
+                  </>
+                )}
               </div>
             </div>
           </CardContent>
@@ -221,7 +258,11 @@ export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
                 Monthly Attendance Rate
               </div>
               <div className="text-2xl font-bold text-[var(--ink)] tabular-nums">
-                {monthlyStats.attendanceRate !== null ? `${monthlyStats.attendanceRate}%` : '100%'}
+                {showUnavailable
+                  ? '—'
+                  : monthlyStats.attendanceRate !== null
+                  ? `${monthlyStats.attendanceRate}%`
+                  : '100%'}
               </div>
             </div>
           </CardContent>
@@ -252,9 +293,29 @@ export const PersonalAttendanceView: React.FC<PersonalAttendanceViewProps> = ({
           </div>
         </div>
 
+        {error && hasLoaded && dailyLogs.length > 0 && (
+          <div className="p-3 sm:p-4 border-b border-[var(--line)]">
+            <ErrorState
+              inline
+              title="Couldn't refresh attendance logs"
+              message={error.message}
+              onRetry={error.forbidden ? undefined : onRetry}
+            />
+          </div>
+        )}
+
         {/* Calendar Grid */}
         <div className="divide-y divide-[var(--line)]">
-          {paginatedDailyLogs.data.length === 0 ? (
+          {error && (!hasLoaded || dailyLogs.length === 0) ? (
+            <div className="p-4 sm:p-6">
+              <ErrorState
+                compact
+                title="Couldn't load attendance logs"
+                message={error.message}
+                onRetry={error.forbidden ? undefined : onRetry}
+              />
+            </div>
+          ) : paginatedDailyLogs.data.length === 0 ? (
             <div className="p-8 sm:p-12 text-center text-[var(--ink-2)] text-xs font-medium">
               No daily attendance logs recorded for {selectedMonth}.
             </div>

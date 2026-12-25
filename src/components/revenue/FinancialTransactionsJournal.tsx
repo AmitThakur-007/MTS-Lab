@@ -26,19 +26,26 @@ import { useDashboardSidebar } from '@/context/SidebarContext';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { Tooltip } from '@/components/ui/tooltip';
 import { formatNepalTime, toNepalDateString } from '@/lib/nepalDate';
+import { ErrorState } from '@/components/common/ErrorState';
+import { LoadErrorState, isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
+import { useAuthStore } from '@/store/authStore';
 
 export const FinancialTransactionsJournal: React.FC = () => {
   const { isCollapsed } = useDashboardSidebar();
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
   const [search, setSearch] = useState('');
   const [methodFilter, setMethodFilter] = useState('ALL');
   const [txPage, setTxPage] = useState(1);
   const fetchSeqRef = useRef(0);
 
   const fetchTransactions = async () => {
+    if (!useAuthStore.getState().token) {
+      setLoading(false);
+      return;
+    }
     const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
@@ -53,9 +60,9 @@ export const FinancialTransactionsJournal: React.FC = () => {
       }
     } catch (err: any) {
       if (seq !== fetchSeqRef.current) return;
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.error('[FETCH TRANSACTIONS ERROR]', err);
-      const msg = err?.response?.data?.error || err?.message || 'Failed to load financial transaction journal';
-      setLoadError(msg);
+      setLoadError(toLoadErrorState(err));
     } finally {
       if (seq === fetchSeqRef.current) {
         setLoading(false);
@@ -205,28 +212,37 @@ export const FinancialTransactionsJournal: React.FC = () => {
 
           <div className="flex items-center sm:justify-end min-w-0">
             <div className="bg-[var(--ok-soft)] px-3 py-1.5 rounded-xl border border-[var(--ok)]/30 text-xs font-extrabold text-[var(--ok)] truncate max-w-full">
-              Filtered Inflow: <span className="font-mono text-[var(--ok)] tabular-nums">{formatNPR(totalInflow)}</span>
+              Filtered Inflow:{' '}
+              <span className="font-mono text-[var(--ok)] tabular-nums">
+                {(loading && !hasLoaded) || (!hasLoaded && Boolean(loadError)) ? '—' : formatNPR(totalInflow)}
+              </span>
             </div>
           </div>
         </div>
       </CardHeader>
 
       <CardContent className="p-0 min-w-0" aria-busy={loading && hasLoaded}>
+        {loadError && hasLoaded && (
+          <ErrorState
+            inline
+            title="Couldn't refresh transaction journal"
+            message={loadError.message}
+            onRetry={loadError.forbidden ? undefined : fetchTransactions}
+            isRetrying={loading}
+            className="m-4 mb-0"
+          />
+        )}
         {loading && !hasLoaded ? (
           <FinancialTransactionsJournalSkeleton rows={6} isCollapsed={isCollapsed} />
         ) : loadError && !hasLoaded ? (
-          <div className="p-6 text-center space-y-3">
-            <p className="text-xs font-bold text-[var(--bad)]">{loadError}</p>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={fetchTransactions}
-              className="rounded-xl text-xs font-bold h-8 px-3 cursor-pointer"
-            >
-              Retry
-            </Button>
-          </div>
+          <ErrorState
+            compact
+            title="Couldn't load transaction journal"
+            message={loadError.message}
+            onRetry={loadError.forbidden ? undefined : fetchTransactions}
+            isRetrying={loading}
+            className="m-4"
+          />
         ) : paginatedTransactions.data.length === 0 ? (
           <div className="py-12 text-center text-[var(--ink-3)] text-xs">
             No transactions recorded in journal.

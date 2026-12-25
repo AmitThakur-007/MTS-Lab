@@ -29,6 +29,8 @@ import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { AttendanceRosterTableSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import type { LoadErrorState } from '@/lib/loadError';
 
 export interface StaffRosterItem {
   userId: string;
@@ -78,6 +80,9 @@ interface TodayRosterViewProps {
   onOpenEditModal: (staff: StaffRosterItem) => void;
   onOpenStaffHistory: (userId: string, staffName: string) => void;
   onOpenPurgeModal: (userId: string, staffName: string) => void;
+  hasLoaded?: boolean;
+  error?: LoadErrorState | null;
+  onRetry?: () => void;
 }
 
 export const TodayRosterView: React.FC<TodayRosterViewProps> = ({
@@ -93,6 +98,9 @@ export const TodayRosterView: React.FC<TodayRosterViewProps> = ({
   onOpenEditModal,
   onOpenStaffHistory,
   onOpenPurgeModal,
+  hasLoaded = true,
+  error = null,
+  onRetry,
 }) => {
   const { isCollapsed } = useDashboardSidebar();
   const [searchQuery, setSearchQuery] = useState('');
@@ -357,6 +365,16 @@ export const TodayRosterView: React.FC<TodayRosterViewProps> = ({
 
       {/* Roster List / Table */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden w-full min-w-0">
+        {!isLoading && error && hasLoaded && filteredRoster.length > 0 && (
+          <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800">
+            <ErrorState
+              inline
+              title="Couldn't refresh roster"
+              message={error.message}
+              onRetry={error.forbidden ? undefined : onRetry}
+            />
+          </div>
+        )}
         {isLoading ? (
           <AttendanceRosterTableSkeleton
             rows={6}
@@ -364,6 +382,15 @@ export const TodayRosterView: React.FC<TodayRosterViewProps> = ({
             isSuperAdmin={isSuperAdmin}
             showQuickActions={showQuickActions}
           />
+        ) : error && (!hasLoaded || filteredRoster.length === 0) ? (
+          <div className="p-4 sm:p-6">
+            <ErrorState
+              compact
+              title="Couldn't load today's roster"
+              message={error.message}
+              onRetry={error.forbidden ? undefined : onRetry}
+            />
+          </div>
         ) : filteredRoster.length === 0 ? (
           <div className="p-10 sm:p-12 text-center text-slate-500 dark:text-slate-400">
             <UserX className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2" />

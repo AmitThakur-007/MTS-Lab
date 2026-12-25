@@ -94,6 +94,7 @@ import { format } from 'date-fns';
 import { NavCountBadge } from '@/components/common/NavCountBadge';
 import { BackgroundJobsTray } from '@/components/common/BackgroundJobsTray';
 import { SkeletonRegion, SkeletonList } from '@/components/common/SkeletonShapes';
+import { ErrorState } from '@/components/common/ErrorState';
 import { useNavigationBadges, resolveBadgeCountForNavItem } from '@/hooks/useNavigationBadges';
 import { useAppTheme } from '@/context/ThemeContext';
 import { SidebarProvider, useDashboardSidebar } from '@/context/SidebarContext';
@@ -201,12 +202,21 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const {
     counts: badgeCounts,
     notifications,
+    status: badgeStatus,
     unreadCount,
     pendingTransferCount,
-    status: badgeStatus,
+    notificationsLoading,
+    notificationsLoaded,
+    notificationsError,
+    refreshBadges,
     markAllNotificationsRead,
     markNotificationRead,
   } = useNavigationBadges(user);
+
+  const isBellInitialLoading =
+    (notificationsLoading ||
+      (!notificationsLoaded && !notificationsError && badgeStatus === 'loading')) &&
+    (!Array.isArray(notifications) || notifications.length === 0);
 
   // Desktop keyboard shortcut listener (Ctrl+[ / Cmd+[ / Ctrl+B / Cmd+B) & Mobile Escape key close
   useEffect(() => {
@@ -1663,8 +1673,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       )}
                     </h4>
                     <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                      {badgeStatus === 'loading' && (!Array.isArray(notifications) || notifications.length === 0)
+                      {isBellInitialLoading
                         ? 'Loading alerts...'
+                        : notificationsError && (!Array.isArray(notifications) || notifications.length === 0)
+                        ? "Couldn't load alerts"
                         : unreadCount === 0
                         ? 'No new unread alerts'
                         : `${unreadCount} unread update${unreadCount > 1 ? 's' : ''}`}
@@ -1684,10 +1696,19 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 </div>
 
                 <div className="max-h-80 overflow-y-auto divide-y divide-[var(--border-subtle)]">
-                  {badgeStatus === 'loading' && (!Array.isArray(notifications) || notifications.length === 0) ? (
+                  {isBellInitialLoading ? (
                     <SkeletonRegion label="Loading notifications..." ariaLabel="Loading notifications queue">
                       <SkeletonList rows={4} hasHeader={false} compact className="border-0 shadow-none bg-transparent" />
                     </SkeletonRegion>
+                  ) : notificationsError && (!Array.isArray(notifications) || notifications.length === 0) ? (
+                    <div className="p-3 sm:p-4">
+                      <ErrorState
+                        compact
+                        title="Couldn't load notifications"
+                        message={notificationsError.message}
+                        onRetry={notificationsError.forbidden ? undefined : () => void refreshBadges({ force: true })}
+                      />
+                    </div>
                   ) : !Array.isArray(notifications) || notifications.length === 0 ? (
                     <div className="p-8 text-center text-[var(--text-muted)]">
                       <CircleCheck className="w-8 h-8 mx-auto text-[var(--status-success)] mb-2 opacity-80" />
@@ -1695,7 +1716,18 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       <p className="text-[11px] text-[var(--text-muted)] mt-0.5">No notifications recorded in your queue.</p>
                     </div>
                   ) : (
-                    notifications.map((n) => {
+                    <>
+                      {notificationsError && (
+                        <div className="p-2.5 border-b border-[var(--border-subtle)]">
+                          <ErrorState
+                            inline
+                            title="Couldn't refresh notifications"
+                            message={notificationsError.message}
+                            onRetry={notificationsError.forbidden ? undefined : () => void refreshBadges({ force: true })}
+                          />
+                        </div>
+                      )}
+                      {notifications.map((n) => {
                       const isUnread = !n.isRead && !n.read;
                       return (
                         <div 
@@ -1744,7 +1776,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                           </div>
                         </div>
                       );
-                    })
+                    })}
+                    </>
                   )}
                 </div>
 

@@ -41,12 +41,16 @@ import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pag
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { formatDeviceName } from '@/lib/device';
 import { REPAIR_STATUS_LABELS } from '@/lib/repairStatus';
+import { ErrorState } from '@/components/common/ErrorState';
+import type { LoadErrorState } from '@/lib/loadError';
 
 interface TechnicianOverviewTabProps {
   summary: TechnicianSummary | null;
   technicians: TechnicianPerformance[];
   loading: boolean;
   refreshing?: boolean;
+  loaded?: boolean;
+  error?: LoadErrorState | null;
   onSelectTechnicianQueue?: (technicianId: string) => void;
   onOpenAssignModal?: (repair: any) => void;
   onOpenPriorityModal?: (repair: any) => void;
@@ -62,6 +66,8 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
   technicians,
   loading,
   refreshing = false,
+  loaded = true,
+  error = null,
   onOpenAssignModal,
   onOpenPriorityModal,
   onNavigateToTransfers,
@@ -195,8 +201,18 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
     );
   }
 
+  const metricsUnavailable = !loading && !loaded && !summary && Boolean(error);
+
   return (
       <div className="space-y-6 w-full min-w-0">
+        {error && loaded && (
+          <ErrorState
+            inline
+            message={error.message}
+            onRetry={error.forbidden ? undefined : onRefresh}
+            isRetrying={refreshing}
+          />
+        )}
         {/* ====================================================================
             1. TEN SUMMARY METRIC CARDS
             Mobile <768px: 2 cols | Tablet 768-1023px: 3 cols | Desktop 1024+: 5 cols
@@ -215,7 +231,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
                 <span className="text-2xl sm:text-3xl font-black text-[var(--ink)] tracking-tight tabular-nums">
-                  {loading ? '...' : (summary?.totalTechnicians || 0)}
+                  {loading ? '...' : metricsUnavailable ? '—' : (summary?.totalTechnicians || 0)}
                 </span>
                 <span className="text-xs text-[var(--ink-3)] font-medium">staff</span>
               </div>
@@ -235,7 +251,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
                 <span className="text-2xl sm:text-3xl font-black text-[var(--ok)] tracking-tight tabular-nums">
-                  {loading ? '...' : (summary?.availableTechnicians || 0)}
+                  {loading ? '...' : metricsUnavailable ? '—' : (summary?.availableTechnicians || 0)}
                 </span>
                 <span className="text-xs text-[var(--ink-3)] font-medium">ready</span>
               </div>
@@ -255,7 +271,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
                 <span className="text-2xl sm:text-3xl font-black text-[var(--info)] tracking-tight tabular-nums">
-                  {loading ? '...' : (summary?.workingTechnicians || 0)}
+                  {loading ? '...' : metricsUnavailable ? '—' : (summary?.workingTechnicians || 0)}
                 </span>
                 <span className="text-xs text-[var(--ink-3)] font-medium">active</span>
               </div>
@@ -275,7 +291,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
                 <span className="text-2xl sm:text-3xl font-black text-[var(--brand)] tracking-tight tabular-nums">
-                  {loading ? '...' : (summary?.totalAssignedRepairs || 0)}
+                  {loading ? '...' : metricsUnavailable ? '—' : (summary?.totalAssignedRepairs || 0)}
                 </span>
                 <span className="text-xs text-[var(--ink-3)] font-medium">devices</span>
               </div>
@@ -295,7 +311,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
                 <span className="text-2xl sm:text-3xl font-black text-[var(--ink)] tracking-tight tabular-nums">
-                  {loading ? '...' : (summary?.pendingRepairsCount || 0)}
+                  {loading ? '...' : metricsUnavailable ? '—' : (summary?.pendingRepairsCount || 0)}
                 </span>
                 <span className="text-xs text-[var(--ink-3)] font-medium">waiting</span>
               </div>
@@ -315,7 +331,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
                 <span className="text-2xl sm:text-3xl font-black text-[var(--info)] tracking-tight tabular-nums">
-                  {loading ? '...' : (summary?.inProgressRepairsCount || 0)}
+                  {loading ? '...' : metricsUnavailable ? '—' : (summary?.inProgressRepairsCount || 0)}
                 </span>
                 <span className="text-xs text-[var(--ink-3)] font-medium">on bench</span>
               </div>
@@ -335,7 +351,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
                 <span className="text-2xl sm:text-3xl font-black text-[var(--warn)] tracking-tight tabular-nums">
-                  {loading ? '...' : (summary?.waitingForPartsCount || 0)}
+                  {loading ? '...' : metricsUnavailable ? '—' : (summary?.waitingForPartsCount || 0)}
                 </span>
                 <span className="text-xs text-[var(--ink-3)] font-medium">on hold</span>
               </div>
@@ -355,7 +371,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
                 <span className="text-2xl sm:text-3xl font-black text-[var(--ok)] tracking-tight tabular-nums">
-                  {loading ? '...' : (summary?.completedRepairsCount || 0)}
+                  {loading ? '...' : metricsUnavailable ? '—' : (summary?.completedRepairsCount || 0)}
                 </span>
                 <span className="text-xs text-[var(--ink-3)] font-medium">fixed</span>
               </div>
@@ -379,7 +395,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
                 <span className="text-2xl sm:text-3xl font-black text-[var(--warn)] tracking-tight tabular-nums">
-                  {loading ? '...' : (summary?.pendingTransferRequestsCount || 0)}
+                  {loading ? '...' : metricsUnavailable ? '—' : (summary?.pendingTransferRequestsCount || 0)}
                 </span>
                 <span className="text-xs text-[var(--ink-3)] font-medium">pending</span>
               </div>
@@ -399,11 +415,13 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
                 <span className="text-2xl sm:text-3xl font-black text-[var(--bad)] tracking-tight tabular-nums">
-                  {loading ? '...' : (summary?.highPriorityRepairsCount || 0)}
+                  {loading ? '...' : metricsUnavailable ? '—' : (summary?.highPriorityRepairsCount || 0)}
                 </span>
-                <span className="text-xs text-[var(--bad)] font-bold tabular-nums">
-                  ({summary?.urgentRepairsCount || 0} urgent)
-                </span>
+                {!metricsUnavailable && (
+                  <span className="text-xs text-[var(--bad)] font-bold tabular-nums">
+                    ({summary?.urgentRepairsCount || 0} urgent)
+                  </span>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -508,7 +526,15 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
 
           {/* Mobile & Tablet Card Layout (< 1024px or narrow expanded-sidebar container) */}
           <div className={mobileCardVisibility}>
-            {filteredTechnicians.length === 0 ? (
+            {error && !loaded && filteredTechnicians.length === 0 ? (
+              <ErrorState
+                inline
+                title="Couldn't load technicians"
+                message={error.message}
+                onRetry={error.forbidden ? undefined : onRefresh}
+                isRetrying={refreshing}
+              />
+            ) : filteredTechnicians.length === 0 ? (
               <div className="py-10 text-center text-[var(--ink-3)]">
                 <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
                 <p className="text-sm font-semibold">No technicians found matching filter criteria.</p>
@@ -667,7 +693,19 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
-                {filteredTechnicians.length === 0 ? (
+                {error && !loaded && filteredTechnicians.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className="p-4">
+                      <ErrorState
+                        inline
+                        title="Couldn't load technicians"
+                        message={error.message}
+                        onRetry={error.forbidden ? undefined : onRefresh}
+                        isRetrying={refreshing}
+                      />
+                    </td>
+                  </tr>
+                ) : filteredTechnicians.length === 0 ? (
                   <tr>
                     <td colSpan={10} className="py-12 text-center text-[var(--ink-3)]">
                       <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />

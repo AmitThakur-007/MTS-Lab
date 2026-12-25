@@ -63,6 +63,8 @@ import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { SecurityModuleTableSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import type { LoadErrorState } from '@/lib/loadError';
 import { cn } from '@/lib/utils';
 
 const ASSIGNABLE_ROLES = [
@@ -78,12 +80,16 @@ const ASSIGNABLE_ROLES = [
 interface AccessRequestsManagerProps {
   requests: any[];
   loading: boolean;
+  hasLoaded?: boolean;
+  error?: LoadErrorState | null;
   onRefresh: () => void;
 }
 
 export default function AccessRequestsManager({
   requests,
   loading,
+  hasLoaded = true,
+  error = null,
   onRefresh,
 }: AccessRequestsManagerProps) {
   const { isCollapsed } = useDashboardSidebar();
@@ -260,13 +266,44 @@ export default function AccessRequestsManager({
       <CardContent className="p-0 min-w-0">
         {loading ? (
           <SecurityModuleTableSkeleton rows={6} columns={7} isCollapsed={isCollapsed} />
+        ) : !hasLoaded && error ? (
+          <div className="p-4 sm:p-6">
+            <ErrorState
+              compact
+              title="Couldn't load access requests"
+              message={error.message}
+              onRetry={error.forbidden ? undefined : onRefresh}
+            />
+          </div>
         ) : filteredRequests.length === 0 ? (
-          <div className="text-center py-10 px-4 text-[var(--ink-2)]">
-            <p className="text-sm font-medium text-[var(--ink-2)]">No access requests in this category.</p>
-            <p className="text-xs text-[var(--ink-3)] mt-1">Pending onboarding requests will show up here in real time.</p>
+          <div className="space-y-4">
+            {error && (
+              <div className="px-4 pt-4">
+                <ErrorState
+                  inline
+                  title="Couldn't refresh access requests"
+                  message={error.message}
+                  onRetry={error.forbidden ? undefined : onRefresh}
+                />
+              </div>
+            )}
+            <div className="text-center py-10 px-4 text-[var(--ink-2)]">
+              <p className="text-sm font-medium text-[var(--ink-2)]">No access requests in this category.</p>
+              <p className="text-xs text-[var(--ink-3)] mt-1">Pending onboarding requests will show up here in real time.</p>
+            </div>
           </div>
         ) : (
           <>
+            {error && (
+              <div className="p-3 sm:p-4 border-b border-[var(--line)]">
+                <ErrorState
+                  inline
+                  title="Couldn't refresh access requests"
+                  message={error.message}
+                  onRetry={error.forbidden ? undefined : onRefresh}
+                />
+              </div>
+            )}
             {/* Mobile & Tablet Cards */}
             <div className={cn(isCollapsed ? 'lg:hidden' : 'xl:hidden', 'p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0')}>
               {paginatedRequests.map((req) => {

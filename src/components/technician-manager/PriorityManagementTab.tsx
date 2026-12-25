@@ -52,11 +52,16 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SkeletonRegion } from '@/components/common/SkeletonShapes';
 import { TechnicianManagerPrioritiesSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import type { LoadErrorState } from '@/lib/loadError';
 
 interface PriorityManagementTabProps {
   repairs: RepairItem[];
   technicians: TechnicianPerformance[];
   loading: boolean;
+  loaded?: boolean;
+  techniciansLoaded?: boolean;
+  error?: LoadErrorState | null;
   onRefresh: () => void;
   onPrioritySubmit: (data: {
     repairId: string;
@@ -82,6 +87,9 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
   repairs,
   technicians,
   loading,
+  loaded = true,
+  techniciansLoaded = true,
+  error = null,
   onRefresh,
   onPrioritySubmit,
   initialSelectedRepair = null,
@@ -327,7 +335,9 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
           <CardContent className="p-3.5 sm:p-4 flex items-center justify-between gap-2 min-w-0">
             <div className="min-w-0 flex-1">
               <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--bad)] break-words leading-snug">Urgent Repairs</p>
-              <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">{urgentCount}</h3>
+              <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">
+                {error && !loaded && repairs.length === 0 ? '—' : urgentCount}
+              </h3>
               <p className="text-[11px] text-muted-foreground mt-0.5 break-words leading-snug">Immediate escalation</p>
             </div>
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-red-500/10 flex items-center justify-center text-[var(--bad)] shrink-0">
@@ -340,7 +350,9 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
           <CardContent className="p-3.5 sm:p-4 flex items-center justify-between gap-2 min-w-0">
             <div className="min-w-0 flex-1">
               <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--warn)] break-words leading-snug">High Priority</p>
-              <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">{highCount}</h3>
+              <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">
+                {error && !loaded && repairs.length === 0 ? '—' : highCount}
+              </h3>
               <p className="text-[11px] text-muted-foreground mt-0.5 break-words leading-snug">Expedited queue</p>
             </div>
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-[var(--warn)] shrink-0">
@@ -354,7 +366,9 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
             <div className="min-w-0 flex-1">
               <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground break-words leading-snug">Active Workorders</p>
               <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">
-                {repairs.filter(r => !TERMINAL_PRIORITY_STATUSES.has(String(r.status || '').toUpperCase())).length}
+                {error && !loaded && repairs.length === 0
+                  ? '—'
+                  : repairs.filter(r => !TERMINAL_PRIORITY_STATUSES.has(String(r.status || '').toUpperCase())).length}
               </h3>
               <p className="text-[11px] text-muted-foreground mt-0.5 break-words leading-snug">In workshop queue</p>
             </div>
@@ -368,7 +382,9 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
           <CardContent className="p-3.5 sm:p-4 flex items-center justify-between gap-2 min-w-0">
             <div className="min-w-0 flex-1">
               <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground break-words leading-snug">Active Specialists</p>
-              <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">{technicians.length}</h3>
+              <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">
+                {!techniciansLoaded && technicians.length === 0 ? '—' : technicians.length}
+              </h3>
               <p className="text-[11px] text-muted-foreground mt-0.5 break-words leading-snug">Assigned benches</p>
             </div>
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-muted flex items-center justify-center text-muted-foreground shrink-0">
@@ -402,7 +418,7 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
           <SlidersHorizontal className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
           <span>All Priority Levels</span>
           <Badge variant="outline" className="ml-1 text-[11px] px-1.5 py-0.2 shrink-0 font-bold">
-            {repairs.length}
+            {loaded || repairs.length > 0 ? repairs.length : '—'}
           </Badge>
         </Button>
       </div>
@@ -481,9 +497,24 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
         </CardContent>
       </Card>
 
+      {error && repairs.length > 0 && (
+        <ErrorState
+          inline
+          message={error.message}
+          onRetry={error.forbidden ? undefined : onRefresh}
+        />
+      )}
+
       {/* Repairs Display: Mobile/Tablet Card View + Desktop Table */}
       {loading && repairs.length === 0 ? (
         <TechnicianManagerPrioritiesSkeleton isCollapsed={isCollapsed} />
+      ) : error && !loaded && repairs.length === 0 ? (
+        <ErrorState
+          compact
+          title="Couldn't load priority queue"
+          message={error.message}
+          onRetry={error.forbidden ? undefined : onRefresh}
+        />
       ) : filteredRepairs.length === 0 ? (
         <Card className="border-dashed p-8 sm:p-10 text-center">
           <div className="flex flex-col items-center justify-center max-w-sm mx-auto">

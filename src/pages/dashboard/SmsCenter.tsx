@@ -78,6 +78,8 @@ import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { Tooltip } from '@/components/ui/tooltip';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 
 export interface SmsStatsState {
   totalSmsSent: number;
@@ -151,12 +153,14 @@ export default function SmsCenter() {
   const [pendingConfirmationsList, setPendingConfirmationsList] = useState<any[]>([]);
   const [pendingConfirmationsTotal, setPendingConfirmationsTotal] = useState<number>(0);
   const [pendingConfirmationsLoading, setPendingConfirmationsLoading] = useState<boolean>(true);
+  const [confirmLoaded, setConfirmLoaded] = useState<boolean>(false);
+  const [confirmError, setConfirmError] = useState<LoadErrorState | null>(null);
   const [confirmPage, setConfirmPage] = useState<number>(1);
 
   // Stats - prehydrated from cache if present; null indicates initial loading to prevent false 0s
   const [stats, setStats] = useState<SmsStatsState | null>(() => cachedSmsCenter.stats || null);
   const [statsLoading, setStatsLoading] = useState<boolean>(() => !cachedSmsCenter.stats);
-  const [statsError, setStatsError] = useState<string | null>(null);
+  const [statsError, setStatsError] = useState<LoadErrorState | null>(null);
 
   // Clickable Metric Card Modal State
   const [selectedMetric, setSelectedMetric] = useState<SmsMetricType | null>(null);
@@ -185,7 +189,10 @@ export default function SmsCenter() {
   const [repairedLoading, setRepairedLoading] = useState<boolean>(
     () => !(cachedSmsCenter.repairedList && cachedSmsCenter.repairedList.length > 0)
   );
-  const [repairedError, setRepairedError] = useState<string | null>(null);
+  const [repairedLoaded, setRepairedLoaded] = useState<boolean>(
+    () => Boolean(cachedSmsCenter.repairedList && cachedSmsCenter.repairedList.length > 0)
+  );
+  const [repairedError, setRepairedError] = useState<LoadErrorState | null>(null);
 
   // Received Devices State (server-side 35/page) - prehydrated from cache if present
   const [receivedPreset, setReceivedPreset] = useState<string>('TODAY');
@@ -203,13 +210,18 @@ export default function SmsCenter() {
   const [receivedLoading, setReceivedLoading] = useState<boolean>(
     () => !(cachedSmsCenter.receivedList && cachedSmsCenter.receivedList.length > 0)
   );
-  const [receivedError, setReceivedError] = useState<string | null>(null);
+  const [receivedLoaded, setReceivedLoaded] = useState<boolean>(
+    () => Boolean(cachedSmsCenter.receivedList && cachedSmsCenter.receivedList.length > 0)
+  );
+  const [receivedError, setReceivedError] = useState<LoadErrorState | null>(null);
 
   // Notification History Table State (server-side 35/page)
   const [historyList, setHistoryList] = useState<any[]>([]);
   const [historyTotal, setHistoryTotal] = useState(0);
   const [historyPage, setHistoryPage] = useState<number>(1);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [historyError, setHistoryError] = useState<LoadErrorState | null>(null);
   const [historySearch, setHistorySearch] = useState('');
   const [historyStatusFilter, setHistoryStatusFilter] = useState('ALL');
   const [historyChannelFilter, setHistoryChannelFilter] = useState('ALL');
@@ -257,8 +269,9 @@ export default function SmsCenter() {
         useDashboardCache.getState().setSmsCenter({ stats: newStats }, user?.id);
       }
     } catch (err: any) {
+      if (!useAuthStore.getState().token || isSessionExpiredError(err)) return;
       console.warn('[FETCH SMS STATS WARN]', err);
-      setStatsError(err?.message || 'Failed to retrieve SMS statistics.');
+      setStatsError(toLoadErrorState(err));
     } finally {
       setStatsLoading(false);
     }
@@ -304,8 +317,9 @@ export default function SmsCenter() {
       }
     } catch (err: any) {
       if (seq !== metricSeqRef.current) return;
+      if (!useAuthStore.getState().token || isSessionExpiredError(err)) return;
       console.warn('[FETCH METRIC RECORDS WARN]', err);
-      toast.error('Failed to load metric records.');
+      toast.error(toLoadErrorState(err).message);
     } finally {
       if (seq === metricSeqRef.current) {
         setMetricRecordsLoading(false);
@@ -356,6 +370,7 @@ export default function SmsCenter() {
         setRepairedList(items);
         setRepairedTotal(total);
         setRepairedTotalPages(totalPages);
+        setRepairedLoaded(true);
         if (resolvedPage !== repairedPage) {
           setRepairedPage(resolvedPage);
         }
@@ -368,10 +383,9 @@ export default function SmsCenter() {
       }
     } catch (err: any) {
       if (seq !== repairedSeqRef.current) return;
+      if (!useAuthStore.getState().token || isSessionExpiredError(err)) return;
       console.warn('[FETCH REPAIRED DEVICES WARN]', err);
-      const msg = err?.response?.data?.error || err?.message || 'Failed to load repaired devices.';
-      setRepairedError(msg);
-      toast.error(msg, { id: 'sms-repaired-device-error' });
+      setRepairedError(toLoadErrorState(err));
     } finally {
       if (seq === repairedSeqRef.current) {
         setRepairedLoading(false);
@@ -411,6 +425,7 @@ export default function SmsCenter() {
         setReceivedList(items);
         setReceivedTotal(total);
         setReceivedTotalPages(totalPages);
+        setReceivedLoaded(true);
         if (resolvedPage !== receivedPage) {
           setReceivedPage(resolvedPage);
         }
@@ -423,10 +438,9 @@ export default function SmsCenter() {
       }
     } catch (err: any) {
       if (seq !== receivedSeqRef.current) return;
+      if (!useAuthStore.getState().token || isSessionExpiredError(err)) return;
       console.warn('[FETCH RECEIVED DEVICES WARN]', err);
-      const msg = err?.response?.data?.error || err?.message || 'Failed to load received devices.';
-      setReceivedError(msg);
-      toast.error(msg, { id: 'sms-received-device-error' });
+      setReceivedError(toLoadErrorState(err));
     } finally {
       if (seq === receivedSeqRef.current) {
         setReceivedLoading(false);
@@ -439,6 +453,7 @@ export default function SmsCenter() {
     const seq = ++historySeqRef.current;
     try {
       setHistoryLoading(true);
+      setHistoryError(null);
       const params: any = {
         centerMode: 'true',
         page: historyPage,
@@ -458,13 +473,16 @@ export default function SmsCenter() {
         const resolvedPage = total === 0 ? 1 : clampPage(res.page || historyPage, total, DEFAULT_DASHBOARD_PAGE_SIZE);
         setHistoryList(items);
         setHistoryTotal(total);
+        setHistoryLoaded(true);
         if (resolvedPage !== historyPage) {
           setHistoryPage(resolvedPage);
         }
       }
-    } catch (err) {
+    } catch (err: any) {
       if (seq !== historySeqRef.current) return;
+      if (!useAuthStore.getState().token || isSessionExpiredError(err)) return;
       console.warn('[FETCH SMS NOTIFICATIONS WARN]', err);
+      setHistoryError(toLoadErrorState(err));
     } finally {
       if (seq === historySeqRef.current) {
         setHistoryLoading(false);
@@ -477,6 +495,7 @@ export default function SmsCenter() {
     const seq = ++confirmSeqRef.current;
     try {
       setPendingConfirmationsLoading(true);
+      setConfirmError(null);
       const params = new URLSearchParams({
         page: String(confirmPage),
         limit: String(DEFAULT_DASHBOARD_PAGE_SIZE),
@@ -489,13 +508,16 @@ export default function SmsCenter() {
         const resolvedPage = total === 0 ? 1 : clampPage(res.page || confirmPage, total, DEFAULT_DASHBOARD_PAGE_SIZE);
         setPendingConfirmationsList(items);
         setPendingConfirmationsTotal(total);
+        setConfirmLoaded(true);
         if (resolvedPage !== confirmPage) {
           setConfirmPage(resolvedPage);
         }
       }
-    } catch (err) {
+    } catch (err: any) {
       if (seq !== confirmSeqRef.current) return;
+      if (!useAuthStore.getState().token || isSessionExpiredError(err)) return;
       console.warn('[PENDING CONFIRMATIONS WARN]', err);
+      setConfirmError(toLoadErrorState(err));
     } finally {
       if (seq === confirmSeqRef.current) {
         setPendingConfirmationsLoading(false);
@@ -735,19 +757,24 @@ export default function SmsCenter() {
       {statsLoading && !stats ? (
         <SmsKpiCardsSkeleton count={7} />
       ) : statsError && !stats ? (
-        <Card className="bg-[var(--bad-soft)] border-[var(--bad)]/30 p-4">
-          <div className="flex items-center justify-between gap-3 text-xs text-[var(--bad)]">
-            <span className="flex items-center gap-1.5 font-medium">
-              <AlertCircle className="w-4 h-4 text-[var(--bad)] shrink-0" />
-              <span>{statsError}</span>
-            </span>
-            <Button size="sm" variant="outline" onClick={() => fetchStats()} className="h-7 text-xs">
-              Retry
-            </Button>
-          </div>
-        </Card>
+        <ErrorState
+          inline
+          title="Couldn't load SMS summary"
+          message={statsError.message}
+          onRetry={statsError.forbidden ? undefined : () => fetchStats()}
+          isRetrying={statsLoading}
+        />
       ) : (
-        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-7 gap-2.5 sm:gap-3.5 min-w-0">
+        <div className="space-y-3">
+          {statsError && (
+            <ErrorState
+              inline
+              message={statsError.message}
+              onRetry={statsError.forbidden ? undefined : () => fetchStats()}
+              isRetrying={statsLoading}
+            />
+          )}
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-7 gap-2.5 sm:gap-3.5 min-w-0">
           {/* 1. Total SMS Sent */}
           <Card
             onClick={() => handleCardClick('TOTAL_SMS_SENT', 'Total SMS Sent', 'All SMS messages confirmed sent')}
@@ -909,6 +936,7 @@ export default function SmsCenter() {
             </CardContent>
           </Card>
         </div>
+        </div>
       )}
 
 
@@ -917,17 +945,17 @@ export default function SmsCenter() {
         <div className="flex items-center gap-x-4 gap-y-1.5 flex-wrap text-[var(--ink-2)] min-w-0">
           <span className="flex items-center gap-1.5 font-medium">
             <span className="text-[var(--ink-3)] font-normal">Total Notifications:</span>
-            <strong className="text-[var(--ink)] font-bold">{statsLoading && !stats ? '...' : (stats?.totalNotifications ?? 0)}</strong>
+            <strong className="text-[var(--ink)] font-bold">{statsLoading && !stats ? '...' : statsError && !stats ? '—' : (stats?.totalNotifications ?? 0)}</strong>
           </span>
           <span className="hidden sm:inline text-[var(--ink-3)]">|</span>
           <span className="flex items-center gap-1.5 font-medium">
             <span className="text-[var(--ink-3)] font-normal">Unique Customers Notified:</span>
-            <strong className="text-[var(--brand)] font-bold">{statsLoading && !stats ? '...' : (stats?.uniqueCustomersNotified ?? 0)}</strong>
+            <strong className="text-[var(--brand)] font-bold">{statsLoading && !stats ? '...' : statsError && !stats ? '—' : (stats?.uniqueCustomersNotified ?? 0)}</strong>
           </span>
           <span className="hidden sm:inline text-[var(--ink-3)]">|</span>
           <span className="flex items-center gap-1.5 font-medium">
             <span className="text-[var(--ink-3)] font-normal">WhatsApp Pending:</span>
-            <strong className="text-[var(--warn)] font-bold">{statsLoading && !stats ? '...' : (stats?.whatsappPending ?? 0)}</strong>
+            <strong className="text-[var(--warn)] font-bold">{statsLoading && !stats ? '...' : statsError && !stats ? '—' : (stats?.whatsappPending ?? 0)}</strong>
           </span>
           {(stats?.whatsappFailed ?? 0) > 0 && (
             <>
@@ -1132,7 +1160,7 @@ export default function SmsCenter() {
               <div className="min-w-0">
                 <CardTitle className="text-base font-bold text-[var(--ink)] flex items-center gap-2">
                   <CheckSquare className="w-4 h-4 text-[var(--ok)] shrink-0" />
-                  <span className="break-words">Repaired Devices Ready for Customer Collection ({repairedTotal})</span>
+                  <span className="break-words">Repaired Devices Ready for Customer Collection ({!repairedLoaded && repairedError ? '—' : repairedTotal})</span>
                 </CardTitle>
                 <CardDescription className="text-xs">
                   Filter based on actual repair completion date. Standard notification includes collection alert and tracking URL.
@@ -1154,24 +1182,24 @@ export default function SmsCenter() {
               </div>
             </CardHeader>
             <CardContent className="p-0 min-w-0">
+              {repairedError && repairedList.length > 0 && (
+                <div className="p-4 pb-0">
+                  <ErrorState
+                    inline
+                    message={repairedError.message}
+                    onRetry={repairedError.forbidden ? undefined : () => fetchRepairedDevices()}
+                    isRetrying={repairedLoading}
+                  />
+                </div>
+              )}
               {repairedError && repairedList.length === 0 ? (
-                <div className="py-12 text-center text-xs text-[var(--bad)] bg-[var(--bad-soft)] m-4 rounded-xl border border-[var(--bad)]/30 space-y-3 p-4">
-                  <div className="w-10 h-10 rounded-full bg-[var(--bad-soft)] text-[var(--bad)] flex items-center justify-center mx-auto">
-                    <AlertTriangle className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="font-bold text-[var(--bad)]">{repairedError}</p>
-                    <p className="text-[11px] text-[var(--bad)] mt-0.5">An error occurred while communicating with the database.</p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs border-[var(--bad)]/30 text-[var(--bad)] hover:bg-[var(--bad-soft)]"
-                    onClick={() => fetchRepairedDevices()}
-                  >
-                    <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-                    Retry Loading
-                  </Button>
+                <div className="p-4">
+                  <ErrorState
+                    compact
+                    title="Couldn't load repaired devices"
+                    message={repairedError.message}
+                    onRetry={repairedError.forbidden ? undefined : () => fetchRepairedDevices()}
+                  />
                 </div>
               ) : repairedLoading && repairedList.length === 0 ? (
                 <SmsCenterTableSkeleton
@@ -1676,7 +1704,7 @@ export default function SmsCenter() {
               <div className="min-w-0">
                 <CardTitle className="text-base font-bold text-[var(--ink)] flex items-center gap-2">
                   <Tag className="w-4 h-4 text-[var(--info)] shrink-0" />
-                  <span className="break-words">Devices Received at MTS Lab ({receivedTotal})</span>
+                  <span className="break-words">Devices Received at MTS Lab ({!receivedLoaded && receivedError ? '—' : receivedTotal})</span>
                 </CardTitle>
                 <CardDescription className="text-xs">
                   Intake records filtered by device received date. Confirmation SMS provides tracking link to customer.
@@ -1698,24 +1726,24 @@ export default function SmsCenter() {
               </div>
             </CardHeader>
             <CardContent className="p-0 min-w-0">
+              {receivedError && receivedList.length > 0 && (
+                <div className="p-4 pb-0">
+                  <ErrorState
+                    inline
+                    message={receivedError.message}
+                    onRetry={receivedError.forbidden ? undefined : () => fetchReceivedDevices()}
+                    isRetrying={receivedLoading}
+                  />
+                </div>
+              )}
               {receivedError && receivedList.length === 0 ? (
-                <div className="py-12 text-center text-xs text-[var(--bad)] bg-[var(--bad-soft)] m-4 rounded-xl border border-[var(--bad)]/30 space-y-3 p-4">
-                  <div className="w-10 h-10 rounded-full bg-[var(--bad-soft)] text-[var(--bad)] flex items-center justify-center mx-auto">
-                    <AlertTriangle className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="font-bold text-[var(--bad)]">{receivedError}</p>
-                    <p className="text-[11px] text-[var(--bad)] mt-0.5">An error occurred while communicating with the database.</p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs border-[var(--bad)]/30 text-[var(--bad)] hover:bg-[var(--bad-soft)]"
-                    onClick={() => fetchReceivedDevices()}
-                  >
-                    <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-                    Retry Loading
-                  </Button>
+                <div className="p-4">
+                  <ErrorState
+                    compact
+                    title="Couldn't load received devices"
+                    message={receivedError.message}
+                    onRetry={receivedError.forbidden ? undefined : () => fetchReceivedDevices()}
+                  />
                 </div>
               ) : receivedLoading && receivedList.length === 0 ? (
                 <SmsCenterTableSkeleton
@@ -2114,7 +2142,7 @@ export default function SmsCenter() {
               <div className="min-w-0">
                 <CardTitle className="text-base font-bold text-[var(--ink)] flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-[var(--warn)] shrink-0" />
-                  <span className="break-words">Awaiting Staff Delivery Confirmation ({pendingConfirmationsTotal})</span>
+                  <span className="break-words">Awaiting Staff Delivery Confirmation ({!confirmLoaded && confirmError ? '—' : pendingConfirmationsTotal})</span>
                   {pendingConfirmationsLoading && pendingConfirmationsList.length > 0 && (
                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--info)] ml-1">
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -2147,6 +2175,16 @@ export default function SmsCenter() {
             </CardHeader>
 
             <CardContent className="min-w-0">
+              {confirmError && pendingConfirmationsList.length > 0 && (
+                <div className="mb-3">
+                  <ErrorState
+                    inline
+                    message={confirmError.message}
+                    onRetry={confirmError.forbidden ? undefined : () => fetchPendingConfirmations()}
+                    isRetrying={pendingConfirmationsLoading}
+                  />
+                </div>
+              )}
               {pendingConfirmationsLoading && pendingConfirmationsList.length === 0 ? (
                 <div className="py-1">
                   <SmsCenterTableSkeleton
@@ -2156,6 +2194,13 @@ export default function SmsCenter() {
                     isReadOnly={isReadOnly}
                   />
                 </div>
+              ) : confirmError && pendingConfirmationsList.length === 0 ? (
+                <ErrorState
+                  compact
+                  title="Couldn't load confirmation queue"
+                  message={confirmError.message}
+                  onRetry={confirmError.forbidden ? undefined : () => fetchPendingConfirmations()}
+                />
               ) : pendingConfirmationsList.length === 0 ? (
                 <div className="py-16 text-center text-xs text-[var(--ink-3)] bg-[var(--ok-soft)] rounded-xl border border-dashed border-[var(--ok)]/30 space-y-2 p-4">
                   <CheckCircle2 className="w-8 h-8 text-[var(--ok)] mx-auto" />
@@ -2441,7 +2486,7 @@ export default function SmsCenter() {
               <div className="min-w-0">
                 <CardTitle className="text-base font-bold text-[var(--ink)] flex items-center gap-2 flex-wrap">
                   <Clock className="w-4 h-4 text-[var(--info)] shrink-0" />
-                  <span className="break-words">Notification Audit History ({historyTotal})</span>
+                  <span className="break-words">Notification Audit History ({!historyLoaded && historyError ? '—' : historyTotal})</span>
                   {historyLoading && historyList.length > 0 && (
                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--info)] ml-1">
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -2527,6 +2572,16 @@ export default function SmsCenter() {
               </div>
             </CardHeader>
             <CardContent className="min-w-0">
+              {historyError && historyList.length > 0 && (
+                <div className="mb-3">
+                  <ErrorState
+                    inline
+                    message={historyError.message}
+                    onRetry={historyError.forbidden ? undefined : () => fetchHistory()}
+                    isRetrying={historyLoading}
+                  />
+                </div>
+              )}
               {historyLoading && historyList.length === 0 ? (
                 <div className="py-1">
                   <SmsCenterTableSkeleton
@@ -2535,6 +2590,13 @@ export default function SmsCenter() {
                     isCollapsed={isCollapsed}
                   />
                 </div>
+              ) : historyError && historyList.length === 0 ? (
+                <ErrorState
+                  compact
+                  title="Couldn't load notification logs"
+                  message={historyError.message}
+                  onRetry={historyError.forbidden ? undefined : () => fetchHistory()}
+                />
               ) : historyList.length === 0 ? (
                 <div className="py-16 text-center text-xs text-[var(--ink-3)] bg-[var(--raised)] rounded-xl border border-dashed border-[var(--line)] p-4">
                   No notification logs found matching the filter criteria.

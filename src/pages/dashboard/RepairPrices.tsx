@@ -79,6 +79,8 @@ import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { Tooltip } from '@/components/ui/tooltip';
+import { ErrorState } from '@/components/common/ErrorState';
+import { LoadErrorState, isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
 
 export interface RepairPriceRecord {
   id: string;
@@ -209,8 +211,9 @@ export default function RepairPrices() {
   const [records, setRecords] = useState<RepairPriceRecord[]>([]);
   const [customFolders, setCustomFolders] = useState<CustomFolderItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
 
   // Hierarchy Navigation: currentPath array e.g. [] (root), ['Samsung'], ['Samsung', 'Galaxy S23 Ultra'], ['Samsung', 'Galaxy S23 Ultra', 'Display']
   const [currentPath, setCurrentPath] = useState<string[]>([]);
@@ -291,8 +294,12 @@ export default function RepairPrices() {
 
   // Fetch all repair prices & custom folders
   const fetchData = async (options?: { silent?: boolean }) => {
-    if (!token) return;
-    const isInitialLoad = Boolean(!options?.silent && records.length === 0 && customFolders.length === 0);
+    if (!useAuthStore.getState().token) {
+      setLoading(false);
+      setIsRefreshing(false);
+      return;
+    }
+    const isInitialLoad = Boolean(!options?.silent && !hasLoaded);
     try {
       if (isInitialLoad) {
         setLoading(true);
@@ -308,14 +315,10 @@ export default function RepairPrices() {
 
       setRecords(Array.isArray(pricesData) ? pricesData : []);
       setCustomFolders(Array.isArray(foldersData) ? foldersData : []);
+      setHasLoaded(true);
     } catch (err: any) {
-      const msg = err?.code === 403
-        ? '403 Forbidden: Only authorized administrators can manage repair services.'
-        : (err?.message || 'Error loading services catalog');
-      setLoadError(msg);
-      if (!options?.silent) {
-        toast.error(msg);
-      }
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
+      setLoadError(toLoadErrorState(err));
     } finally {
       setLoading(false);
       setIsRefreshing(false);
@@ -325,6 +328,8 @@ export default function RepairPrices() {
   useEffect(() => {
     if (token && isAdmin) {
       fetchData();
+    } else {
+      setLoading(false);
     }
   }, [token, isAdmin]);
 
@@ -1212,7 +1217,7 @@ export default function RepairPrices() {
     );
   }
 
-  if (loading && records.length === 0 && customFolders.length === 0) {
+  if (loading && !hasLoaded) {
     return <RepairPricesDashboardSkeleton viewMode={viewMode} />;
   }
 
@@ -1305,23 +1310,23 @@ export default function RepairPrices() {
       <div className="grid grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-5 gap-3 min-w-0">
         <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--line)] shadow-2xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-3)]">Total Services</span>
-          <div className="text-xl sm:text-2xl font-black text-[var(--ink)] mt-0.5">{metrics.total}</div>
+          <div className="text-xl sm:text-2xl font-black text-[var(--ink)] mt-0.5">{!hasLoaded && Boolean(loadError) ? '—' : metrics.total}</div>
         </div>
         <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--line)] shadow-2xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ok)]">Active (Public)</span>
-          <div className="text-xl sm:text-2xl font-black text-[var(--ok)] mt-0.5">{metrics.active}</div>
+          <div className="text-xl sm:text-2xl font-black text-[var(--ok)] mt-0.5">{!hasLoaded && Boolean(loadError) ? '—' : metrics.active}</div>
         </div>
         <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--line)] shadow-2xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-3)]">Inactive</span>
-          <div className="text-xl sm:text-2xl font-black text-[var(--ink-2)] mt-0.5">{metrics.inactive}</div>
+          <div className="text-xl sm:text-2xl font-black text-[var(--ink-2)] mt-0.5">{!hasLoaded && Boolean(loadError) ? '—' : metrics.inactive}</div>
         </div>
         <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--line)] shadow-2xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--brand)]">Phone Brands</span>
-          <div className="text-xl sm:text-2xl font-black text-[var(--brand)] mt-0.5">{metrics.uniqueBrands}</div>
+          <div className="text-xl sm:text-2xl font-black text-[var(--brand)] mt-0.5">{!hasLoaded && Boolean(loadError) ? '—' : metrics.uniqueBrands}</div>
         </div>
         <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--line)] shadow-2xs min-[380px]:col-span-2 lg:col-span-1 min-w-0">
           <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--brand)]">Distinct Models</span>
-          <div className="text-xl sm:text-2xl font-black text-[var(--brand)] mt-0.5">{metrics.uniqueModels}</div>
+          <div className="text-xl sm:text-2xl font-black text-[var(--brand)] mt-0.5">{!hasLoaded && Boolean(loadError) ? '—' : metrics.uniqueModels}</div>
         </div>
       </div>
 
@@ -1560,41 +1565,25 @@ export default function RepairPrices() {
       {/* ========================================================= */}
       {/* 6. FOLDER EXPLORER CONTENT SECTION                        */}
       {/* ========================================================= */}
-      {loadError && records.length === 0 && customFolders.length === 0 ? (
-        <div className="bg-[var(--surface)] p-10 sm:p-14 rounded-3xl border border-[var(--bad)]/30 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-[var(--bad-soft)] text-[var(--bad)] flex items-center justify-center mx-auto">
-            <AlertCircle className="w-6 h-6" />
-          </div>
-          <div className="space-y-1 max-w-md mx-auto">
-            <h3 className="font-black text-[var(--ink)] text-lg">Failed to Load Repair Catalog</h3>
-            <p className="text-xs sm:text-sm text-[var(--ink-2)] font-medium">{loadError}</p>
-          </div>
-          <Button
-            onClick={() => fetchData()}
-            className="rounded-2xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-bold h-10 px-5 text-xs gap-1.5"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Retry Loading</span>
-          </Button>
-        </div>
+      {loadError && !hasLoaded ? (
+        <ErrorState
+          compact
+          title="Couldn't load repair catalog"
+          message={loadError.message}
+          onRetry={loadError.forbidden ? undefined : () => fetchData()}
+          isRetrying={loading || isRefreshing}
+        />
       ) : (
         <div className="space-y-6">
 
-          {loadError && (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 text-[var(--bad)] text-xs font-bold">
-              <div className="flex items-center gap-2 min-w-0">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span className="truncate">Sync warning: {loadError}</span>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => fetchData({ silent: true })}
-                className="h-8 px-3 rounded-xl border-[var(--bad)]/30 text-[var(--bad)] hover:bg-[var(--bad-soft)] text-xs font-bold"
-              >
-                Retry
-              </Button>
-            </div>
+          {loadError && hasLoaded && (
+            <ErrorState
+              inline
+              title="Couldn't refresh repair catalog"
+              message={loadError.message}
+              onRetry={loadError.forbidden ? undefined : () => fetchData({ silent: true })}
+              isRetrying={isRefreshing}
+            />
           )}
 
           {/* EMPTY DIRECTORY STATE (AT ROOT/BRAND/MODEL WHEN NO FOLDERS OR SERVICES EXIST) */}

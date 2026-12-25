@@ -67,6 +67,8 @@ import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { motion, AnimatePresence } from 'motion/react';
 import { CustomerHubRecordsSkeleton } from '@/components/common/SkeletonLoaders';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 
@@ -100,7 +102,11 @@ export default function CustomerHub() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [customersLoaded, setCustomersLoaded] = useState(false);
+  const [customersError, setCustomersError] = useState<LoadErrorState | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
+  const [statsLoaded, setStatsLoaded] = useState(false);
+  const [statsError, setStatsError] = useState<LoadErrorState | null>(null);
   const [stats, setStats] = useState<CustomerStats>({
     totalCustomers: 0,
     totalArchived: 0,
@@ -187,6 +193,7 @@ export default function CustomerHub() {
   // Fetch Summary Statistics
   const fetchStats = useCallback(async () => {
     setStatsLoading(true);
+    setStatsError(null);
     try {
       const data: any = await api.get('/customers/stats');
       if (data) {
@@ -200,9 +207,12 @@ export default function CustomerHub() {
           withoutRepairs: data.withoutRepairs || 0,
           returningCustomers: data.returningCustomers || 0,
         });
+        setStatsLoaded(true);
       }
     } catch (err) {
+      if (!useAuthStore.getState().token || isSessionExpiredError(err)) return;
       console.error('[STATS FETCH ERROR]', err);
+      setStatsError(toLoadErrorState(err));
     } finally {
       setStatsLoading(false);
     }
@@ -228,6 +238,7 @@ export default function CustomerHub() {
       } else {
         setLoading(true);
       }
+      setCustomersError(null);
       try {
         const params = new URLSearchParams();
         if (query) params.set('search', query);
@@ -260,6 +271,7 @@ export default function CustomerHub() {
         setCustomers(list);
         setTotalCount(total);
         setTotalPages(totalP);
+        setCustomersLoaded(true);
 
         // Cache initial or un-filtered view
         if (!query && dist === 'ALL' && stat === 'ACTIVE' && filter === 'ALL' && notifFilter === 'ALL' && resolvedPage === 1) {
@@ -271,7 +283,8 @@ export default function CustomerHub() {
         }
       } catch (err: any) {
         if (seq !== fetchSeqRef.current) return;
-        toast.error(err.message || 'Failed to load customers');
+        if (!useAuthStore.getState().token || isSessionExpiredError(err)) return;
+        setCustomersError(toLoadErrorState(err));
       } finally {
         if (seq === fetchSeqRef.current) {
           if (isBackground) {
@@ -290,7 +303,12 @@ export default function CustomerHub() {
     const isCachedValid = cached.userId === user?.id && cached.list && cached.list.length > 0;
     if (isCachedValid) {
       setCustomers(cached.list);
-      if (cached.stats) setStats(cached.stats);
+      setCustomersLoaded(true);
+      if (cached.stats) {
+        setStats(cached.stats);
+        setStatsLoaded(true);
+        setStatsLoading(false);
+      }
       setTotalCount(cached.total);
       setTotalPages(cached.totalPages);
       setLoading(false);
@@ -801,7 +819,7 @@ export default function CustomerHub() {
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink)] flex items-center gap-2 flex-wrap">
               <span>Customer Hub</span>
               <Badge variant="outline" className="text-xs font-semibold px-2 py-0.5 rounded-full border-[var(--line-strong)] shrink-0">
-                {stats.totalCustomers} Active
+                {!statsLoaded && statsError ? '— Active' : `${stats.totalCustomers} Active`}
               </Badge>
             </h1>
             <p className="text-xs sm:text-sm text-[var(--ink-2)] break-words">
@@ -844,6 +862,15 @@ export default function CustomerHub() {
         </div>
       </div>
 
+      {statsError && (
+        <ErrorState
+          inline
+          message={statsError.message}
+          onRetry={statsError.forbidden ? undefined : fetchStats}
+          isRetrying={statsLoading}
+        />
+      )}
+
       {/* Overview Statistics Cards */}
       <div className="grid grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 min-w-0">
         {/* Card 1: Total Active Customers */}
@@ -877,13 +904,15 @@ export default function CustomerHub() {
               </span>
             ) : (
               <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tabular-nums">
-                {stats.totalCustomers}
+                {!statsLoaded && statsError ? '—' : stats.totalCustomers}
               </span>
             )}
             <span className="text-xs text-[var(--ink-3)]">registered</span>
           </div>
           <div className="mt-1 text-[11px] text-[var(--ink-2)] flex items-center gap-1 flex-wrap">
-            <span className="text-[var(--ok)] font-semibold tabular-nums">{stats.returningCustomers}</span> returning clients
+            <span className="text-[var(--ok)] font-semibold tabular-nums">
+              {!statsLoaded && statsError ? '—' : stats.returningCustomers}
+            </span> returning clients
           </div>
         </div>
 
@@ -918,7 +947,7 @@ export default function CustomerHub() {
               </span>
             ) : (
               <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tabular-nums">
-                {stats.addedToday}
+                {!statsLoaded && statsError ? '—' : stats.addedToday}
               </span>
             )}
             <span className="text-xs text-[var(--ink-3)]">new today</span>
@@ -959,7 +988,7 @@ export default function CustomerHub() {
               </span>
             ) : (
               <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tabular-nums">
-                {stats.addedThisMonth}
+                {!statsLoaded && statsError ? '—' : stats.addedThisMonth}
               </span>
             )}
             <span className="text-xs text-[var(--ink-3)]">this month</span>
@@ -1000,13 +1029,13 @@ export default function CustomerHub() {
               </span>
             ) : (
               <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tabular-nums">
-                {stats.withRepairs}
+                {!statsLoaded && statsError ? '—' : stats.withRepairs}
               </span>
             )}
             <span className="text-xs text-[var(--ink-3)]">clients</span>
           </div>
           <div className="mt-1 text-[11px] text-[var(--ink-2)] truncate">
-            {stats.withoutRepairs} registered with 0 repairs
+            {!statsLoaded && statsError ? '—' : stats.withoutRepairs} registered with 0 repairs
           </div>
         </div>
       </div>
@@ -1246,12 +1275,60 @@ export default function CustomerHub() {
         )}
       </AnimatePresence>
 
+      {customersError && customers.length > 0 && (
+        <ErrorState
+          inline
+          message={customersError.message}
+          onRetry={
+            customersError.forbidden
+              ? undefined
+              : () =>
+                  fetchCustomers(
+                    searchQuery,
+                    districtFilter,
+                    statusFilter,
+                    timeFilter,
+                    sortBy,
+                    sortOrder,
+                    page,
+                    limit,
+                    true,
+                    notificationFilter
+                  )
+          }
+          isRetrying={refreshing}
+        />
+      )}
+
       {/* Main Content Area: Skeleton, Empty, Table View, or Cards View */}
       {loading ? (
         <CustomerHubRecordsSkeleton
           rows={Math.min(limit, 7)}
           viewMode={viewMode}
           isCollapsed={isCollapsed}
+        />
+      ) : customersError && !customersLoaded && customers.length === 0 ? (
+        <ErrorState
+          compact
+          title="Couldn't load customers"
+          message={customersError.message}
+          onRetry={
+            customersError.forbidden
+              ? undefined
+              : () =>
+                  fetchCustomers(
+                    searchQuery,
+                    districtFilter,
+                    statusFilter,
+                    timeFilter,
+                    sortBy,
+                    sortOrder,
+                    page,
+                    limit,
+                    false,
+                    notificationFilter
+                  )
+          }
         />
       ) : customers.length === 0 ? (
         <div className="p-8 sm:p-12 text-center rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow-xs space-y-3">

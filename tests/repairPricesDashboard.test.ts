@@ -355,7 +355,7 @@ test('Services & Repair Prices Dashboard — Folder Deletion, API Hardening, RBA
       assert.ok(repairPricesSrc.includes('<RepairPricesDashboardSkeleton'), 'Initial loading must render RepairPricesDashboardSkeleton');
       assert.ok(repairPricesSrc.includes('useServiceCache.getState().invalidate()'), 'Must invalidate public serviceCache on mutations');
       assert.ok(repairPricesSrc.includes('api.invalidate(\'/repair-prices\')'), 'Must invalidate API client cache on mutations');
-      assert.ok(repairPricesSrc.includes('Retry Loading'), 'Must render Retry state when catalog load fails');
+      assert.ok(repairPricesSrc.includes('<ErrorState') && repairPricesSrc.includes('onRetry='), 'Must render ErrorState when catalog load fails');
       assert.ok(repairPricesSrc.includes('currentLevelDepth === 2 && currentLevelFolders.length === 0'), 'Must suppress false empty state at depth 2 when category folders exist');
       assert.ok(repairPricesSrc.includes('md:hidden divide-y'), 'Must render dedicated mobile service cards on < md viewports');
       assert.ok(repairPricesSrc.includes('opacity-100 sm:opacity-0 sm:group-hover:opacity-100'), 'Folder edit/delete actions must remain accessible on touch devices');

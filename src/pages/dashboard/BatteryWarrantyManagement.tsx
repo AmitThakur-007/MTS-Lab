@@ -93,6 +93,8 @@ import { BATTERY_WARRANTIES_PER_PAGE, clampPage } from '@/lib/pagination';
 import { formatDeviceName } from '@/lib/device';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { Tooltip } from '@/components/ui/tooltip';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isSessionExpiredError, LoadErrorState, toLoadErrorState } from '@/lib/loadError';
 
 export default function BatteryWarrantyManagement() {
   const { user } = useAuthStore();
@@ -127,8 +129,9 @@ export default function BatteryWarrantyManagement() {
     twoYears: undefined,
   });
   const [loading, setLoading] = useState(true);
+  const [warrantiesLoaded, setWarrantiesLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<LoadErrorState | null>(null);
 
   // Pagination & Search/Filters
   const [currentPage, setCurrentPage] = useState(1);
@@ -176,6 +179,8 @@ export default function BatteryWarrantyManagement() {
 
   // Standalone Warranty Creation Form State
   const [allRepairs, setAllRepairs] = useState<any[]>([]);
+  const [eligibleRepairsLoading, setEligibleRepairsLoading] = useState(false);
+  const [eligibleRepairsError, setEligibleRepairsError] = useState<LoadErrorState | null>(null);
   const [selectedRepairId, setSelectedRepairId] = useState('');
   const [newWarrantyPeriod, setNewWarrantyPeriod] = useState<'6_MONTHS' | '1_YEAR' | '2_YEARS'>('6_MONTHS');
   const [newBatteryType, setNewBatteryType] = useState('Original Replacement Battery');
@@ -190,6 +195,7 @@ export default function BatteryWarrantyManagement() {
     pageOverride?: number,
     searchOverride?: string
   ) => {
+    if (!useAuthStore.getState().token) return;
     const seq = ++fetchSeqRef.current;
     const requestedPage = Math.max(1, pageOverride ?? currentPage);
     const activeSearch = (searchOverride !== undefined ? searchOverride : appliedSearch).trim();
@@ -237,6 +243,7 @@ export default function BatteryWarrantyManagement() {
           : Math.min(requestedPage, resolvedTotalPages);
 
       setWarranties(list);
+      setWarrantiesLoaded(true);
       setTotalRecords(resolvedTotal);
       setSelectedWarrantyIds(prev => prev.filter(id => list.some(item => item.id === id)));
 
@@ -283,9 +290,8 @@ export default function BatteryWarrantyManagement() {
     } catch (err: any) {
       if (seq !== fetchSeqRef.current) return;
       console.error('Error fetching battery warranties:', err);
-      const message = err?.message || 'Failed to load battery warranties. Please try again.';
-      setFetchError(message);
-      toast.error(message);
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
+      setFetchError(toLoadErrorState(err));
     } finally {
       if (seq === fetchSeqRef.current) {
         if (!silent) setLoading(false);
@@ -295,12 +301,19 @@ export default function BatteryWarrantyManagement() {
   };
 
   const fetchEligibleRepairs = async () => {
+    if (!useAuthStore.getState().token) return;
+    setEligibleRepairsLoading(true);
+    setEligibleRepairsError(null);
     try {
       const res = await api.get('/repairs');
       const list = Array.isArray(res) ? res : (res?.repairs || []);
       setAllRepairs(list);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error fetching repairs for warranty creation:', err);
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
+      setEligibleRepairsError(toLoadErrorState(err));
+    } finally {
+      setEligibleRepairsLoading(false);
     }
   };
 
@@ -765,6 +778,8 @@ export default function BatteryWarrantyManagement() {
     });
   };
 
+  const hasMetricsError = !warrantiesLoaded && Boolean(fetchError);
+
   const twoYearPlanCount = useMemo(
     () =>
       typeof summary.twoYears === 'number'
@@ -1044,7 +1059,7 @@ export default function BatteryWarrantyManagement() {
                 Total Logs
               </p>
               <h3 className="text-xl sm:text-2xl font-black text-[var(--ink)] tabular-nums mt-0.5">
-                {summary.total}
+                {hasMetricsError ? '—' : summary.total}
               </h3>
             </div>
           </button>
@@ -1072,7 +1087,7 @@ export default function BatteryWarrantyManagement() {
                 Active Cover
               </p>
               <h3 className="text-xl sm:text-2xl font-black text-[var(--ink)] tabular-nums mt-0.5">
-                {summary.active}
+                {hasMetricsError ? '—' : summary.active}
               </h3>
             </div>
           </button>
@@ -1100,7 +1115,7 @@ export default function BatteryWarrantyManagement() {
                 2-Year Plans
               </p>
               <h3 className="text-xl sm:text-2xl font-black text-[var(--ink)] tabular-nums mt-0.5">
-                {twoYearPlanCount}
+                {hasMetricsError ? '—' : twoYearPlanCount}
               </h3>
             </div>
           </button>
@@ -1128,7 +1143,7 @@ export default function BatteryWarrantyManagement() {
                 Expiring &lt;30d
               </p>
               <h3 className="text-xl sm:text-2xl font-black text-[var(--ink)] tabular-nums mt-0.5">
-                {summary.expiringSoon}
+                {hasMetricsError ? '—' : summary.expiringSoon}
               </h3>
             </div>
           </button>
@@ -1156,7 +1171,7 @@ export default function BatteryWarrantyManagement() {
                 Expired
               </p>
               <h3 className="text-xl sm:text-2xl font-black text-[var(--ink)] tabular-nums mt-0.5">
-                {summary.expired}
+                {hasMetricsError ? '—' : summary.expired}
               </h3>
             </div>
           </button>
@@ -1184,7 +1199,7 @@ export default function BatteryWarrantyManagement() {
                 Claims Filed
               </p>
               <h3 className="text-xl sm:text-2xl font-black text-[var(--ink)] tabular-nums mt-0.5">
-                {summary.claims}
+                {hasMetricsError ? '—' : summary.claims}
               </h3>
             </div>
           </button>
@@ -1469,7 +1484,7 @@ export default function BatteryWarrantyManagement() {
             <CardTitle className="text-base font-extrabold tracking-tight text-[var(--ink)] flex items-center gap-2 flex-wrap">
               <span>Registered Battery Warranties</span>
               <Badge variant="outline" className="border-[var(--line-strong)] text-[var(--ink-2)] text-xs font-semibold">
-                {totalRecords} Records
+                {hasMetricsError ? '—' : totalRecords} Records
               </Badge>
               {isSuperAdmin && (
                 <Badge className="bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 text-[10px] font-bold">
@@ -1492,24 +1507,15 @@ export default function BatteryWarrantyManagement() {
         <CardContent className="p-0">
           {loading && warranties.length === 0 ? (
             <BatteryWarrantyRecordsSkeleton isSuperAdmin={isSuperAdmin} />
-          ) : fetchError && warranties.length === 0 ? (
-            <div className="p-10 sm:p-14 flex flex-col items-center justify-center text-center gap-3" role="alert">
-              <div className="w-14 h-14 rounded-2xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 flex items-center justify-center text-[var(--bad)]">
-                <AlertTriangle className="w-7 h-7" />
-              </div>
-              <h3 className="text-base font-bold text-[var(--ink)]">Unable to Load Battery Warranties</h3>
-              <p className="text-xs text-[var(--ink-2)] max-w-md">
-                {fetchError}
-              </p>
-              <Button
-                type="button"
-                onClick={() => fetchWarranties(false, currentPage)}
-                size="sm"
-                className="mt-1 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] text-xs font-bold gap-1.5 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Retry
-              </Button>
+          ) : fetchError && !warrantiesLoaded ? (
+            <div className="p-4 sm:p-6">
+              <ErrorState
+                compact
+                title="Couldn't load battery warranties"
+                message={fetchError.message}
+                onRetry={fetchError.forbidden ? undefined : () => fetchWarranties(false, currentPage)}
+                isRetrying={loading}
+              />
             </div>
           ) : warranties.length === 0 ? (
             <div className="p-12 sm:p-16 flex flex-col items-center justify-center text-center gap-3">
@@ -1534,24 +1540,14 @@ export default function BatteryWarrantyManagement() {
           ) : (
             <div aria-busy={loading} className={cn("transition-opacity duration-150", loading && "opacity-60 pointer-events-none")}>
               {fetchError && (
-                <div
-                  role="alert"
-                  className="mx-3 sm:mx-4 mt-3 sm:mt-4 p-3 rounded-xl border border-[var(--bad)]/30 bg-[var(--bad-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
-                >
-                  <div className="flex items-center gap-2 text-[var(--bad)] font-semibold">
-                    <AlertTriangle className="w-4 h-4 text-[var(--bad)] shrink-0" />
-                    <span>{fetchError}</span>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => fetchWarranties(false, currentPage)}
-                    className="h-8 px-3 rounded-lg border-[var(--bad)]/30 bg-[var(--surface)] text-[var(--bad)] hover:bg-[var(--bad-soft)] font-bold text-xs gap-1.5 self-start sm:self-auto cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Retry
-                  </Button>
+                <div className="mx-3 sm:mx-4 mt-3 sm:mt-4">
+                  <ErrorState
+                    inline
+                    title="Couldn't refresh battery warranties"
+                    message={fetchError.message}
+                    onRetry={fetchError.forbidden ? undefined : () => fetchWarranties(false, currentPage)}
+                    isRetrying={loading || refreshing}
+                  />
                 </div>
               )}
               {/* Mobile & Portrait Tablet Card Layout (< lg): 1 col phone, 2 col tablet */}
@@ -2504,6 +2500,15 @@ export default function BatteryWarrantyManagement() {
           </DialogHeader>
 
           <div className="space-y-4 py-2">
+            {eligibleRepairsError && (
+              <ErrorState
+                inline
+                title="Couldn't load repair jobs"
+                message={eligibleRepairsError.message}
+                onRetry={eligibleRepairsError.forbidden ? undefined : fetchEligibleRepairs}
+                isRetrying={eligibleRepairsLoading}
+              />
+            )}
             {/* Select Repair */}
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-[var(--ink-2)]">Select Repair Job</Label>

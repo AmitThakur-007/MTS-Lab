@@ -9,7 +9,6 @@ import {
   Link2,
   X,
   CheckCircle2,
-  AlertCircle,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -48,6 +47,9 @@ import { UnitEconomicsSectionSkeleton } from '@/components/common/SkeletonLoader
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { UnitEconomicsCalculator } from './UnitEconomicsCalculator';
 import { toast } from 'sonner';
+import { ErrorState } from '@/components/common/ErrorState';
+import { LoadErrorState, isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
+import { useAuthStore } from '@/store/authStore';
 
 interface UnitEconomicsManagerProps {
   reportingMonth: string;
@@ -82,7 +84,7 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
   const fetchSeqRef = useRef(0);
   const [totalMonthlyOverhead, setTotalMonthlyOverhead] = useState<number>(0);
   const [allocationMethod, setAllocationMethod] = useState<AllocationMethod>('REVENUE_WEIGHTED');
@@ -125,11 +127,15 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
   const [description, setDescription] = useState('');
 
   const fetchItems = async () => {
+    if (!useAuthStore.getState().token) {
+      setLoading(false);
+      return;
+    }
     const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
       setLoadError(null);
-      const [ueRes, allocRes]: any[] = await Promise.all([
+      const [ueResult, allocResult] = await Promise.allSettled([
         api.get('/revenue/unit-economics', {
           params: {
             reportingMonth,
@@ -138,26 +144,37 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
         }),
         api.get('/revenue/allocation', {
           params: { reportingMonth },
-        }).catch(() => null),
+        }),
       ]);
       if (seq !== fetchSeqRef.current) return;
-      if (ueRes?.success) {
-        setItems(ueRes.items || []);
-        setHasLoaded(true);
+
+      if (ueResult.status === 'fulfilled') {
+        const ueRes: any = ueResult.value;
+        if (ueRes?.success) {
+          setItems(ueRes.items || []);
+          setHasLoaded(true);
+        } else {
+          throw new Error(ueRes?.error || 'Failed to load unit economics lines');
+        }
+      } else {
+        throw ueResult.reason;
       }
-      if (allocRes?.success) {
-        setTotalMonthlyOverhead(Number(allocRes.overheadSummary?.totalMonthlyOverhead || 0));
-        if (allocRes.savedConfig?.method) {
-          setAllocationMethod(allocRes.savedConfig.method);
-        } else if (allocRes.calculation?.method) {
-          setAllocationMethod(allocRes.calculation.method);
+
+      if (allocResult.status === 'fulfilled') {
+        const allocRes: any = allocResult.value;
+        if (allocRes?.success) {
+          setTotalMonthlyOverhead(Number(allocRes.overheadSummary?.totalMonthlyOverhead || 0));
+          if (allocRes.savedConfig?.method) {
+            setAllocationMethod(allocRes.savedConfig.method);
+          } else if (allocRes.calculation?.method) {
+            setAllocationMethod(allocRes.calculation.method);
+          }
         }
       }
     } catch (err: any) {
       if (seq !== fetchSeqRef.current) return;
-      const msg = err?.response?.data?.error || 'Failed to load unit economics lines';
-      setLoadError(msg);
-      toast.error(msg);
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
+      setLoadError(toLoadErrorState(err));
     } finally {
       if (seq === fetchSeqRef.current) {
         setLoading(false);
@@ -491,21 +508,35 @@ export const UnitEconomicsManager: React.FC<UnitEconomicsManagerProps> = ({
           </Select>
           <div className="flex items-center xl:justify-end min-w-0">
             <div className="bg-[var(--raised)] px-3 py-1.5 rounded-xl text-xs font-bold text-[var(--ink-2)] truncate max-w-full">
-              Contribution: <span className="font-mono font-black text-[var(--ok)] tabular-nums">{formatNPR(totals.contribution)}</span>
+              Contribution:{' '}
+              <span className="font-mono font-black text-[var(--ok)] tabular-nums">
+                {!hasLoaded && Boolean(loadError) ? '—' : formatNPR(totals.contribution)}
+              </span>
             </div>
           </div>
         </div>
       </CardHeader>
 
       <CardContent className="p-0 min-w-0">
+        {loadError && hasLoaded && (
+          <ErrorState
+            inline
+            title="Couldn't refresh unit economics"
+            message={loadError.message}
+            onRetry={loadError.forbidden ? undefined : fetchItems}
+            isRetrying={loading}
+            className="m-4 mb-0"
+          />
+        )}
         {loadError && !hasLoaded ? (
-          <div className="py-12 px-4 text-center space-y-2.5">
-            <AlertCircle className="w-7 h-7 text-[var(--bad)] mx-auto" />
-            <p className="text-sm font-bold text-[var(--ink)]">{loadError}</p>
-            <Button type="button" size="sm" variant="outline" onClick={fetchItems} className="rounded-xl text-xs font-bold cursor-pointer">
-              Retry Loading
-            </Button>
-          </div>
+          <ErrorState
+            compact
+            title="Couldn't load unit economics"
+            message={loadError.message}
+            onRetry={loadError.forbidden ? undefined : fetchItems}
+            isRetrying={loading}
+            className="m-4"
+          />
         ) : filteredItems.length === 0 ? (
           <div className="py-12 px-4 text-center space-y-2">
             <p className="text-sm font-bold text-[var(--ink-2)]">

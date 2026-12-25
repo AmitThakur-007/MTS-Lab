@@ -55,11 +55,15 @@ import { useDashboardSidebar } from '@/context/SidebarContext';
 import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 import { Tooltip } from '@/components/ui/tooltip';
 import { TechnicianManagerTransfersSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import type { LoadErrorState } from '@/lib/loadError';
 
 interface TransferRequestsTabProps {
   transfers: EnrichedTransferRequest[];
   technicians: TechnicianPerformance[];
   loading: boolean;
+  loaded?: boolean;
+  error?: LoadErrorState | null;
   onRefresh: () => void;
   onSelectRepair?: (repairId: string) => void;
   containerWidth?: number;
@@ -69,6 +73,8 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
   transfers,
   technicians,
   loading,
+  loaded = true,
+  error = null,
   onRefresh,
   onSelectRepair,
   containerWidth = 1200,
@@ -344,10 +350,10 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           {/* Status Filter Chips */}
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {[
-              { key: 'ALL', label: `All (${transfers.length})` },
-              { key: 'PENDING', label: `Pending (${pendingCount})` },
-              { key: 'ACCEPTED', label: `Approved (${acceptedCount})` },
-              { key: 'REJECTED', label: `Rejected (${rejectedCount})` },
+              { key: 'ALL', label: `All (${loaded || transfers.length > 0 ? transfers.length : '—'})` },
+              { key: 'PENDING', label: `Pending (${loaded || transfers.length > 0 ? pendingCount : '—'})` },
+              { key: 'ACCEPTED', label: `Approved (${loaded || transfers.length > 0 ? acceptedCount : '—'})` },
+              { key: 'REJECTED', label: `Rejected (${loaded || transfers.length > 0 ? rejectedCount : '—'})` },
             ].map((chip) => (
               <button
                 key={chip.key}
@@ -366,11 +372,26 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
         </div>
       </div>
 
+      {error && transfers.length > 0 && (
+        <ErrorState
+          inline
+          message={error.message}
+          onRetry={error.forbidden ? undefined : onRefresh}
+        />
+      )}
+
       {/* ====================================================================
           3. TRANSFER REQUESTS TABLE & MOBILE CARDS
          ==================================================================== */}
       {loading && transfers.length === 0 ? (
         <TechnicianManagerTransfersSkeleton isCollapsed={isCollapsed} />
+      ) : error && !loaded && transfers.length === 0 ? (
+        <ErrorState
+          compact
+          title="Couldn't load transfer requests"
+          message={error.message}
+          onRetry={error.forbidden ? undefined : onRefresh}
+        />
       ) : filteredTransfers.length === 0 ? (
         <Card className="mts-surface-card rounded-2xl border border-[var(--line)] p-8 sm:p-12 text-center bg-[var(--surface)] shadow-xs">
           <ArrowRightLeft className="w-8 h-8 mx-auto mb-2 opacity-40 text-[var(--ink-3)]" />

@@ -70,6 +70,8 @@ import {
   CourierMetricsSkeleton,
   CourierRecordsSkeleton,
 } from '@/components/courier/CourierSkeletons';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 import { api } from '@/services/api';
 import { useRealtimeSync } from '@/services/realtime';
 import { useAuthStore } from '@/store/authStore';
@@ -153,7 +155,11 @@ export default function CourierManagement() {
   // List & Pagination State
   const [shipments, setShipments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [shipmentsLoaded, setShipmentsLoaded] = useState(false);
+  const [shipmentsError, setShipmentsError] = useState<LoadErrorState | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
+  const [statsLoaded, setStatsLoaded] = useState(false);
+  const [statsError, setStatsError] = useState<LoadErrorState | null>(null);
   const [stats, setStats] = useState<typeof DEFAULT_STATS>(DEFAULT_STATS);
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState<PaginationState>({
@@ -200,6 +206,7 @@ export default function CourierManagement() {
   const [outgoingModalOpen, setOutgoingModalOpen] = useState(false);
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<LoadErrorState | null>(null);
   const [whatsappModalOpen, setWhatsappModalOpen] = useState(false);
   const [statusModalOpen, setStatusModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -217,6 +224,7 @@ export default function CourierManagement() {
   const [selectedShipment, setSelectedShipment] = useState<any>(null);
   const [eligibleRepairs, setEligibleRepairs] = useState<any[]>([]);
   const [loadingRepairs, setLoadingRepairs] = useState(false);
+  const [eligibleRepairsError, setEligibleRepairsError] = useState<LoadErrorState | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Customer Autocomplete for Intake
@@ -362,59 +370,79 @@ export default function CourierManagement() {
 
   const fetchData = useCallback(
     async (options?: { background?: boolean; forceFresh?: boolean; pageOverride?: number }) => {
+      if (!useAuthStore.getState().token) return;
       const isBackground = Boolean(options?.background);
       const forceFresh = Boolean(options?.forceFresh);
       const seq = ++requestSeqRef.current;
 
-      if (!isBackground) setLoading(true);
+      if (!isBackground) {
+        setLoading(true);
+      }
       try {
         const listParams = buildFilterQueryParams(true, options?.pageOverride);
         const statsParams = buildFilterQueryParams(false);
         statsParams.delete('status');
         statsParams.delete('archived');
 
-        const [shipmentsRes, statsRes]: any = await Promise.all([
-          api.get(`/couriers?${listParams.toString()}`, { forceFresh }),
-          api.get(`/couriers/stats?${statsParams.toString()}`, { forceFresh }),
+        const [shipmentsResult, statsResult] = await Promise.allSettled([
+          api.get<any>(`/couriers?${listParams.toString()}`, { forceFresh }),
+          api.get<any>(`/couriers/stats?${statsParams.toString()}`, { forceFresh }),
         ]);
 
         if (seq !== requestSeqRef.current) return;
 
-        const list = shipmentsRes?.shipments || (Array.isArray(shipmentsRes) ? shipmentsRes : []);
-        setShipments(list);
+        if (shipmentsResult.status === 'fulfilled') {
+          const shipmentsRes = shipmentsResult.value;
+          const list = shipmentsRes?.shipments || (Array.isArray(shipmentsRes) ? shipmentsRes : []);
+          setShipments(list);
 
-        if (shipmentsRes?.pagination) {
-          setPagination(shipmentsRes.pagination);
-          if (shipmentsRes.pagination.page && shipmentsRes.pagination.page !== currentPage) {
-            setCurrentPage(shipmentsRes.pagination.page);
+          if (shipmentsRes?.pagination) {
+            setPagination(shipmentsRes.pagination);
+            if (shipmentsRes.pagination.page && shipmentsRes.pagination.page !== currentPage) {
+              setCurrentPage(shipmentsRes.pagination.page);
+            }
+          } else {
+            setPagination({
+              page: 1,
+              limit: COURIERS_PER_PAGE,
+              total: list.length,
+              totalPages: Math.max(1, Math.ceil(list.length / COURIERS_PER_PAGE)),
+              startIndex: list.length === 0 ? 0 : 1,
+              endIndex: list.length,
+              hasPrev: false,
+              hasNext: false,
+            });
           }
+          setShipmentsLoaded(true);
+          setShipmentsError(null);
         } else {
-          setPagination({
-            page: 1,
-            limit: COURIERS_PER_PAGE,
-            total: list.length,
-            totalPages: Math.max(1, Math.ceil(list.length / COURIERS_PER_PAGE)),
-            startIndex: list.length === 0 ? 0 : 1,
-            endIndex: list.length,
-            hasPrev: false,
-            hasNext: false,
-          });
+          const err = shipmentsResult.reason;
+          if (!isSessionExpiredError(err) && useAuthStore.getState().token) {
+            console.error('Failed to load courier shipments:', err);
+            setShipmentsError(toLoadErrorState(err));
+          }
         }
 
-        if (statsRes) {
-          setStats({ ...DEFAULT_STATS, ...statsRes });
+        if (statsResult.status === 'fulfilled') {
+          const statsRes = statsResult.value;
+          if (statsRes) {
+            setStats({ ...DEFAULT_STATS, ...statsRes });
+          }
+          setStatsLoaded(true);
+          setStatsError(null);
+        } else {
+          const err = statsResult.reason;
+          if (!isSessionExpiredError(err) && useAuthStore.getState().token) {
+            console.error('Failed to load courier stats:', err);
+            setStatsError(toLoadErrorState(err));
+          }
         }
-        setStatsLoading(false);
-      } catch (err: any) {
-        if (seq !== requestSeqRef.current) return;
-        console.error('Failed to load courier hub data:', err);
-        if (!isBackground) {
-          toast.error(err?.message || 'Failed to load courier shipments.');
-        }
-        setStatsLoading(false);
       } finally {
-        if (seq === requestSeqRef.current && !isBackground) {
-          setLoading(false);
+        if (seq === requestSeqRef.current) {
+          setStatsLoading(false);
+          if (!isBackground) {
+            setLoading(false);
+          }
         }
       }
     },
@@ -455,14 +483,19 @@ export default function CourierManagement() {
 
   // Eligible repairs loader
   const fetchEligibleRepairs = async () => {
+    if (!useAuthStore.getState().token) return;
     setLoadingRepairs(true);
+    setEligibleRepairsError(null);
     try {
       const data: any = await api.get('/couriers/eligible-repairs', { forceFresh: true });
       const repairList = Array.isArray(data) ? data : data?.repairs || data?.data || [];
       setEligibleRepairs(repairList);
-    } catch (err) {
+      setEligibleRepairsError(null);
+    } catch (err: any) {
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.error('Failed to load eligible repairs:', err);
       setEligibleRepairs([]);
+      setEligibleRepairsError(toLoadErrorState(err));
     } finally {
       setLoadingRepairs(false);
     }
@@ -473,13 +506,17 @@ export default function CourierManagement() {
     setSelectedShipment(shipment);
     setDetailsModalOpen(true);
     setDetailLoading(true);
+    setDetailError(null);
     try {
       const res: any = await api.get(`/couriers/${shipment.id}`, { forceFresh: true });
       if (res?.shipment) {
         setSelectedShipment(res.shipment);
       }
-    } catch (err) {
+      setDetailError(null);
+    } catch (err: any) {
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.warn('Could not load extended courier timeline:', err);
+      setDetailError(toLoadErrorState(err));
     } finally {
       setDetailLoading(false);
     }
@@ -670,7 +707,7 @@ export default function CourierManagement() {
       toast.success(res?.message || 'Inbound courier shipment registered.');
       setIncomingModalOpen(false);
       setCurrentPage(1);
-      await Promise.all([fetchData({ forceFresh: true, pageOverride: 1 }), fetchMetadata()]);
+      await Promise.allSettled([fetchData({ forceFresh: true, pageOverride: 1 }), fetchMetadata()]);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to register inbound courier shipment.');
     } finally {
@@ -725,7 +762,7 @@ export default function CourierManagement() {
       toast.success(res?.message || 'Outbound courier dispatch recorded.');
       setOutgoingModalOpen(false);
       setCurrentPage(1);
-      await Promise.all([fetchData({ forceFresh: true, pageOverride: 1 }), fetchMetadata()]);
+      await Promise.allSettled([fetchData({ forceFresh: true, pageOverride: 1 }), fetchMetadata()]);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to dispatch courier return.');
     } finally {
@@ -811,7 +848,7 @@ export default function CourierManagement() {
       toast.success(res?.message || `Archived ${selectedIds.length} shipments.`);
       setBulkArchiveModalOpen(false);
       setSelectedIds([]);
-      await Promise.all([fetchData({ forceFresh: true }), fetchMetadata()]);
+      await Promise.allSettled([fetchData({ forceFresh: true }), fetchMetadata()]);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to archive selected shipments.');
     } finally {
@@ -828,7 +865,7 @@ export default function CourierManagement() {
       toast.success(res?.message || 'Courier shipment record archived.');
       setDeleteModalOpen(false);
       setDetailsModalOpen(false);
-      await Promise.all([fetchData({ forceFresh: true }), fetchMetadata()]);
+      await Promise.allSettled([fetchData({ forceFresh: true }), fetchMetadata()]);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to archive courier record.');
     } finally {
@@ -845,7 +882,7 @@ export default function CourierManagement() {
       if (detailsModalOpen) {
         setDetailsModalOpen(false);
       }
-      await Promise.all([fetchData({ forceFresh: true }), fetchMetadata()]);
+      await Promise.allSettled([fetchData({ forceFresh: true }), fetchMetadata()]);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to restore shipment record.');
     }
@@ -1031,9 +1068,9 @@ export default function CourierManagement() {
             <p className="text-xs text-[var(--ink-2)] leading-snug mt-0.5 tabular-nums break-words">
               Inbound & outbound consignments · Today:{' '}
               <span className="font-semibold text-[var(--ink-2)]">
-                {stats.incomingToday} in / {stats.outgoingToday} out
+                {statsLoaded || !statsError ? `${stats.incomingToday} in / ${stats.outgoingToday} out` : '— in / — out'}
               </span>
-              {stats.totalCharges > 0 && (
+              {(statsLoaded || !statsError) && stats.totalCharges > 0 && (
                 <span className="hidden sm:inline">
                   {' '}
                   · Freight:{' '}
@@ -1122,168 +1159,178 @@ export default function CourierManagement() {
       {statsLoading ? (
         <CourierMetricsSkeleton />
       ) : (
-        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 min-w-0">
-          <button
-            type="button"
-            aria-pressed={!viewArchived && statusFilter === 'ALL'}
-            onClick={() => handleCardClick('TOTAL')}
-            className={cn(
-              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
-              !viewArchived && statusFilter === 'ALL'
-                ? 'border-[var(--line-strong)] ring-1 ring-slate-900/20 bg-[var(--raised)]'
-                : 'border-[var(--line)] hover:border-[var(--line-strong)]'
-            )}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-[var(--ink-2)] uppercase tracking-wider">
-                Total Active
-              </span>
-              <Layers className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0" />
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-xl font-black text-[var(--ink)]">
-                {stats.totalShipments}
-              </span>
-              <span className="text-[11px] font-semibold text-[var(--ink-3)]">
-                Parcels
-              </span>
-            </div>
-          </button>
+        <div className="space-y-2.5">
+          {statsError && !statsLoaded && (
+            <ErrorState
+              inline
+              title="Couldn't load summary counts"
+              message={statsError.message}
+              onRetry={statsError.forbidden ? undefined : () => fetchData({ forceFresh: true })}
+            />
+          )}
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 min-w-0">
+            <button
+              type="button"
+              aria-pressed={!viewArchived && statusFilter === 'ALL'}
+              onClick={() => handleCardClick('TOTAL')}
+              className={cn(
+                'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
+                !viewArchived && statusFilter === 'ALL'
+                  ? 'border-[var(--line-strong)] ring-1 ring-slate-900/20 bg-[var(--raised)]'
+                  : 'border-[var(--line)] hover:border-[var(--line-strong)]'
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-[var(--ink-2)] uppercase tracking-wider">
+                  Total Active
+                </span>
+                <Layers className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0" />
+              </div>
+              <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-xl font-black text-[var(--ink)]">
+                  {statsLoaded || !statsError ? stats.totalShipments : '—'}
+                </span>
+                <span className="text-[11px] font-semibold text-[var(--ink-3)]">
+                  Parcels
+                </span>
+              </div>
+            </button>
 
-          <button
-            type="button"
-            aria-pressed={!viewArchived && statusFilter === 'IN_TRANSIT'}
-            onClick={() => handleCardClick('IN_TRANSIT')}
-            className={cn(
-              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
-              !viewArchived && statusFilter === 'IN_TRANSIT'
-                ? 'border-[var(--brand)]/50 ring-1 ring-[var(--brand)]/30 bg-[var(--brand-soft)]'
-                : 'border-[var(--line)] hover:border-[var(--brand)]/30'
-            )}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-[var(--brand)] uppercase tracking-wider">
-                In Transit
-              </span>
-              <Truck className="w-3.5 h-3.5 text-[var(--brand)] shrink-0" />
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-xl font-black text-[var(--ink)]">
-                {stats.inTransit}
-              </span>
-              <span className="text-[11px] font-semibold text-[var(--brand)]">
-                Moving
-              </span>
-            </div>
-          </button>
+            <button
+              type="button"
+              aria-pressed={!viewArchived && statusFilter === 'IN_TRANSIT'}
+              onClick={() => handleCardClick('IN_TRANSIT')}
+              className={cn(
+                'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
+                !viewArchived && statusFilter === 'IN_TRANSIT'
+                  ? 'border-[var(--brand)]/50 ring-1 ring-[var(--brand)]/30 bg-[var(--brand-soft)]'
+                  : 'border-[var(--line)] hover:border-[var(--brand)]/30'
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-[var(--brand)] uppercase tracking-wider">
+                  In Transit
+                </span>
+                <Truck className="w-3.5 h-3.5 text-[var(--brand)] shrink-0" />
+              </div>
+              <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-xl font-black text-[var(--ink)]">
+                  {statsLoaded || !statsError ? stats.inTransit : '—'}
+                </span>
+                <span className="text-[11px] font-semibold text-[var(--brand)]">
+                  Moving
+                </span>
+              </div>
+            </button>
 
-          <button
-            type="button"
-            aria-pressed={!viewArchived && statusFilter === 'RECEIVED_AT_LAB'}
-            onClick={() => handleCardClick('RECEIVED_AT_LAB')}
-            className={cn(
-              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
-              !viewArchived && statusFilter === 'RECEIVED_AT_LAB'
-                ? 'border-cyan-600 ring-1 ring-[var(--brand)]/30 bg-[var(--info-soft)]'
-                : 'border-[var(--line)] hover:border-[var(--info)]/30'
-            )}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-[var(--info)] uppercase tracking-wider">
-                Received
-              </span>
-              <Package className="w-3.5 h-3.5 text-[var(--info)] shrink-0" />
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-xl font-black text-[var(--ink)]">
-                {stats.receivedAtLab}
-              </span>
-              <span className="text-[11px] font-semibold text-[var(--info)]">
-                At Lab
-              </span>
-            </div>
-          </button>
+            <button
+              type="button"
+              aria-pressed={!viewArchived && statusFilter === 'RECEIVED_AT_LAB'}
+              onClick={() => handleCardClick('RECEIVED_AT_LAB')}
+              className={cn(
+                'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
+                !viewArchived && statusFilter === 'RECEIVED_AT_LAB'
+                  ? 'border-cyan-600 ring-1 ring-[var(--brand)]/30 bg-[var(--info-soft)]'
+                  : 'border-[var(--line)] hover:border-[var(--info)]/30'
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-[var(--info)] uppercase tracking-wider">
+                  Received
+                </span>
+                <Package className="w-3.5 h-3.5 text-[var(--info)] shrink-0" />
+              </div>
+              <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-xl font-black text-[var(--ink)]">
+                  {statsLoaded || !statsError ? stats.receivedAtLab : '—'}
+                </span>
+                <span className="text-[11px] font-semibold text-[var(--info)]">
+                  At Lab
+                </span>
+              </div>
+            </button>
 
-          <button
-            type="button"
-            aria-pressed={!viewArchived && statusFilter === 'READY_FOR_DISPATCH'}
-            onClick={() => handleCardClick('READY_FOR_DISPATCH')}
-            className={cn(
-              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
-              !viewArchived && statusFilter === 'READY_FOR_DISPATCH'
-                ? 'border-amber-600 ring-1 ring-[var(--warn)]/30 bg-[var(--warn-soft)]'
-                : 'border-[var(--line)] hover:border-[var(--warn)]/30'
-            )}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-[var(--warn)] uppercase tracking-wider">
-                Ready
-              </span>
-              <Clock className="w-3.5 h-3.5 text-[var(--warn)] shrink-0" />
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-xl font-black text-[var(--ink)]">
-                {stats.readyForDispatch}
-              </span>
-              <span className="text-[11px] font-semibold text-[var(--warn)]">
-                Dispatch
-              </span>
-            </div>
-          </button>
+            <button
+              type="button"
+              aria-pressed={!viewArchived && statusFilter === 'READY_FOR_DISPATCH'}
+              onClick={() => handleCardClick('READY_FOR_DISPATCH')}
+              className={cn(
+                'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
+                !viewArchived && statusFilter === 'READY_FOR_DISPATCH'
+                  ? 'border-amber-600 ring-1 ring-[var(--warn)]/30 bg-[var(--warn-soft)]'
+                  : 'border-[var(--line)] hover:border-[var(--warn)]/30'
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-[var(--warn)] uppercase tracking-wider">
+                  Ready
+                </span>
+                <Clock className="w-3.5 h-3.5 text-[var(--warn)] shrink-0" />
+              </div>
+              <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-xl font-black text-[var(--ink)]">
+                  {statsLoaded || !statsError ? stats.readyForDispatch : '—'}
+                </span>
+                <span className="text-[11px] font-semibold text-[var(--warn)]">
+                  Dispatch
+                </span>
+              </div>
+            </button>
 
-          <button
-            type="button"
-            aria-pressed={!viewArchived && statusFilter === 'DISPATCHED'}
-            onClick={() => handleCardClick('DISPATCHED')}
-            className={cn(
-              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
-              !viewArchived && statusFilter === 'DISPATCHED'
-                ? 'border-blue-600 ring-1 ring-[var(--brand)]/30 bg-[var(--info-soft)]'
-                : 'border-[var(--line)] hover:border-[var(--info)]/30'
-            )}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-[var(--info)] uppercase tracking-wider">
-                Dispatched
-              </span>
-              <Send className="w-3.5 h-3.5 text-[var(--info)] shrink-0" />
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-xl font-black text-[var(--ink)]">
-                {stats.dispatched}
-              </span>
-              <span className="text-[11px] font-semibold text-[var(--info)]">
-                Outbound
-              </span>
-            </div>
-          </button>
+            <button
+              type="button"
+              aria-pressed={!viewArchived && statusFilter === 'DISPATCHED'}
+              onClick={() => handleCardClick('DISPATCHED')}
+              className={cn(
+                'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
+                !viewArchived && statusFilter === 'DISPATCHED'
+                  ? 'border-blue-600 ring-1 ring-[var(--brand)]/30 bg-[var(--info-soft)]'
+                  : 'border-[var(--line)] hover:border-[var(--info)]/30'
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-[var(--info)] uppercase tracking-wider">
+                  Dispatched
+                </span>
+                <Send className="w-3.5 h-3.5 text-[var(--info)] shrink-0" />
+              </div>
+              <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-xl font-black text-[var(--ink)]">
+                  {statsLoaded || !statsError ? stats.dispatched : '—'}
+                </span>
+                <span className="text-[11px] font-semibold text-[var(--info)]">
+                  Outbound
+                </span>
+              </div>
+            </button>
 
-          <button
-            type="button"
-            aria-pressed={!viewArchived && statusFilter === 'DELIVERED'}
-            onClick={() => handleCardClick('DELIVERED')}
-            className={cn(
-              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
-              !viewArchived && statusFilter === 'DELIVERED'
-                ? 'border-emerald-600 ring-1 ring-[var(--ok)]/30 bg-[var(--ok-soft)]'
-                : 'border-[var(--line)] hover:border-[var(--ok)]/30'
-            )}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-[var(--ok)] uppercase tracking-wider">
-                Delivered
-              </span>
-              <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-xl font-black text-[var(--ink)]">
-                {stats.delivered}
-              </span>
-              <span className="text-[11px] font-semibold text-[var(--ok)]">
-                Completed
-              </span>
-            </div>
-          </button>
+            <button
+              type="button"
+              aria-pressed={!viewArchived && statusFilter === 'DELIVERED'}
+              onClick={() => handleCardClick('DELIVERED')}
+              className={cn(
+                'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
+                !viewArchived && statusFilter === 'DELIVERED'
+                  ? 'border-emerald-600 ring-1 ring-[var(--ok)]/30 bg-[var(--ok-soft)]'
+                  : 'border-[var(--line)] hover:border-[var(--ok)]/30'
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-[var(--ok)] uppercase tracking-wider">
+                  Delivered
+                </span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
+              </div>
+              <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-xl font-black text-[var(--ink)]">
+                  {statsLoaded || !statsError ? stats.delivered : '—'}
+                </span>
+                <span className="text-[11px] font-semibold text-[var(--ok)]">
+                  Completed
+                </span>
+              </div>
+            </button>
+          </div>
         </div>
       )}
 
@@ -1306,7 +1353,7 @@ export default function CourierManagement() {
                   : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
               )}
             >
-              All ({stats.allShipmentsCount ?? stats.totalShipments})
+              All ({statsLoaded || !statsError ? (stats.allShipmentsCount ?? stats.totalShipments) : '—'})
             </button>
             <button
               type="button"
@@ -1323,7 +1370,7 @@ export default function CourierManagement() {
               )}
             >
               <ArrowDownLeft className="w-3 h-3 stroke-[2.5] shrink-0" />
-              <span>Inbound ({stats.incomingTotal})</span>
+              <span>Inbound ({statsLoaded || !statsError ? stats.incomingTotal : '—'})</span>
             </button>
             <button
               type="button"
@@ -1340,7 +1387,7 @@ export default function CourierManagement() {
               )}
             >
               <ArrowUpRight className="w-3 h-3 stroke-[2.5] shrink-0" />
-              <span>Outbound ({stats.outgoingTotal})</span>
+              <span>Outbound ({statsLoaded || !statsError ? stats.outgoingTotal : '—'})</span>
             </button>
             {canArchive && stats.archivedCount > 0 && (
               <button
@@ -1713,8 +1760,25 @@ export default function CourierManagement() {
       )}
 
       {/* 5. Main Shipments Table (lg+) & Mobile/Tablet Cards (< lg) */}
+      {!loading && shipmentsError && shipmentsLoaded && shipments.length > 0 && (
+        <ErrorState
+          inline
+          title="Couldn't refresh courier shipments"
+          message={shipmentsError.message}
+          onRetry={shipmentsError.forbidden ? undefined : () => fetchData({ forceFresh: true })}
+        />
+      )}
       {loading ? (
         <CourierRecordsSkeleton rows={8} />
+      ) : shipmentsError && (!shipmentsLoaded || shipments.length === 0) ? (
+        <Card className="rounded-2xl border-[var(--line)] bg-[var(--surface)] p-4 sm:p-6 shadow-2xs">
+          <ErrorState
+            compact
+            title="Couldn't load courier shipments"
+            message={shipmentsError.message}
+            onRetry={shipmentsError.forbidden ? undefined : () => fetchData({ forceFresh: true })}
+          />
+        </Card>
       ) : shipments.length === 0 ? (
         <Card className="rounded-2xl border-[var(--line)] bg-[var(--surface)] p-4 shadow-2xs">
           <div className="p-8 sm:p-12 text-center border border-dashed border-[var(--line)] rounded-xl bg-[var(--raised)] space-y-3">
@@ -2397,10 +2461,19 @@ export default function CourierManagement() {
                         </option>
                       ))}
                     </select>
-                    {eligibleRepairs.length === 0 && !loadingRepairs && (
-                      <p className="text-[11px] text-[var(--warn)] font-medium">
-                        No repair tickets loaded. Switch to "+ New Intake Ticket" if creating fresh.
-                      </p>
+                    {eligibleRepairsError ? (
+                      <ErrorState
+                        inline
+                        title="Couldn't load repair tickets"
+                        message={eligibleRepairsError.message}
+                        onRetry={eligibleRepairsError.forbidden ? undefined : fetchEligibleRepairs}
+                      />
+                    ) : (
+                      eligibleRepairs.length === 0 && !loadingRepairs && (
+                        <p className="text-[11px] text-[var(--warn)] font-medium">
+                          No repair tickets loaded. Switch to "+ New Intake Ticket" if creating fresh.
+                        </p>
+                      )
                     )}
                   </div>
                 ) : (
@@ -2776,6 +2849,14 @@ export default function CourierManagement() {
                         </option>
                       ))}
                     </select>
+                    {eligibleRepairsError && (
+                      <ErrorState
+                        inline
+                        title="Couldn't load repair tickets"
+                        message={eligibleRepairsError.message}
+                        onRetry={eligibleRepairsError.forbidden ? undefined : fetchEligibleRepairs}
+                      />
+                    )}
                   </div>
 
                   <div className="space-y-1">
@@ -3033,6 +3114,8 @@ export default function CourierManagement() {
         onOpenChange={setDetailsModalOpen}
         shipment={selectedShipment}
         detailLoading={detailLoading}
+        detailError={detailError}
+        onRetryDetail={() => selectedShipment && openDetailModal(selectedShipment)}
         activeTab={activeTab}
         copiedId={copiedId}
         canArchive={canArchive}
@@ -3062,7 +3145,7 @@ export default function CourierManagement() {
           if (detailsModalOpen) {
             await openDetailModal(updatedRepair);
           }
-          await Promise.all([fetchData({ forceFresh: true }), fetchMetadata()]);
+          await Promise.allSettled([fetchData({ forceFresh: true }), fetchMetadata()]);
         }}
       />
 

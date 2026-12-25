@@ -125,6 +125,18 @@ const THEME_OPTIONS: {
 
 export default function Settings() {
   const { user, logout, updateUser, hasHydrated } = useAuthStore();
+  const [hydrationTimedOut, setHydrationTimedOut] = useState(false);
+
+  useEffect(() => {
+    if (hasHydrated) {
+      setHydrationTimedOut(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setHydrationTimedOut(true);
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [hasHydrated]);
   const {
     userPreference,
     effectiveTheme,
@@ -528,6 +540,17 @@ export default function Settings() {
   };
 
   if (!hasHydrated) {
+    if (hydrationTimedOut) {
+      return (
+        <div className="w-full max-w-4xl mx-auto py-8">
+          <ErrorState
+            title="Couldn't load your account"
+            message="Please try again."
+            onRetry={() => window.location.reload()}
+          />
+        </div>
+      );
+    }
     return <SettingsDashboardSkeleton activeTab={activeTab} isSuperAdmin={false} />;
   }
 

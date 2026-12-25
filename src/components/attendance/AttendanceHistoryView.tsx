@@ -28,6 +28,8 @@ import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { AttendanceHistoryTableSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import type { LoadErrorState } from '@/lib/loadError';
 
 export interface AttendanceHistoryRecord {
   id: string;
@@ -75,6 +77,12 @@ interface AttendanceHistoryViewProps {
   onOpenEditModal: (record: AttendanceHistoryRecord) => void;
   onDeleteRecord: (id: string) => void;
   onRefresh: () => void;
+  hasLoaded?: boolean;
+  error?: LoadErrorState | null;
+  onRetry?: () => void;
+  auditLoaded?: boolean;
+  auditError?: LoadErrorState | null;
+  onRetryAudit?: () => void;
 }
 
 export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
@@ -86,6 +94,13 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
   isSuperAdmin,
   onOpenEditModal,
   onDeleteRecord,
+  onRefresh,
+  hasLoaded = true,
+  error = null,
+  onRetry,
+  auditLoaded = true,
+  auditError = null,
+  onRetryAudit,
 }) => {
   const { isCollapsed } = useDashboardSidebar();
   const [searchQuery, setSearchQuery] = useState('');
@@ -367,6 +382,16 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
 
           {/* Records Table */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden w-full min-w-0">
+            {!isLoading && error && hasLoaded && filteredRecords.length > 0 && (
+              <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800">
+                <ErrorState
+                  inline
+                  title="Couldn't refresh attendance logs"
+                  message={error.message}
+                  onRetry={error.forbidden ? undefined : (onRetry || onRefresh)}
+                />
+              </div>
+            )}
             {isLoading ? (
               <AttendanceHistoryTableSkeleton
                 rows={6}
@@ -375,6 +400,15 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
                 isAdminOrSuperAdmin={isAdminOrSuperAdmin}
                 isSuperAdmin={isSuperAdmin}
               />
+            ) : error && (!hasLoaded || filteredRecords.length === 0) ? (
+              <div className="p-4 sm:p-6">
+                <ErrorState
+                  compact
+                  title="Couldn't load attendance logs"
+                  message={error.message}
+                  onRetry={error.forbidden ? undefined : (onRetry || onRefresh)}
+                />
+              </div>
             ) : filteredRecords.length === 0 ? (
               <div className="p-10 sm:p-12 text-center text-slate-400 font-medium text-sm">
                 No matching attendance history records found.
@@ -647,6 +681,16 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
       ) : (
         /* Audit Trail Table / Responsive Cards */
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden w-full min-w-0">
+          {!isLoading && auditError && auditLoaded && auditLogs.length > 0 && (
+            <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800">
+              <ErrorState
+                inline
+                title="Couldn't refresh audit trail"
+                message={auditError.message}
+                onRetry={auditError.forbidden ? undefined : (onRetryAudit || onRefresh)}
+              />
+            </div>
+          )}
           {isLoading ? (
             <AttendanceHistoryTableSkeleton
               rows={5}
@@ -655,6 +699,15 @@ export const AttendanceHistoryView: React.FC<AttendanceHistoryViewProps> = ({
               isAdminOrSuperAdmin={isAdminOrSuperAdmin}
               isSuperAdmin={isSuperAdmin}
             />
+          ) : auditError && (!auditLoaded || auditLogs.length === 0) ? (
+            <div className="p-4 sm:p-6">
+              <ErrorState
+                compact
+                title="Couldn't load audit trail"
+                message={auditError.message}
+                onRetry={auditError.forbidden ? undefined : (onRetryAudit || onRefresh)}
+              />
+            </div>
           ) : auditLogs.length === 0 ? (
             <div className="p-10 sm:p-12 text-center text-slate-400 font-medium text-sm">
               No audit log entries recorded yet.

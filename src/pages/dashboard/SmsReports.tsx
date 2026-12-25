@@ -15,7 +15,6 @@ import {
   RefreshCw,
   Info,
   TrendingUp,
-  AlertTriangle,
   ArrowUpDown,
   RotateCcw,
   Eye,
@@ -44,6 +43,8 @@ import {
 } from '@/components/common/SkeletonLoaders';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { Tooltip } from '@/components/ui/tooltip';
+import { ErrorState } from '@/components/common/ErrorState';
+import { LoadErrorState, isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
 
 const SMS_REPORT_PAGE_SIZE = 20;
 const AUTHORIZED_SMS_REPORT_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST'] as const;
@@ -148,11 +149,14 @@ export default function SmsReports() {
 
   // Stats & breakdowns state
   const [statsLoading, setStatsLoading] = useState(true);
+  const [statsLoaded, setStatsLoaded] = useState(false);
+  const [staffLoaded, setStaffLoaded] = useState(false);
+  const [dailyLoaded, setDailyLoaded] = useState(false);
   const [staffPageLoading, setStaffPageLoading] = useState(false);
   const [dailyPageLoading, setDailyPageLoading] = useState(false);
-  const [statsError, setStatsError] = useState<string | null>(null);
-  const [staffError, setStaffError] = useState<string | null>(null);
-  const [dailyError, setDailyError] = useState<string | null>(null);
+  const [statsError, setStatsError] = useState<LoadErrorState | null>(null);
+  const [staffError, setStaffError] = useState<LoadErrorState | null>(null);
+  const [dailyError, setDailyError] = useState<LoadErrorState | null>(null);
 
   const [staffPage, setStaffPage] = useState(1);
   const [dailyPage, setDailyPage] = useState(1);
@@ -242,8 +246,9 @@ export default function SmsReports() {
 
   // Full Notification Audit Log state
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [historyRefreshing, setHistoryRefreshing] = useState(false);
-  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<LoadErrorState | null>(null);
   const [historyList, setHistoryList] = useState<any[]>([]);
   const [historyPagination, setHistoryPagination] = useState<PaginationState>(DEFAULT_PAGINATION);
   const [historyPage, setHistoryPage] = useState(1);
@@ -285,7 +290,10 @@ export default function SmsReports() {
       presetOverride?: string;
       customRangeOverride?: { start: string; end: string };
     }) => {
-      if (!isAuthorized) return;
+      if (!isAuthorized || !useAuthStore.getState().token) {
+        setStatsLoading(false);
+        return;
+      }
       const seq = ++statsSeqRef.current;
       const reqStaffPage = opts?.targetStaffPage ?? staffPage;
       const reqDailyPage = opts?.targetDailyPage ?? dailyPage;
@@ -376,15 +384,18 @@ export default function SmsReports() {
           if (nextDailyPag.page !== reqDailyPage) {
             setDailyPage(nextDailyPag.page);
           }
+          setStatsLoaded(true);
+          setStaffLoaded(true);
+          setDailyLoaded(true);
         }
       } catch (err: any) {
         if (seq !== statsSeqRef.current) return;
+        if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
         console.warn('[FETCH SMS REPORT STATS WARN]', err);
-        const msg = err?.message || 'Failed to load SMS report analytics.';
-        setStatsError(msg);
-        setStaffError(msg);
-        setDailyError(msg);
-        toast.error(msg, { id: 'sms-reports-stats-error' });
+        const loadErr = toLoadErrorState(err);
+        setStatsError(loadErr);
+        setStaffError(loadErr);
+        setDailyError(loadErr);
       } finally {
         if (seq === statsSeqRef.current) {
           setStatsLoading(false);
@@ -397,7 +408,7 @@ export default function SmsReports() {
   // Independent pagination fetch for Staff-Wise Notification Activity only
   const fetchStaffActivityPage = useCallback(
     async (nextPage: number, forceFresh = false) => {
-      if (!isAuthorized) return;
+      if (!isAuthorized || !useAuthStore.getState().token) return;
       const seq = ++staffSeqRef.current;
       try {
         setStaffPageLoading(true);
@@ -423,10 +434,12 @@ export default function SmsReports() {
             staffSummary: res.staffSummary || prev.staffSummary,
           }));
           setStaffPage(nextPag.page);
+          setStaffLoaded(true);
         }
       } catch (err: any) {
         if (seq !== staffSeqRef.current) return;
-        setStaffError(err?.message || 'Failed to load staff activity page.');
+        if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
+        setStaffError(toLoadErrorState(err));
       } finally {
         if (seq === staffSeqRef.current) {
           setStaffPageLoading(false);
@@ -439,7 +452,7 @@ export default function SmsReports() {
   // Independent pagination & sort fetch for Daily Notification Volume only
   const fetchDailyVolumePage = useCallback(
     async (nextPage: number, nextOrder: 'asc' | 'desc' = dailyOrder, forceFresh = false) => {
-      if (!isAuthorized) return;
+      if (!isAuthorized || !useAuthStore.getState().token) return;
       const seq = ++dailySeqRef.current;
       try {
         setDailyPageLoading(true);
@@ -465,10 +478,12 @@ export default function SmsReports() {
             dailySummary: res.dailySummary || prev.dailySummary,
           }));
           setDailyPage(nextPag.page);
+          setDailyLoaded(true);
         }
       } catch (err: any) {
         if (seq !== dailySeqRef.current) return;
-        setDailyError(err?.message || 'Failed to load daily notification volume.');
+        if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
+        setDailyError(toLoadErrorState(err));
       } finally {
         if (seq === dailySeqRef.current) {
           setDailyPageLoading(false);
@@ -489,7 +504,10 @@ export default function SmsReports() {
       statusOverride?: string;
       channelOverride?: string;
     }) => {
-      if (!isAuthorized) return;
+      if (!isAuthorized || !useAuthStore.getState().token) {
+        setHistoryLoading(false);
+        return;
+      }
       const seq = ++historySeqRef.current;
       const targetPage = opts?.pageOverride ?? historyPage;
       const activeSearch = opts?.searchOverride !== undefined ? opts.searchOverride : historySearch;
@@ -531,7 +549,8 @@ export default function SmsReports() {
           };
           const nextItems = (res.items || []).slice(0, SMS_REPORT_PAGE_SIZE);
           setHistoryList(nextItems);
-          historyHasLoadedRef.current = nextItems.length > 0;
+          historyHasLoadedRef.current = true;
+          setHistoryLoaded(true);
           setHistoryPagination(nextPag);
           if (nextPag.page !== targetPage) {
             setHistoryPage(nextPag.page);
@@ -539,8 +558,9 @@ export default function SmsReports() {
         }
       } catch (err: any) {
         if (seq !== historySeqRef.current) return;
+        if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
         console.warn('[FETCH SMS AUDIT LOG WARN]', err);
-        setHistoryError(err?.message || 'Failed to load notification audit log.');
+        setHistoryError(toLoadErrorState(err));
       } finally {
         if (seq === historySeqRef.current) {
           setHistoryLoading(false);
@@ -757,6 +777,7 @@ export default function SmsReports() {
   }
 
   const isAnyRefreshing = statsLoading || staffPageLoading || dailyPageLoading || historyLoading || historyRefreshing;
+  const statsFailedInitial = !statsLoaded && Boolean(statsError);
 
   return (
     <div className="w-full max-w-full min-w-0 box-border space-y-6 pb-12 overflow-x-clip">
@@ -894,25 +915,13 @@ export default function SmsReports() {
 
       {/* Global Stats Error Banner (with Retry) */}
       {statsError && !statsLoading && (
-        <div
-          role="alert"
-          className="p-4 rounded-xl border border-[var(--bad)]/30 bg-[var(--bad-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div className="flex items-start sm:items-center gap-2.5 text-[var(--bad)] text-xs">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" />
-            <span>{statsError}</span>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => fetchStatsOverview({ forceFresh: true })}
-            className="h-8 text-xs border-[var(--bad)]/30 bg-[var(--surface)] text-[var(--bad)] hover:border-[var(--bad)]/50 hover:bg-[var(--bad-soft)] self-start sm:self-auto"
-          >
-            <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
-            Retry
-          </Button>
-        </div>
+        <ErrorState
+          inline
+          title={statsLoaded ? "Couldn't refresh messaging analytics" : "Couldn't load messaging analytics"}
+          message={statsError.message}
+          onRetry={statsError.forbidden ? undefined : () => fetchStatsOverview({ forceFresh: true })}
+          isRetrying={statsLoading}
+        />
       )}
 
       {/* Section 1: SMS Channel Performance */}
@@ -948,7 +957,7 @@ export default function SmsReports() {
                   Total SMS Sent
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-white mt-1 tabular-nums">
-                  {stats.totalSmsSent}
+                  {statsFailedInitial ? '—' : stats.totalSmsSent}
                 </div>
                 <div className="text-[10px] text-cyan-400 font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-[var(--line-strong)] min-w-0">
                   <span className="flex items-center gap-1 min-w-0">
@@ -980,7 +989,7 @@ export default function SmsReports() {
                   Staff-Confirmed
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-[var(--ok)] mt-1 tabular-nums">
-                  {stats.staffConfirmedSms}
+                  {statsFailedInitial ? '—' : stats.staffConfirmedSms}
                 </div>
                 <div className="text-[10px] text-[var(--ink-2)] font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-[var(--line)] min-w-0">
                   <span className="flex items-center gap-1 min-w-0">
@@ -1012,7 +1021,7 @@ export default function SmsReports() {
                   Carrier Delivered
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-[var(--info)] mt-1 tabular-nums">
-                  {stats.carrierConfirmedDelivered}
+                  {statsFailedInitial ? '—' : stats.carrierConfirmedDelivered}
                 </div>
                 <div className="text-[10px] text-[var(--ink-2)] font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-[var(--line)] min-w-0">
                   <span className="flex items-center gap-1 min-w-0">
@@ -1044,7 +1053,7 @@ export default function SmsReports() {
                   Failed SMS
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-[var(--bad)] mt-1 tabular-nums">
-                  {stats.failedSms}
+                  {statsFailedInitial ? '—' : stats.failedSms}
                 </div>
                 <div className="text-[10px] text-[var(--ink-2)] font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-[var(--line)] min-w-0">
                   <span className="flex items-center gap-1 min-w-0">
@@ -1076,7 +1085,7 @@ export default function SmsReports() {
                   Pending SMS
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-[var(--warn)] mt-1 tabular-nums">
-                  {stats.pendingSms}
+                  {statsFailedInitial ? '—' : stats.pendingSms}
                 </div>
                 <div className="text-[10px] text-[var(--ink-2)] font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-[var(--line)] min-w-0">
                   <span className="flex items-center gap-1 min-w-0">
@@ -1108,7 +1117,7 @@ export default function SmsReports() {
                   Not Sent / Skipped
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-[var(--ink-2)] mt-1 tabular-nums">
-                  {stats.notSentSms}
+                  {statsFailedInitial ? '—' : stats.notSentSms}
                 </div>
                 <div className="text-[10px] text-[var(--ink-2)] font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-[var(--line)] min-w-0">
                   <span className="flex items-center gap-1 min-w-0">
@@ -1158,7 +1167,7 @@ export default function SmsReports() {
                   WhatsApp Sent
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-[var(--ok)] mt-1 tabular-nums">
-                  {stats.whatsappSent}
+                  {statsFailedInitial ? '—' : stats.whatsappSent}
                 </div>
                 <div className="text-[10px] text-[var(--ok)] font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-[var(--ok)]/30 min-w-0">
                   <span className="flex items-center gap-1 min-w-0">
@@ -1190,7 +1199,7 @@ export default function SmsReports() {
                   WhatsApp Pending
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-[var(--warn)] mt-1 tabular-nums">
-                  {stats.whatsappPending}
+                  {statsFailedInitial ? '—' : stats.whatsappPending}
                 </div>
                 <div className="text-[10px] text-[var(--ink-2)] font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-[var(--line)] min-w-0">
                   <span className="flex items-center gap-1 min-w-0">
@@ -1222,7 +1231,7 @@ export default function SmsReports() {
                   WhatsApp Failed
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-[var(--bad)] mt-1 tabular-nums">
-                  {stats.whatsappFailed}
+                  {statsFailedInitial ? '—' : stats.whatsappFailed}
                 </div>
                 <div className="text-[10px] text-[var(--ink-2)] font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-[var(--line)] min-w-0">
                   <span className="flex items-center gap-1 min-w-0">
@@ -1254,7 +1263,7 @@ export default function SmsReports() {
                   WhatsApp Delivered
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-[var(--info)] mt-1 tabular-nums">
-                  {stats.whatsappDelivered}
+                  {statsFailedInitial ? '—' : stats.whatsappDelivered}
                 </div>
                 <div className="text-[10px] text-[var(--ink-2)] font-medium flex items-center justify-between gap-1.5 mt-1 pt-1 border-t border-[var(--line)] min-w-0">
                   <span className="flex items-center gap-1 min-w-0">
@@ -1274,7 +1283,7 @@ export default function SmsReports() {
                   WhatsApp Read
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-[var(--brand)] mt-1 tabular-nums">
-                  {stats.whatsappRead}
+                  {statsFailedInitial ? '—' : stats.whatsappRead}
                 </div>
                 <span className="text-[10px] text-[var(--ink-2)] font-medium flex items-center gap-1 mt-1 pt-1 border-t border-[var(--line)]">
                   <CheckCircle2 className="w-3 h-3 text-[var(--brand)]" />
@@ -1312,10 +1321,10 @@ export default function SmsReports() {
                   Total Notifications
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-[var(--ink)] mt-1 tabular-nums">
-                  {stats.totalNotifications}
+                  {statsFailedInitial ? '—' : stats.totalNotifications}
                 </div>
                 <span className="text-[10px] text-[var(--ink-2)] font-medium flex items-center gap-1 mt-1 tabular-nums">
-                  <span>{stats.totalSms} SMS · {stats.totalWhatsApp} WhatsApp</span>
+                  <span>{statsFailedInitial ? '— SMS · — WhatsApp' : `${stats.totalSms} SMS · ${stats.totalWhatsApp} WhatsApp`}</span>
                 </span>
               </CardContent>
             </Card>
@@ -1326,7 +1335,7 @@ export default function SmsReports() {
                   Staff-Confirmed Total
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-[var(--ok)] mt-1 tabular-nums">
-                  {stats.totalStaffConfirmed}
+                  {statsFailedInitial ? '—' : stats.totalStaffConfirmed}
                 </div>
                 <span className="text-[10px] text-[var(--ink-2)] font-medium flex items-center gap-1 mt-1">
                   <CheckCircle2 className="w-3 h-3 text-[var(--ok)]" />
@@ -1341,7 +1350,7 @@ export default function SmsReports() {
                   Unique Customers Notified
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-[var(--brand)] mt-1 tabular-nums">
-                  {stats.uniqueCustomersNotified}
+                  {statsFailedInitial ? '—' : stats.uniqueCustomersNotified}
                 </div>
                 <span className="text-[10px] text-[var(--ink-2)] font-medium flex items-center gap-1 mt-1">
                   <Users className="w-3 h-3 text-[var(--brand)]" />
@@ -1356,7 +1365,7 @@ export default function SmsReports() {
                   Customers Awaiting Alert
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-[var(--warn)] mt-1 tabular-nums">
-                  {stats.uniqueCustomersNotNotified}
+                  {statsFailedInitial ? '—' : stats.uniqueCustomersNotNotified}
                 </div>
                 <span className="text-[10px] text-[var(--ink-2)] font-medium flex items-center gap-1 mt-1">
                   <Clock className="w-3 h-3 text-[var(--warn)]" />
@@ -1377,7 +1386,7 @@ export default function SmsReports() {
           <div>
             <CardTitle className="text-base font-bold text-[var(--ink)] flex items-center gap-2">
               <Users className="w-4 h-4 text-[var(--info)]" />
-              <span>Staff-Wise Notification Activity ({stats.staffPagination.totalRecords})</span>
+              <span>Staff-Wise Notification Activity ({!staffLoaded && Boolean(staffError) ? '—' : stats.staffPagination.totalRecords})</span>
             </CardTitle>
             <CardDescription className="text-xs text-[var(--ink-2)]">
               Performance and volume metrics for each staff member dispatching customer notifications.
@@ -1392,26 +1401,25 @@ export default function SmsReports() {
           )}
         </CardHeader>
         <CardContent className="space-y-4">
+          {staffError && staffLoaded && !(statsLoading || staffPageLoading) && (
+            <ErrorState
+              inline
+              title="Couldn't refresh staff activity"
+              message={staffError.message}
+              onRetry={staffError.forbidden ? undefined : () => fetchStaffActivityPage(staffPage, true)}
+              isRetrying={staffPageLoading}
+            />
+          )}
           {statsLoading || staffPageLoading ? (
             <SmsReportContainerSkeleton rows={5} columns={7} variant="staff-activity" isCollapsed={isCollapsed} />
-          ) : staffError ? (
-            <div
-              role="alert"
-              className="py-8 px-4 text-center rounded-xl border border-[var(--bad)]/30 bg-[var(--bad-soft)] space-y-3"
-            >
-              <AlertTriangle className="w-6 h-6 text-[var(--bad)] mx-auto" />
-              <p className="text-xs text-[var(--bad)] font-medium">{staffError}</p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => fetchStaffActivityPage(staffPage, true)}
-                className="h-8 text-xs border-[var(--bad)]/30 bg-[var(--surface)] text-[var(--bad)] hover:border-[var(--bad)]/50"
-              >
-                <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
-                Retry
-              </Button>
-            </div>
+          ) : staffError && !staffLoaded ? (
+            <ErrorState
+              compact
+              title="Couldn't load staff activity"
+              message={staffError.message}
+              onRetry={staffError.forbidden ? undefined : () => fetchStaffActivityPage(staffPage, true)}
+              isRetrying={staffPageLoading}
+            />
           ) : stats.staffActivity.length === 0 ? (
             <div className="py-8 px-4 text-center text-xs text-[var(--ink-2)] bg-[var(--raised)] rounded-xl border border-dashed border-[var(--line-strong)]">
               No staff activity recorded for the selected period.
@@ -1603,7 +1611,7 @@ export default function SmsReports() {
           <div>
             <CardTitle className="text-base font-bold text-[var(--ink)] flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-[var(--info)]" />
-              <span>Daily Notification Volume ({stats.dailyPagination.totalRecords})</span>
+              <span>Daily Notification Volume ({!dailyLoaded && Boolean(dailyError) ? '—' : stats.dailyPagination.totalRecords})</span>
             </CardTitle>
             <CardDescription className="text-xs text-[var(--ink-2)]">
               Nepal Time (NPT) daily notification totals across the selected time period.
@@ -1632,26 +1640,25 @@ export default function SmsReports() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
+          {dailyError && dailyLoaded && !(statsLoading || dailyPageLoading) && (
+            <ErrorState
+              inline
+              title="Couldn't refresh daily volume"
+              message={dailyError.message}
+              onRetry={dailyError.forbidden ? undefined : () => fetchDailyVolumePage(dailyPage, dailyOrder, true)}
+              isRetrying={dailyPageLoading}
+            />
+          )}
           {statsLoading || dailyPageLoading ? (
             <SmsReportContainerSkeleton rows={5} columns={5} variant="daily-volume" isCollapsed={isCollapsed} />
-          ) : dailyError ? (
-            <div
-              role="alert"
-              className="py-8 px-4 text-center rounded-xl border border-[var(--bad)]/30 bg-[var(--bad-soft)] space-y-3"
-            >
-              <AlertTriangle className="w-6 h-6 text-[var(--bad)] mx-auto" />
-              <p className="text-xs text-[var(--bad)] font-medium">{dailyError}</p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => fetchDailyVolumePage(dailyPage, dailyOrder, true)}
-                className="h-8 text-xs border-[var(--bad)]/30 bg-[var(--surface)] text-[var(--bad)] hover:border-[var(--bad)]/50"
-              >
-                <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
-                Retry
-              </Button>
-            </div>
+          ) : dailyError && !dailyLoaded ? (
+            <ErrorState
+              compact
+              title="Couldn't load daily volume"
+              message={dailyError.message}
+              onRetry={dailyError.forbidden ? undefined : () => fetchDailyVolumePage(dailyPage, dailyOrder, true)}
+              isRetrying={dailyPageLoading}
+            />
           ) : stats.dailyStats.length === 0 ? (
             <div className="py-8 px-4 text-center text-xs text-[var(--ink-2)] bg-[var(--raised)] rounded-xl border border-dashed border-[var(--line-strong)]">
               No daily notification volume recorded for the selected period.
@@ -1771,7 +1778,9 @@ export default function SmsReports() {
           <div className="min-w-0">
             <CardTitle className="text-base font-bold text-[var(--ink)] flex items-center gap-2">
               <FileText className="w-4 h-4 text-[var(--info)] shrink-0" />
-              <span className="break-words">Full Notification Audit Log ({historyPagination.totalRecords})</span>
+              <span className="break-words">
+                Full Notification Audit Log ({!historyLoaded && Boolean(historyError) ? '—' : historyPagination.totalRecords})
+              </span>
             </CardTitle>
             <CardDescription className="text-xs text-[var(--ink-2)]">
               Complete historical record of customer alerts within the selected period.
@@ -1852,26 +1861,25 @@ export default function SmsReports() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4 min-w-0">
+          {historyError && historyLoaded && !historyLoading && (
+            <ErrorState
+              inline
+              title="Couldn't refresh notification audit log"
+              message={historyError.message}
+              onRetry={historyError.forbidden ? undefined : () => fetchHistoryPage({ forceFresh: true })}
+              isRetrying={historyRefreshing}
+            />
+          )}
           {historyLoading ? (
             <SmsReportContainerSkeleton rows={6} columns={8} variant="audit-log" isCollapsed={isCollapsed} />
-          ) : historyError ? (
-            <div
-              role="alert"
-              className="py-10 px-4 text-center rounded-xl border border-[var(--bad)]/30 bg-[var(--bad-soft)] space-y-3"
-            >
-              <AlertTriangle className="w-6 h-6 text-[var(--bad)] mx-auto" />
-              <p className="text-xs text-[var(--bad)] font-medium">{historyError}</p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => fetchHistoryPage({ forceFresh: true })}
-                className="h-8 text-xs border-[var(--bad)]/30 bg-[var(--surface)] text-[var(--bad)] hover:border-[var(--bad)]/50"
-              >
-                <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
-                Retry
-              </Button>
-            </div>
+          ) : historyError && !historyLoaded ? (
+            <ErrorState
+              compact
+              title="Couldn't load notification audit log"
+              message={historyError.message}
+              onRetry={historyError.forbidden ? undefined : () => fetchHistoryPage({ forceFresh: true })}
+              isRetrying={historyLoading || historyRefreshing}
+            />
           ) : historyList.length === 0 ? (
             <div className="py-12 px-4 text-center text-xs text-[var(--ink-2)] bg-[var(--raised)] rounded-xl border border-dashed border-[var(--line-strong)] space-y-3">
               <p>No notification logs found for the selected period and filters.</p>

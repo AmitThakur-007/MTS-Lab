@@ -18,6 +18,8 @@ import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE } from '@/lib/pagination';
 import { RepairDamageRecordsSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 
 import { DamageRecord, DamageOverviewStats } from '@/components/repair-damage/types';
 import { DamageOverviewCards } from '@/components/repair-damage/DamageOverviewCards';
@@ -43,10 +45,13 @@ export default function RepairRelatedDamage() {
   // Overview Stats
   const [overviewStats, setOverviewStats] = useState<DamageOverviewStats | null>(null);
   const [loadingOverview, setLoadingOverview] = useState(true);
+  const [overviewError, setOverviewError] = useState<LoadErrorState | null>(null);
 
   // Records list
   const [records, setRecords] = useState<DamageRecord[]>([]);
   const [loadingRecords, setLoadingRecords] = useState(true);
+  const [recordsLoaded, setRecordsLoaded] = useState(false);
+  const [recordsError, setRecordsError] = useState<LoadErrorState | null>(null);
   const [totalRecordsCount, setTotalRecordsCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const recordsSeqRef = useRef(0);
@@ -82,7 +87,10 @@ export default function RepairRelatedDamage() {
 
   // Fetch Overview Stats
   const fetchOverviewStats = useCallback(async (isBackground = false) => {
-    if (!isBackground) setLoadingOverview(true);
+    if (!isBackground) {
+      setLoadingOverview(true);
+      setOverviewError(null);
+    }
     try {
       const params = new URLSearchParams();
       if (isElevated && selectedStaffFilter !== 'ALL') {
@@ -90,8 +98,13 @@ export default function RepairRelatedDamage() {
       }
       const data = await api.get(`/repair-damage/overview?${params.toString()}`);
       setOverviewStats(data);
+      setOverviewError(null);
     } catch (err: any) {
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) {
+        return;
+      }
       console.error('[FETCH DAMAGE OVERVIEW ERROR]', err);
+      setOverviewError(toLoadErrorState(err));
     } finally {
       if (!isBackground) setLoadingOverview(false);
     }
@@ -100,7 +113,10 @@ export default function RepairRelatedDamage() {
   // Fetch Records with applied filters and server-side pagination (35/page)
   const fetchRecords = useCallback(async (isBackground = false) => {
     const seq = ++recordsSeqRef.current;
-    if (!isBackground) setLoadingRecords(true);
+    if (!isBackground) {
+      setLoadingRecords(true);
+      setRecordsError(null);
+    }
     try {
       const params = new URLSearchParams();
       if (searchQuery.trim()) params.append('search', searchQuery.trim());
@@ -151,10 +167,15 @@ export default function RepairRelatedDamage() {
         setRecords([]);
         setTotalRecordsCount(0);
       }
+      setRecordsLoaded(true);
+      setRecordsError(null);
     } catch (err: any) {
       if (seq !== recordsSeqRef.current) return;
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) {
+        return;
+      }
       console.error('[FETCH DAMAGE RECORDS ERROR]', err);
-      toast.error(err?.message || 'Failed to load repair-related damage records.');
+      setRecordsError(toLoadErrorState(err));
     } finally {
       if (!isBackground && seq === recordsSeqRef.current) setLoadingRecords(false);
     }
@@ -355,6 +376,8 @@ export default function RepairRelatedDamage() {
         stats={overviewStats} 
         loading={loadingOverview} 
         isElevated={isElevated} 
+        error={overviewError}
+        onRetry={overviewError?.forbidden ? undefined : () => fetchOverviewStats(false)}
       />
 
       {/* ========================================================================= */}
@@ -393,8 +416,24 @@ export default function RepairRelatedDamage() {
       {/* ========================================================================= */}
       {/* 4. RECORDS LIST (GRID OR TABLE VIEW) */}
       {/* ========================================================================= */}
+      {recordsError && records.length > 0 && (
+        <ErrorState
+          inline
+          title="Couldn't load damage records"
+          message={recordsError.message}
+          onRetry={recordsError.forbidden ? undefined : () => fetchRecords(false)}
+        />
+      )}
+
       {loadingRecords ? (
         <RepairDamageRecordsSkeleton viewMode={viewMode} rows={6} />
+      ) : recordsError && !recordsLoaded ? (
+        <ErrorState
+          title="Couldn't load damage records"
+          message={recordsError.message}
+          onRetry={recordsError.forbidden ? undefined : () => fetchRecords(false)}
+          compact
+        />
       ) : records.length === 0 ? (
         <div className="mts-surface-card bg-[var(--surface)] rounded-3xl border border-[var(--line)] p-8 sm:p-12 text-center flex flex-col items-center justify-center gap-3">
           <div className="w-14 h-14 rounded-2xl bg-[var(--ok-soft)] text-[var(--ok)] flex items-center justify-center border border-[var(--ok)]/30 shadow-2xs">

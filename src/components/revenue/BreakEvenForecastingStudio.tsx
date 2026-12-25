@@ -15,7 +15,6 @@ import {
   TrendingUp,
   TrendingDown,
   AlertTriangle,
-  AlertCircle,
   CheckCircle2,
   RefreshCw,
   Info,
@@ -43,7 +42,9 @@ import {
   calculateVolumePointMetrics,
 } from '@/lib/financialEngine';
 import { BreakEvenStudioSkeleton } from '@/components/common/SkeletonLoaders';
-import { toast } from 'sonner';
+import { ErrorState } from '@/components/common/ErrorState';
+import { LoadErrorState, isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
+import { useAuthStore } from '@/store/authStore';
 
 interface BreakEvenForecastingStudioProps {
   reportingMonth: string;
@@ -61,7 +62,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
 
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
   const fetchSeqRef = useRef(0);
   const [allocation, setAllocation] = useState<AllocationReconciliationResult | null>(null);
   const [selectedLineId, setSelectedLineId] = useState<string>('__CUSTOM__');
@@ -76,6 +77,10 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
   const [customScenarioInput, setCustomScenarioInput] = useState<string>('25');
 
   const fetchAllocation = async () => {
+    if (!useAuthStore.getState().token) {
+      setLoading(false);
+      return;
+    }
     const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
@@ -108,12 +113,13 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
             setAllocatedOverhead(String(res.overheadSummary.totalMonthlyOverhead));
           }
         }
+      } else {
+        throw new Error(res?.error || 'Failed to load break-even workspace');
       }
     } catch (err: any) {
       if (seq !== fetchSeqRef.current) return;
-      const msg = err?.response?.data?.error || 'Failed to load break-even workspace';
-      setLoadError(msg);
-      toast.error(msg);
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
+      setLoadError(toLoadErrorState(err));
     } finally {
       if (seq === fetchSeqRef.current) {
         setLoading(false);
@@ -239,20 +245,27 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
 
   if (loadError && !hasLoaded) {
     return (
-      <Card className="min-w-0 w-full rounded-2xl border-[var(--line)] bg-[var(--surface)]">
-        <CardContent className="py-12 px-4 text-center space-y-2.5">
-          <AlertCircle className="w-7 h-7 text-[var(--bad)] mx-auto" />
-          <p className="text-sm font-bold text-[var(--ink)]">{loadError}</p>
-          <Button type="button" size="sm" variant="outline" onClick={fetchAllocation} className="rounded-xl text-xs font-bold cursor-pointer">
-            Retry Loading
-          </Button>
-        </CardContent>
-      </Card>
+      <ErrorState
+        compact
+        title="Couldn't load break-even studio"
+        message={loadError.message}
+        onRetry={loadError.forbidden ? undefined : fetchAllocation}
+        isRetrying={loading}
+      />
     );
   }
 
   return (
     <div className="space-y-6 min-w-0" aria-busy={loading}>
+      {loadError && hasLoaded && (
+        <ErrorState
+          inline
+          title="Couldn't refresh break-even studio"
+          message={loadError.message}
+          onRetry={loadError.forbidden ? undefined : fetchAllocation}
+          isRetrying={loading}
+        />
+      )}
       {/* Header & Parameters Card */}
       <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] overflow-hidden">
         <CardHeader className="p-4 sm:p-5 pb-4 border-b border-[var(--line)] bg-[var(--raised)]">

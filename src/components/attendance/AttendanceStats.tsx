@@ -12,6 +12,7 @@ import {
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { AttendanceStatsSkeleton } from '@/components/common/SkeletonLoaders';
+import type { LoadErrorState } from '@/lib/loadError';
 
 interface AttendanceStatsProps {
   stats: {
@@ -25,12 +26,21 @@ interface AttendanceStatsProps {
     attendanceRate: number;
   };
   isLoading?: boolean;
+  hasLoaded?: boolean;
+  error?: LoadErrorState | null;
 }
 
-export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoading }) => {
+export const AttendanceStats: React.FC<AttendanceStatsProps> = ({
+  stats,
+  isLoading,
+  hasLoaded = true,
+  error = null,
+}) => {
   if (isLoading) {
     return <AttendanceStatsSkeleton />;
   }
+
+  const showUnavailable = !hasLoaded && Boolean(error);
 
   const {
     totalStaff = 0,
@@ -54,7 +64,7 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
               Total Staff
             </div>
             <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
-              {totalStaff}
+              {showUnavailable ? '—' : totalStaff}
             </div>
           </div>
         </CardContent>
@@ -71,7 +81,7 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
               Present
             </div>
             <div className="text-lg sm:text-xl font-black text-emerald-950 dark:text-emerald-100 tracking-tight tabular-nums">
-              {presentCount}
+              {showUnavailable ? '—' : presentCount}
             </div>
           </div>
         </CardContent>
@@ -88,7 +98,7 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
               Late
             </div>
             <div className="text-lg sm:text-xl font-black text-amber-950 dark:text-amber-100 tracking-tight tabular-nums">
-              {lateCount}
+              {showUnavailable ? '—' : lateCount}
             </div>
           </div>
         </CardContent>
@@ -105,7 +115,7 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
               Absent
             </div>
             <div className="text-lg sm:text-xl font-black text-rose-950 dark:text-rose-100 tracking-tight tabular-nums">
-              {absentCount}
+              {showUnavailable ? '—' : absentCount}
             </div>
           </div>
         </CardContent>
@@ -122,7 +132,7 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
               Unmarked
             </div>
             <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
-              {notMarkedCount}
+              {showUnavailable ? '—' : notMarkedCount}
             </div>
           </div>
         </CardContent>
@@ -132,7 +142,9 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
       <Card
         className={cn(
           'border shadow-2xs rounded-xl overflow-hidden min-w-0',
-          attendanceRate >= 80
+          showUnavailable
+            ? 'border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900'
+            : attendanceRate >= 80
             ? 'border-emerald-200/80 dark:border-emerald-800/80 bg-emerald-500/10'
             : attendanceRate >= 60
             ? 'border-amber-200/80 dark:border-amber-800/80 bg-amber-500/10'
@@ -143,7 +155,9 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
           <div
             className={cn(
               'w-8 h-8 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center shrink-0 border font-bold text-xs sm:text-sm',
-              attendanceRate >= 80
+              showUnavailable
+                ? 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                : attendanceRate >= 80
                 ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                 : attendanceRate >= 60
                 ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
@@ -159,14 +173,16 @@ export const AttendanceStats: React.FC<AttendanceStatsProps> = ({ stats, isLoadi
             <div
               className={cn(
                 'text-lg sm:text-xl font-black tracking-tight tabular-nums',
-                attendanceRate >= 80
+                showUnavailable
+                  ? 'text-slate-900 dark:text-white'
+                  : attendanceRate >= 80
                   ? 'text-emerald-950 dark:text-emerald-100'
                   : attendanceRate >= 60
                   ? 'text-amber-950 dark:text-amber-100'
                   : 'text-rose-950 dark:text-rose-100'
               )}
             >
-              {`${attendanceRate}%`}
+              {showUnavailable ? '—' : `${attendanceRate}%`}
             </div>
           </div>
         </CardContent>

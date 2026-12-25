@@ -18,7 +18,6 @@ import {
   FileText,
   RefreshCw,
   CheckCircle2,
-  AlertCircle,
   DollarSign,
   Layers,
   Building2,
@@ -37,6 +36,9 @@ import { formatNepalDateTime } from '@/lib/nepalDate';
 import { exportToCSV, generatePhase2PortfolioReportPDF } from '@/services/reportService';
 import { FinancialReportsSkeleton } from '@/components/common/SkeletonLoaders';
 import { toast } from 'sonner';
+import { ErrorState } from '@/components/common/ErrorState';
+import { LoadErrorState, isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
+import { useAuthStore } from '@/store/authStore';
 
 interface FinancialReportsHubProps {
   reportingMonth: string;
@@ -59,35 +61,56 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
   const [activeReport, setActiveReport] = useState<ReportSection>('revenue');
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
   const [reportData, setReportData] = useState<any>(null);
   const [snapshots, setSnapshots] = useState<any[]>([]);
+  const [snapshotsLoaded, setSnapshotsLoaded] = useState(false);
+  const [snapshotsError, setSnapshotsError] = useState<LoadErrorState | null>(null);
   const [snapshotLabel, setSnapshotLabel] = useState('');
   const [creatingSnapshot, setCreatingSnapshot] = useState(false);
   const fetchSeqRef = useRef(0);
 
   const fetchReports = async () => {
+    if (!useAuthStore.getState().token) {
+      setLoading(false);
+      return;
+    }
     const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
       setLoadError(null);
-      const [repRes, snapRes]: any[] = await Promise.all([
+      setSnapshotsError(null);
+      const [repResult, snapResult] = await Promise.allSettled([
         api.get('/revenue/reports', { params: { reportingMonth } }),
-        api.get('/revenue/snapshots', { params: { reportingMonth } }).catch(() => null),
+        api.get('/revenue/snapshots', { params: { reportingMonth } }),
       ]);
       if (seq !== fetchSeqRef.current) return;
-      if (repRes?.success) {
-        setReportData(repRes);
-        setHasLoaded(true);
+
+      if (repResult.status === 'fulfilled') {
+        const repRes: any = repResult.value;
+        if (repRes?.success) {
+          setReportData(repRes);
+          setHasLoaded(true);
+        } else {
+          setLoadError(toLoadErrorState(new Error(repRes?.error || 'Failed to load financial reports')));
+        }
+      } else {
+        if (isSessionExpiredError(repResult.reason) || !useAuthStore.getState().token) return;
+        setLoadError(toLoadErrorState(repResult.reason));
       }
-      if (snapRes?.success) {
-        setSnapshots(snapRes.snapshots || []);
+
+      if (snapResult.status === 'fulfilled') {
+        const snapRes: any = snapResult.value;
+        if (snapRes?.success) {
+          setSnapshots(snapRes.snapshots || []);
+          setSnapshotsLoaded(true);
+        } else {
+          setSnapshotsError(toLoadErrorState(new Error(snapRes?.error || 'Failed to load snapshots')));
+        }
+      } else {
+        if (isSessionExpiredError(snapResult.reason) || !useAuthStore.getState().token) return;
+        setSnapshotsError(toLoadErrorState(snapResult.reason));
       }
-    } catch (err: any) {
-      if (seq !== fetchSeqRef.current) return;
-      const msg = err?.response?.data?.error || 'Failed to load financial reports';
-      setLoadError(msg);
-      toast.error(msg);
     } finally {
       if (seq === fetchSeqRef.current) {
         setLoading(false);
@@ -375,14 +398,23 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
         </CardHeader>
 
         <CardContent className="p-4 sm:p-5 space-y-5">
+          {loadError && hasLoaded && (
+            <ErrorState
+              inline
+              title="Couldn't refresh financial reports"
+              message={loadError.message}
+              onRetry={loadError.forbidden ? undefined : fetchReports}
+              isRetrying={loading}
+            />
+          )}
           {loadError && !hasLoaded ? (
-            <div className="py-10 text-center space-y-2">
-              <AlertCircle className="w-7 h-7 text-[var(--bad)] mx-auto" />
-              <p className="text-sm font-bold text-[var(--ink)]">{loadError}</p>
-              <Button type="button" size="sm" variant="outline" onClick={fetchReports} className="rounded-xl text-xs font-bold cursor-pointer">
-                Retry Loading
-              </Button>
-            </div>
+            <ErrorState
+              compact
+              title="Couldn't load financial reports"
+              message={loadError.message}
+              onRetry={loadError.forbidden ? undefined : fetchReports}
+              isRetrying={loading}
+            />
           ) : !reportData ? null : (
             <>
               {/* REPORT 1: REVENUE REPORT */}
@@ -1356,8 +1388,25 @@ export const FinancialReportsHub: React.FC<FinancialReportsHubProps> = ({
             </div>
           </div>
         </CardHeader>
-        <CardContent className="p-4 sm:p-5">
-          {snapshots.length === 0 ? (
+        <CardContent className="p-4 sm:p-5 space-y-3">
+          {snapshotsError && snapshotsLoaded && (
+            <ErrorState
+              inline
+              title="Couldn't refresh archived snapshots"
+              message={snapshotsError.message}
+              onRetry={snapshotsError.forbidden ? undefined : fetchReports}
+              isRetrying={loading}
+            />
+          )}
+          {snapshotsError && !snapshotsLoaded ? (
+            <ErrorState
+              compact
+              title="Couldn't load archived snapshots"
+              message={snapshotsError.message}
+              onRetry={snapshotsError.forbidden ? undefined : fetchReports}
+              isRetrying={loading}
+            />
+          ) : snapshots.length === 0 ? (
             <p className="text-xs text-[var(--ink-3)]">
               No snapshots archived for {reportingMonth} yet.
             </p>

@@ -55,11 +55,15 @@ import { useDashboardSidebar } from '@/context/SidebarContext';
 import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 import { Tooltip } from '@/components/ui/tooltip';
 import { TechnicianManagerAssignmentsSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import type { LoadErrorState } from '@/lib/loadError';
 
 interface RepairAssignmentsTabProps {
   repairs: RepairItem[];
   technicians: TechnicianPerformance[];
   loading: boolean;
+  loaded?: boolean;
+  error?: LoadErrorState | null;
   onRefresh: () => void;
   onAssignSubmit: (data: {
     repairId: string;
@@ -84,6 +88,8 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
   repairs,
   technicians,
   loading,
+  loaded = true,
+  error = null,
   onRefresh,
   onAssignSubmit,
   initialSelectedRepair = null,
@@ -303,7 +309,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
           <Wrench className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
           <span>All Workshop Repairs</span>
           <Badge variant="secondary" className="ml-1 text-[11px] px-1.5 py-0.2 shrink-0 font-bold">
-            {repairs.length}
+            {loaded || repairs.length > 0 ? repairs.length : '—'}
           </Badge>
         </Button>
       </div>
@@ -422,9 +428,24 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
         </CardContent>
       </Card>
 
+      {error && repairs.length > 0 && (
+        <ErrorState
+          inline
+          message={error.message}
+          onRetry={error.forbidden ? undefined : onRefresh}
+        />
+      )}
+
       {/* Repairs List: Card View for Mobile/Tablet + Structured Table for Desktop */}
       {loading && repairs.length === 0 ? (
         <TechnicianManagerAssignmentsSkeleton isCollapsed={isCollapsed} />
+      ) : error && !loaded && repairs.length === 0 ? (
+        <ErrorState
+          compact
+          title="Couldn't load repair assignments"
+          message={error.message}
+          onRetry={error.forbidden ? undefined : onRefresh}
+        />
       ) : filteredRepairs.length === 0 ? (
         <Card className="border-dashed p-8 sm:p-10 text-center">
           <div className="flex flex-col items-center justify-center max-w-sm mx-auto">

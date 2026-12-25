@@ -53,6 +53,8 @@ import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { formatDeviceName, matchesDeviceSearchQuery } from '@/lib/device';
 import { Tooltip } from '@/components/ui/tooltip';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isForbiddenError, isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
 
 export type TransferTab = 'INCOMING' | 'OUTGOING' | 'HISTORY';
 
@@ -63,6 +65,7 @@ export default function TechnicianTransfers() {
   const [activeTab, setActiveTab] = useState<TransferTab>('INCOMING');
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchForbidden, setFetchForbidden] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [tabPages, setTabPages] = useState<Record<TransferTab, number>>({
     INCOMING: 1,
@@ -95,12 +98,18 @@ export default function TechnicianTransfers() {
 
   // Fetch Transfers
   const fetchTransferData = useCallback(async (isBackground = false) => {
-    if (!user?.id) return;
+    if (!user?.id) {
+      setLoading(false);
+      setFetchError('Please try again.');
+      setFetchForbidden(false);
+      return;
+    }
     const reqSeq = ++fetchSeqRef.current;
     try {
       if (!isBackground) {
         setLoading(true);
         setFetchError(null);
+        setFetchForbidden(false);
       }
 
       const [myRequestsRes, repairsRes, staffRes] = await Promise.allSettled([
@@ -125,8 +134,15 @@ export default function TechnicianTransfers() {
         );
         setHistoryTransfers(combined);
         setFetchError(null);
+        setFetchForbidden(false);
       } else {
-        setFetchError("Couldn't load transfers. Please retry.");
+        const reason = myRequestsRes.status === 'rejected' ? myRequestsRes.reason : null;
+        if (reason && (isSessionExpiredError(reason) || !useAuthStore.getState().token)) {
+          return;
+        }
+        const loadErr = toLoadErrorState(reason);
+        setFetchError(loadErr.message);
+        setFetchForbidden(Boolean(loadErr.forbidden || isForbiddenError(reason)));
       }
 
       if (repairsRes.status === 'fulfilled') {
@@ -152,8 +168,13 @@ export default function TechnicianTransfers() {
       }
     } catch (err: any) {
       if (reqSeq !== fetchSeqRef.current) return;
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) {
+        return;
+      }
       console.error('[FETCH TRANSFERS ERROR]', err);
-      setFetchError(err?.message || 'Unable to load repair transfer requests.');
+      const loadErr = toLoadErrorState(err);
+      setFetchError(loadErr.message);
+      setFetchForbidden(Boolean(loadErr.forbidden));
     } finally {
       if (reqSeq === fetchSeqRef.current && !isBackground) setLoading(false);
     }
@@ -462,18 +483,12 @@ export default function TechnicianTransfers() {
 
       {/* 4. Content Area */}
       {fetchError && historyTransfers.length === 0 ? (
-        <div className="mts-surface-card p-10 rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/30 text-center space-y-3">
-          <AlertCircle className="h-9 w-9 mx-auto text-[var(--status-danger)]" />
-          <h3 className="font-bold text-[var(--text-primary)] text-base">{fetchError}</h3>
-          <Button
-            size="sm"
-            variant="accent"
-            onClick={() => fetchTransferData(false)}
-            className="rounded-xl font-semibold text-xs h-11 lg:h-9 px-4 cursor-pointer"
-          >
-            Retry
-          </Button>
-        </div>
+        <ErrorState
+          title="Couldn't load transfers"
+          message={fetchError}
+          onRetry={fetchForbidden ? undefined : () => fetchTransferData(false)}
+          compact
+        />
       ) : filteredItems.length === 0 ? (
         <div className="mts-surface-card p-12 rounded-2xl border border-dashed text-center space-y-3">
           <ArrowRightLeft className="h-10 w-10 mx-auto text-[var(--text-disabled)]" />

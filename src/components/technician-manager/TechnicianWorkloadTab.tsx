@@ -32,10 +32,14 @@ import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { formatDeviceName } from '@/lib/device';
 import { TechnicianManagerWorkloadSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import type { LoadErrorState } from '@/lib/loadError';
 
 interface TechnicianWorkloadTabProps {
   technicians: TechnicianPerformance[];
   loading: boolean;
+  loaded?: boolean;
+  error?: LoadErrorState | null;
   onOpenAssignModal?: (repair: any) => void;
   onOpenPriorityModal?: (repair: any) => void;
   onRefresh?: () => void;
@@ -45,6 +49,8 @@ interface TechnicianWorkloadTabProps {
 export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
   technicians,
   loading,
+  loaded = true,
+  error = null,
   onOpenAssignModal,
   onOpenPriorityModal,
   onRefresh,
@@ -108,8 +114,26 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
     return <TechnicianManagerWorkloadSkeleton containerWidth={containerWidth} />;
   }
 
+  if (error && !loaded && technicians.length === 0) {
+    return (
+      <ErrorState
+        compact
+        title="Couldn't load workload data"
+        message={error.message}
+        onRetry={error.forbidden ? undefined : onRefresh}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
+      {error && (
+        <ErrorState
+          inline
+          message={error.message}
+          onRetry={error.forbidden ? undefined : onRefresh}
+        />
+      )}
       {/* ====================================================================
           1. COMPARATIVE WORKLOAD CAPACITY OVERVIEW
          ==================================================================== */}

@@ -51,6 +51,8 @@ import { api } from '@/services/api';
 import { toast } from 'sonner';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { SecurityModuleTableSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 import { cn } from '@/lib/utils';
 import { Tooltip } from '@/components/ui/tooltip';
 
@@ -93,7 +95,8 @@ export default function ActivityTimelineSurveillance({
   const [totalPages, setTotalPages] = useState(1);
   const [limit] = useState(25);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [error, setError] = useState<LoadErrorState | null>(null);
   const fetchSeqRef = useRef(0);
 
   // Super Admin Log Deletion & Selection States
@@ -234,6 +237,7 @@ export default function ActivityTimelineSurveillance({
   }, [initialUserId]);
 
   const fetchTimeline = async (targetPage: number = page) => {
+    if (!useAuthStore.getState().token) return;
     const seq = ++fetchSeqRef.current;
     const safeTargetPage = Math.max(1, Math.floor(Number.isFinite(targetPage) ? targetPage : 1));
     setLoading(true);
@@ -264,16 +268,16 @@ export default function ActivityTimelineSurveillance({
         } else if (safeTargetPage > nextTotalPages) {
           setPage(nextTotalPages);
         }
+        setHasLoaded(true);
         setError(null);
       } else {
-        throw new Error(res?.error || 'Failed to retrieve activity timeline.');
+        setError(toLoadErrorState(res));
       }
     } catch (err: any) {
       if (seq !== fetchSeqRef.current) return;
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.error('[ACTIVITY TIMELINE LOAD ERROR]', err);
-      const errMsg = err?.message || 'Failed to load system activity logs.';
-      setError(errMsg);
-      toast.error(errMsg);
+      setError(toLoadErrorState(err));
     } finally {
       if (seq === fetchSeqRef.current) {
         setLoading(false);
@@ -560,18 +564,14 @@ export default function ActivityTimelineSurveillance({
       <CardContent className="p-0 min-w-0">
         {loading ? (
           <SecurityModuleTableSkeleton rows={6} columns={isSuperAdmin ? 7 : 6} isCollapsed={isCollapsed} />
-        ) : error ? (
-          <div className="text-center py-10 px-4 text-[var(--bad)]">
-            <p className="text-sm font-bold text-[var(--bad)]">{error}</p>
-            <p className="text-xs text-[var(--ink-2)] mt-1">Unable to load activity logs from server.</p>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => fetchTimeline()}
-              className="mt-3 h-8 px-4 text-xs font-bold border-[var(--bad)]/30 text-[var(--bad)] hover:bg-[var(--bad-soft)]"
-            >
-              Retry
-            </Button>
+        ) : error && logs.length === 0 ? (
+          <div className="p-4 sm:p-6">
+            <ErrorState
+              compact
+              title="Couldn't load activity logs"
+              message={error.message}
+              onRetry={error.forbidden ? undefined : () => fetchTimeline()}
+            />
           </div>
         ) : logs.length === 0 ? (
           <div className="text-center py-10 px-4 text-[var(--ink-2)]">
@@ -594,6 +594,16 @@ export default function ActivityTimelineSurveillance({
           </div>
         ) : (
           <>
+            {error && (
+              <div className="p-3 sm:p-4 border-b border-[var(--line)]">
+                <ErrorState
+                  inline
+                  title="Couldn't refresh activity logs"
+                  message={error.message}
+                  onRetry={error.forbidden ? undefined : () => fetchTimeline()}
+                />
+              </div>
+            )}
             {/* Mobile & Tablet Timeline Cards */}
             <div className={cn(isCollapsed ? 'lg:hidden' : 'xl:hidden', 'p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0')}>
               {logs.map((log) => (
@@ -848,7 +858,8 @@ export default function ActivityTimelineSurveillance({
         )}
 
         {/* Pagination bar */}
-        <div className="p-4 border-t border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {!loading && !(error && logs.length === 0) && (hasLoaded || logs.length > 0) && (
+          <div className="p-4 border-t border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs text-[var(--ink-2)] tabular-nums">
             Showing{' '}
             <span className="font-semibold text-[var(--ink)]">
@@ -911,7 +922,8 @@ export default function ActivityTimelineSurveillance({
               Next <ChevronRight className="w-3.5 h-3.5 ml-1" />
             </Button>
           </div>
-        </div>
+          </div>
+        )}
       </CardContent>
 
       {/* Log Details Inspector Modal */}

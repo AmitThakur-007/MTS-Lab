@@ -51,6 +51,8 @@ import { useDashboardSidebar } from '@/context/SidebarContext';
 import { Tooltip } from '@/components/ui/tooltip';
 import { SkeletonRegion } from '@/components/common/SkeletonShapes';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 
 export default function PermanentDeletionHub() {
   const { user } = useAuthStore();
@@ -65,6 +67,8 @@ export default function PermanentDeletionHub() {
   // ==========================================
   const [repairs, setRepairs] = useState<any[]>([]);
   const [repairLoading, setRepairLoading] = useState(true);
+  const [repairsLoaded, setRepairsLoaded] = useState(false);
+  const [repairsError, setRepairsError] = useState<LoadErrorState | null>(null);
   const [repairSearch, setRepairSearch] = useState('');
   const [repairStatusFilter, setRepairStatusFilter] = useState('ALL');
   const [selectedRepairIds, setSelectedRepairIds] = useState<string[]>([]);
@@ -80,6 +84,8 @@ export default function PermanentDeletionHub() {
   // ==========================================
   const [warranties, setWarranties] = useState<any[]>([]);
   const [warrantyLoading, setWarrantyLoading] = useState(true);
+  const [warrantiesLoaded, setWarrantiesLoaded] = useState(false);
+  const [warrantiesError, setWarrantiesError] = useState<LoadErrorState | null>(null);
   const [warrantySearch, setWarrantySearch] = useState('');
   const [warrantyStatusFilter, setWarrantyStatusFilter] = useState('ALL');
   const [selectedWarrantyIds, setSelectedWarrantyIds] = useState<string[]>([]);
@@ -96,42 +102,65 @@ export default function PermanentDeletionHub() {
   const [mfaTicket, setMfaTicket] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
 
+  const repairsSeqRef = React.useRef(0);
+  const warrantiesSeqRef = React.useRef(0);
+
   // Fetch Data
   const fetchRepairs = async (silent = false) => {
+    if (!useAuthStore.getState().token) return;
+    const seq = ++repairsSeqRef.current;
     if (!silent) setRepairLoading(true);
     try {
       const res = await api.get('/repairs');
-      setRepairs(Array.isArray(res) ? res : (res?.repairs || []));
+      if (seq !== repairsSeqRef.current) return;
+      if (Array.isArray(res) || Array.isArray(res?.repairs)) {
+        setRepairs(Array.isArray(res) ? res : (res?.repairs || []));
+        setRepairsLoaded(true);
+        setRepairsError(null);
+      } else {
+        setRepairsError(toLoadErrorState(res));
+      }
     } catch (err: any) {
+      if (seq !== repairsSeqRef.current) return;
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.error("[FETCH REPAIRS ERROR]", err);
-      toast.error(err.message || "Failed to load repair records.");
+      setRepairsError(toLoadErrorState(err));
     } finally {
-      if (!silent) setRepairLoading(false);
+      if (seq === repairsSeqRef.current && !silent) setRepairLoading(false);
     }
   };
 
   const fetchWarranties = async (silent = false) => {
+    if (!useAuthStore.getState().token) return;
+    const seq = ++warrantiesSeqRef.current;
     if (!silent) setWarrantyLoading(true);
     try {
       const res = await api.get('/battery-warranties');
-      setWarranties(res?.warranties || (Array.isArray(res) ? res : []));
+      if (seq !== warrantiesSeqRef.current) return;
+      if (Array.isArray(res) || Array.isArray(res?.warranties)) {
+        setWarranties(res?.warranties || (Array.isArray(res) ? res : []));
+        setWarrantiesLoaded(true);
+        setWarrantiesError(null);
+      } else {
+        setWarrantiesError(toLoadErrorState(res));
+      }
     } catch (err: any) {
+      if (seq !== warrantiesSeqRef.current) return;
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.error("[FETCH WARRANTIES ERROR]", err);
-      toast.error(err.message || "Failed to load battery warranty records.");
+      setWarrantiesError(toLoadErrorState(err));
     } finally {
-      if (!silent) setWarrantyLoading(false);
+      if (seq === warrantiesSeqRef.current && !silent) setWarrantyLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchRepairs();
-    fetchWarranties();
+    void Promise.allSettled([fetchRepairs(), fetchWarranties()]);
   }, []);
 
   // Real-time synchronization
   useRealtimeSync(['repair', 'batteryWarranty', 'customer'], () => {
-    fetchRepairs(true);
-    fetchWarranties(true);
+    void Promise.allSettled([fetchRepairs(true), fetchWarranties(true)]);
   });
 
   // Filtered Repairs
@@ -393,8 +422,7 @@ export default function PermanentDeletionHub() {
             variant="outline"
             size="sm"
             onClick={() => {
-              fetchRepairs();
-              fetchWarranties();
+              void Promise.allSettled([fetchRepairs(), fetchWarranties()]);
             }}
             className="h-10 px-4 rounded-xl border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-white font-bold text-xs"
           >
@@ -410,12 +438,16 @@ export default function PermanentDeletionHub() {
           <TabsTrigger value="REPAIRS" className="flex-1 sm:flex-initial rounded-xl py-2 px-4 sm:px-5 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-700 dark:data-[state=active]:text-white data-[state=active]:shadow-sm">
             <Smartphone className="h-4 w-4 mr-2 text-indigo-600 dark:text-indigo-400 shrink-0" />
             <span>Customer & Repair Records</span>
-            <span className="ml-1.5 text-[10px] font-mono font-black bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded-md">{repairs.length}</span>
+            <span className="ml-1.5 text-[10px] font-mono font-black bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded-md tabular-nums">
+              {!repairsLoaded && repairsError ? '—' : repairs.length}
+            </span>
           </TabsTrigger>
           <TabsTrigger value="WARRANTIES" className="flex-1 sm:flex-initial rounded-xl py-2 px-4 sm:px-5 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-700 dark:data-[state=active]:text-white data-[state=active]:shadow-sm">
             <BatteryCharging className="h-4 w-4 mr-2 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>Battery Warranty Hub</span>
-            <span className="ml-1.5 text-[10px] font-mono font-black bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded-md">{warranties.length}</span>
+            <span className="ml-1.5 text-[10px] font-mono font-black bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded-md tabular-nums">
+              {!warrantiesLoaded && warrantiesError ? '—' : warranties.length}
+            </span>
             <Badge className="ml-2 bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 text-[9px] font-extrabold border-rose-300 dark:border-rose-800">2FA</Badge>
           </TabsTrigger>
         </TabsList>
@@ -523,8 +555,8 @@ export default function PermanentDeletionHub() {
               <div className="min-w-0">
                 <CardTitle className="text-base font-extrabold text-white flex flex-wrap items-center gap-2">
                   <span>Repair Database Records</span>
-                  <Badge variant="outline" className="border-slate-700 text-slate-300 text-xs font-semibold shrink-0">
-                    {filteredRepairs.length} Matches
+                  <Badge variant="outline" className="border-slate-700 text-slate-300 text-xs font-semibold shrink-0 tabular-nums">
+                    {!repairsLoaded && repairsError ? '— Matches' : `${filteredRepairs.length} Matches`}
                   </Badge>
                 </CardTitle>
                 <CardDescription className="text-slate-400 text-xs mt-0.5 leading-relaxed break-words">
@@ -542,12 +574,43 @@ export default function PermanentDeletionHub() {
                 >
                   <TableSkeleton rows={6} columns={7} decorativeOnly />
                 </SkeletonRegion>
+              ) : !repairsLoaded && repairsError ? (
+                <div className="p-4 sm:p-6">
+                  <ErrorState
+                    compact
+                    title="Couldn't load repair records"
+                    message={repairsError.message}
+                    onRetry={repairsError.forbidden ? undefined : () => fetchRepairs()}
+                  />
+                </div>
               ) : filteredRepairs.length === 0 ? (
-                <div className="p-16 text-center text-slate-500 text-xs font-medium">
-                  No repairs found matching your criteria.
+                <div className="space-y-4">
+                  {repairsError && (
+                    <div className="px-4 pt-4">
+                      <ErrorState
+                        inline
+                        title="Couldn't refresh repair records"
+                        message={repairsError.message}
+                        onRetry={repairsError.forbidden ? undefined : () => fetchRepairs()}
+                      />
+                    </div>
+                  )}
+                  <div className="p-16 text-center text-slate-500 text-xs font-medium">
+                    No repairs found matching your criteria.
+                  </div>
                 </div>
               ) : (
                 <div className="mts-table-scroll">
+                  {repairsError && (
+                    <div className="p-3 sm:p-4 border-b border-slate-100 dark:border-slate-800">
+                      <ErrorState
+                        inline
+                        title="Couldn't refresh repair records"
+                        message={repairsError.message}
+                        onRetry={repairsError.forbidden ? undefined : () => fetchRepairs()}
+                      />
+                    </div>
+                  )}
                   <table className={cn("w-full text-left border-collapse", isCollapsed ? "min-w-[800px] lg:min-w-0" : "min-w-[860px] xl:min-w-0")}>
                     <thead>
                       <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -773,8 +836,8 @@ export default function PermanentDeletionHub() {
               <div className="min-w-0">
                 <CardTitle className="text-base font-extrabold text-white flex flex-wrap items-center gap-2">
                   <span>Battery Warranty Hub Records</span>
-                  <Badge variant="outline" className="border-slate-700 text-slate-300 text-xs font-semibold shrink-0">
-                    {filteredWarranties.length} Matches
+                  <Badge variant="outline" className="border-slate-700 text-slate-300 text-xs font-semibold shrink-0 tabular-nums">
+                    {!warrantiesLoaded && warrantiesError ? '— Matches' : `${filteredWarranties.length} Matches`}
                   </Badge>
                   <Badge className="bg-rose-600/30 text-rose-300 border-rose-500/40 text-[10px] font-bold shrink-0">
                     EMAIL 2FA MANDATORY
@@ -795,12 +858,43 @@ export default function PermanentDeletionHub() {
                 >
                   <TableSkeleton rows={6} columns={7} decorativeOnly />
                 </SkeletonRegion>
+              ) : !warrantiesLoaded && warrantiesError ? (
+                <div className="p-4 sm:p-6">
+                  <ErrorState
+                    compact
+                    title="Couldn't load warranty records"
+                    message={warrantiesError.message}
+                    onRetry={warrantiesError.forbidden ? undefined : () => fetchWarranties()}
+                  />
+                </div>
               ) : filteredWarranties.length === 0 ? (
-                <div className="p-16 text-center text-slate-500 text-xs font-medium">
-                  No battery warranty records found.
+                <div className="space-y-4">
+                  {warrantiesError && (
+                    <div className="px-4 pt-4">
+                      <ErrorState
+                        inline
+                        title="Couldn't refresh warranty records"
+                        message={warrantiesError.message}
+                        onRetry={warrantiesError.forbidden ? undefined : () => fetchWarranties()}
+                      />
+                    </div>
+                  )}
+                  <div className="p-16 text-center text-slate-500 text-xs font-medium">
+                    No battery warranty records found.
+                  </div>
                 </div>
               ) : (
                 <div className="mts-table-scroll">
+                  {warrantiesError && (
+                    <div className="p-3 sm:p-4 border-b border-slate-100 dark:border-slate-800">
+                      <ErrorState
+                        inline
+                        title="Couldn't refresh warranty records"
+                        message={warrantiesError.message}
+                        onRetry={warrantiesError.forbidden ? undefined : () => fetchWarranties()}
+                      />
+                    </div>
+                  )}
                   <table className={cn("w-full text-left border-collapse", isCollapsed ? "min-w-[820px] lg:min-w-0" : "min-w-[900px] xl:min-w-0")}>
                     <thead>
                       <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">

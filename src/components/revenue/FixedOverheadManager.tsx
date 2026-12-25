@@ -50,6 +50,9 @@ import {
 import { FixedOverheadSectionSkeleton, TableSkeleton } from '@/components/common/SkeletonLoaders';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { toast } from 'sonner';
+import { ErrorState } from '@/components/common/ErrorState';
+import { LoadErrorState, isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
+import { useAuthStore } from '@/store/authStore';
 
 interface FixedOverheadManagerProps {
   accountingPeriod: string;
@@ -75,7 +78,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
   });
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
   const fetchSeqRef = useRef(0);
   const [statusFilter, setStatusFilter] = useState<'ALL' | OverheadStatus>('ACTIVE');
   const [typeFilter, setTypeFilter] = useState<'ALL' | ExpenseType>('ALL');
@@ -89,8 +92,12 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
   const [targetLineId, setTargetLineId] = useState<string>('');
   const [customPercentages, setCustomPercentages] = useState<Record<string, string>>({});
   const [savingAlloc, setSavingAlloc] = useState(false);
+  const [allocHasLoaded, setAllocHasLoaded] = useState(false);
+  const [allocError, setAllocError] = useState<LoadErrorState | null>(null);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [loadingAudit, setLoadingAudit] = useState(false);
+  const [auditHasLoaded, setAuditHasLoaded] = useState(false);
+  const [auditError, setAuditError] = useState<LoadErrorState | null>(null);
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -117,13 +124,20 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
   const [status, setStatus] = useState<OverheadStatus>('ACTIVE');
 
   const fetchOverheadAndAllocation = async () => {
+    if (!useAuthStore.getState().token) {
+      setLoading(false);
+      setLoadingAudit(false);
+      return;
+    }
     const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
       setLoadError(null);
+      setAllocError(null);
+      setAuditError(null);
       setLoadingAudit(true);
 
-      const [ohRes, allocRes, auditRes]: any[] = await Promise.all([
+      const [ohResult, allocResult, auditResult] = await Promise.allSettled([
         api.get('/revenue/overhead', {
           params: {
             accountingPeriod,
@@ -133,56 +147,77 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
         }),
         api.get('/revenue/allocation', {
           params: { reportingMonth: accountingPeriod },
-        }).catch(() => null),
+        }),
         api.get('/revenue/audit-logs', {
           params: { limit: 40 },
-        }).catch(() => null),
+        }),
       ]);
 
       if (seq !== fetchSeqRef.current) return;
 
-      if (ohRes?.success) {
-        setExpenses(ohRes.expenses || []);
-        setSummary(
-          ohRes.summary || {
-            totalMonthlyOverhead: 0,
-            actualMonthlyOverhead: 0,
-            budgetedMonthlyOverhead: 0,
-            activeCount: 0,
-            categoryTotals: [],
-          }
-        );
-        setHasLoaded(true);
-      }
-
-      if (allocRes?.success) {
-        const fetchedLines = allocRes.unitEconomicsLines || [];
-        setAllocLines(fetchedLines);
-        setAllocOverheadSummary(allocRes.overheadSummary || { totalMonthlyOverhead: 0 });
-        const saved = allocRes.savedConfig;
-        if (saved) {
-          setAllocMethod(saved.method || 'REVENUE_WEIGHTED');
-          setTargetLineId(saved.targetUnitEconomicsId || fetchedLines[0]?.id || '');
-          const pctState: Record<string, string> = {};
-          for (const it of saved.items || []) {
-            pctState[it.unitEconomicsId] = String(it.allocationPercentage ?? 0);
-          }
-          setCustomPercentages(pctState);
+      if (ohResult.status === 'fulfilled') {
+        const ohRes: any = ohResult.value;
+        if (ohRes?.success) {
+          setExpenses(ohRes.expenses || []);
+          setSummary(
+            ohRes.summary || {
+              totalMonthlyOverhead: 0,
+              actualMonthlyOverhead: 0,
+              budgetedMonthlyOverhead: 0,
+              activeCount: 0,
+              categoryTotals: [],
+            }
+          );
+          setHasLoaded(true);
         } else {
-          setAllocMethod(allocRes.calculation?.method || 'REVENUE_WEIGHTED');
-          setTargetLineId(fetchedLines[0]?.id || '');
-          setCustomPercentages({});
+          setLoadError(toLoadErrorState(new Error(ohRes?.error || 'Failed to load fixed overhead records')));
         }
+      } else {
+        if (isSessionExpiredError(ohResult.reason) || !useAuthStore.getState().token) return;
+        setLoadError(toLoadErrorState(ohResult.reason));
       }
 
-      if (auditRes?.success) {
-        setAuditLogs(auditRes.events || []);
+      if (allocResult.status === 'fulfilled') {
+        const allocRes: any = allocResult.value;
+        if (allocRes?.success) {
+          const fetchedLines = allocRes.unitEconomicsLines || [];
+          setAllocLines(fetchedLines);
+          setAllocOverheadSummary(allocRes.overheadSummary || { totalMonthlyOverhead: 0 });
+          const saved = allocRes.savedConfig;
+          if (saved) {
+            setAllocMethod(saved.method || 'REVENUE_WEIGHTED');
+            setTargetLineId(saved.targetUnitEconomicsId || fetchedLines[0]?.id || '');
+            const pctState: Record<string, string> = {};
+            for (const it of saved.items || []) {
+              pctState[it.unitEconomicsId] = String(it.allocationPercentage ?? 0);
+            }
+            setCustomPercentages(pctState);
+          } else {
+            setAllocMethod(allocRes.calculation?.method || 'REVENUE_WEIGHTED');
+            setTargetLineId(fetchedLines[0]?.id || '');
+            setCustomPercentages({});
+          }
+          setAllocHasLoaded(true);
+        } else {
+          setAllocError(toLoadErrorState(new Error(allocRes?.error || 'Failed to load overhead allocation')));
+        }
+      } else {
+        if (isSessionExpiredError(allocResult.reason) || !useAuthStore.getState().token) return;
+        setAllocError(toLoadErrorState(allocResult.reason));
       }
-    } catch (err: any) {
-      if (seq !== fetchSeqRef.current) return;
-      const msg = err?.response?.data?.error || 'Failed to load fixed overhead records';
-      setLoadError(msg);
-      toast.error(msg);
+
+      if (auditResult.status === 'fulfilled') {
+        const auditRes: any = auditResult.value;
+        if (auditRes?.success) {
+          setAuditLogs(auditRes.events || []);
+          setAuditHasLoaded(true);
+        } else {
+          setAuditError(toLoadErrorState(new Error(auditRes?.error || 'Failed to load audit logs')));
+        }
+      } else {
+        if (isSessionExpiredError(auditResult.reason) || !useAuthStore.getState().token) return;
+        setAuditError(toLoadErrorState(auditResult.reason));
+      }
     } finally {
       if (seq === fetchSeqRef.current) {
         setLoading(false);
@@ -450,7 +485,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                 Total Active Overhead (F)
               </span>
               <span className="text-base sm:text-lg font-black font-mono text-[var(--ink)] tabular-nums">
-                {formatNPR(summary.totalMonthlyOverhead || 0)}
+                {!hasLoaded && Boolean(loadError) ? '—' : formatNPR(summary.totalMonthlyOverhead || 0)}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
@@ -458,7 +493,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                 Actual Recorded
               </span>
               <span className="text-base sm:text-lg font-black font-mono text-[var(--ok)] tabular-nums">
-                {formatNPR(summary.actualMonthlyOverhead || 0)}
+                {!hasLoaded && Boolean(loadError) ? '—' : formatNPR(summary.actualMonthlyOverhead || 0)}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
@@ -466,7 +501,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                 Budgeted / Estimated
               </span>
               <span className="text-base sm:text-lg font-black font-mono text-[var(--warn)] tabular-nums">
-                {formatNPR(summary.budgetedMonthlyOverhead || 0)}
+                {!hasLoaded && Boolean(loadError) ? '—' : formatNPR(summary.budgetedMonthlyOverhead || 0)}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
@@ -474,7 +509,7 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                 Allocated Overhead
               </span>
               <span className="text-base sm:text-lg font-black font-mono text-[var(--brand)] tabular-nums">
-                {formatNPR(allocCalc?.allocatedOverhead || 0)}
+                {!allocHasLoaded && Boolean(allocError) ? '—' : formatNPR(allocCalc?.allocatedOverhead || 0)}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
@@ -482,7 +517,9 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
                 Unallocated Pool
               </span>
               <span className="text-base sm:text-lg font-black font-mono text-[var(--warn)] tabular-nums">
-                {formatNPR(allocCalc?.unallocatedOverhead ?? (summary.totalMonthlyOverhead || 0))}
+                {(!hasLoaded && Boolean(loadError)) || (!allocHasLoaded && Boolean(allocError))
+                  ? '—'
+                  : formatNPR(allocCalc?.unallocatedOverhead ?? (summary.totalMonthlyOverhead || 0))}
               </span>
             </div>
           </div>
@@ -576,20 +613,25 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
         </CardHeader>
 
         <CardContent className="p-0 min-w-0">
+          {loadError && hasLoaded && (
+            <ErrorState
+              inline
+              title="Couldn't refresh fixed overhead"
+              message={loadError.message}
+              onRetry={loadError.forbidden ? undefined : fetchOverheadAndAllocation}
+              isRetrying={loading}
+              className="m-4 mb-0"
+            />
+          )}
           {loadError && !hasLoaded ? (
-            <div className="py-12 px-4 text-center space-y-2.5">
-              <AlertCircle className="w-7 h-7 text-[var(--bad)] mx-auto" />
-              <p className="text-sm font-bold text-[var(--ink)]">{loadError}</p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={fetchOverheadAndAllocation}
-                className="rounded-xl text-xs font-bold cursor-pointer"
-              >
-                Retry Loading
-              </Button>
-            </div>
+            <ErrorState
+              compact
+              title="Couldn't load fixed overhead"
+              message={loadError.message}
+              onRetry={loadError.forbidden ? undefined : fetchOverheadAndAllocation}
+              isRetrying={loading}
+              className="m-4"
+            />
           ) : filteredExpenses.length === 0 ? (
             <div className="py-12 px-4 text-center space-y-2">
               <p className="text-sm font-bold text-[var(--ink-2)]">
@@ -972,7 +1014,26 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
         </CardHeader>
 
         <CardContent className="p-0 min-w-0">
-          {!allocCalc || allocCalc.lines.length === 0 ? (
+          {allocError && allocHasLoaded && (
+            <ErrorState
+              inline
+              title="Couldn't refresh overhead allocation"
+              message={allocError.message}
+              onRetry={allocError.forbidden ? undefined : fetchOverheadAndAllocation}
+              isRetrying={loading}
+              className="m-4 mb-0"
+            />
+          )}
+          {allocError && !allocHasLoaded ? (
+            <ErrorState
+              compact
+              title="Couldn't load overhead allocation"
+              message={allocError.message}
+              onRetry={allocError.forbidden ? undefined : fetchOverheadAndAllocation}
+              isRetrying={loading}
+              className="m-4"
+            />
+          ) : !allocCalc || allocCalc.lines.length === 0 ? (
             <div className="py-8 px-4 text-center text-xs text-[var(--ink-3)]">
               No active Unit Economics product/service lines configured for {accountingPeriod} yet.
             </div>
@@ -1111,9 +1172,26 @@ export const FixedOverheadManager: React.FC<FixedOverheadManagerProps> = ({
             Immutable record of fixed overhead additions, edits, status changes, and allocation updates.
           </CardDescription>
         </CardHeader>
-        <CardContent className="p-4 sm:p-5">
-          {loadingAudit ? (
+        <CardContent className="p-4 sm:p-5 space-y-3">
+          {auditError && auditHasLoaded && (
+            <ErrorState
+              inline
+              title="Couldn't refresh audit history"
+              message={auditError.message}
+              onRetry={auditError.forbidden ? undefined : fetchOverheadAndAllocation}
+              isRetrying={loadingAudit}
+            />
+          )}
+          {loadingAudit && !auditHasLoaded ? (
             <TableSkeleton rows={3} columns={4} />
+          ) : auditError && !auditHasLoaded ? (
+            <ErrorState
+              compact
+              title="Couldn't load audit history"
+              message={auditError.message}
+              onRetry={auditError.forbidden ? undefined : fetchOverheadAndAllocation}
+              isRetrying={loadingAudit}
+            />
           ) : overheadAuditEvents.length === 0 ? (
             <p className="text-xs text-[var(--ink-3)]">
               No overhead or allocation audit history events recorded yet.

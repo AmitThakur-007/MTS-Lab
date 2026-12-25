@@ -34,6 +34,9 @@ import {
 import { OverheadAllocationSkeleton } from '@/components/common/SkeletonLoaders';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { toast } from 'sonner';
+import { ErrorState } from '@/components/common/ErrorState';
+import { LoadErrorState, isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
+import { useAuthStore } from '@/store/authStore';
 
 interface OverheadAllocationStudioProps {
   reportingMonth: string;
@@ -49,7 +52,9 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
   const { isCollapsed } = useDashboardSidebar();
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
+  const [snapshotsLoaded, setSnapshotsLoaded] = useState(false);
+  const [snapshotsError, setSnapshotsError] = useState<LoadErrorState | null>(null);
   const fetchSeqRef = useRef(0);
   const [saving, setSaving] = useState(false);
   const [snapshotting, setSnapshotting] = useState(false);
@@ -72,11 +77,16 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
   const [snapshotLabel, setSnapshotLabel] = useState<string>('');
 
   const fetchWorkspace = async () => {
+    if (!useAuthStore.getState().token) {
+      setLoading(false);
+      return;
+    }
     const seq = ++fetchSeqRef.current;
     try {
       setLoading(true);
       setLoadError(null);
-      const [allocRes, snapRes]: any[] = await Promise.all([
+      setSnapshotsError(null);
+      const [allocResult, snapResult] = await Promise.allSettled([
         api.get('/revenue/allocation', {
           params: {
             reportingMonth,
@@ -91,34 +101,47 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
 
       if (seq !== fetchSeqRef.current) return;
 
-      if (allocRes?.success) {
-        const fetchedLines = allocRes.unitEconomicsLines || [];
-        setLines(fetchedLines);
-        setOverheadSummary(allocRes.overheadSummary || { totalMonthlyOverhead: 0 });
-        const saved = allocRes.savedConfig;
-        if (saved) {
-          setMethod(saved.method || 'REVENUE_WEIGHTED');
-          setTargetLineId(saved.targetUnitEconomicsId || (fetchedLines[0]?.id ?? ''));
-          const pctState: Record<string, string> = {};
-          for (const it of saved.items || []) {
-            pctState[it.unitEconomicsId] = String(it.allocationPercentage ?? 0);
+      if (allocResult.status === 'fulfilled') {
+        const allocRes: any = allocResult.value;
+        if (allocRes?.success) {
+          const fetchedLines = allocRes.unitEconomicsLines || [];
+          setLines(fetchedLines);
+          setOverheadSummary(allocRes.overheadSummary || { totalMonthlyOverhead: 0 });
+          const saved = allocRes.savedConfig;
+          if (saved) {
+            setMethod(saved.method || 'REVENUE_WEIGHTED');
+            setTargetLineId(saved.targetUnitEconomicsId || (fetchedLines[0]?.id ?? ''));
+            const pctState: Record<string, string> = {};
+            for (const it of saved.items || []) {
+              pctState[it.unitEconomicsId] = String(it.allocationPercentage ?? 0);
+            }
+            setCustomPercentages(pctState);
+          } else {
+            setMethod(allocRes.calculation?.method || 'REVENUE_WEIGHTED');
+            setTargetLineId(fetchedLines[0]?.id ?? '');
+            setCustomPercentages({});
           }
-          setCustomPercentages(pctState);
+          setHasLoaded(true);
         } else {
-          setMethod(allocRes.calculation?.method || 'REVENUE_WEIGHTED');
-          setTargetLineId(fetchedLines[0]?.id ?? '');
-          setCustomPercentages({});
+          setLoadError(toLoadErrorState(new Error(allocRes?.error || 'Failed to load overhead allocation workspace')));
         }
-        setHasLoaded(true);
+      } else {
+        if (isSessionExpiredError(allocResult.reason) || !useAuthStore.getState().token) return;
+        setLoadError(toLoadErrorState(allocResult.reason));
       }
-      if (snapRes?.success) {
-        setSnapshots(snapRes.snapshots || []);
+
+      if (snapResult.status === 'fulfilled') {
+        const snapRes: any = snapResult.value;
+        if (snapRes?.success) {
+          setSnapshots(snapRes.snapshots || []);
+          setSnapshotsLoaded(true);
+        } else {
+          setSnapshotsError(toLoadErrorState(new Error(snapRes?.error || 'Failed to load reporting snapshots')));
+        }
+      } else {
+        if (isSessionExpiredError(snapResult.reason) || !useAuthStore.getState().token) return;
+        setSnapshotsError(toLoadErrorState(snapResult.reason));
       }
-    } catch (err: any) {
-      if (seq !== fetchSeqRef.current) return;
-      const msg = err?.response?.data?.error || 'Failed to load overhead allocation workspace';
-      setLoadError(msg);
-      toast.error(msg);
     } finally {
       if (seq === fetchSeqRef.current) {
         setLoading(false);
@@ -212,20 +235,27 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
 
   if (loadError && !hasLoaded) {
     return (
-      <Card className="min-w-0 w-full rounded-2xl border-[var(--line)] bg-[var(--surface)]">
-        <CardContent className="py-12 px-4 text-center space-y-2.5">
-          <AlertCircle className="w-7 h-7 text-[var(--bad)] mx-auto" />
-          <p className="text-sm font-bold text-[var(--ink)]">{loadError}</p>
-          <Button type="button" size="sm" variant="outline" onClick={fetchWorkspace} className="rounded-xl text-xs font-bold cursor-pointer">
-            Retry Loading
-          </Button>
-        </CardContent>
-      </Card>
+      <ErrorState
+        compact
+        title="Couldn't load overhead allocation"
+        message={loadError.message}
+        onRetry={loadError.forbidden ? undefined : fetchWorkspace}
+        isRetrying={loading}
+      />
     );
   }
 
   return (
     <div className="space-y-6 min-w-0" aria-busy={loading}>
+      {loadError && hasLoaded && (
+        <ErrorState
+          inline
+          title="Couldn't refresh overhead allocation"
+          message={loadError.message}
+          onRetry={loadError.forbidden ? undefined : fetchWorkspace}
+          isRetrying={loading}
+        />
+      )}
       {/* Control & Reconciliation Card */}
       <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] overflow-hidden">
         <CardHeader className="p-4 sm:p-5 pb-4 border-b border-[var(--line)] bg-[var(--raised)]">
@@ -614,8 +644,25 @@ export const OverheadAllocationStudio: React.FC<OverheadAllocationStudioProps> =
             </div>
           </div>
         </CardHeader>
-        <CardContent className="p-4 sm:p-5">
-          {snapshots.length === 0 ? (
+        <CardContent className="p-4 sm:p-5 space-y-3">
+          {snapshotsError && snapshotsLoaded && (
+            <ErrorState
+              inline
+              title="Couldn't refresh reporting snapshots"
+              message={snapshotsError.message}
+              onRetry={snapshotsError.forbidden ? undefined : fetchWorkspace}
+              isRetrying={loading}
+            />
+          )}
+          {snapshotsError && !snapshotsLoaded ? (
+            <ErrorState
+              compact
+              title="Couldn't load reporting snapshots"
+              message={snapshotsError.message}
+              onRetry={snapshotsError.forbidden ? undefined : fetchWorkspace}
+              isRetrying={loading}
+            />
+          ) : snapshots.length === 0 ? (
             <p className="text-xs text-[var(--ink-3)]">
               No snapshots saved for {reportingMonth} yet.
             </p>

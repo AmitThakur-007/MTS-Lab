@@ -9,6 +9,7 @@ import RepairRecordDetail from '@/components/repair/RepairRecordDetail';
 import { RepairDetailsSkeleton } from '@/components/common/SkeletonLoaders';
 import { ErrorState } from '@/components/common/ErrorState';
 import { isTechnicianRole } from '@/lib/roles';
+import { isForbiddenError, isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
 
 const SMS_VIEW_ROLES = new Set(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'RECEPTIONIST']);
 
@@ -47,6 +48,7 @@ export default function RepairDetails() {
   const [refreshing, setRefreshing] = useState(false);
   const [notesLoading, setNotesLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorForbidden, setErrorForbidden] = useState(false);
   const [notesError, setNotesError] = useState<string | null>(null);
 
   const fetchSeqRef = useRef(0);
@@ -113,7 +115,8 @@ export default function RepairDetails() {
       if (!id) {
         setLoading(false);
         setNotesLoading(false);
-        setError('Invalid repair ticket identifier.');
+        setError('Repair not found.');
+        setErrorForbidden(false);
         return;
       }
 
@@ -124,6 +127,7 @@ export default function RepairDetails() {
 
       if (!isBackground) {
         setError(null);
+        setErrorForbidden(false);
         setRefreshing(true);
       } else {
         setRefreshing(true);
@@ -139,15 +143,20 @@ export default function RepairDetails() {
         if (!mountedRef.current || seqId !== fetchSeqRef.current) return;
 
         if (repairResult.status === 'rejected' || !repairResult.value) {
-          const message =
-            repairResult.status === 'rejected'
-              ? repairResult.reason?.message || 'Failed to load repair details'
-              : 'Repair ticket not found.';
+          const reason = repairResult.status === 'rejected' ? repairResult.reason : null;
+          if (reason && (isSessionExpiredError(reason) || !useAuthStore.getState().token)) {
+            return;
+          }
+          const loadErr = reason
+            ? toLoadErrorState(reason)
+            : { message: 'Repair not found.', forbidden: false };
+          const forbidden = Boolean(loadErr.forbidden || isForbiddenError(reason));
 
           if (!repairRef.current || !isBackground) {
-            setError(message);
+            setError(loadErr.message);
+            setErrorForbidden(forbidden);
           } else {
-            toast.error(message);
+            toast.error(loadErr.message);
           }
           return;
         }
@@ -192,11 +201,15 @@ export default function RepairDetails() {
         }
       } catch (err: any) {
         if (!mountedRef.current || seqId !== fetchSeqRef.current) return;
-        const message = err?.message || 'Failed to load repair details';
+        if (isSessionExpiredError(err) || !useAuthStore.getState().token) {
+          return;
+        }
+        const loadErr = toLoadErrorState(err);
         if (!repairRef.current || !options.background) {
-          setError(message);
+          setError(loadErr.message);
+          setErrorForbidden(Boolean(loadErr.forbidden));
         } else {
-          toast.error(message);
+          toast.error(loadErr.message);
         }
       } finally {
         if (mountedRef.current && seqId === fetchSeqRef.current) {
@@ -212,6 +225,7 @@ export default function RepairDetails() {
   useEffect(() => {
     const cached = findCachedRepair(id, user?.id);
     setError(null);
+    setErrorForbidden(false);
     setNotesError(null);
     setSmsHistory([]);
 
@@ -264,7 +278,7 @@ export default function RepairDetails() {
         <ErrorState
           title="Unable to Load Repair Details"
           message={error}
-          onRetry={() => fetchData({ background: false, forceStaffRefresh: true })}
+          onRetry={errorForbidden ? undefined : () => fetchData({ background: false, forceStaffRefresh: true })}
           onBack={handleGoBack}
           isRetrying={refreshing}
         />
@@ -273,7 +287,17 @@ export default function RepairDetails() {
   }
 
   if (!repair) {
-    return <RepairDetailsSkeleton />;
+    return (
+      <div className="max-w-7xl 2xl:max-w-[1440px] min-[1920px]:max-w-[1600px] mx-auto px-0 sm:px-1 py-6 w-full min-w-0">
+        <ErrorState
+          title="Unable to Load Repair Details"
+          message="Please try again."
+          onRetry={() => fetchData({ background: false, forceStaffRefresh: true })}
+          onBack={handleGoBack}
+          isRetrying={refreshing}
+        />
+      </div>
+    );
   }
 
   return (
