@@ -4168,6 +4168,12 @@ textarea[readonly]:not(.keep-white):not(.service-slip-root *) {
    Hides app shell/sidebar/header during direct printing & enforces crisp ink.
    ========================================================================== */
 @media print {
+  [data-testid="christmas-snowfall"],
+  [data-testid="christmas-snow-toggle"] {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
   body.mts-a4-report-print-mode *,
   body.mts-thermal-print-mode * {
     visibility: hidden !important;

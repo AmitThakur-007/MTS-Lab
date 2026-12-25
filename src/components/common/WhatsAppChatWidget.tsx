@@ -193,6 +193,11 @@ export function writeStoredFloatingPosition(position: FloatingPosition): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(WHATSAPP_POSITION_STORAGE_KEY, position);
+    window.dispatchEvent(
+      new CustomEvent('mts-whatsapp-position-change', {
+        detail: { position },
+      })
+    );
   } catch {
     // Ignore storage write errors in restricted browsing modes
   }

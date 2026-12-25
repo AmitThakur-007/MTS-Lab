@@ -18,6 +18,7 @@ import Navbar from '@/components/Navbar';
 import MobileBottomNav from '@/components/common/MobileBottomNav';
 import { ChristmasAnimationErrorBoundary } from '@/components/theme/ChristmasAnimationErrorBoundary';
 import { ChristmasSantaViewportOverlay } from '@/components/theme/ChristmasSantaViewportOverlay';
+import { PublicChristmasSnowfall } from '@/components/theme/ChristmasSnowfall';
 
 // Lazy-loaded secondary public & auth routes
 const About = lazy(() => import('./pages/About'));
@@ -270,6 +271,7 @@ export default function App() {
             <Toaster position="top-right" />
           </div>
           <ChristmasAnimationErrorBoundary>
+            <PublicChristmasSnowfall />
             <ChristmasSantaViewportOverlay />
           </ChristmasAnimationErrorBoundary>
         </Router>

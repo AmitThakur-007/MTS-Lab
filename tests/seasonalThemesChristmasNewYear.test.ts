@@ -205,6 +205,7 @@ test('Christmas Festival & International New Year Themes — Integration & Regre
     const appSrc = read('src/App.tsx');
     assert.match(appSrc, /ChristmasAnimationErrorBoundary/);
     assert.match(appSrc, /ChristmasSantaViewportOverlay/);
+    assert.match(appSrc, /PublicChristmasSnowfall/);
 
     const overlaySrc = read('src/components/theme/ChristmasSantaViewportOverlay.tsx');
     assert.match(overlaySrc, /createPortal\(/);
