@@ -128,6 +128,7 @@ export default function Settings() {
     effectiveTheme,
     globalTheme,
     isFestivalEnforced,
+    supportsAppearanceSwitch,
     setUserPreference,
     isThemeLoading,
     themeError,
@@ -902,7 +903,10 @@ export default function Settings() {
                         Global Festival Mode Active ({globalTheme.effectiveTheme.replace(/-/g, ' ').toUpperCase()})
                       </p>
                       <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
-                        {globalTheme.festivalGreeting}. Your saved personal theme preference will resume automatically once the scheduled festival theme ends.
+                        {globalTheme.festivalGreeting}.{' '}
+                        {supportsAppearanceSwitch
+                          ? 'You can switch between Light, Dark, and System appearance below while keeping the seasonal theme active.'
+                          : 'Your saved personal theme preference will resume automatically once the scheduled festival theme ends.'}
                       </p>
                     </div>
                   </div>

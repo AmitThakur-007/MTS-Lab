@@ -17,11 +17,11 @@ export default function ThemeToggle({
   size = 'md',
   isHeroOverlay = false,
 }: ThemeToggleProps) {
-  const { userPreference, setUserPreference, effectiveTheme, isFestivalEnforced } = useAppTheme();
+  const { userPreference, setUserPreference, isDarkMode, supportsAppearanceSwitch, isFestivalEnforced } = useAppTheme();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const isDarkMode = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
+  const isAppearanceLocked = isFestivalEnforced && !supportsAppearanceSwitch;
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -48,8 +48,8 @@ export default function ThemeToggle({
   }, [isOpen]);
 
   const handleToggle = () => {
-    if (isFestivalEnforced) return;
-    // Direct deterministic toggle between Light and Dark based on active resolved theme
+    if (isAppearanceLocked) return;
+    // Direct deterministic toggle between Light and Dark based on active resolved polarity
     if (isDarkMode) {
       setUserPreference('light');
     } else {
@@ -88,7 +88,7 @@ export default function ThemeToggle({
         <button
           type="button"
           onClick={() => handleSelectPreference('light')}
-          disabled={isFestivalEnforced}
+          disabled={isAppearanceLocked}
           aria-pressed={userPreference === 'light'}
           className={cn(
             "flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
@@ -104,7 +104,7 @@ export default function ThemeToggle({
         <button
           type="button"
           onClick={() => handleSelectPreference('dark')}
-          disabled={isFestivalEnforced}
+          disabled={isAppearanceLocked}
           aria-pressed={userPreference === 'dark'}
           className={cn(
             "flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
@@ -120,7 +120,7 @@ export default function ThemeToggle({
         <button
           type="button"
           onClick={() => handleSelectPreference('system')}
-          disabled={isFestivalEnforced}
+          disabled={isAppearanceLocked}
           aria-pressed={userPreference === 'system'}
           className={cn(
             "flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
@@ -141,11 +141,15 @@ export default function ThemeToggle({
     <div className={cn("relative inline-block text-left", className)} ref={dropdownRef}>
       <Tooltip
         content={
-          isFestivalEnforced
+          isAppearanceLocked
             ? 'Festival theme active (Admin enforced)'
             : isDarkMode
-            ? 'Switch to Light Mode (right-click for options)'
-            : 'Switch to Dark Mode (right-click for options)'
+            ? isFestivalEnforced
+              ? 'Switch to Light Mode (seasonal theme stays active)'
+              : 'Switch to Light Mode (right-click for options)'
+            : isFestivalEnforced
+              ? 'Switch to Dark Mode (seasonal theme stays active)'
+              : 'Switch to Dark Mode (right-click for options)'
         }
         side="bottom"
         sideOffset={8}

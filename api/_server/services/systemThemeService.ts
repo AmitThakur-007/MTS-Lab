@@ -13,7 +13,9 @@ export type GlobalThemeId =
   | 'dashain'
   | 'tihar'
   | 'holi'
-  | 'nepali-new-year';
+  | 'nepali-new-year'
+  | 'christmas'
+  | 'international-new-year';
 
 export const VALID_THEMES: readonly GlobalThemeId[] = [
   'light',
@@ -24,6 +26,8 @@ export const VALID_THEMES: readonly GlobalThemeId[] = [
   'tihar',
   'holi',
   'nepali-new-year',
+  'christmas',
+  'international-new-year',
 ] as const;
 
 export const FESTIVAL_THEMES: readonly GlobalThemeId[] = [
@@ -31,6 +35,8 @@ export const FESTIVAL_THEMES: readonly GlobalThemeId[] = [
   'tihar',
   'holi',
   'nepali-new-year',
+  'christmas',
+  'international-new-year',
 ] as const;
 
 export interface FestivalSchedule {
@@ -49,7 +55,7 @@ export interface SystemThemeConfig {
   isScheduledActive: boolean;
   // Backward compatibility fields:
   festivalModeEnabled: boolean;
-  activeFestival: 'dashain' | 'tihar' | 'holi' | 'nepali-new-year';
+  activeFestival: 'dashain' | 'tihar' | 'holi' | 'nepali-new-year' | 'christmas' | 'international-new-year';
   updatedAt: string;
   updatedBy?: string | null;
   updatedByName?: string | null;
@@ -60,6 +66,8 @@ export const DEFAULT_FESTIVAL_GREETINGS: Record<string, string> = {
   tihar: 'शुभ दीपावली तथा तिहारको हार्दिक शुभकामना | Happy Tihar & Deepawali - Festival of Lights',
   holi: 'होली पर्वको हार्दिक शुभकामना | Happy Holi - Festival of Vibrant Colors & Joy',
   'nepali-new-year': 'नयाँ वर्षको हार्दिक मंगलमय शुभकामना | Happy Nepali New Year - Fresh Beginnings',
+  christmas: 'Merry Christmas | Celebrate the Season with Excellence at MTS Lab Kathmandu',
+  'international-new-year': 'Happy New Year | Welcome the New Year with Precision & Growth at MTS Lab Kathmandu',
 };
 
 const DEFAULT_CONFIG: SystemThemeConfig = {
@@ -437,7 +445,7 @@ export async function updateSystemThemeConfig(
     activeTheme,
     effectiveTheme,
     festivalGreeting: updates.festivalGreeting !== undefined
-      ? String(updates.festivalGreeting).trim()
+      ? (String(updates.festivalGreeting).trim() || defaultGreeting)
       : (current.festivalGreeting || defaultGreeting),
     customMessage: updates.customMessage !== undefined
       ? String(updates.customMessage).trim()

@@ -11,13 +11,21 @@ export type ThemeId =
   | 'dashain'
   | 'tihar'
   | 'holi'
-  | 'nepali-new-year';
+  | 'nepali-new-year'
+  | 'christmas'
+  | 'international-new-year';
 
 export type ThemePreference = ThemeId | 'system' | 'global';
 
 export type SidebarSurface = 'default' | 'black';
 
-export type FestivalType = 'dashain' | 'tihar' | 'holi' | 'nepali-new-year';
+export type FestivalType =
+  | 'dashain'
+  | 'tihar'
+  | 'holi'
+  | 'nepali-new-year'
+  | 'christmas'
+  | 'international-new-year';
 
 export interface FestivalSchedule {
   enabled: boolean;
@@ -51,10 +59,14 @@ export type ActiveTheme =
   | 'tihar'
   | 'holi'
   | 'nepali-new-year'
+  | 'christmas'
+  | 'international-new-year'
   | 'festival-holi'
   | 'festival-dashain'
   | 'festival-tihar'
-  | 'festival-nepali-new-year';
+  | 'festival-nepali-new-year'
+  | 'festival-christmas'
+  | 'festival-international-new-year';
 
 interface ThemeContextType {
   userPreference: ThemePreference;
@@ -62,6 +74,8 @@ interface ThemeContextType {
   setSidebarSurface: (surface: SidebarSurface) => void;
   globalTheme: GlobalThemeConfig;
   effectiveTheme: ThemeId;
+  isDarkMode: boolean;
+  supportsAppearanceSwitch: boolean;
   isFestivalEnforced: boolean;
   isScheduledActive: boolean;
   previewTheme: ThemeId | null;
@@ -120,6 +134,8 @@ export const VALID_THEME_IDS: readonly ThemeId[] = [
   'tihar',
   'holi',
   'nepali-new-year',
+  'christmas',
+  'international-new-year',
 ] as const;
 
 export const FESTIVAL_THEME_IDS: readonly ThemeId[] = [
@@ -127,7 +143,28 @@ export const FESTIVAL_THEME_IDS: readonly ThemeId[] = [
   'tihar',
   'holi',
   'nepali-new-year',
+  'christmas',
+  'international-new-year',
 ] as const;
+
+export const DUAL_APPEARANCE_FESTIVAL_THEMES: readonly ThemeId[] = [
+  'christmas',
+  'international-new-year',
+] as const;
+
+export function resolveThemeIsDark(
+  themeId: ThemeId,
+  userPreference: ThemePreference,
+  systemIsDark: boolean
+): boolean {
+  if (DUAL_APPEARANCE_FESTIVAL_THEMES.includes(themeId)) {
+    if (userPreference === 'dark' || userPreference === 'night') return true;
+    if (userPreference === 'light' || userPreference === 'neutral-default') return false;
+    if (userPreference === 'system') return systemIsDark;
+    return themeId === 'international-new-year';
+  }
+  return themeId === 'dark' || themeId === 'night' || themeId === 'tihar';
+}
 
 function normalizeClientSchedule(raw: any): FestivalSchedule {
   const themeId: ThemeId = raw?.themeId && VALID_THEME_IDS.includes(raw.themeId)
@@ -223,7 +260,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       const saved = localStorage.getItem(MTSLAB_THEME_PREFERENCE_STORAGE_KEY) as ThemePreference;
       if (saved && [
-        'light', 'dark', 'night', 'neutral-default', 'dashain', 'tihar', 'holi', 'nepali-new-year', 'system', 'global'
+        'light', 'dark', 'night', 'neutral-default', 'dashain', 'tihar', 'holi', 'nepali-new-year', 'christmas', 'international-new-year', 'system', 'global'
       ].includes(saved)) {
         return saved;
       }
@@ -375,6 +412,18 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return globalTheme.effectiveTheme || globalTheme.activeTheme || 'neutral-default';
   }, [previewTheme, globalTheme, userPreference, isFestivalEnforced, systemIsDark]);
 
+  const supportsAppearanceSwitch = useMemo(() => {
+    return (
+      DUAL_APPEARANCE_FESTIVAL_THEMES.includes(effectiveTheme) ||
+      !isFestivalEnforced
+    );
+  }, [effectiveTheme, isFestivalEnforced]);
+
+  const isDarkMode = useMemo(
+    () => resolveThemeIsDark(effectiveTheme, userPreference, systemIsDark),
+    [effectiveTheme, userPreference, systemIsDark]
+  );
+
   // Apply theme classes to <html> root element
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -389,20 +438,22 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       'theme-festival-dashain',
       'theme-festival-tihar',
       'theme-festival-holi',
-      'theme-festival-nepali-new-year'
+      'theme-festival-nepali-new-year',
+      'theme-festival-christmas',
+      'theme-festival-international-new-year'
     );
 
-    const isDark = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
-    root.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    root.setAttribute('data-theme', isDarkMode ? 'dark' : 'light');
     root.setAttribute('data-theme-id', effectiveTheme);
-    root.style.colorScheme = isDark ? 'dark' : 'light';
+    root.style.colorScheme = isDarkMode ? 'dark' : 'light';
 
     const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (metaThemeColor) {
-      metaThemeColor.setAttribute(
-        'content',
-        effectiveTheme === 'night' ? '#05070C' : isDark ? '#111116' : '#F3F3F6'
-      );
+      let metaHex = isDarkMode ? '#111116' : '#F3F3F6';
+      if (effectiveTheme === 'night') metaHex = '#05070C';
+      else if (effectiveTheme === 'christmas') metaHex = isDarkMode ? '#101813' : '#F7F9F7';
+      else if (effectiveTheme === 'international-new-year') metaHex = isDarkMode ? '#10182B' : '#F7F7FA';
+      metaThemeColor.setAttribute('content', metaHex);
     }
 
     switch (effectiveTheme) {
@@ -430,23 +481,38 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       case 'nepali-new-year':
         root.classList.add('theme-festival', 'theme-festival-nepali-new-year');
         break;
+      case 'christmas':
+        root.classList.add('theme-festival', 'theme-festival-christmas');
+        if (isDarkMode) root.classList.add('dark');
+        break;
+      case 'international-new-year':
+        root.classList.add('theme-festival', 'theme-festival-international-new-year');
+        if (isDarkMode) root.classList.add('dark');
+        break;
       default:
         root.classList.add('theme-neutral-default');
         break;
     }
-  }, [effectiveTheme]);
+  }, [effectiveTheme, isDarkMode]);
 
   // User preference setter with persistent storage
   const setUserPreference = useCallback((preference: ThemePreference) => {
+    const isDualActive = DUAL_APPEARANCE_FESTIVAL_THEMES.includes(effectiveTheme);
     if (isFestivalEnforced && preference !== 'global') {
-      toast.info('Festival theme is active globally. Personal preferences resume when it ends.');
-      return;
+      if (!isDualActive) {
+        toast.info('Festival theme is active globally. Personal preferences resume when it ends.');
+        return;
+      }
+      if (!['light', 'dark', 'system'].includes(preference)) {
+        toast.info('Seasonal festival stays active. Choose Light, Dark, or System appearance.');
+        return;
+      }
     }
     setUserPreferenceState(preference);
     try {
       localStorage.setItem(MTSLAB_THEME_PREFERENCE_STORAGE_KEY, preference);
     } catch (_) {}
-  }, [isFestivalEnforced]);
+  }, [isFestivalEnforced, effectiveTheme]);
 
   // Super Admin action: persist theme strictly from authoritative server response (no premature optimistic write)
   const applyGlobalTheme = useCallback(async (
@@ -579,7 +645,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Legacy previewFestival adapter
   const previewFestival = useMemo<FestivalType | null>(() => {
-    if (previewTheme && ['dashain', 'tihar', 'holi', 'nepali-new-year'].includes(previewTheme)) {
+    if (previewTheme && FESTIVAL_THEME_IDS.includes(previewTheme)) {
       return previewTheme as FestivalType;
     }
     return null;
@@ -596,6 +662,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setSidebarSurface,
       globalTheme,
       effectiveTheme,
+      isDarkMode,
+      supportsAppearanceSwitch,
       isFestivalEnforced,
       isScheduledActive,
       previewTheme,
@@ -619,6 +687,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setSidebarSurface,
       globalTheme,
       effectiveTheme,
+      isDarkMode,
+      supportsAppearanceSwitch,
       isFestivalEnforced,
       isScheduledActive,
       previewTheme,

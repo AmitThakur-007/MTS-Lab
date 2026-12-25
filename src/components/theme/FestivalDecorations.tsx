@@ -1,9 +1,11 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { useAppTheme, ThemeId } from '@/context/ThemeContext';
+import christmasSantaImg from '@/assets/images/christmas_santa_reindeer_1798191310978.jpg';
 
 interface FestivalDecorationsProps {
   forcedTheme?: ThemeId;
+  forcedDarkMode?: boolean;
   variant?: 'banner' | 'card-preview' | 'floating-accent';
   className?: string;
   customGreeting?: string;
@@ -247,14 +249,84 @@ export const NewYearArtwork: React.FC<{ className?: string }> = ({ className }) 
   </svg>
 );
 
+// 5. Christmas Festival: Evergreen Pine Wreath, Crimson Ribbon & Warm Gold Star
+export const ChristmasArtwork: React.FC<{ className?: string }> = ({ className }) => (
+  <svg
+    viewBox="0 0 120 120"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={cn("w-14 h-14 sm:w-16 sm:h-16 shrink-0 drop-shadow-md select-none", className)}
+    aria-label="Christmas Festival Evergreen Wreath"
+    role="img"
+  >
+    <circle cx="60" cy="64" r="34" stroke="#0B2E20" strokeWidth="14" />
+    <circle cx="60" cy="64" r="34" stroke="#14532D" strokeWidth="9" strokeDasharray="10 5" strokeLinecap="round" />
+    <circle cx="60" cy="64" r="28" stroke="#1E6B3B" strokeWidth="3.5" strokeDasharray="6 8" strokeLinecap="round" />
+
+    {/* Warm Gold Star at Apex */}
+    <path
+      d="M60 14L63.8 22.8L73.2 23.6L66 29.8L68.2 39L60 34L51.8 39L54 29.8L46.8 23.6L56.2 22.8L60 14Z"
+      fill="#D6B15E"
+    />
+    <circle cx="60" cy="27" r="2.2" fill="#FFFFFF" />
+
+    {/* Restrained Crimson Holly Berries */}
+    <circle cx="34" cy="46" r="4" fill="#B4232F" />
+    <circle cx="86" cy="46" r="4" fill="#B4232F" />
+    <circle cx="29" cy="70" r="3.5" fill="#D6B15E" />
+    <circle cx="91" cy="70" r="3.5" fill="#D6B15E" />
+
+    {/* Crimson Ribbon Bow at Base */}
+    <path
+      d="M60 93C50 86 38 89 39 97C40 103 52 100 60 95C68 100 80 103 81 97C82 89 70 86 60 93Z"
+      fill="#B4232F"
+    />
+    <path d="M56 96L48 110H55L60 99L65 110H72L64 96Z" fill="#7F1D2D" />
+    <circle cx="60" cy="94" r="4.5" fill="#D6B15E" />
+  </svg>
+);
+
+// 6. International New Year: Midnight Navy & Warm Gold Celestial Crest
+export const InternationalNewYearArtwork: React.FC<{ className?: string }> = ({ className }) => (
+  <svg
+    viewBox="0 0 120 120"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={cn("w-14 h-14 sm:w-16 sm:h-16 shrink-0 drop-shadow-md select-none", className)}
+    aria-label="International New Year Celestial Crest"
+    role="img"
+  >
+    <circle cx="60" cy="60" r="44" fill="#10182B" stroke="#D6B15E" strokeWidth="2.5" />
+    <circle cx="60" cy="60" r="34" stroke="#D6B15E" strokeOpacity="0.35" strokeWidth="1.2" strokeDasharray="3 4" />
+
+    {/* Precision Celestial Burst */}
+    <path
+      d="M60 22L64.5 52.5L95 57L64.5 61.5L60 92L55.5 61.5L25 57L55.5 52.5L60 22Z"
+      fill="#F0D48A"
+    />
+    <path
+      d="M60 36L62.5 54.5L81 57L62.5 59.5L60 78L57.5 59.5L39 57L57.5 54.5L60 36Z"
+      fill="#FFFFFF"
+      fillOpacity="0.9"
+    />
+    {/* Accent Gold Sparks */}
+    <circle cx="36" cy="36" r="2.8" fill="#D6B15E" />
+    <circle cx="86" cy="34" r="2.4" fill="#F0D48A" />
+    <circle cx="88" cy="82" r="2.8" fill="#D6B15E" />
+    <circle cx="34" cy="80" r="2.2" fill="#F0D48A" />
+  </svg>
+);
+
 export const FestivalDecorations: React.FC<FestivalDecorationsProps> = ({
   forcedTheme,
+  forcedDarkMode,
   variant = 'banner',
   className,
   customGreeting,
 }) => {
-  const { effectiveTheme, globalTheme } = useAppTheme();
+  const { effectiveTheme, globalTheme, isDarkMode } = useAppTheme();
   const active = forcedTheme || effectiveTheme;
+  const resolvedDark = forcedDarkMode ?? isDarkMode;
 
   // STRICT RULE: If theme is light, dark, night, or neutral-default, render NOTHING.
   if (
@@ -459,6 +531,269 @@ export const FestivalDecorations: React.FC<FestivalDecorationsProps> = ({
           </div>
           <div className="hidden sm:flex items-center gap-2 shrink-0 pr-1">
             <NewYearArtwork className="w-10 h-10 opacity-70" />
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (active === 'christmas') {
+    if (variant === 'card-preview') {
+      return (
+        <div
+          className={cn(
+            "flex items-center gap-2.5 p-3 rounded-xl border select-none",
+            resolvedDark
+              ? "bg-[#0B2E20] border-[#D6B15E]/35 text-white"
+              : "bg-[#F7F9F7] border-[#D4E0D6] text-[#101813]",
+            className
+          )}
+        >
+          <ChristmasArtwork className="w-10 h-10" />
+          <div className="min-w-0">
+            <span className={cn("text-xs font-black tracking-wide block uppercase", resolvedDark ? "text-[#F0D48A]" : "text-[#14532D]")}>
+              Christmas Festival
+            </span>
+            <span className={cn("text-[10px] font-medium truncate block", resolvedDark ? "text-[#C2D1C6]" : "text-[#3D5244]")}>
+              Merry Christmas · Celebrate the season
+            </span>
+          </div>
+        </div>
+      );
+    }
+
+    const displayGreeting =
+      customGreeting && !customGreeting.includes('Excellence & Precision at MTS Lab')
+        ? customGreeting
+        : 'Merry Christmas | Celebrate the Season with Excellence at MTS Lab Kathmandu';
+
+    return (
+      <section
+        data-testid="festival-banner-christmas"
+        className={cn(
+          "relative overflow-hidden rounded-2xl border p-3.5 sm:p-4 mb-4 sm:mb-6 select-none transition-colors",
+          resolvedDark
+            ? "bg-gradient-to-r from-[#0B2E20] via-[#10261C] to-[#15221A] border-[#D6B15E]/35 text-white shadow-none"
+            : "bg-gradient-to-r from-[#FFFFFF] via-[#F4F8F5] to-[#E9F2EC] border-[#C4D4C7] text-[#101813] shadow-sm",
+          className
+        )}
+        aria-label="Christmas Festival Greeting"
+      >
+        {/* Decorative Non-Interactive Santa Claus & Reindeer Sky Track */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none hidden md:block absolute inset-y-0 right-0 w-[52%] lg:w-[46%] overflow-hidden"
+        >
+          <div
+            className={cn(
+              "absolute inset-0",
+              resolvedDark
+                ? "bg-gradient-to-l from-[#0B2E20]/85 via-[#0B2E20]/30 to-transparent"
+                : "bg-gradient-to-l from-[#0B2E20]/14 via-[#14532D]/6 to-transparent"
+            )}
+          />
+          <div className="mts-sleigh-track absolute inset-y-1.5 right-3 flex items-center justify-end">
+            <div className="relative h-full aspect-[16/9] max-h-[82px] rounded-xl overflow-hidden border border-[#D6B15E]/40 bg-[#0B2E20] shadow-sm">
+              <img
+                src={christmasSantaImg}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="w-full h-full object-cover object-center opacity-95"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#0B2E20]/45 via-transparent to-[#0B2E20]/35" />
+            </div>
+          </div>
+        </div>
+
+        {/* Main Accessible Greeting Content (Strictly Above Decorative Layer) */}
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 md:pr-[44%] lg:pr-[42%]">
+          <div className="flex items-center gap-3 min-w-0">
+            <ChristmasArtwork className="w-12 h-12 sm:w-14 sm:h-14" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span
+                  className={cn(
+                    "text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border",
+                    resolvedDark
+                      ? "bg-[#7F1D2D] text-[#FFFFFF] border-[#D6B15E]/50"
+                      : "bg-[#14532D] text-[#FFFFFF] border-transparent"
+                  )}
+                >
+                  Christmas Festival
+                </span>
+                <span
+                  className={cn(
+                    "text-xs sm:text-sm font-extrabold tracking-tight",
+                    resolvedDark ? "text-[#F0D48A]" : "text-[#B4232F]"
+                  )}
+                >
+                  Merry Christmas
+                </span>
+              </div>
+              <p
+                className={cn(
+                  "text-xs sm:text-sm font-bold mt-1 leading-snug line-clamp-2",
+                  resolvedDark ? "text-white" : "text-[#101813]"
+                )}
+              >
+                {displayGreeting}
+              </p>
+              <p
+                className={cn(
+                  "text-[11px] font-medium mt-0.5 hidden sm:block",
+                  resolvedDark ? "text-[#C2D1C6]" : "text-[#3D5244]"
+                )}
+              >
+                Celebrate the season with warm wishes to our entire engineering team and valued customers.
+              </p>
+            </div>
+          </div>
+
+          {/* Compact Static/Proportional Santa Vignette on Small Screens (< md) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none md:hidden flex items-center justify-end shrink-0"
+          >
+            <div className="w-28 sm:w-36 aspect-[16/9] rounded-xl overflow-hidden border border-[#D6B15E]/40 bg-[#0B2E20] shadow-xs">
+              <img
+                src={christmasSantaImg}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="w-full h-full object-cover object-center"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (active === 'international-new-year') {
+    if (variant === 'card-preview') {
+      return (
+        <div
+          className={cn(
+            "flex items-center gap-2.5 p-3 rounded-xl border select-none",
+            resolvedDark
+              ? "bg-[#10182B] border-[#D6B15E]/40 text-white"
+              : "bg-[#F7F7FA] border-[#D8DCE8] text-[#10182B]",
+            className
+          )}
+        >
+          <InternationalNewYearArtwork className="w-10 h-10" />
+          <div className="min-w-0">
+            <span className={cn("text-xs font-black tracking-wide block uppercase", resolvedDark ? "text-[#F0D48A]" : "text-[#10182B]")}>
+              International New Year
+            </span>
+            <span className={cn("text-[10px] font-medium truncate block", resolvedDark ? "text-[#CBD2E1]" : "text-[#434C63]")}>
+              Happy New Year · Welcome the New Year
+            </span>
+          </div>
+        </div>
+      );
+    }
+
+    const displayGreeting =
+      customGreeting && !customGreeting.includes('Excellence & Precision at MTS Lab')
+        ? customGreeting
+        : 'Happy New Year | Welcome the New Year with Precision & Growth at MTS Lab Kathmandu';
+
+    return (
+      <section
+        data-testid="festival-banner-international-new-year"
+        className={cn(
+          "relative overflow-hidden rounded-2xl border p-3.5 sm:p-4 mb-4 sm:mb-6 select-none transition-colors",
+          resolvedDark
+            ? "bg-gradient-to-r from-[#10182B] via-[#131928] to-[#171B26] border-[#D6B15E]/35 text-white shadow-none"
+            : "bg-gradient-to-r from-[#FFFFFF] via-[#F7F7FA] to-[#EEF0F7] border-[#D0D6E5] text-[#10182B] shadow-sm",
+          className
+        )}
+        aria-label="International New Year Greeting"
+      >
+        {/* Confined Subtle Gold Light Points & Restrained Starbursts */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+        >
+          <span
+            className="mts-newyear-particle absolute top-3 right-[18%] w-1.5 h-1.5 rounded-full bg-[#D6B15E]"
+            style={{ animationDelay: '0s' }}
+          />
+          <span
+            className="mts-newyear-particle absolute bottom-3 right-[28%] w-1 h-1 rounded-full bg-[#F0D48A]"
+            style={{ animationDelay: '1.4s' }}
+          />
+          <span
+            className="mts-newyear-particle absolute top-5 right-[8%] w-1.5 h-1.5 rounded-full bg-[#F0D48A]"
+            style={{ animationDelay: '2.6s' }}
+          />
+          <span
+            className="mts-newyear-particle hidden sm:block absolute bottom-4 right-[12%] w-1 h-1 rounded-full bg-[#D6B15E]"
+            style={{ animationDelay: '3.4s' }}
+          />
+          {/* Subtle Gold Firework Starburst SVG in Far Right Decorative Corner */}
+          <svg
+            viewBox="0 0 80 80"
+            fill="none"
+            className={cn(
+              "mts-newyear-burst hidden sm:block absolute -right-2 -top-2 w-20 h-20",
+              resolvedDark ? "opacity-55" : "opacity-35"
+            )}
+          >
+            <circle cx="40" cy="40" r="24" stroke="#D6B15E" strokeOpacity="0.3" strokeWidth="1" strokeDasharray="2 5" />
+            <path d="M40 12V24M40 56V68M12 40H24M56 40H68" stroke="#D6B15E" strokeWidth="1.2" strokeLinecap="round" />
+            <path d="M21 21L29 29M51 51L59 59M59 21L51 29M29 51L21 59" stroke="#F0D48A" strokeWidth="1" strokeLinecap="round" />
+            <circle cx="40" cy="40" r="2.2" fill="#F0D48A" />
+          </svg>
+        </div>
+
+        {/* Main Accessible Greeting Content */}
+        <div className="relative z-10 flex items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <InternationalNewYearArtwork className="w-12 h-12 sm:w-14 sm:h-14" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span
+                  className={cn(
+                    "text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border",
+                    resolvedDark
+                      ? "bg-[#D6B15E] text-[#10182B] border-transparent"
+                      : "bg-[#10182B] text-[#FFFFFF] border-[#D6B15E]/60"
+                  )}
+                >
+                  International New Year
+                </span>
+                <span
+                  className={cn(
+                    "text-xs sm:text-sm font-extrabold tracking-tight",
+                    resolvedDark ? "text-[#F0D48A]" : "text-[#8A6112]"
+                  )}
+                >
+                  Happy New Year
+                </span>
+              </div>
+              <p
+                className={cn(
+                  "text-xs sm:text-sm font-bold mt-1 leading-snug line-clamp-2",
+                  resolvedDark ? "text-white" : "text-[#10182B]"
+                )}
+              >
+                {displayGreeting}
+              </p>
+              <p
+                className={cn(
+                  "text-[11px] font-medium mt-0.5 hidden sm:block",
+                  resolvedDark ? "text-[#CBD2E1]" : "text-[#434C63]"
+                )}
+              >
+                Welcome the New Year with renewed engineering precision, reliability, and service across MTS Lab.
+              </p>
+            </div>
+          </div>
+          <div className="hidden lg:flex items-center gap-2 shrink-0 pr-6 opacity-80">
+            <InternationalNewYearArtwork className="w-10 h-10" />
           </div>
         </div>
       </section>

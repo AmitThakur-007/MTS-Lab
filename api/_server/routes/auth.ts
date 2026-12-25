@@ -2368,9 +2368,7 @@ export function maskEmailAddress(email: string): string {
 }
 
 export const UNIFORM_FORGOT_PASSWORD_MESSAGE =
-  'A 6-digit recovery code has been sent to your email.';
-
-export const EMAIL_NOT_REGISTERED_MESSAGE = 'This email is not registered.';
+  'If an account exists for this email address, password-reset instructions will be sent shortly. Please check your inbox and spam folder.';
 
 export const INVALID_STAFF_EMAIL_MESSAGE =
   'Invalid email address. Please enter the email registered with your staff account.';
@@ -2464,17 +2462,13 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
 
     if (dbErr) {
       console.error('[FORGOT PASSWORD DB ERROR]', dbErr);
-      return res.status(503).json({
-        success: false,
-        error: 'Verification service is temporarily unavailable. Please try again.',
-        message: 'Verification service is temporarily unavailable. Please try again.',
-      });
     }
 
     const user = users && users.length > 0 ? users[0] : null;
 
-    // 2. Unregistered / soft-deleted Email Handling:
+    // 2. Unregistered Email Handling:
     // Do not generate recovery code, do not send email, do not create OTP challenge.
+    // Return uniform HTTP 200 response to prevent staff email discovery.
     if (!user) {
       await logAudit({
         userEmail: normalizedEmail,
@@ -2489,11 +2483,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
         },
       });
 
-      return res.status(400).json({
-        success: false,
-        error: EMAIL_NOT_REGISTERED_MESSAGE,
-        message: EMAIL_NOT_REGISTERED_MESSAGE,
-      });
+      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
     }
 
     const userRole = user.role ? user.role.toUpperCase().replace(/\s+/g, '_').trim() : '';
@@ -2515,11 +2505,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
         },
       });
 
-      return res.status(400).json({
-        success: false,
-        error: EMAIL_NOT_REGISTERED_MESSAGE,
-        message: EMAIL_NOT_REGISTERED_MESSAGE,
-      });
+      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
     }
 
     // 4. Staff Account Status Eligibility Check
@@ -2547,11 +2533,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
         },
       });
 
-      return res.status(400).json({
-        success: false,
-        error: EMAIL_NOT_REGISTERED_MESSAGE,
-        message: EMAIL_NOT_REGISTERED_MESSAGE,
-      });
+      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
     }
 
     // Rate-limiting check: enforce a 30-second cooldown between consecutive OTP requests for the same staff user

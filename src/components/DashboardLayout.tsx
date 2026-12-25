@@ -77,6 +77,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { TooltipShortcut, getModifierKeyLabel } from '@/components/ui/tooltip';
 const FestivalDecorations = lazy(() => import('@/components/theme/FestivalDecorations'));
+const ChristmasSnowfall = lazy(() => import('@/components/theme/ChristmasSnowfall'));
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -119,6 +120,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuthStore();
   const { 
     effectiveTheme, 
+    isDarkMode,
+    supportsAppearanceSwitch,
     userPreference, 
     setUserPreference, 
     isFestivalEnforced, 
@@ -1308,6 +1311,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
       {/* Main Layout Area — flex-1 smoothly adapts when sidebar collapses/expands */}
       <main className="flex-1 flex flex-col min-w-0 max-w-full bg-[var(--workspace-background)] md:m-2 lg:m-2.5 xl:m-3 md:rounded-2xl md:mts-shell-card md:border border-[var(--border-default)] overflow-x-clip overflow-y-hidden relative transition-colors">
+        {effectiveTheme === 'christmas' && (
+          <Suspense fallback={null}>
+            <ChristmasSnowfall variant="contained" />
+          </Suspense>
+        )}
         
         {/* Clean, Responsive Shared Dashboard Header */}
         <header className="pt-[env(safe-area-inset-top)] bg-[var(--surface-primary)] border-b border-[var(--border-default)] shrink-0 z-20 w-full min-w-0 max-w-full overflow-x-clip transition-colors">
@@ -1434,7 +1442,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             {/* Global Festival Mode Indicator (Active) */}
             {isFestivalEnforced && (
               <Tooltip
-                content={`Super Admin globally enabled ${globalTheme.activeFestival.toUpperCase()} theme for all staff`}
+                content={`Super Admin globally enabled ${globalTheme.activeFestival.replace(/-/g, ' ').toUpperCase()} theme for all staff`}
                 side="bottom"
                 sideOffset={8}
                 maxWidth={260}
@@ -1444,12 +1452,19 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     "hidden xl:flex items-center gap-1.5 h-9 lg:h-10 px-3 rounded-xl text-xs font-bold border transition-colors select-none shrink-0",
                     globalTheme.activeFestival === 'holi' && "bg-[var(--brand-soft)] text-[var(--brand)] border-transparent",
                     (globalTheme.activeFestival === 'dashain' || globalTheme.activeFestival === 'tihar') && "bg-[var(--warn-soft)] text-[var(--warn)] border-transparent",
-                    globalTheme.activeFestival === 'nepali-new-year' && "bg-[var(--ok-soft)] text-[var(--ok)] border-transparent"
+                    (globalTheme.activeFestival === 'nepali-new-year' || globalTheme.activeFestival === 'christmas') && "bg-[var(--ok-soft)] text-[var(--ok)] border-transparent",
+                    globalTheme.activeFestival === 'international-new-year' && "bg-[var(--brand-soft)] text-[var(--brand)] border-transparent"
                   )}
                 >
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span className="uppercase tracking-wider font-bold text-[11px]">
-                    {globalTheme.activeFestival === 'nepali-new-year' ? 'New Year' : globalTheme.activeFestival} Festival
+                    {globalTheme.activeFestival === 'nepali-new-year'
+                      ? 'Nepali New Year'
+                      : globalTheme.activeFestival === 'christmas'
+                        ? 'Christmas Festival'
+                        : globalTheme.activeFestival === 'international-new-year'
+                          ? 'New Year'
+                          : `${globalTheme.activeFestival} Festival`}
                   </span>
                 </div>
               </Tooltip>
@@ -1459,7 +1474,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             {previewFestival && (
               <div className="hidden lg:flex items-center gap-1.5 h-9 lg:h-10 px-2.5 bg-[var(--brand-soft)] border border-[var(--line)] rounded-xl text-xs font-bold text-[var(--brand)] shrink-0">
                 <Eye className="w-3.5 h-3.5 shrink-0" />
-                <span>Preview: {previewFestival.toUpperCase()}</span>
+                <span>Preview: {previewFestival.replace(/-/g, ' ').toUpperCase()}</span>
                 <Tooltip content="Close preview and return to normal view" side="bottom" sideOffset={8}>
                   <button 
                     onClick={() => setPreviewFestival(null)} 
@@ -1475,11 +1490,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <DropdownMenu>
               <Tooltip
                 content={
-                  isFestivalEnforced
+                  isFestivalEnforced && !supportsAppearanceSwitch
                     ? "Festival theme active (Admin enforced)"
-                    : (effectiveTheme === 'dark' || effectiveTheme === 'night')
-                    ? "Theme: Dark (Click to switch)"
-                    : "Theme: Light (Click to switch)"
+                    : isDarkMode
+                    ? "Appearance: Dark (Click to switch)"
+                    : "Appearance: Light (Click to switch)"
                 }
                 side="bottom"
                 sideOffset={8}
@@ -1488,9 +1503,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   aria-label="Select Color Theme"
                   className="outline-none relative rounded-xl h-9 w-9 lg:h-10 lg:w-10 bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 >
-                  {isFestivalEnforced ? (
+                  {isFestivalEnforced && !supportsAppearanceSwitch ? (
                     <Palette className="h-4 w-4 text-[var(--warn)]" />
-                  ) : (effectiveTheme === 'dark' || effectiveTheme === 'night') ? (
+                  ) : isDarkMode ? (
                     <Moon className="h-4 w-4 text-[var(--brand)]" />
                   ) : (
                     <Sun className="h-4 w-4 text-[var(--warn)]" />
@@ -1511,7 +1526,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
                 {isFestivalEnforced && (
                   <div className="p-2 mb-1.5 rounded-xl bg-[var(--warn-soft)] text-[11px] text-[var(--warn)] font-medium leading-relaxed">
-                    <strong>{globalTheme.activeFestival.toUpperCase()} Mode</strong> is currently active across all staff workstations.
+                    <strong>{globalTheme.activeFestival.replace(/-/g, ' ').toUpperCase()}</strong> is active globally.{' '}
+                    {supportsAppearanceSwitch
+                      ? 'Switch Light, Dark, or System appearance below.'
+                      : 'Active across all staff workstations.'}
                   </div>
                 )}
 
@@ -1520,36 +1538,36 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     onClick={() => setUserPreference('light')}
                     className={cn(
                       "rounded-xl h-9 px-2.5 font-semibold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
-                      userPreference === 'light' && !isFestivalEnforced && "bg-[var(--brand-soft)] text-[var(--brand)]"
+                      userPreference === 'light' && (!isFestivalEnforced || supportsAppearanceSwitch) && "bg-[var(--brand-soft)] text-[var(--brand)]"
                     )}
                   >
                     <Sun className="h-4 w-4 text-[var(--warn)]" />
                     <span className="flex-1">Light</span>
-                    {userPreference === 'light' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--brand)]" />}
+                    {userPreference === 'light' && (!isFestivalEnforced || supportsAppearanceSwitch) && <Check className="h-3.5 w-3.5 text-[var(--brand)]" />}
                   </DropdownMenuItem>
 
                   <DropdownMenuItem
                     onClick={() => setUserPreference('dark')}
                     className={cn(
                       "rounded-xl h-9 px-2.5 font-semibold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
-                      userPreference === 'dark' && !isFestivalEnforced && "bg-[var(--brand-soft)] text-[var(--brand)]"
+                      userPreference === 'dark' && (!isFestivalEnforced || supportsAppearanceSwitch) && "bg-[var(--brand-soft)] text-[var(--brand)]"
                     )}
                   >
                     <Moon className="h-4 w-4 text-[var(--brand)]" />
                     <span className="flex-1">Dark</span>
-                    {userPreference === 'dark' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--brand)]" />}
+                    {userPreference === 'dark' && (!isFestivalEnforced || supportsAppearanceSwitch) && <Check className="h-3.5 w-3.5 text-[var(--brand)]" />}
                   </DropdownMenuItem>
 
                   <DropdownMenuItem
                     onClick={() => setUserPreference('system')}
                     className={cn(
                       "rounded-xl h-9 px-2.5 font-semibold text-xs gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]",
-                      userPreference === 'system' && !isFestivalEnforced && "bg-[var(--brand-soft)] text-[var(--brand)]"
+                      userPreference === 'system' && (!isFestivalEnforced || supportsAppearanceSwitch) && "bg-[var(--brand-soft)] text-[var(--brand)]"
                     )}
                   >
                     <Laptop className="h-4 w-4 text-[var(--ink-2)]" />
                     <span className="flex-1">System</span>
-                    {userPreference === 'system' && !isFestivalEnforced && <Check className="h-3.5 w-3.5 text-[var(--brand)]" />}
+                    {userPreference === 'system' && (!isFestivalEnforced || supportsAppearanceSwitch) && <Check className="h-3.5 w-3.5 text-[var(--brand)]" />}
                   </DropdownMenuItem>
 
                   <DropdownMenuSeparator />
@@ -1841,7 +1859,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
         {/* Viewport Content Area */}
         <div className={cn(
-          "flex-1 overflow-y-auto overflow-x-clip p-3 sm:p-4 min-w-0 w-full max-w-full transition-all",
+          "relative z-10 flex-1 overflow-y-auto overflow-x-clip p-3 sm:p-4 min-w-0 w-full max-w-full transition-all",
           isCollapsed ? "md:p-5 lg:p-6 xl:p-7" : "md:p-4 lg:p-5 xl:p-6"
         )}>
           <div className="max-w-7xl 2xl:max-w-[1600px] min-[1920px]:max-w-[1800px] mx-auto w-full min-w-0">

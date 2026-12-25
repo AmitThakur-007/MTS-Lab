@@ -38,24 +38,32 @@ import {
   DiyoArtwork,
   GulalArtwork,
   NewYearArtwork,
+  ChristmasArtwork,
+  InternationalNewYearArtwork,
   FestivalDecorations,
 } from '@/components/theme/FestivalDecorations';
+import { ChristmasSnowfall } from '@/components/theme/ChristmasSnowfall';
+
+interface ThemeColorPreview {
+  bg: string;
+  sidebar: string;
+  card: string;
+  text: string;
+  muted: string;
+  accent: string;
+  border: string;
+}
 
 interface ThemeDefinition {
   id: ThemeId;
   name: string;
   category: 'standard' | 'festival';
   polarity: 'light' | 'dark';
+  supportsDualAppearance?: boolean;
+  greeting?: string;
   description: string;
-  colorPreview: {
-    bg: string;
-    sidebar: string;
-    card: string;
-    text: string;
-    muted: string;
-    accent: string;
-    border: string;
-  };
+  colorPreview: ThemeColorPreview;
+  alternateColorPreview?: ThemeColorPreview;
   artwork?: React.ReactNode;
 }
 
@@ -192,9 +200,82 @@ const THEME_CATALOG: ThemeDefinition[] = [
     },
     artwork: <NewYearArtwork className="w-7 h-7" />,
   },
+  {
+    id: 'christmas',
+    name: 'Christmas Festival',
+    category: 'festival',
+    polarity: 'light',
+    supportsDualAppearance: true,
+    greeting: 'Merry Christmas',
+    description: 'Celebrate the season',
+    colorPreview: {
+      bg: '#F7F9F7',
+      sidebar: '#F1F6F2',
+      card: '#FFFFFF',
+      text: '#101813',
+      muted: '#3D5244',
+      accent: '#14532D',
+      border: '#D4E0D6',
+    },
+    alternateColorPreview: {
+      bg: '#101813',
+      sidebar: '#0B2E20',
+      card: '#15221A',
+      text: '#FFFFFF',
+      muted: '#C2D1C6',
+      accent: '#D6B15E',
+      border: '#294133',
+    },
+    artwork: <ChristmasArtwork className="w-7 h-7" />,
+  },
+  {
+    id: 'international-new-year',
+    name: 'International New Year',
+    category: 'festival',
+    polarity: 'dark',
+    supportsDualAppearance: true,
+    greeting: 'Happy New Year',
+    description: 'Welcome the New Year',
+    colorPreview: {
+      bg: '#10131D',
+      sidebar: '#10182B',
+      card: '#171B26',
+      text: '#FFFFFF',
+      muted: '#CBD2E1',
+      accent: '#D6B15E',
+      border: '#2C3449',
+    },
+    alternateColorPreview: {
+      bg: '#F7F7FA',
+      sidebar: '#F1F2F7',
+      card: '#FFFFFF',
+      text: '#10182B',
+      muted: '#434C63',
+      accent: '#10182B',
+      border: '#D8DCE8',
+    },
+    artwork: <InternationalNewYearArtwork className="w-7 h-7" />,
+  },
 ];
 
-const FESTIVAL_IDS: readonly ThemeId[] = ['dashain', 'tihar', 'holi', 'nepali-new-year'];
+const FESTIVAL_IDS: readonly ThemeId[] = [
+  'dashain',
+  'tihar',
+  'holi',
+  'nepali-new-year',
+  'christmas',
+  'international-new-year',
+];
+
+const KNOWN_DEFAULT_GREETINGS = new Set<string>([
+  'Serving with Excellence & Precision at MTS Lab Kathmandu',
+  'बडा दशैंको हार्दिक मंगलमय शुभकामना | Happy Dashain - Celebrating Prosperity & Renewal',
+  'शुभ दीपावली तथा तिहारको हार्दिक शुभकामना | Happy Tihar & Deepawali - Festival of Lights',
+  'होली पर्वको हार्दिक शुभकामना | Happy Holi - Festival of Vibrant Colors & Joy',
+  'नयाँ वर्षको हार्दिक मंगलमय शुभकामना | Happy Nepali New Year - Fresh Beginnings',
+  'Merry Christmas | Celebrate the Season with Excellence at MTS Lab Kathmandu',
+  'Happy New Year | Welcome the New Year with Precision & Growth at MTS Lab Kathmandu',
+]);
 
 function extractDateInputValue(isoValue?: string): string {
   if (!isoValue) return '';
@@ -264,6 +345,7 @@ export default function ThemeController() {
   const {
     globalTheme,
     effectiveTheme,
+    isDarkMode,
     previewTheme,
     setPreviewTheme,
     sidebarSurface,
@@ -370,8 +452,15 @@ export default function ThemeController() {
     if (!isSuperAdmin || isThemeSaving) return;
     if (!validateScheduleForm()) return;
 
+    const trimmedGreeting = customGreeting.trim();
+    const isSwitchingThemes = targetThemeId !== globalTheme.activeTheme;
+    const effectiveGreetingToSend =
+      isSwitchingThemes && KNOWN_DEFAULT_GREETINGS.has(trimmedGreeting)
+        ? ''
+        : trimmedGreeting;
+
     await applyGlobalTheme(targetThemeId, {
-      festivalGreeting: customGreeting.trim(),
+      festivalGreeting: effectiveGreetingToSend,
       schedule: buildSchedulePayload(),
     });
   };
@@ -405,14 +494,21 @@ export default function ThemeController() {
   const effectiveMeta = THEME_CATALOG.find((t) => t.id === globalTheme.effectiveTheme) || activeBaseMeta;
   const previewMeta = previewTheme ? THEME_CATALOG.find((t) => t.id === previewTheme) : undefined;
   const sandboxMeta = previewMeta || effectiveMeta;
-  const isDarkAppearance = effectiveTheme === 'dark' || effectiveTheme === 'night' || effectiveTheme === 'tihar';
+  const isDarkAppearance = isDarkMode;
+  const resolvedSandboxPolarity: 'light' | 'dark' = sandboxMeta.supportsDualAppearance
+    ? (isDarkMode ? 'dark' : 'light')
+    : sandboxMeta.polarity;
+  const sandboxColors: ThemeColorPreview =
+    sandboxMeta.supportsDualAppearance && resolvedSandboxPolarity !== sandboxMeta.polarity
+      ? (sandboxMeta.alternateColorPreview || sandboxMeta.colorPreview)
+      : sandboxMeta.colorPreview;
   const isSimulatedContrastFrame =
-    (sandboxMeta.polarity === 'light' && isDarkAppearance) ||
-    (sandboxMeta.polarity === 'dark' && !isDarkAppearance);
+    (resolvedSandboxPolarity === 'light' && isDarkAppearance) ||
+    (resolvedSandboxPolarity === 'dark' && !isDarkAppearance);
   const sandboxSidebarColor =
-    sidebarSurface === 'black' && sandboxMeta.polarity === 'dark'
+    sidebarSurface === 'black' && resolvedSandboxPolarity === 'dark'
       ? '#000000'
-      : sandboxMeta.colorPreview.sidebar;
+      : sandboxColors.sidebar;
   const scheduleStatusText = globalTheme.isScheduledActive
     ? `Active: ${scheduledMeta?.name || globalTheme.schedule?.themeId}`
     : globalTheme.schedule?.enabled
@@ -732,10 +828,14 @@ export default function ThemeController() {
             const isPreviewing = previewTheme === theme.id;
             const isPendingThis = isThemeSaving && pendingTheme === theme.id;
             const isApplyDisabled = isThemeSaving || (isActiveBase && !hasFormChanges);
+            const cardColors =
+              theme.supportsDualAppearance && isDarkMode !== (theme.polarity === 'dark')
+                ? (theme.alternateColorPreview || theme.colorPreview)
+                : theme.colorPreview;
             const sidebarSwatch =
-              sidebarSurface === 'black' && theme.polarity === 'dark'
+              sidebarSurface === 'black' && (theme.polarity === 'dark' || (theme.supportsDualAppearance && isDarkMode))
                 ? '#000000'
-                : theme.colorPreview.sidebar;
+                : cardColors.sidebar;
 
             return (
               <article
@@ -753,7 +853,7 @@ export default function ThemeController() {
                 {/* Clean 4px Top Accent Bar (Zero fake skeleton bars) */}
                 <div
                   className="h-1.5 w-full rounded-t-[11px]"
-                  style={{ backgroundColor: theme.colorPreview.accent }}
+                  style={{ backgroundColor: cardColors.accent }}
                   aria-hidden="true"
                 />
 
@@ -762,7 +862,12 @@ export default function ThemeController() {
                   {/* Compact Mode & Real Color Swatch Strip */}
                   <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-default)] min-w-0">
                     <span className="text-[11px] font-medium text-[var(--text-secondary)] uppercase tracking-wide truncate">
-                      {theme.category === 'festival' ? 'Festival' : 'Standard'} · {theme.polarity === 'dark' ? 'Dark' : 'Light'}
+                      {theme.category === 'festival' ? 'Festival' : 'Standard'} ·{' '}
+                      {theme.supportsDualAppearance
+                        ? 'Light / Dark'
+                        : theme.polarity === 'dark'
+                          ? 'Dark'
+                          : 'Light'}
                     </span>
                     <div
                       className="flex items-center gap-1 shrink-0"
@@ -770,7 +875,7 @@ export default function ThemeController() {
                     >
                       <span
                         className="w-3 h-3 rounded-full border border-[var(--border-strong)]"
-                        style={{ backgroundColor: theme.colorPreview.bg }}
+                        style={{ backgroundColor: cardColors.bg }}
                         title="Background"
                       />
                       <span
@@ -780,7 +885,7 @@ export default function ThemeController() {
                       />
                       <span
                         className="w-3 h-3 rounded-full border border-[var(--border-strong)]"
-                        style={{ backgroundColor: theme.colorPreview.accent }}
+                        style={{ backgroundColor: cardColors.accent }}
                         title="Accent"
                       />
                     </div>
@@ -796,9 +901,9 @@ export default function ThemeController() {
                       <div
                         className="w-9 h-9 rounded-lg border flex items-center justify-center shrink-0"
                         style={{
-                          backgroundColor: theme.colorPreview.bg,
-                          borderColor: theme.colorPreview.border,
-                          color: theme.colorPreview.text,
+                          backgroundColor: cardColors.bg,
+                          borderColor: cardColors.border,
+                          color: cardColors.text,
                         }}
                       >
                         {getThemeIcon(theme.id)}
@@ -809,6 +914,11 @@ export default function ThemeController() {
                       <h3 className="text-sm font-semibold text-[var(--text-primary)] leading-snug break-words">
                         {theme.name}
                       </h3>
+                      {theme.greeting && (
+                        <p className="text-[11px] font-medium text-[var(--text-primary)] opacity-85 leading-snug break-words">
+                          {theme.greeting}
+                        </p>
+                      )}
                       <p className="text-xs text-[var(--text-secondary)] leading-relaxed break-words">
                         {theme.description}
                       </p>
@@ -921,7 +1031,7 @@ export default function ThemeController() {
                   variant="outline"
                   className="text-[11px] font-medium border-[var(--border-default)] bg-[var(--surface-secondary)] text-[var(--text-secondary)] rounded-md"
                 >
-                  Simulated {sandboxMeta.polarity === 'dark' ? 'Dark' : 'Light'} Frame
+                  Simulated {resolvedSandboxPolarity === 'dark' ? 'Dark' : 'Light'} Frame
                 </Badge>
               )}
               <Badge
@@ -936,25 +1046,37 @@ export default function ThemeController() {
 
         <CardContent className="p-4 sm:p-5 space-y-4 min-w-0">
           {FESTIVAL_IDS.includes(sandboxMeta.id) && (
-            <FestivalDecorations forcedTheme={sandboxMeta.id} customGreeting={customGreeting} />
+            <FestivalDecorations
+              forcedTheme={sandboxMeta.id}
+              forcedDarkMode={resolvedSandboxPolarity === 'dark'}
+              customGreeting={customGreeting}
+            />
           )}
 
           {/* Framed Browser / Workspace Preview Viewport */}
           <div
-            className="rounded-xl border overflow-hidden min-w-0"
+            className="relative rounded-xl border overflow-hidden min-w-0"
             style={{
-              backgroundColor: sandboxMeta.colorPreview.bg,
-              borderColor: sandboxMeta.colorPreview.border,
-              color: sandboxMeta.colorPreview.text,
+              backgroundColor: sandboxColors.bg,
+              borderColor: sandboxColors.border,
+              color: sandboxColors.text,
             }}
           >
+            {sandboxMeta.id === 'christmas' && (
+              <ChristmasSnowfall
+                forceActive
+                forceDarkMode={resolvedSandboxPolarity === 'dark'}
+                maxParticles={24}
+              />
+            )}
+
             {/* Preview Window Chrome */}
             <div
-              className="px-3.5 py-2 border-b flex items-center justify-between gap-2 min-w-0"
+              className="relative z-10 px-3.5 py-2 border-b flex items-center justify-between gap-2 min-w-0"
               style={{
                 backgroundColor: sandboxSidebarColor,
-                borderColor: sandboxMeta.colorPreview.border,
-                color: sandboxMeta.polarity === 'dark' ? '#E2E8F0' : '#334155',
+                borderColor: sandboxColors.border,
+                color: resolvedSandboxPolarity === 'dark' ? '#E2E8F0' : '#334155',
               }}
             >
               <div className="flex items-center gap-2 min-w-0">
@@ -965,30 +1087,30 @@ export default function ThemeController() {
                 </div>
                 <span className="text-[11px] font-medium truncate">
                   MTS Lab · {sandboxMeta.name}
-                  {sidebarSurface === 'black' && sandboxMeta.polarity === 'dark' ? ' · Sidebar Black' : ''}
+                  {sidebarSurface === 'black' && resolvedSandboxPolarity === 'dark' ? ' · Sidebar Black' : ''}
                 </span>
               </div>
               <span
                 className="text-[10px] font-medium uppercase tracking-wide shrink-0 opacity-75"
               >
-                {sandboxMeta.polarity === 'dark' ? 'Dark' : 'Light'}
+                {resolvedSandboxPolarity === 'dark' ? 'Dark' : 'Light'}
               </span>
             </div>
 
             {/* Simulated Workspace Metrics */}
-            <div className="p-3.5 sm:p-4 flex gap-3 min-w-0">
+            <div className="relative z-10 p-3.5 sm:p-4 flex gap-3 min-w-0">
               {/* Compact Sidebar Swatch Rail */}
               <div
                 className="hidden sm:flex w-10 shrink-0 rounded-lg border flex-col items-center py-2.5 gap-2"
                 style={{
                   backgroundColor: sandboxSidebarColor,
-                  borderColor: sandboxMeta.colorPreview.border,
+                  borderColor: sandboxColors.border,
                 }}
                 aria-hidden="true"
               >
                 <span
                   className="w-4 h-4 rounded-md"
-                  style={{ backgroundColor: sandboxMeta.colorPreview.accent }}
+                  style={{ backgroundColor: sandboxColors.accent }}
                 />
                 <span className="w-2.5 h-2.5 rounded-full bg-current opacity-25" />
                 <span className="w-2.5 h-2.5 rounded-full bg-current opacity-25" />
@@ -1005,19 +1127,19 @@ export default function ThemeController() {
                     key={sample.label}
                     className="p-3.5 rounded-lg border min-w-0"
                     style={{
-                      backgroundColor: sandboxMeta.colorPreview.card,
-                      borderColor: sandboxMeta.colorPreview.border,
+                      backgroundColor: sandboxColors.card,
+                      borderColor: sandboxColors.border,
                     }}
                   >
                     <span
                       className="text-xs font-medium block"
-                      style={{ color: sandboxMeta.colorPreview.muted }}
+                      style={{ color: sandboxColors.muted }}
                     >
                       {sample.label}
                     </span>
                     <p
                       className="text-lg font-semibold mt-1 tabular-nums"
-                      style={{ color: sandboxMeta.colorPreview.text }}
+                      style={{ color: sandboxColors.text }}
                     >
                       {sample.value}
                     </p>
@@ -1113,6 +1235,8 @@ export default function ThemeController() {
                     <option value="tihar">Tihar Festival</option>
                     <option value="holi">Holi Festival</option>
                     <option value="nepali-new-year">Nepali New Year</option>
+                    <option value="christmas">Christmas Festival</option>
+                    <option value="international-new-year">International New Year</option>
                   </select>
                 </div>
 

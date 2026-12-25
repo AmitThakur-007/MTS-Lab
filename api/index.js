@@ -4658,8 +4658,7 @@ function maskEmailAddress(email) {
   }
   return `${local[0]}***${local[local.length - 1]}@${domain}`;
 }
-var UNIFORM_FORGOT_PASSWORD_MESSAGE = "A 6-digit recovery code has been sent to your email.";
-var EMAIL_NOT_REGISTERED_MESSAGE = "This email is not registered.";
+var UNIFORM_FORGOT_PASSWORD_MESSAGE = "If an account exists for this email address, password-reset instructions will be sent shortly. Please check your inbox and spam folder.";
 var AUTHORIZED_STAFF_ROLES = [
   "SUPER_ADMIN",
   "ADMIN",
@@ -4725,11 +4724,6 @@ router.post("/forgot-password", async (req, res) => {
     const { data: users, error: dbErr } = await supabaseAdmin.from("User").select("id, email, name, role, accountStatus, isActive, deletedAt").ilike("email", normalizedEmail).is("deletedAt", null).limit(1);
     if (dbErr) {
       console.error("[FORGOT PASSWORD DB ERROR]", dbErr);
-      return res.status(503).json({
-        success: false,
-        error: "Verification service is temporarily unavailable. Please try again.",
-        message: "Verification service is temporarily unavailable. Please try again."
-      });
     }
     const user = users && users.length > 0 ? users[0] : null;
     if (!user) {
@@ -4745,11 +4739,7 @@ router.post("/forgot-password", async (req, res) => {
           enteredEmail: normalizedEmail
         }
       });
-      return res.status(400).json({
-        success: false,
-        error: EMAIL_NOT_REGISTERED_MESSAGE,
-        message: EMAIL_NOT_REGISTERED_MESSAGE
-      });
+      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
     }
     const userRole = user.role ? user.role.toUpperCase().replace(/\s+/g, "_").trim() : "";
     const normalizedRole = userRole === "SUPERADMIN" ? "SUPER_ADMIN" : userRole === "HEAD_TECHNICIAN" || userRole === "LEADTECHNICIAN" ? "LEAD_TECHNICIAN" : userRole;
@@ -4767,11 +4757,7 @@ router.post("/forgot-password", async (req, res) => {
           role: user.role
         }
       });
-      return res.status(400).json({
-        success: false,
-        error: EMAIL_NOT_REGISTERED_MESSAGE,
-        message: EMAIL_NOT_REGISTERED_MESSAGE
-      });
+      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
     }
     if (user.deletedAt || user.isActive === false || user.accountStatus === "REJECTED" || user.accountStatus === "DISABLED" || user.accountStatus === "SUSPENDED" || user.accountStatus === "PENDING") {
       await logAudit({
@@ -4788,11 +4774,7 @@ router.post("/forgot-password", async (req, res) => {
           isActive: user.isActive
         }
       });
-      return res.status(400).json({
-        success: false,
-        error: EMAIL_NOT_REGISTERED_MESSAGE,
-        message: EMAIL_NOT_REGISTERED_MESSAGE
-      });
+      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
     }
     const { data: recentOtps } = await supabaseAdmin.from("OTPVerification").select("createdAt").eq("userId", user.id).eq("purpose", "PASSWORD_RESET").order("createdAt", { ascending: false }).limit(1);
     if (recentOtps && recentOtps.length > 0) {
@@ -40180,19 +40162,25 @@ var VALID_THEMES = [
   "dashain",
   "tihar",
   "holi",
-  "nepali-new-year"
+  "nepali-new-year",
+  "christmas",
+  "international-new-year"
 ];
 var FESTIVAL_THEMES = [
   "dashain",
   "tihar",
   "holi",
-  "nepali-new-year"
+  "nepali-new-year",
+  "christmas",
+  "international-new-year"
 ];
 var DEFAULT_FESTIVAL_GREETINGS = {
   dashain: "\u092C\u0921\u093E \u0926\u0936\u0948\u0902\u0915\u094B \u0939\u093E\u0930\u094D\u0926\u093F\u0915 \u092E\u0902\u0917\u0932\u092E\u092F \u0936\u0941\u092D\u0915\u093E\u092E\u0928\u093E | Happy Dashain - Celebrating Prosperity & Renewal",
   tihar: "\u0936\u0941\u092D \u0926\u0940\u092A\u093E\u0935\u0932\u0940 \u0924\u0925\u093E \u0924\u093F\u0939\u093E\u0930\u0915\u094B \u0939\u093E\u0930\u094D\u0926\u093F\u0915 \u0936\u0941\u092D\u0915\u093E\u092E\u0928\u093E | Happy Tihar & Deepawali - Festival of Lights",
   holi: "\u0939\u094B\u0932\u0940 \u092A\u0930\u094D\u0935\u0915\u094B \u0939\u093E\u0930\u094D\u0926\u093F\u0915 \u0936\u0941\u092D\u0915\u093E\u092E\u0928\u093E | Happy Holi - Festival of Vibrant Colors & Joy",
-  "nepali-new-year": "\u0928\u092F\u093E\u0901 \u0935\u0930\u094D\u0937\u0915\u094B \u0939\u093E\u0930\u094D\u0926\u093F\u0915 \u092E\u0902\u0917\u0932\u092E\u092F \u0936\u0941\u092D\u0915\u093E\u092E\u0928\u093E | Happy Nepali New Year - Fresh Beginnings"
+  "nepali-new-year": "\u0928\u092F\u093E\u0901 \u0935\u0930\u094D\u0937\u0915\u094B \u0939\u093E\u0930\u094D\u0926\u093F\u0915 \u092E\u0902\u0917\u0932\u092E\u092F \u0936\u0941\u092D\u0915\u093E\u092E\u0928\u093E | Happy Nepali New Year - Fresh Beginnings",
+  christmas: "Merry Christmas | Celebrate the Season with Excellence at MTS Lab Kathmandu",
+  "international-new-year": "Happy New Year | Welcome the New Year with Precision & Growth at MTS Lab Kathmandu"
 };
 var DEFAULT_CONFIG = {
   activeTheme: "neutral-default",
@@ -40479,7 +40467,7 @@ async function updateSystemThemeConfig(updates, user) {
   const updated = {
     activeTheme,
     effectiveTheme,
-    festivalGreeting: updates.festivalGreeting !== void 0 ? String(updates.festivalGreeting).trim() : current.festivalGreeting || defaultGreeting,
+    festivalGreeting: updates.festivalGreeting !== void 0 ? String(updates.festivalGreeting).trim() || defaultGreeting : current.festivalGreeting || defaultGreeting,
     customMessage: updates.customMessage !== void 0 ? String(updates.customMessage).trim() : current.customMessage,
     schedule,
     isScheduledActive,
@@ -41835,7 +41823,9 @@ router20.post("/system-theme", authenticate, authorize(["SUPER_ADMIN"]), async (
       "dashain",
       "tihar",
       "holi",
-      "nepali-new-year"
+      "nepali-new-year",
+      "christmas",
+      "international-new-year"
     ];
     if (activeTheme !== void 0 && !allowedThemes.includes(activeTheme)) {
       return res.status(400).json({
@@ -41909,7 +41899,9 @@ router20.post("/system-theme", authenticate, authorize(["SUPER_ADMIN"]), async (
       dashain: "Dashain Festival",
       tihar: "Tihar Festival",
       holi: "Holi Festival",
-      "nepali-new-year": "Nepali New Year"
+      "nepali-new-year": "Nepali New Year",
+      christmas: "Christmas Festival",
+      "international-new-year": "International New Year"
     };
     const label = themeNameMap[updated.effectiveTheme] || updated.effectiveTheme;
     res.setHeader("Cache-Control", "no-store");

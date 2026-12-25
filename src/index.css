@@ -624,6 +624,485 @@
     --sidebar-ring: #047857;
 }
 
+/* ==========================================================================
+   Christmas Festival Theme — Light Mode (#F7F9F7, Forest Green #14532D, Red #B4232F, Gold #D6B15E)
+   ========================================================================== */
+.theme-festival-christmas {
+    color-scheme: light;
+    --bg: #F7F9F7;
+    --surface: #FFFFFF;
+    --raised: #EEF3EE;
+    --line: #D4E0D6;
+    --line-strong: #AEC0B2;
+    --ink: #101813;
+    --ink-2: #3D5244;
+    --ink-3: #6B7D71;
+    --brand: #14532D;
+    --brand-fill: #14532D;
+    --brand-fill-hover: #0B2E20;
+    --on-brand: #FFFFFF;
+    --brand-soft: #E3EFE6;
+    --ok: #14532D;
+    --ok-soft: #E3EFE6;
+    --warn: #8A5D0A;
+    --warn-soft: #FAF1DC;
+    --bad: #B4232F;
+    --bad-soft: #FCE8EA;
+    --info: #1E5A8A;
+    --info-soft: #E3EFF8;
+    --shadow: 0 1px 2px rgba(16, 24, 19, 0.06);
+
+    --app-background: #F7F9F7;
+    --sidebar-background: #F1F6F2;
+    --workspace-background: #F7F9F7;
+    --surface-primary: #FFFFFF;
+    --surface-secondary: #EEF3EE;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #E3ECE5;
+    --border-default: #D4E0D6;
+    --border-subtle: rgba(20, 83, 45, 0.10);
+    --border-strong: #AEC0B2;
+    --text-primary: #101813;
+    --text-secondary: #3D5244;
+    --text-muted: #4C6253;
+    --text-disabled: #6B7D71;
+    --accent-primary: #14532D;
+    --accent-secondary: #B4232F;
+    --accent-light: #14532D;
+    --accent-hover: #0B2E20;
+    --accent-subtle: #E3EFE6;
+    --accent-border: #AEC0B2;
+    --focus-ring: #14532D;
+    --nav-active-bg: #E3EFE6;
+    --nav-active-border: rgba(20, 83, 45, 0.28);
+    --nav-active-text: #0B2E20;
+    --nav-active-icon: #14532D;
+    --nav-hover-bg: #E8F1EA;
+    --btn-secondary-bg: #FFFFFF;
+    --btn-secondary-hover: #EEF3EE;
+    --btn-secondary-border: #C4D4C7;
+    --btn-secondary-text: #101813;
+    --skeleton-bg: rgba(16, 24, 19, 0.08);
+    --modal-surface: #FFFFFF;
+    --overlay-scrim: rgba(16, 24, 19, 0.48);
+    --shadow-shell: var(--shadow);
+    --shadow-popover: 0 12px 30px -8px rgba(16, 24, 19, 0.16), 0 0 0 1px rgba(20, 83, 45, 0.12);
+
+    --background: #F7F9F7;
+    --foreground: #101813;
+    --card: #FFFFFF;
+    --card-foreground: #101813;
+    --popover: #FFFFFF;
+    --popover-foreground: #101813;
+    --primary: #14532D;
+    --primary-foreground: #FFFFFF;
+    --secondary: #EEF3EE;
+    --secondary-foreground: #0B2E20;
+    --muted: #EEF3EE;
+    --muted-foreground: #3D5244;
+    --accent: #FAF1DC;
+    --accent-foreground: #6E4906;
+    --destructive: #B4232F;
+    --border: #D4E0D6;
+    --input: #C4D4C7;
+    --ring: #14532D;
+    --sidebar: #F1F6F2;
+    --sidebar-foreground: #101813;
+    --sidebar-primary: #14532D;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #E3EFE6;
+    --sidebar-accent-foreground: #0B2E20;
+    --sidebar-border: #D4E0D6;
+    --sidebar-ring: #14532D;
+}
+
+/* ==========================================================================
+   Christmas Festival Theme — Dark Mode (#101813, Deep Forest #0B2E20, Red #B4232F, Gold #D6B15E)
+   ========================================================================== */
+.theme-festival-christmas.dark,
+.theme-festival-christmas[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #101813;
+    --surface: #15221A;
+    --raised: #1B2C22;
+    --line: #294133;
+    --line-strong: #3C5D49;
+    --ink: #FFFFFF;
+    --ink-2: #C2D1C6;
+    --ink-3: #83998B;
+    --brand: #6EE7A0;
+    --brand-fill: #14532D;
+    --brand-fill-hover: #196839;
+    --on-brand: #FFFFFF;
+    --brand-soft: #173322;
+    --ok: #6EE7A0;
+    --ok-soft: #133122;
+    --warn: #D6B15E;
+    --warn-soft: #2D2411;
+    --bad: #F28B94;
+    --bad-soft: #3D161D;
+    --info: #7CB9E8;
+    --info-soft: #162B3B;
+    --shadow: none;
+
+    --app-background: #0C130F;
+    --sidebar-background: #0B2E20;
+    --workspace-background: #101813;
+    --surface-primary: #15221A;
+    --surface-secondary: #1B2C22;
+    --surface-elevated: #203428;
+    --surface-hover: #21372A;
+    --border-default: #294133;
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-strong: #3C5D49;
+    --text-primary: #FFFFFF;
+    --text-secondary: #C2D1C6;
+    --text-muted: #AFC1B4;
+    --text-disabled: #83998B;
+    --accent-primary: #6EE7A0;
+    --accent-secondary: #D6B15E;
+    --accent-light: #6EE7A0;
+    --accent-hover: #196839;
+    --accent-subtle: #173322;
+    --accent-border: #3C5D49;
+    --focus-ring: #D6B15E;
+    --nav-active-bg: #173D2A;
+    --nav-active-border: rgba(214, 177, 94, 0.42);
+    --nav-active-text: #FFFFFF;
+    --nav-active-icon: #D6B15E;
+    --nav-hover-bg: #123826;
+    --btn-secondary-bg: #1B2C22;
+    --btn-secondary-hover: #23382C;
+    --btn-secondary-border: #365442;
+    --btn-secondary-text: #FFFFFF;
+    --skeleton-bg: rgba(255, 255, 255, 0.09);
+    --modal-surface: #15221A;
+    --overlay-scrim: rgba(4, 10, 7, 0.78);
+    --shadow-shell: none;
+    --shadow-popover: 0 20px 44px -10px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(214, 177, 94, 0.22);
+
+    --background: #101813;
+    --foreground: #FFFFFF;
+    --card: #15221A;
+    --card-foreground: #FFFFFF;
+    --popover: #15221A;
+    --popover-foreground: #FFFFFF;
+    --primary: #14532D;
+    --primary-foreground: #FFFFFF;
+    --secondary: #1B2C22;
+    --secondary-foreground: #FFFFFF;
+    --muted: #1B2C22;
+    --muted-foreground: #C2D1C6;
+    --accent: #2D2411;
+    --accent-foreground: #F0D48A;
+    --destructive: #B4232F;
+    --border: #294133;
+    --input: #365442;
+    --ring: #D6B15E;
+    --sidebar: #0B2E20;
+    --sidebar-foreground: #FFFFFF;
+    --sidebar-primary: #D6B15E;
+    --sidebar-primary-foreground: #0B2E20;
+    --sidebar-accent: #173D2A;
+    --sidebar-accent-foreground: #FFFFFF;
+    --sidebar-border: #244835;
+    --sidebar-ring: #D6B15E;
+
+    --shop-bg: #0C130F;
+    --shop-surface: #15221A;
+    --shop-surface-secondary: #1B2C22;
+    --shop-border: #294133;
+    --shop-border-strong: #3C5D49;
+    --shop-text-primary: #FFFFFF;
+    --shop-text-secondary: #C2D1C6;
+    --shop-text-muted: #AFC1B4;
+    --shop-brand-obsidian: #101813;
+    --shop-brand-slate: #1B2C22;
+    --shop-brand-indigo: #14532D;
+    --shop-accent: #FFFFFF;
+    --shop-accent-strong: #C2D1C6;
+    --shop-accent-amber: #D6B15E;
+    --shop-accent-copper: #B4232F;
+    --shop-cta-bg: #14532D;
+    --shop-cta-hover: #196839;
+    --shop-cta-text: #FFFFFF;
+}
+
+/* ==========================================================================
+   International New Year Theme — Light Mode (#F7F7FA, Midnight Navy #10182B, Gold #D6B15E)
+   ========================================================================== */
+.theme-festival-international-new-year {
+    color-scheme: light;
+    --bg: #F7F7FA;
+    --surface: #FFFFFF;
+    --raised: #EFF1F7;
+    --line: #D8DCE8;
+    --line-strong: #B8C0D4;
+    --ink: #10182B;
+    --ink-2: #434C63;
+    --ink-3: #6F788F;
+    --brand: #10182B;
+    --brand-fill: #10182B;
+    --brand-fill-hover: #1D2A48;
+    --on-brand: #FFFFFF;
+    --brand-soft: #E9ECF5;
+    --ok: #17734F;
+    --ok-soft: #E1F1EA;
+    --warn: #8A6112;
+    --warn-soft: #FAF2DC;
+    --bad: #B3362E;
+    --bad-soft: #F8E5E3;
+    --info: #1E4E8C;
+    --info-soft: #E4ECF7;
+    --shadow: 0 1px 2px rgba(16, 24, 43, 0.06);
+
+    --app-background: #F7F7FA;
+    --sidebar-background: #F1F2F7;
+    --workspace-background: #F7F7FA;
+    --surface-primary: #FFFFFF;
+    --surface-secondary: #EFF1F7;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #E6E9F2;
+    --border-default: #D8DCE8;
+    --border-subtle: rgba(16, 24, 43, 0.08);
+    --border-strong: #B8C0D4;
+    --text-primary: #10182B;
+    --text-secondary: #434C63;
+    --text-muted: #525B73;
+    --text-disabled: #6F788F;
+    --accent-primary: #10182B;
+    --accent-secondary: #8A6112;
+    --accent-light: #10182B;
+    --accent-hover: #1D2A48;
+    --accent-subtle: #E9ECF5;
+    --accent-border: #B8C0D4;
+    --focus-ring: #10182B;
+    --nav-active-bg: #E8ECF6;
+    --nav-active-border: rgba(214, 177, 94, 0.55);
+    --nav-active-text: #10182B;
+    --nav-active-icon: #8A6112;
+    --nav-hover-bg: #ECEFF7;
+    --btn-secondary-bg: #FFFFFF;
+    --btn-secondary-hover: #EFF1F7;
+    --btn-secondary-border: #C5CBD9;
+    --btn-secondary-text: #10182B;
+    --skeleton-bg: rgba(16, 24, 43, 0.08);
+    --modal-surface: #FFFFFF;
+    --overlay-scrim: rgba(16, 24, 43, 0.48);
+    --shadow-shell: var(--shadow);
+    --shadow-popover: 0 12px 30px -8px rgba(16, 24, 43, 0.16), 0 0 0 1px rgba(16, 24, 43, 0.08);
+
+    --background: #F7F7FA;
+    --foreground: #10182B;
+    --card: #FFFFFF;
+    --card-foreground: #10182B;
+    --popover: #FFFFFF;
+    --popover-foreground: #10182B;
+    --primary: #10182B;
+    --primary-foreground: #FFFFFF;
+    --secondary: #EFF1F7;
+    --secondary-foreground: #10182B;
+    --muted: #EFF1F7;
+    --muted-foreground: #434C63;
+    --accent: #FAF2DC;
+    --accent-foreground: #6E4B0A;
+    --destructive: #B3362E;
+    --border: #D8DCE8;
+    --input: #C5CBD9;
+    --ring: #10182B;
+    --sidebar: #F1F2F7;
+    --sidebar-foreground: #10182B;
+    --sidebar-primary: #10182B;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #E8ECF6;
+    --sidebar-accent-foreground: #10182B;
+    --sidebar-border: #D8DCE8;
+    --sidebar-ring: #10182B;
+}
+
+/* ==========================================================================
+   International New Year Theme — Dark Mode (#10131D, Midnight Navy #10182B, Charcoal #171B26, Gold #D6B15E)
+   ========================================================================== */
+.theme-festival-international-new-year.dark,
+.theme-festival-international-new-year[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #10131D;
+    --surface: #171B26;
+    --raised: #1F2535;
+    --line: #2C3449;
+    --line-strong: #414D6B;
+    --ink: #FFFFFF;
+    --ink-2: #CBD2E1;
+    --ink-3: #848DA3;
+    --brand: #F0D48A;
+    --brand-fill: #D6B15E;
+    --brand-fill-hover: #F0D48A;
+    --on-brand: #10182B;
+    --brand-soft: #222638;
+    --ok: #5CC79C;
+    --ok-soft: #14302A;
+    --warn: #F0D48A;
+    --warn-soft: #2E2714;
+    --bad: #F28B82;
+    --bad-soft: #3A1D1B;
+    --info: #7CB9E8;
+    --info-soft: #172B3F;
+    --shadow: none;
+
+    --app-background: #0C101B;
+    --sidebar-background: #10182B;
+    --workspace-background: #10131D;
+    --surface-primary: #171B26;
+    --surface-secondary: #1F2535;
+    --surface-elevated: #242B3E;
+    --surface-hover: #272F44;
+    --border-default: #2C3449;
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-strong: #414D6B;
+    --text-primary: #FFFFFF;
+    --text-secondary: #CBD2E1;
+    --text-muted: #B6BFD4;
+    --text-disabled: #848DA3;
+    --accent-primary: #F0D48A;
+    --accent-secondary: #D6B15E;
+    --accent-light: #F0D48A;
+    --accent-hover: #D6B15E;
+    --accent-subtle: #222638;
+    --accent-border: rgba(214, 177, 94, 0.42);
+    --focus-ring: #D6B15E;
+    --nav-active-bg: #1B253E;
+    --nav-active-border: rgba(214, 177, 94, 0.42);
+    --nav-active-text: #F0D48A;
+    --nav-active-icon: #D6B15E;
+    --nav-hover-bg: #162038;
+    --btn-secondary-bg: #1F2535;
+    --btn-secondary-hover: #293146;
+    --btn-secondary-border: #38435D;
+    --btn-secondary-text: #FFFFFF;
+    --skeleton-bg: rgba(255, 255, 255, 0.09);
+    --modal-surface: #171B26;
+    --overlay-scrim: rgba(4, 7, 15, 0.78);
+    --shadow-shell: none;
+    --shadow-popover: 0 20px 44px -10px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(214, 177, 94, 0.22);
+
+    --background: #10131D;
+    --foreground: #FFFFFF;
+    --card: #171B26;
+    --card-foreground: #FFFFFF;
+    --popover: #171B26;
+    --popover-foreground: #FFFFFF;
+    --primary: #D6B15E;
+    --primary-foreground: #10182B;
+    --secondary: #1F2535;
+    --secondary-foreground: #FFFFFF;
+    --muted: #1F2535;
+    --muted-foreground: #CBD2E1;
+    --accent: #2E2714;
+    --accent-foreground: #F0D48A;
+    --destructive: #EF4444;
+    --border: #2C3449;
+    --input: #38435D;
+    --ring: #D6B15E;
+    --sidebar: #10182B;
+    --sidebar-foreground: #FFFFFF;
+    --sidebar-primary: #D6B15E;
+    --sidebar-primary-foreground: #10182B;
+    --sidebar-accent: #1B253E;
+    --sidebar-accent-foreground: #F0D48A;
+    --sidebar-border: #24304E;
+    --sidebar-ring: #D6B15E;
+
+    --shop-bg: #10131D;
+    --shop-surface: #171B26;
+    --shop-surface-secondary: #1F2535;
+    --shop-border: #2C3449;
+    --shop-border-strong: #414D6B;
+    --shop-text-primary: #FFFFFF;
+    --shop-text-secondary: #CBD2E1;
+    --shop-text-muted: #B6BFD4;
+    --shop-brand-obsidian: #10182B;
+    --shop-brand-slate: #171B26;
+    --shop-brand-indigo: #1D2A48;
+    --shop-accent: #F0D48A;
+    --shop-accent-strong: #D6B15E;
+    --shop-accent-amber: #D6B15E;
+    --shop-accent-copper: #B58931;
+    --shop-cta-bg: #D6B15E;
+    --shop-cta-hover: #F0D48A;
+    --shop-cta-text: #10182B;
+}
+
+/* ==========================================================================
+   Seasonal Decorative Animations (GPU-Composited & Reduced-Motion Compliant)
+   ========================================================================== */
+@keyframes mtsSleighTransit {
+  0% {
+    transform: translate3d(105%, 0, 0);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  44% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(-115%, -4px, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(-115%, -4px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes mtsNewYearFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translate3d(0, -6px, 0) scale(1.12);
+    opacity: 0.78;
+  }
+}
+
+@keyframes mtsNewYearBurst {
+  0%, 100% {
+    transform: scale(0.85);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.65;
+  }
+}
+
+.mts-sleigh-track {
+  animation: mtsSleighTransit 28s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.mts-newyear-particle {
+  animation: mtsNewYearFloat 5.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.mts-newyear-burst {
+  animation: mtsNewYearBurst 7s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mts-sleigh-track,
+  .mts-newyear-particle,
+  .mts-newyear-burst {
+    animation: none !important;
+    transform: none !important;
+    opacity: 0.9 !important;
+  }
+}
+
 
 @layer base {
   *, *::before, *::after {

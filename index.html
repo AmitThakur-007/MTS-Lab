@@ -8,8 +8,9 @@
     <script>
       (function() {
         try {
-          var validThemes = ['light', 'dark', 'night', 'neutral-default', 'dashain', 'tihar', 'holi', 'nepali-new-year'];
-          var festivalThemes = ['dashain', 'tihar', 'holi', 'nepali-new-year'];
+          var validThemes = ['light', 'dark', 'night', 'neutral-default', 'dashain', 'tihar', 'holi', 'nepali-new-year', 'christmas', 'international-new-year'];
+          var festivalThemes = ['dashain', 'tihar', 'holi', 'nepali-new-year', 'christmas', 'international-new-year'];
+          var dualAppearanceFestivals = ['christmas', 'international-new-year'];
           var storedGlobal = localStorage.getItem('mtslab-global-theme');
           var storedPref = localStorage.getItem('mtslab-theme-preference') || 'global';
           var storedSidebarSurface = localStorage.getItem('mtslab-sidebar-surface');
@@ -32,6 +33,7 @@
           }
 
           var isFestival = festivalThemes.indexOf(themeToApply) !== -1;
+          var isDualFestival = dualAppearanceFestivals.indexOf(themeToApply) !== -1;
 
           if (storedPref && storedPref !== 'global' && !isFestival) {
             if (storedPref === 'system' && window.matchMedia) {
@@ -52,17 +54,38 @@
             'theme-festival-dashain',
             'theme-festival-tihar',
             'theme-festival-holi',
-            'theme-festival-nepali-new-year'
+            'theme-festival-nepali-new-year',
+            'theme-festival-christmas',
+            'theme-festival-international-new-year'
           );
 
-          var isDark = themeToApply === 'dark' || themeToApply === 'night' || themeToApply === 'tihar';
+          var isDark = false;
+          if (isDualFestival) {
+            if (storedPref === 'dark' || storedPref === 'night') {
+              isDark = true;
+            } else if (storedPref === 'light' || storedPref === 'neutral-default') {
+              isDark = false;
+            } else if (storedPref === 'system' && window.matchMedia) {
+              isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            } else {
+              isDark = themeToApply === 'international-new-year';
+            }
+          } else {
+            isDark = themeToApply === 'dark' || themeToApply === 'night' || themeToApply === 'tihar';
+          }
+
           root.setAttribute('data-theme', isDark ? 'dark' : 'light');
           root.setAttribute('data-theme-id', themeToApply);
           root.style.colorScheme = isDark ? 'dark' : 'light';
 
           var metaColor = document.getElementById('mts-theme-color');
           if (metaColor) {
-            metaColor.setAttribute('content', themeToApply === 'night' ? '#05070C' : isDark ? '#111116' : '#F3F3F6');
+            var metaHex = '#F3F3F6';
+            if (themeToApply === 'night') metaHex = '#05070C';
+            else if (themeToApply === 'christmas') metaHex = isDark ? '#101813' : '#F7F9F7';
+            else if (themeToApply === 'international-new-year') metaHex = isDark ? '#10182B' : '#F7F7FA';
+            else if (isDark) metaHex = '#111116';
+            metaColor.setAttribute('content', metaHex);
           }
 
           if (themeToApply === 'light') {
@@ -73,7 +96,7 @@
             root.classList.add('dark', 'theme-night');
           } else if (festivalThemes.indexOf(themeToApply) !== -1) {
             root.classList.add('theme-festival', 'theme-festival-' + themeToApply);
-            if (themeToApply === 'tihar') {
+            if (isDark) {
               root.classList.add('dark');
             }
           } else {
