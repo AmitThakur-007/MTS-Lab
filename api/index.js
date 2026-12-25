@@ -522,15 +522,13 @@ var resolvedRefreshSecret = resolveRequiredSecret("REFRESH_SECRET");
 if (isProductionRuntime && resolvedJwtSecret && resolvedRefreshSecret && resolvedJwtSecret === resolvedRefreshSecret) {
   productionConfigErrors.push("REFRESH_SECRET (must be distinct from JWT_SECRET)");
 }
-var DEV_PUBLIC_SUPABASE_URL = "https://pirynpugkiurjobrqiqg.supabase.co";
-var DEV_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w";
 var rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
-if (isProductionRuntime && (!rawUrl || isPlaceholderConfigValue(rawUrl) || !rawUrl.startsWith("http"))) {
-  productionConfigErrors.push(
-    !rawUrl ? "SUPABASE_URL (missing; also checked VITE_SUPABASE_URL)" : "SUPABASE_URL (invalid or placeholder URL)"
-  );
+var isUrlValid = Boolean(rawUrl && !isPlaceholderConfigValue(rawUrl) && rawUrl.startsWith("http"));
+if (!isUrlValid) {
+  const errMsg = !rawUrl ? "SUPABASE_URL (missing; also checked VITE_SUPABASE_URL)" : "SUPABASE_URL (invalid or placeholder URL)";
+  productionConfigErrors.push(errMsg);
 }
-var SUPABASE_URL = rawUrl && !isPlaceholderConfigValue(rawUrl) && rawUrl.startsWith("http") ? rawUrl : DEV_PUBLIC_SUPABASE_URL;
+var SUPABASE_URL = isUrlValid ? rawUrl : "";
 var rawServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
 var SUPABASE_SERVICE_ROLE_KEY = isValidSupabaseServerKey(rawServiceRoleKey) ? rawServiceRoleKey : void 0;
 if (isProductionRuntime && !SUPABASE_SERVICE_ROLE_KEY) {
@@ -540,12 +538,11 @@ if (isProductionRuntime && !SUPABASE_SERVICE_ROLE_KEY) {
 }
 var rawAnonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
 var isAnonKeyValid = isValidSupabasePublicKey(rawAnonKey);
-if (isProductionRuntime && !isAnonKeyValid) {
-  productionConfigErrors.push(
-    !rawAnonKey ? "SUPABASE_ANON_KEY (missing; also checked VITE_SUPABASE_ANON_KEY)" : "SUPABASE_ANON_KEY (placeholder or invalid key format; expected sb_publishable_ or legacy anon JWT)"
-  );
+if (!isAnonKeyValid) {
+  const errMsg = !rawAnonKey ? "SUPABASE_ANON_KEY (missing; also checked VITE_SUPABASE_ANON_KEY)" : "SUPABASE_ANON_KEY (placeholder or invalid key format; expected sb_publishable_ or legacy anon JWT)";
+  productionConfigErrors.push(errMsg);
 }
-var SUPABASE_ANON_KEY = isAnonKeyValid ? rawAnonKey : DEV_PUBLIC_SUPABASE_ANON_KEY;
+var SUPABASE_ANON_KEY = isAnonKeyValid ? rawAnonKey : "";
 var privilegedViteEnvNames = findPrivilegedKeysInViteEnv(process.env);
 if (privilegedViteEnvNames.length > 0) {
   const message = `Privileged Supabase secret key detected in client-exposed env var(s): ${privilegedViteEnvNames.join(", ")}`;
@@ -555,6 +552,7 @@ if (privilegedViteEnvNames.length > 0) {
     throw new Error(`[FATAL SECURITY CONFIG] ${message}`);
   }
 }
+var isSupabaseConfigured = isUrlValid && isAnonKeyValid;
 if (isProductionRuntime && productionConfigErrors.length > 0) {
   const diagnosticPayload = {
     runtime: process.env.VERCEL === "1" ? "vercel" : "node-production",
@@ -565,6 +563,11 @@ if (isProductionRuntime && productionConfigErrors.length > 0) {
   console.error("[FATAL SECURITY CONFIG] Production startup aborted:", JSON.stringify(diagnosticPayload));
   throw new Error(
     `[FATAL SECURITY CONFIG] Invalid or missing production configuration: ${productionConfigErrors.join("; ")}`
+  );
+}
+if (!isProductionRuntime && productionConfigErrors.length > 0) {
+  console.warn(
+    `[CONFIG WARNING] Missing or invalid Supabase configuration (${productionConfigErrors.join("; ")}). Server started in unconfigured dev mode with no hardcoded keys; database API calls will return 503 until SUPABASE_URL and SUPABASE_ANON_KEY are set.`
   );
 }
 var SUPABASE_QUERY_TIMEOUT_MS = 12e3;
@@ -583,29 +586,47 @@ async function timedSupabaseFetch(url, options = {}) {
     recordDbQueryTelemetry(performance.now() - startedAt);
   }
 }
+async function unconfiguredSupabaseFetch() {
+  return new Response(
+    JSON.stringify({
+      code: "CONFIG_MISSING",
+      message: "Supabase is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY environment variables.",
+      details: null,
+      hint: null
+    }),
+    {
+      status: 503,
+      headers: { "content-type": "application/json" }
+    }
+  );
+}
+var effectiveSupabaseUrl = isSupabaseConfigured ? SUPABASE_URL : "http://supabase-env-required.invalid";
+var effectiveAnonKey = isSupabaseConfigured ? SUPABASE_ANON_KEY : "missing-env-key";
+var effectiveAdminKey = isSupabaseConfigured ? SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY : "missing-env-key";
+var effectiveFetch = isSupabaseConfigured ? (url, options = {}) => timedSupabaseFetch(url, options) : () => unconfiguredSupabaseFetch();
 var supabaseAdmin = createClient(
-  SUPABASE_URL,
-  SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY,
+  effectiveSupabaseUrl,
+  effectiveAdminKey,
   {
     auth: {
       persistSession: false,
       autoRefreshToken: false
     },
     global: {
-      fetch: (url, options = {}) => timedSupabaseFetch(url, options)
+      fetch: effectiveFetch
     }
   }
 );
 var supabasePublic = createClient(
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY,
+  effectiveSupabaseUrl,
+  effectiveAnonKey,
   {
     auth: {
       persistSession: false,
       autoRefreshToken: false
     },
     global: {
-      fetch: (url, options = {}) => timedSupabaseFetch(url, options)
+      fetch: effectiveFetch
     }
   }
 );
@@ -638,6 +659,7 @@ var config = {
   jwtSecret: resolvedJwtSecret,
   refreshSecret: resolvedRefreshSecret,
   isProductionRuntime,
+  isSupabaseConfigured,
   hasServiceRoleKey: Boolean(SUPABASE_SERVICE_ROLE_KEY),
   appUrl: process.env.APP_URL || "http://localhost:3000",
   get cloudinaryCloudName() {
@@ -1164,7 +1186,7 @@ function isDevPermissionFallbackError(err) {
   const record = err;
   const code = String(record.code || "").toUpperCase();
   const msg = String(record.message || record.details || "").toLowerCase();
-  return code === "42501" || msg.includes("permission denied for table") || msg.includes("permission denied for relation") || msg.includes("row-level security policy");
+  return code === "42501" || code === "CONFIG_MISSING" || msg.includes("permission denied for table") || msg.includes("permission denied for relation") || msg.includes("row-level security policy");
 }
 function isSchemaOrDevPermissionUnavailableError(err) {
   return isMissingSchemaError(err) || isDevPermissionFallbackError(err);
@@ -2202,7 +2224,12 @@ async function broadcastServerChange(entityName, action, id, data) {
   let channel = null;
   activeBroadcastCount += 1;
   try {
-    channel = supabaseAdmin.channel(targetChannel);
+    channel = supabaseAdmin.channel(targetChannel, {
+      config: {
+        private: true,
+        broadcast: { self: false }
+      }
+    });
     const result = await channel.httpSend(REALTIME_EVENT_NAME, payload, {
       timeout: HTTP_SEND_TIMEOUT_MS
     });
@@ -23826,7 +23853,10 @@ function parseDeviceTypeValue(raw) {
 async function loadAllRepairPricesSnapshot(overlay) {
   const { data: rawPrices, error } = await supabaseAdmin.from("RepairPrice").select("*").order("brand", { ascending: true }).order("model", { ascending: true });
   if (error) {
-    throw new Error(`Failed to load repair price catalog: ${error.message}`);
+    throw Object.assign(new Error(`Failed to load repair price catalog: ${error.message}`), {
+      code: error.code,
+      details: error.details
+    });
   }
   const existingMap = /* @__PURE__ */ new Map();
   const deletedIds = overlay?.deletedPriceIds || /* @__PURE__ */ new Set();
@@ -30876,10 +30906,11 @@ var handleGetPrices = async (req, res) => {
           query = query.or(`brand.ilike.%${safeSearch}%,model.ilike.%${safeSearch}%,serviceName.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,problem.ilike.%${safeSearch}%`);
         }
       }
-      const { data: rawPrices, error } = await query.order("brand", { ascending: true }).order("model", { ascending: true });
-      if (error) {
+      const { data: queriedPrices, error } = await query.order("brand", { ascending: true }).order("model", { ascending: true });
+      if (error && !isDevPermissionFallbackError(error)) {
         throw error;
       }
+      const rawPrices = error ? [] : queriedPrices;
       const existingMap = /* @__PURE__ */ new Map();
       (rawPrices || []).forEach((p) => {
         if (!deletedPriceIds.has(p.id)) {
@@ -41906,9 +41937,27 @@ router20.post("/change-email/request", authenticate, authorize(["SUPER_ADMIN"]),
     if (!passwordMatches) {
       return res.status(401).json({ error: "Current password is incorrect." });
     }
+    const { data: issueRows, error: issueErr } = await supabaseAdmin.rpc("check_and_record_otp_issue", {
+      p_user_id: user.id,
+      p_purpose: "SUPERADMIN_EMAIL_CHANGE_CURRENT",
+      p_max_issues: 5,
+      p_max_user_attempts: 10,
+      p_window_minutes: 15
+    });
+    if (issueErr) {
+      console.error("[SUPERADMIN CHANGE EMAIL OTP LIMIT ERROR]", issueErr);
+      return res.status(503).json({ error: "Verification service is temporarily unavailable. Please try again." });
+    }
+    const issueState = Array.isArray(issueRows) ? issueRows[0] : issueRows;
+    if (!issueState?.allowed) {
+      if (issueState?.retry_after_seconds) {
+        res.setHeader("Retry-After", String(Math.max(1, Number(issueState.retry_after_seconds))));
+      }
+      return res.status(429).json({ error: "Too many verification code requests. Please wait before trying again." });
+    }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "SUPERADMIN_EMAIL_CHANGE_CURRENT").eq("isUsed", false);
     const code = crypto13.randomInt(1e5, 1e6).toString();
-    const codeHash = crypto13.createHash("sha256").update(code).digest("hex");
+    const codeHash = hashOtpCode(code, "SUPERADMIN_EMAIL_CHANGE_CURRENT");
     const ticketId = uuidv423();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("OTPVerification").insert([
@@ -41971,32 +42020,72 @@ router20.post("/change-email/verify-current", authenticate, authorize(["SUPER_AD
       return res.status(400).json({ error: "Verification ticket, 6-digit code, and new email are required." });
     }
     const cleanCode = String(code).trim();
+    if (!/^\d{6}$/.test(cleanCode)) {
+      return res.status(400).json({ error: "Please provide a valid 6-digit verification code." });
+    }
     const normalizedNewEmail = String(newEmail).trim().toLowerCase();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(normalizedNewEmail)) {
       return res.status(400).json({ error: "Please provide a valid new email address." });
     }
-    const { data: otp } = await supabaseAdmin.from("OTPVerification").select("*").eq("id", currentTicket).eq("userId", req.user.id).eq("purpose", "SUPERADMIN_EMAIL_CHANGE_CURRENT").maybeSingle();
-    if (!otp || otp.isUsed) {
-      return res.status(400).json({ error: "Invalid or already used verification session." });
-    }
-    if (new Date(otp.expiresAt).getTime() < Date.now()) {
-      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
-      return res.status(400).json({ error: "Verification code has expired." });
-    }
-    const inputHash = crypto13.createHash("sha256").update(cleanCode).digest("hex");
-    if (otp.codeHash !== inputHash) {
-      const nextAttempts = (otp.attempts || 0) + 1;
-      await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
-      return res.status(400).json({ error: "Incorrect verification code for current email." });
-    }
     const { data: existingWithNew } = await supabaseAdmin.from("User").select("id").ilike("email", normalizedNewEmail).neq("id", req.user.id).is("deletedAt", null).limit(1);
     if (existingWithNew && existingWithNew.length > 0) {
       return res.status(409).json({ error: "Another staff account already uses this email address." });
     }
-    await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+    const inputHash = hashOtpCode(cleanCode, "SUPERADMIN_EMAIL_CHANGE_CURRENT");
+    const legacyHash = legacyOtpHashIfTransitioning(cleanCode);
+    const { data: verifyRows, error: verifyErr } = await supabaseAdmin.rpc("verify_and_consume_otp", {
+      p_otp_id: String(currentTicket).trim(),
+      p_purpose: "SUPERADMIN_EMAIL_CHANGE_CURRENT",
+      p_user_id: req.user.id,
+      p_expected_hash: inputHash,
+      p_legacy_hash: legacyHash,
+      p_max_attempts: 5,
+      p_max_user_attempts: 10,
+      p_window_minutes: 15
+    });
+    if (verifyErr) {
+      console.error("[SUPERADMIN VERIFY CURRENT OTP RPC ERROR]", verifyErr);
+      return res.status(503).json({ error: "Verification service is temporarily unavailable. Please try again." });
+    }
+    const vResult = Array.isArray(verifyRows) ? verifyRows[0] : verifyRows;
+    const outcome = vResult?.outcome;
+    if (!vResult || outcome === "NOT_FOUND" || outcome === "ALREADY_USED") {
+      return res.status(400).json({ error: "Invalid or already used verification session." });
+    }
+    if (outcome === "EXPIRED") {
+      return res.status(400).json({ error: "Verification code has expired." });
+    }
+    if (outcome === "USER_LIMIT_EXCEEDED" || outcome === "MAX_ATTEMPTS") {
+      if (vResult.retry_after_seconds) {
+        res.setHeader("Retry-After", String(Math.max(1, Number(vResult.retry_after_seconds))));
+      }
+      return res.status(429).json({ error: "Too many failed verification attempts. Please request a new code later." });
+    }
+    if (outcome !== "OK") {
+      return res.status(400).json({ error: "Incorrect verification code for current email." });
+    }
+    const { data: issueNewRows, error: issueNewErr } = await supabaseAdmin.rpc("check_and_record_otp_issue", {
+      p_user_id: req.user.id,
+      p_purpose: "SUPERADMIN_EMAIL_CHANGE_NEW",
+      p_max_issues: 5,
+      p_max_user_attempts: 10,
+      p_window_minutes: 15
+    });
+    if (issueNewErr) {
+      console.error("[SUPERADMIN NEW EMAIL OTP LIMIT ERROR]", issueNewErr);
+      return res.status(503).json({ error: "Verification service is temporarily unavailable. Please try again." });
+    }
+    const issueNewState = Array.isArray(issueNewRows) ? issueNewRows[0] : issueNewRows;
+    if (!issueNewState?.allowed) {
+      if (issueNewState?.retry_after_seconds) {
+        res.setHeader("Retry-After", String(Math.max(1, Number(issueNewState.retry_after_seconds))));
+      }
+      return res.status(429).json({ error: "Too many confirmation code requests. Please wait before trying again." });
+    }
+    await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", req.user.id).eq("purpose", "SUPERADMIN_EMAIL_CHANGE_NEW").eq("isUsed", false);
     const newCode = crypto13.randomInt(1e5, 1e6).toString();
-    const newCodeHash = crypto13.createHash("sha256").update(newCode).digest("hex");
+    const newCodeHash = hashOtpCode(newCode, "SUPERADMIN_EMAIL_CHANGE_NEW");
     const newTicket = uuidv423();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     await supabaseAdmin.from("User").update({
@@ -42052,25 +42141,48 @@ router20.post("/change-email/confirm", authenticate, authorize(["SUPER_ADMIN"]),
     if (!newEmailTicket || !code) {
       return res.status(400).json({ error: "Confirmation ticket and 6-digit code are required." });
     }
-    const { data: otp } = await supabaseAdmin.from("OTPVerification").select("*").eq("id", newEmailTicket).eq("userId", req.user.id).eq("purpose", "SUPERADMIN_EMAIL_CHANGE_NEW").maybeSingle();
-    if (!otp || otp.isUsed) {
+    const cleanCode = String(code).trim();
+    if (!/^\d{6}$/.test(cleanCode)) {
+      return res.status(400).json({ error: "Please provide a valid 6-digit confirmation code." });
+    }
+    const inputHash = hashOtpCode(cleanCode, "SUPERADMIN_EMAIL_CHANGE_NEW");
+    const legacyHash = legacyOtpHashIfTransitioning(cleanCode);
+    const { data: verifyRows, error: verifyErr } = await supabaseAdmin.rpc("verify_and_consume_otp", {
+      p_otp_id: String(newEmailTicket).trim(),
+      p_purpose: "SUPERADMIN_EMAIL_CHANGE_NEW",
+      p_user_id: req.user.id,
+      p_expected_hash: inputHash,
+      p_legacy_hash: legacyHash,
+      p_max_attempts: 5,
+      p_max_user_attempts: 10,
+      p_window_minutes: 15
+    });
+    if (verifyErr) {
+      console.error("[SUPERADMIN CONFIRM OTP RPC ERROR]", verifyErr);
+      return res.status(503).json({ error: "Verification service is temporarily unavailable. Please try again." });
+    }
+    const vResult = Array.isArray(verifyRows) ? verifyRows[0] : verifyRows;
+    const outcome = vResult?.outcome;
+    if (!vResult || outcome === "NOT_FOUND" || outcome === "ALREADY_USED") {
       return res.status(400).json({ error: "Invalid or expired confirmation session." });
     }
-    if (new Date(otp.expiresAt).getTime() < Date.now()) {
-      await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
+    if (outcome === "EXPIRED") {
       return res.status(400).json({ error: "Confirmation code has expired." });
     }
-    const inputHash = crypto13.createHash("sha256").update(String(code).trim()).digest("hex");
-    if (otp.codeHash !== inputHash) {
-      const nextAttempts = (otp.attempts || 0) + 1;
-      await supabaseAdmin.from("OTPVerification").update({ attempts: nextAttempts, ...nextAttempts >= 5 ? { isUsed: true } : {} }).eq("id", otp.id);
+    if (outcome === "USER_LIMIT_EXCEEDED" || outcome === "MAX_ATTEMPTS") {
+      if (vResult.retry_after_seconds) {
+        res.setHeader("Retry-After", String(Math.max(1, Number(vResult.retry_after_seconds))));
+      }
+      return res.status(429).json({ error: "Too many failed confirmation attempts. Please request a new code later." });
+    }
+    if (outcome !== "OK") {
       return res.status(400).json({ error: "Incorrect confirmation code for new email." });
     }
     const { data: user } = await supabaseAdmin.from("User").select("*").eq("id", req.user.id).single();
     if (!user) {
       return res.status(404).json({ error: "Super Admin account not found." });
     }
-    const nextEmail = String(user.emailChangePending || otp.email || "").trim().toLowerCase();
+    const nextEmail = String(user.emailChangePending || vResult.email || "").trim().toLowerCase();
     if (!nextEmail) {
       return res.status(400).json({ error: "No pending email change found." });
     }
@@ -42085,7 +42197,6 @@ router20.post("/change-email/confirm", authenticate, authorize(["SUPER_ADMIN"]),
     if (updateErr) {
       return res.status(500).json({ error: "Failed to update primary email." });
     }
-    await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("id", otp.id);
     if (user.supabaseUid) {
       try {
         await supabaseAdmin.auth.admin.updateUserById(user.supabaseUid, {
@@ -47053,12 +47164,14 @@ function createApp() {
   app.use("/api", public_default);
   app.use("/", seo_default);
   app.get("/api/health", async (_req, res) => {
-    let dbStatus = "connected";
-    try {
-      const { error } = await supabaseAdmin.from("User").select("id").limit(1);
-      if (error) dbStatus = "degraded";
-    } catch (_) {
-      dbStatus = "unavailable";
+    let dbStatus = config.isSupabaseConfigured ? "connected" : "unconfigured";
+    if (config.isSupabaseConfigured) {
+      try {
+        const { error } = await supabaseAdmin.from("User").select("id").limit(1);
+        if (error) dbStatus = "degraded";
+      } catch (_) {
+        dbStatus = "unavailable";
+      }
     }
     const isHealthy = dbStatus === "connected";
     const isDetailedHealth = process.env.NODE_ENV !== "production";

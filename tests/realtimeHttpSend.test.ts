@@ -263,6 +263,79 @@ test('Supabase Realtime httpSend Migration & Route Verification', async (t) => {
     }
   });
 
+  await t.test('syncMissedEvents(): sends x-device-identifier with Bearer token on /api/events/recent and omits headers on public-recent', async () => {
+    const { realtimeService } = await import('../src/services/realtime');
+    const { useAuthStore } = await import('../src/store/authStore');
+
+    const origWindow = (globalThis as any).window;
+    const origLocalStorage = (globalThis as any).localStorage;
+    const origFetch = globalThis.fetch;
+    const origToken = useAuthStore.getState().token;
+
+    const testDeviceId = 'device-test-uuid-0123456789abcdef';
+    const testToken = 'test-access-token-abc';
+    const storageMap = new Map<string, string>([['mts_device_id_v2', testDeviceId]]);
+    const fakeStorage = {
+      getItem: (k: string) => storageMap.get(k) ?? null,
+      setItem: (k: string, v: string) => { storageMap.set(k, v); },
+      removeItem: (k: string) => { storageMap.delete(k); },
+    };
+
+    const recordedCalls: Array<{ url: string; headers: Headers; credentials?: RequestCredentials }> = [];
+    const receivedEvents: any[] = [];
+    const unsub = realtimeService.subscribe('repair', (ev) => receivedEvents.push(ev));
+
+    (globalThis as any).window = { dispatchEvent: () => true };
+    (globalThis as any).localStorage = fakeStorage;
+    globalThis.fetch = (async (input: any, init?: RequestInit) => {
+      const url = String(input instanceof URL ? input.toString() : input?.url || input);
+      recordedCalls.push({
+        url,
+        headers: new Headers(init?.headers),
+        credentials: init?.credentials,
+      });
+      return new Response(
+        JSON.stringify({
+          success: true,
+          events: [
+            { entity: 'repair', action: 'UPDATE', id: 'rep-sync-1', timestamp: Date.now() },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }) as typeof fetch;
+
+    try {
+      // 1. Authenticated -> /api/events/recent must include Authorization and x-device-identifier
+      useAuthStore.setState({ token: testToken });
+      await (realtimeService as any).syncMissedEvents();
+
+      assert.equal(recordedCalls.length, 1);
+      assert.match(recordedCalls[0].url, /^\/api\/events\/recent\?since=\d+$/);
+      assert.equal(recordedCalls[0].headers.get('authorization'), `Bearer ${testToken}`);
+      assert.equal(recordedCalls[0].headers.get('x-device-identifier'), testDeviceId);
+      assert.equal(recordedCalls[0].credentials, 'include');
+      assert.equal(receivedEvents.length, 1);
+      assert.equal(receivedEvents[0].id, 'rep-sync-1');
+
+      // 2. Unauthenticated -> /api/events/public-recent must omit Authorization and x-device-identifier
+      useAuthStore.setState({ token: null });
+      await (realtimeService as any).syncMissedEvents();
+
+      assert.equal(recordedCalls.length, 2);
+      assert.match(recordedCalls[1].url, /^\/api\/events\/public-recent\?since=\d+$/);
+      assert.equal(recordedCalls[1].headers.get('authorization'), null);
+      assert.equal(recordedCalls[1].headers.get('x-device-identifier'), null);
+      assert.equal(recordedCalls[1].credentials, 'include');
+    } finally {
+      unsub();
+      useAuthStore.setState({ token: origToken });
+      globalThis.fetch = origFetch;
+      (globalThis as any).localStorage = origLocalStorage;
+      (globalThis as any).window = origWindow;
+    }
+  });
+
   await t.test('API Routes /api/attendance/mark & /api/repairs/bulk-delete execute cleanly without deprecation warnings', async () => {
     const capturedWarnings: string[] = [];
     const originalWarn = console.warn;

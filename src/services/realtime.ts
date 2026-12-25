@@ -57,11 +57,17 @@ class RealtimeService {
   private async syncMissedEvents() {
     try {
       const token = this.getAuthToken();
+      const deviceId = token ? getDeviceIdentifier() : null;
       const endpoint = token
         ? `/api/events/recent?since=${this.lastEventTimestamp}`
         : `/api/events/public-recent?since=${this.lastEventTimestamp}`;
       const res = await fetch(endpoint, {
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        headers: token
+          ? {
+              Authorization: `Bearer ${token}`,
+              ...(deviceId ? { 'x-device-identifier': deviceId } : {}),
+            }
+          : undefined,
         credentials: 'include',
       });
       if (res.ok) {
