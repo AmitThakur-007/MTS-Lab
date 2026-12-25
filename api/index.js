@@ -4658,7 +4658,8 @@ function maskEmailAddress(email) {
   }
   return `${local[0]}***${local[local.length - 1]}@${domain}`;
 }
-var UNIFORM_FORGOT_PASSWORD_MESSAGE = "If an account exists for this email address, password-reset instructions will be sent shortly. Please check your inbox and spam folder.";
+var UNIFORM_FORGOT_PASSWORD_MESSAGE = "A 6-digit recovery code has been sent to your email.";
+var EMAIL_NOT_REGISTERED_MESSAGE = "This email is not registered.";
 var AUTHORIZED_STAFF_ROLES = [
   "SUPER_ADMIN",
   "ADMIN",
@@ -4724,6 +4725,11 @@ router.post("/forgot-password", async (req, res) => {
     const { data: users, error: dbErr } = await supabaseAdmin.from("User").select("id, email, name, role, accountStatus, isActive, deletedAt").ilike("email", normalizedEmail).is("deletedAt", null).limit(1);
     if (dbErr) {
       console.error("[FORGOT PASSWORD DB ERROR]", dbErr);
+      return res.status(503).json({
+        success: false,
+        error: "Verification service is temporarily unavailable. Please try again.",
+        message: "Verification service is temporarily unavailable. Please try again."
+      });
     }
     const user = users && users.length > 0 ? users[0] : null;
     if (!user) {
@@ -4739,7 +4745,11 @@ router.post("/forgot-password", async (req, res) => {
           enteredEmail: normalizedEmail
         }
       });
-      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
+      return res.status(400).json({
+        success: false,
+        error: EMAIL_NOT_REGISTERED_MESSAGE,
+        message: EMAIL_NOT_REGISTERED_MESSAGE
+      });
     }
     const userRole = user.role ? user.role.toUpperCase().replace(/\s+/g, "_").trim() : "";
     const normalizedRole = userRole === "SUPERADMIN" ? "SUPER_ADMIN" : userRole === "HEAD_TECHNICIAN" || userRole === "LEADTECHNICIAN" ? "LEAD_TECHNICIAN" : userRole;
@@ -4757,7 +4767,11 @@ router.post("/forgot-password", async (req, res) => {
           role: user.role
         }
       });
-      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
+      return res.status(400).json({
+        success: false,
+        error: EMAIL_NOT_REGISTERED_MESSAGE,
+        message: EMAIL_NOT_REGISTERED_MESSAGE
+      });
     }
     if (user.deletedAt || user.isActive === false || user.accountStatus === "REJECTED" || user.accountStatus === "DISABLED" || user.accountStatus === "SUSPENDED" || user.accountStatus === "PENDING") {
       await logAudit({
@@ -4774,7 +4788,11 @@ router.post("/forgot-password", async (req, res) => {
           isActive: user.isActive
         }
       });
-      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
+      return res.status(400).json({
+        success: false,
+        error: EMAIL_NOT_REGISTERED_MESSAGE,
+        message: EMAIL_NOT_REGISTERED_MESSAGE
+      });
     }
     const { data: recentOtps } = await supabaseAdmin.from("OTPVerification").select("createdAt").eq("userId", user.id).eq("purpose", "PASSWORD_RESET").order("createdAt", { ascending: false }).limit(1);
     if (recentOtps && recentOtps.length > 0) {

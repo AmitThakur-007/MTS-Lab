@@ -25,7 +25,7 @@ import BrandLogo from '@/components/BrandLogo';
 import { Tooltip } from '@/components/ui/tooltip';
 
 const MANDATORY_PRIVACY_NOTICE =
-  'If an account exists for this email address, password-reset instructions will be sent shortly. Please check your inbox and spam folder.';
+  'A 6-digit recovery code has been sent to your email.';
 
 export default function ForgotPassword() {
   const { effectiveTheme, setUserPreference } = useAppTheme();
