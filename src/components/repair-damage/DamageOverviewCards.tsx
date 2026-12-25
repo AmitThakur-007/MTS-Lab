@@ -15,10 +15,13 @@ interface Props {
 export const DamageOverviewCards: React.FC<Props> = ({ stats, loading, isElevated }) => {
   return (
     <div
-      className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4"
+      role={loading ? 'status' : undefined}
+      aria-label={loading ? 'Loading damage overview metrics' : undefined}
+      className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4 motion-reduce:animate-none"
       id="damage-overview-metrics"
       aria-busy={loading}
     >
+      {loading && <span className="sr-only">Loading damage overview metrics...</span>}
       {/* 1. Total Incidents */}
       <Card className="mts-surface-card rounded-3xl border border-[var(--line)] shadow-xs bg-[var(--surface)] overflow-hidden p-4 sm:p-5 flex items-center gap-3.5 sm:gap-4 min-w-0">
         <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[var(--brand-soft)] border border-[var(--brand)]/30 flex items-center justify-center text-[var(--brand)] shrink-0 shadow-2xs">

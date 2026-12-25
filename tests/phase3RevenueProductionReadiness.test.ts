@@ -325,7 +325,7 @@ test('Phase 3 Skeletons, Themes & Responsive Component Contracts', () => {
   for (const item of skeletonEntries) {
     const html = renderToStaticMarkup(item.element);
     assert.match(html, /role="status"/, `${item.name} must expose role="status"`);
-    assert.match(html, /dark:bg-slate-900|dark:bg-slate-800/, `${item.name} must support dark theme surfaces`);
+    assert.match(html, /bg-\[var\(--surface\)\]|bg-\[var\(--raised\)\]/, `${item.name} must use semantic theme surface tokens`);
     assert.doesNotMatch(html, /\bNPR\b|\bRs\./, `${item.name} must never render fake currency values`);
     if (item.checkCollapsed) {
       assert.match(html, /data-sidebar-collapsed="true"/, `${item.name} tracks sidebar collapsed state`);

@@ -43,6 +43,8 @@ import {
 import { api } from '@/services/api';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
+import { SkeletonRegion } from '@/components/common/SkeletonShapes';
 import { sanitizeSafeFilePreviewUrl } from '@/lib/urlValidation';
 import { format } from 'date-fns';
 import { Pagination } from '@/components/common/Pagination';
@@ -445,10 +447,40 @@ export function InventoryFilesManager({
 
       {/* Files Grid / Empty State */}
       {loading ? (
-        <div className="py-12 flex flex-col items-center justify-center gap-2">
-          <Loader2 className="h-8 w-8 text-[var(--ink-3)] animate-spin" />
-          <p className="text-xs font-bold text-[var(--ink-3)]">Loading documents...</p>
-        </div>
+        <SkeletonRegion
+          label="Loading documents..."
+          ariaLabel="Loading documents"
+          className="motion-reduce:animate-none"
+        >
+          <div
+            aria-hidden="true"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+          >
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <Card
+                key={idx}
+                className="mts-surface-card rounded-2xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden"
+              >
+                <CardContent className="p-4 space-y-3">
+                  <div className="flex items-start gap-3">
+                    <Skeleton className="h-10 w-10 rounded-xl shrink-0" />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <Skeleton className="h-3.5 w-3/4 max-w-full" />
+                      <Skeleton className="h-3 w-1/2 max-w-full" />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
+                    <Skeleton className="h-5 w-16 rounded-md" />
+                    <div className="flex items-center gap-1">
+                      <Skeleton className="h-7 w-7 rounded-lg" />
+                      <Skeleton className="h-7 w-7 rounded-lg" />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </SkeletonRegion>
       ) : filteredFiles.length === 0 ? (
         <Card className="mts-surface-secondary rounded-3xl border-dashed border-2 border-[var(--line)] bg-[var(--raised)] p-8 text-center">
           <FileText className="h-10 w-10 text-[var(--ink-3)] mx-auto mb-2" />

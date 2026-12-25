@@ -51,6 +51,42 @@ import {
   TechnicianManagerWorkloadSkeleton,
   TechnicianManagerAssignmentsSkeleton,
   TechnicianManagerPrioritiesSkeleton,
+  SmsKpiCardsSkeleton,
+  FilterBarSkeleton,
+  SmsReportContainerSkeleton,
+  SmsCenterTableSkeleton,
+  SmsMetricModalSkeleton,
+  AttendanceStatsSkeleton,
+  AttendanceRosterTableSkeleton,
+  AttendanceHistoryTableSkeleton,
+  MonthlyMatrixTableSkeleton,
+  PersonalAttendanceSkeleton,
+  ProductsInventorySkeleton,
+  SettingsPageHeaderSkeleton,
+  SettingsProfileSkeleton,
+  SettingsAppearanceSkeleton,
+  SettingsWorkspaceSkeleton,
+  SettingsSecuritySkeleton,
+  SettingsSessionsSkeleton,
+  SettingsActivityLogsSkeleton,
+  SettingsDashboardSkeleton,
+  ThemeControllerSkeleton,
+  RevenueOverviewSkeleton,
+  RevenueLedgerTableSkeleton,
+  UnitEconomicsSectionSkeleton,
+  UnitEconomicsCalculatorSkeleton,
+  FixedOverheadSectionSkeleton,
+  ProductProfitabilitySkeleton,
+  BreakEvenStudioSkeleton,
+  OverheadAllocationSkeleton,
+  FinancialReportsSkeleton,
+  FinancialTransactionsJournalSkeleton,
+  LossMarginIntelligenceSkeleton,
+  ActiveStaffTableSkeleton,
+  SecurityModuleTableSkeleton,
+  SuperAdminAuditTableSkeleton,
+  StaffManagementTableSkeleton,
+  RepairDamageRecordsSkeleton,
 } from '../src/components/common/SkeletonLoaders';
 
 const root = process.cwd();
@@ -706,5 +742,335 @@ test('Batch 3 Guard: Batch 3 pages and components use reusable skeletons cleanly
   assert.ok(courierDetailSrc.includes('<SkeletonRegion') && courierDetailSrc.includes('Loading shipment activity timeline...'));
   assert.doesNotMatch(courierDetailSrc, /<Skeleton[^>]*bg-\[var\(--line\)\]/);
 });
+
+const BATCH4_SKELETON_EXPORTS = [
+  'SmsKpiCardsSkeleton',
+  'TableSkeleton',
+  'FilterBarSkeleton',
+  'SmsReportContainerSkeleton',
+  'SmsCenterTableSkeleton',
+  'SmsMetricModalSkeleton',
+  'AttendanceStatsSkeleton',
+  'AttendanceRosterTableSkeleton',
+  'AttendanceHistoryTableSkeleton',
+  'MonthlyMatrixTableSkeleton',
+  'PersonalAttendanceSkeleton',
+  'ProductsInventorySkeleton',
+];
+
+test('Batch 4 Guard: Batch 4 skeleton exports use theme tokens and ban hardcoded colors and ad-hoc animate-pulse', () => {
+  const loaderSrc = read('src/components/common/SkeletonLoaders.tsx');
+  for (const exportName of BATCH4_SKELETON_EXPORTS) {
+    const block = extractExportBlock(loaderSrc, exportName);
+    const colorMatches = block.match(HARDCODED_COLOR_RE);
+    assert.equal(
+      colorMatches,
+      null,
+      `SkeletonLoaders.${exportName} contains forbidden neutral/light/dark color classes: ${colorMatches?.join(', ')}`
+    );
+    const hexMatches = block.match(HEX_OR_RGB_RE);
+    assert.equal(
+      hexMatches,
+      null,
+      `SkeletonLoaders.${exportName} contains hardcoded hex/rgb values: ${hexMatches?.join(', ')}`
+    );
+    assert.equal(
+      /\banimate-pulse\b/.test(block),
+      false,
+      `SkeletonLoaders.${exportName} must not use ad-hoc animate-pulse`
+    );
+  }
+
+  const slideshowSkeletonSrc = read('src/components/slideshow/SlideshowCmsSkeleton.tsx');
+  assert.equal(
+    slideshowSkeletonSrc.match(HARDCODED_COLOR_RE),
+    null,
+    'SlideshowCmsSkeleton.tsx contains forbidden neutral/light/dark color classes'
+  );
+  assert.equal(
+    slideshowSkeletonSrc.match(HEX_OR_RGB_RE),
+    null,
+    'SlideshowCmsSkeleton.tsx contains hardcoded hex/rgb values'
+  );
+  assert.equal(
+    /\banimate-pulse\b/.test(slideshowSkeletonSrc),
+    false,
+    'SlideshowCmsSkeleton.tsx must not use ad-hoc animate-pulse'
+  );
+});
+
+test('Batch 4 Guard: Batch 4 skeletons render single accessible status, reduced motion, and token classes', () => {
+  const statusElements: Array<{ name: string; element: React.ReactElement }> = [
+    { name: 'SmsKpiCardsSkeleton (5)', element: React.createElement(SmsKpiCardsSkeleton, { count: 5 }) },
+    { name: 'SmsKpiCardsSkeleton (6)', element: React.createElement(SmsKpiCardsSkeleton, { count: 6 }) },
+    { name: 'SmsKpiCardsSkeleton (7)', element: React.createElement(SmsKpiCardsSkeleton, { count: 7 }) },
+    { name: 'TableSkeleton', element: React.createElement(TableSkeleton, { rows: 4, columns: 5 }) },
+    { name: 'FilterBarSkeleton', element: React.createElement(FilterBarSkeleton) },
+    {
+      name: 'SmsReportContainerSkeleton (audit-log)',
+      element: React.createElement(SmsReportContainerSkeleton, { variant: 'audit-log', rows: 3, columns: 8 }),
+    },
+    {
+      name: 'SmsReportContainerSkeleton (staff-activity)',
+      element: React.createElement(SmsReportContainerSkeleton, { variant: 'staff-activity', rows: 3, columns: 7 }),
+    },
+    {
+      name: 'SmsReportContainerSkeleton (daily-volume)',
+      element: React.createElement(SmsReportContainerSkeleton, { variant: 'daily-volume', rows: 3, columns: 5 }),
+    },
+    {
+      name: 'SmsCenterTableSkeleton (REPAIRED)',
+      element: React.createElement(SmsCenterTableSkeleton, { variant: 'REPAIRED', rows: 3 }),
+    },
+    {
+      name: 'SmsCenterTableSkeleton (RECEIVED)',
+      element: React.createElement(SmsCenterTableSkeleton, { variant: 'RECEIVED', rows: 3 }),
+    },
+    {
+      name: 'SmsCenterTableSkeleton (CONFIRMATION)',
+      element: React.createElement(SmsCenterTableSkeleton, { variant: 'CONFIRMATION', rows: 3 }),
+    },
+    {
+      name: 'SmsCenterTableSkeleton (HISTORY)',
+      element: React.createElement(SmsCenterTableSkeleton, { variant: 'HISTORY', rows: 3 }),
+    },
+    { name: 'SmsMetricModalSkeleton', element: React.createElement(SmsMetricModalSkeleton, { rows: 3 }) },
+    { name: 'AttendanceStatsSkeleton', element: React.createElement(AttendanceStatsSkeleton) },
+    {
+      name: 'AttendanceRosterTableSkeleton',
+      element: React.createElement(AttendanceRosterTableSkeleton, { rows: 3 }),
+    },
+    {
+      name: 'AttendanceHistoryTableSkeleton (records)',
+      element: React.createElement(AttendanceHistoryTableSkeleton, { rows: 3, variant: 'records' }),
+    },
+    {
+      name: 'AttendanceHistoryTableSkeleton (audit)',
+      element: React.createElement(AttendanceHistoryTableSkeleton, { rows: 3, variant: 'audit' }),
+    },
+    {
+      name: 'MonthlyMatrixTableSkeleton',
+      element: React.createElement(MonthlyMatrixTableSkeleton, { rows: 3 }),
+    },
+    { name: 'PersonalAttendanceSkeleton', element: React.createElement(PersonalAttendanceSkeleton) },
+    { name: 'ProductsInventorySkeleton', element: React.createElement(ProductsInventorySkeleton, { cards: 4 }) },
+    { name: 'SlideshowCmsSkeleton', element: React.createElement(SlideshowCmsSkeleton, { rows: 3 }) },
+    { name: 'SlideshowCmsListSkeleton', element: React.createElement(SlideshowCmsListSkeleton, { rows: 3 }) },
+  ];
+
+  for (const { name, element } of statusElements) {
+    const html = renderToStaticMarkup(element);
+    assert.equal(html.match(HARDCODED_COLOR_RE), null, `${name} rendered forbidden color classes`);
+    assert.equal(html.match(HEX_OR_RGB_RE), null, `${name} rendered inline hex/rgb literals`);
+    assert.equal((html.match(/role="status"/g) || []).length, 1, `${name} must expose exactly one role="status"`);
+    assert.equal((html.match(/aria-busy="true"/g) || []).length, 1, `${name} must expose exactly one aria-busy="true"`);
+    assert.equal((html.match(/class="sr-only"/g) || []).length, 1, `${name} must expose a single sr-only label`);
+    assert.ok(html.includes('aria-hidden="true"'), `${name} visual skeleton elements must be hidden from screen readers`);
+    assert.ok(html.includes('bg-[var(--skeleton-bg)]'), `${name} must use --skeleton-bg token`);
+    assert.ok(html.includes('motion-reduce:animate-none'), `${name} must include motion-reduce:animate-none`);
+  }
+
+  const decorativeElements: Array<{ name: string; element: React.ReactElement }> = [
+    { name: 'SmsKpiCardsSkeleton decorativeOnly', element: React.createElement(SmsKpiCardsSkeleton, { count: 5, decorativeOnly: true }) },
+    { name: 'TableSkeleton decorativeOnly', element: React.createElement(TableSkeleton, { rows: 3, columns: 4, decorativeOnly: true }) },
+    { name: 'FilterBarSkeleton decorativeOnly', element: React.createElement(FilterBarSkeleton, { decorativeOnly: true }) },
+    { name: 'ProductsInventorySkeleton decorativeOnly', element: React.createElement(ProductsInventorySkeleton, { cards: 4, decorativeOnly: true }) },
+    { name: 'SlideshowCmsListSkeleton decorativeOnly', element: React.createElement(SlideshowCmsListSkeleton, { rows: 3, decorativeOnly: true }) },
+  ];
+
+  for (const { name, element } of decorativeElements) {
+    const html = renderToStaticMarkup(element);
+    assert.equal((html.match(/role="status"/g) || []).length, 0, `${name} must not emit role="status"`);
+    assert.equal((html.match(/aria-busy="true"/g) || []).length, 0, `${name} must not emit aria-busy="true"`);
+    assert.equal((html.match(/class="sr-only"/g) || []).length, 0, `${name} must not emit sr-only label`);
+    assert.ok(html.startsWith('<div aria-hidden="true"') || html.includes('aria-hidden="true"'), `${name} must be aria-hidden`);
+  }
+});
+
+test('Batch 4 Guard: Batch 4 pages and dialogs wire single-status loading skeletons without ad-hoc spinners', () => {
+  const inventorySrc = read('src/pages/dashboard/Inventory.tsx');
+  assert.ok(inventorySrc.includes('label="Loading internal inventory..."'));
+  assert.ok(inventorySrc.includes('<FilterBarSkeleton decorativeOnly />'));
+  assert.ok(inventorySrc.includes('<TableSkeleton rows={8} columns={8} decorativeOnly />'));
+  assert.ok(inventorySrc.includes('grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5'));
+
+  const productsSrc = read('src/pages/dashboard/Products.tsx');
+  assert.ok(productsSrc.includes('label="Loading product inventory..."'));
+  assert.ok(productsSrc.includes('<ProductsInventorySkeleton cards={8} decorativeOnly />'));
+
+  const filesSrc = read('src/components/inventory/InventoryFilesManager.tsx');
+  assert.ok(filesSrc.includes('label="Loading documents..."'));
+  assert.ok(filesSrc.includes('grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3'));
+  assert.doesNotMatch(filesSrc, /Loading documents\.\.\.<\/|Loading documents\.\.\.<\/span>/);
+
+  const promoSrc = read('src/components/slideshow/PromotionalBannerSlideshow.tsx');
+  assert.ok(promoSrc.includes('label="Loading promotional banners..."'));
+  const promoLoadingSlice = promoSrc.slice(promoSrc.indexOf('if (loading)'), promoSrc.indexOf('if (totalSlides === 0)'));
+  assert.doesNotMatch(promoLoadingSlice, /\banimate-pulse\b/);
+  assert.equal(promoLoadingSlice.match(HARDCODED_COLOR_RE), null, 'PromotionalBannerSlideshow loading block has hardcoded colors');
+
+  const modalsSrc = read('src/components/attendance/AttendanceModals.tsx');
+  assert.ok(modalsSrc.includes('label="Loading staff calendar..."'));
+  const calendarLoadingSlice = modalsSrc.slice(modalsSrc.indexOf('{isLoading ? ('), modalsSrc.indexOf(': dailyLogs.length === 0'));
+  assert.doesNotMatch(calendarLoadingSlice, /Loader2/);
+  assert.equal(calendarLoadingSlice.match(HARDCODED_COLOR_RE), null, 'AttendanceModals calendar loading block has hardcoded colors');
+
+  const smsReportsSrc = read('src/pages/dashboard/SmsReports.tsx');
+  assert.ok(smsReportsSrc.includes('<SmsKpiCardsSkeleton count={6} />'));
+  assert.ok(smsReportsSrc.includes('<SmsKpiCardsSkeleton count={5} decorativeOnly />'));
+  assert.ok(smsReportsSrc.includes('<div aria-hidden="true" className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 min-w-0">'));
+});
+
+const BATCH5_SKELETON_EXPORTS = [
+  'SettingsPageHeaderSkeleton',
+  'SettingsProfileSkeleton',
+  'SettingsAppearanceSkeleton',
+  'SettingsWorkspaceSkeleton',
+  'SettingsSecuritySkeleton',
+  'SettingsSessionsSkeleton',
+  'SettingsActivityLogsSkeleton',
+  'SettingsDashboardSkeleton',
+  'ThemeControllerSkeleton',
+  'RevenueOverviewSkeleton',
+  'RevenueLedgerTableSkeleton',
+  'UnitEconomicsSectionSkeleton',
+  'UnitEconomicsCalculatorSkeleton',
+  'FixedOverheadSectionSkeleton',
+  'ProductProfitabilitySkeleton',
+  'BreakEvenStudioSkeleton',
+  'OverheadAllocationSkeleton',
+  'FinancialReportsSkeleton',
+  'FinancialTransactionsJournalSkeleton',
+  'LossMarginIntelligenceSkeleton',
+  'ActiveStaffTableSkeleton',
+  'SecurityModuleTableSkeleton',
+  'SuperAdminAuditTableSkeleton',
+  'StaffManagementTableSkeleton',
+  'RepairDamageRecordsSkeleton',
+];
+
+test('Batch 5 Guard: Batch 5 skeleton exports use theme tokens and ban hardcoded colors and ad-hoc animate-pulse', () => {
+  const loaderSrc = read('src/components/common/SkeletonLoaders.tsx');
+  for (const exportName of BATCH5_SKELETON_EXPORTS) {
+    const block = extractExportBlock(loaderSrc, exportName);
+    const colorMatches = block.match(HARDCODED_COLOR_RE);
+    assert.equal(
+      colorMatches,
+      null,
+      `SkeletonLoaders.${exportName} contains forbidden neutral/light/dark color classes: ${colorMatches?.join(', ')}`
+    );
+    const hexMatches = block.match(HEX_OR_RGB_RE);
+    assert.equal(
+      hexMatches,
+      null,
+      `SkeletonLoaders.${exportName} contains hardcoded hex/rgb values: ${hexMatches?.join(', ')}`
+    );
+    assert.equal(
+      /\banimate-pulse\b/.test(block),
+      false,
+      `SkeletonLoaders.${exportName} must not use ad-hoc animate-pulse`
+    );
+  }
+});
+
+test('Batch 5 Guard: Batch 5 skeletons render single accessible status, reduced motion, and token classes', () => {
+  const statusElements: Array<{ name: string; element: React.ReactElement }> = [
+    { name: 'SettingsProfileSkeleton', element: React.createElement(SettingsProfileSkeleton) },
+    { name: 'SettingsProfileSkeleton (editing)', element: React.createElement(SettingsProfileSkeleton, { editing: true }) },
+    { name: 'SettingsAppearanceSkeleton', element: React.createElement(SettingsAppearanceSkeleton) },
+    { name: 'SettingsWorkspaceSkeleton', element: React.createElement(SettingsWorkspaceSkeleton) },
+    { name: 'SettingsSecuritySkeleton (staff)', element: React.createElement(SettingsSecuritySkeleton, { isSuperAdmin: false }) },
+    { name: 'SettingsSecuritySkeleton (superadmin)', element: React.createElement(SettingsSecuritySkeleton, { isSuperAdmin: true }) },
+    { name: 'SettingsSessionsSkeleton', element: React.createElement(SettingsSessionsSkeleton, { rows: 3 }) },
+    { name: 'SettingsActivityLogsSkeleton', element: React.createElement(SettingsActivityLogsSkeleton, { rows: 3 }) },
+    { name: 'SettingsDashboardSkeleton (profile)', element: React.createElement(SettingsDashboardSkeleton, { activeTab: 'profile' }) },
+    { name: 'SettingsDashboardSkeleton (appearance)', element: React.createElement(SettingsDashboardSkeleton, { activeTab: 'appearance' }) },
+    { name: 'SettingsDashboardSkeleton (workspace)', element: React.createElement(SettingsDashboardSkeleton, { activeTab: 'workspace' }) },
+    { name: 'SettingsDashboardSkeleton (security)', element: React.createElement(SettingsDashboardSkeleton, { activeTab: 'security', isSuperAdmin: true }) },
+    { name: 'SettingsDashboardSkeleton (sessions)', element: React.createElement(SettingsDashboardSkeleton, { activeTab: 'sessions' }) },
+    { name: 'SettingsDashboardSkeleton (activity)', element: React.createElement(SettingsDashboardSkeleton, { activeTab: 'activity' }) },
+    { name: 'ThemeControllerSkeleton', element: React.createElement(ThemeControllerSkeleton) },
+    { name: 'RevenueOverviewSkeleton', element: React.createElement(RevenueOverviewSkeleton) },
+    { name: 'RevenueLedgerTableSkeleton', element: React.createElement(RevenueLedgerTableSkeleton, { rows: 3 }) },
+    { name: 'UnitEconomicsSectionSkeleton', element: React.createElement(UnitEconomicsSectionSkeleton) },
+    { name: 'UnitEconomicsCalculatorSkeleton', element: React.createElement(UnitEconomicsCalculatorSkeleton) },
+    { name: 'FixedOverheadSectionSkeleton', element: React.createElement(FixedOverheadSectionSkeleton) },
+    { name: 'ProductProfitabilitySkeleton', element: React.createElement(ProductProfitabilitySkeleton) },
+    { name: 'BreakEvenStudioSkeleton', element: React.createElement(BreakEvenStudioSkeleton) },
+    { name: 'OverheadAllocationSkeleton', element: React.createElement(OverheadAllocationSkeleton) },
+    { name: 'FinancialReportsSkeleton', element: React.createElement(FinancialReportsSkeleton) },
+    { name: 'FinancialTransactionsJournalSkeleton', element: React.createElement(FinancialTransactionsJournalSkeleton, { rows: 3 }) },
+    { name: 'LossMarginIntelligenceSkeleton', element: React.createElement(LossMarginIntelligenceSkeleton) },
+    { name: 'ActiveStaffTableSkeleton', element: React.createElement(ActiveStaffTableSkeleton, { rows: 3 }) },
+    { name: 'SecurityModuleTableSkeleton', element: React.createElement(SecurityModuleTableSkeleton, { rows: 3, columns: 7 }) },
+    { name: 'SuperAdminAuditTableSkeleton', element: React.createElement(SuperAdminAuditTableSkeleton, { rows: 3, isSuperAdmin: true }) },
+    { name: 'StaffManagementTableSkeleton (auto)', element: React.createElement(StaffManagementTableSkeleton, { rows: 3, viewMode: 'auto' }) },
+    { name: 'StaffManagementTableSkeleton (grid)', element: React.createElement(StaffManagementTableSkeleton, { rows: 3, viewMode: 'grid' }) },
+    { name: 'RepairDamageRecordsSkeleton (grid)', element: React.createElement(RepairDamageRecordsSkeleton, { viewMode: 'grid', rows: 3 }) },
+    { name: 'RepairDamageRecordsSkeleton (table)', element: React.createElement(RepairDamageRecordsSkeleton, { viewMode: 'table', rows: 3 }) },
+  ];
+
+  for (const { name, element } of statusElements) {
+    const html = renderToStaticMarkup(element);
+    assert.equal(html.match(HARDCODED_COLOR_RE), null, `${name} rendered forbidden color classes`);
+    assert.equal(html.match(HEX_OR_RGB_RE), null, `${name} rendered inline hex/rgb literals`);
+    assert.equal((html.match(/role="status"/g) || []).length, 1, `${name} must expose exactly one role="status"`);
+    assert.equal((html.match(/aria-busy="true"/g) || []).length, 1, `${name} must expose exactly one aria-busy="true"`);
+    assert.equal((html.match(/class="sr-only"/g) || []).length, 1, `${name} must expose a single sr-only label`);
+    assert.ok(html.includes('aria-hidden="true"'), `${name} visual skeleton elements must be hidden from screen readers`);
+    assert.ok(html.includes('bg-[var(--skeleton-bg)]'), `${name} must use --skeleton-bg token`);
+    assert.ok(html.includes('motion-reduce:animate-none'), `${name} must include motion-reduce:animate-none`);
+  }
+
+  const decorativeElements: Array<{ name: string; element: React.ReactElement }> = [
+    { name: 'SettingsProfileSkeleton decorativeOnly', element: React.createElement(SettingsProfileSkeleton, { decorativeOnly: true }) },
+    { name: 'SettingsAppearanceSkeleton decorativeOnly', element: React.createElement(SettingsAppearanceSkeleton, { decorativeOnly: true }) },
+    { name: 'SettingsWorkspaceSkeleton decorativeOnly', element: React.createElement(SettingsWorkspaceSkeleton, { decorativeOnly: true }) },
+    { name: 'SettingsSecuritySkeleton decorativeOnly', element: React.createElement(SettingsSecuritySkeleton, { decorativeOnly: true }) },
+    { name: 'SettingsSessionsSkeleton decorativeOnly', element: React.createElement(SettingsSessionsSkeleton, { decorativeOnly: true }) },
+    { name: 'SettingsActivityLogsSkeleton decorativeOnly', element: React.createElement(SettingsActivityLogsSkeleton, { decorativeOnly: true }) },
+    { name: 'UnitEconomicsCalculatorSkeleton decorativeOnly', element: React.createElement(UnitEconomicsCalculatorSkeleton, { decorativeOnly: true }) },
+    { name: 'StaffManagementTableSkeleton decorativeOnly', element: React.createElement(StaffManagementTableSkeleton, { decorativeOnly: true }) },
+  ];
+
+  for (const { name, element } of decorativeElements) {
+    const html = renderToStaticMarkup(element);
+    assert.equal((html.match(/role="status"/g) || []).length, 0, `${name} must not emit role="status"`);
+    assert.equal((html.match(/aria-busy="true"/g) || []).length, 0, `${name} must not emit aria-busy="true"`);
+    assert.equal((html.match(/class="sr-only"/g) || []).length, 0, `${name} must not emit sr-only label`);
+    assert.ok(html.includes('aria-hidden="true"'), `${name} must be aria-hidden`);
+  }
+
+  const headerHtml = renderToStaticMarkup(React.createElement(SettingsPageHeaderSkeleton));
+  assert.equal(headerHtml.match(HARDCODED_COLOR_RE), null, 'SettingsPageHeaderSkeleton rendered forbidden color classes');
+  assert.equal((headerHtml.match(/role="status"/g) || []).length, 0, 'SettingsPageHeaderSkeleton is decorative only');
+  assert.ok(headerHtml.includes('aria-hidden="true"'));
+});
+
+test('Batch 5 Guard: Batch 5 pages and dialogs wire single-status loading skeletons without content spinners', () => {
+  const staffSrc = read('src/pages/dashboard/Staff.tsx');
+  assert.ok(staffSrc.includes('label="Loading staff management directory..."'));
+  assert.ok(staffSrc.includes('<FilterBarSkeleton decorativeOnly />'));
+  assert.ok(staffSrc.includes('decorativeOnly\n        />'));
+
+  const deletionSrc = read('src/components/admin/PermanentDeletionHub.tsx');
+  assert.ok(deletionSrc.includes('label="Loading repair records..."'));
+  assert.ok(deletionSrc.includes('label="Loading battery warranty records..."'));
+  assert.doesNotMatch(deletionSrc, /Loading repair records\.\.\.<\/p>|Loading battery warranty records\.\.\.<\/p>/);
+
+  const damageDetailSrc = read('src/components/repair-damage/DamageDetailsDialog.tsx');
+  assert.ok(damageDetailSrc.includes('label="Loading record details and audit history..."'));
+  assert.doesNotMatch(damageDetailSrc, /Loader2/);
+
+  const securityMetricsSrc = read('src/components/security/SecurityMetricsSummary.tsx');
+  assert.ok(securityMetricsSrc.includes("role={loading ? 'status' : undefined}"));
+  assert.ok(securityMetricsSrc.includes('Loading security metrics summary...'));
+
+  const damageOverviewSrc = read('src/components/repair-damage/DamageOverviewCards.tsx');
+  assert.ok(damageOverviewSrc.includes("role={loading ? 'status' : undefined}"));
+  assert.ok(damageOverviewSrc.includes('Loading damage overview metrics...'));
+});
+
+
 
 

@@ -86,6 +86,7 @@ import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { format } from 'date-fns';
 import { InventoryFilesManager } from '@/components/inventory/InventoryFilesManager';
 import { StatCardSkeleton, TableSkeleton, FilterBarSkeleton } from '@/components/common/SkeletonLoaders';
+import { SkeletonRegion } from '@/components/common/SkeletonShapes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
@@ -1470,30 +1471,34 @@ export default function Inventory() {
 
   if (loading) {
     return (
-      <div
-        role="status"
-        aria-busy="true"
-        aria-label="Loading internal inventory"
-        className="space-y-6 pb-32"
+      <SkeletonRegion
+        label="Loading internal inventory..."
+        ariaLabel="Loading internal inventory"
+        className="space-y-6 pb-32 min-w-0 w-full motion-reduce:animate-none"
       >
-        <span className="sr-only">Loading internal inventory...</span>
         {/* Header Skeleton */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-          <div className="flex items-center gap-3">
+        <div
+          aria-hidden="true"
+          className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 min-w-0"
+        >
+          <div className="flex items-center gap-3 min-w-0">
             <Skeleton className="h-11 w-11 rounded-2xl shrink-0" />
-            <div className="space-y-2">
-              <Skeleton className="h-8 w-56 rounded-xl" />
+            <div className="space-y-2 min-w-0">
+              <Skeleton className="h-8 w-56 max-w-full rounded-xl" />
               <Skeleton className="h-4 w-72 max-w-full rounded" />
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Skeleton className="h-10 w-28 rounded-xl" />
             <Skeleton className="h-10 w-36 rounded-xl" />
           </div>
         </div>
 
         {/* 4 Stat Cards Skeleton */}
-        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div
+          aria-hidden="true"
+          className="grid grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 min-w-0"
+        >
           <StatCardSkeleton />
           <StatCardSkeleton />
           <StatCardSkeleton />
@@ -1501,13 +1506,45 @@ export default function Inventory() {
         </div>
 
         {/* Filter Bar Skeleton */}
-        <FilterBarSkeleton />
+        <FilterBarSkeleton decorativeOnly />
 
-        {/* Table Skeleton */}
-        <div className="mts-surface-card bg-[var(--surface)] rounded-3xl border border-[var(--line)] p-4 sm:p-6 shadow-sm">
-          <TableSkeleton rows={8} columns={8} />
-        </div>
-      </div>
+        {/* Content Skeleton: Matches loaded Card Grid (default) or Table view */}
+        {viewMode === 'table' ? (
+          <div
+            aria-hidden="true"
+            className="mts-surface-card bg-[var(--surface)] rounded-3xl border border-[var(--line)] p-4 sm:p-6 shadow-[var(--shadow)] min-w-0"
+          >
+            <TableSkeleton rows={8} columns={8} decorativeOnly />
+          </div>
+        ) : (
+          <div
+            aria-hidden="true"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 min-w-0"
+          >
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <Card
+                key={idx}
+                className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] overflow-hidden flex flex-col justify-between min-w-0"
+              >
+                <CardContent className="p-5 space-y-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <Skeleton className="h-12 w-12 rounded-2xl shrink-0" />
+                    <Skeleton className="h-5 w-20 rounded-md shrink-0" />
+                  </div>
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-3/4 max-w-full" />
+                    <Skeleton className="h-3 w-1/2 max-w-full" />
+                  </div>
+                  <div className="pt-3 border-t border-[var(--line)] flex items-center justify-between gap-2">
+                    <Skeleton className="h-3 w-20" />
+                    <Skeleton className="h-4 w-14" />
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </SkeletonRegion>
     );
   }
 

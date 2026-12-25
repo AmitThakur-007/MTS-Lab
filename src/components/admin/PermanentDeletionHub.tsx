@@ -48,6 +48,8 @@ import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { Tooltip } from '@/components/ui/tooltip';
+import { SkeletonRegion } from '@/components/common/SkeletonShapes';
+import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 
 export default function PermanentDeletionHub() {
   const { user } = useAuthStore();
@@ -532,10 +534,13 @@ export default function PermanentDeletionHub() {
 
             <CardContent className="p-0">
               {repairLoading ? (
-                <div className="p-16 flex flex-col items-center justify-center gap-3 text-slate-400">
-                  <Loader2 className="w-8 h-8 animate-spin text-rose-600" />
-                  <p className="text-xs font-semibold text-slate-500">Loading repair records...</p>
-                </div>
+                <SkeletonRegion
+                  label="Loading repair records..."
+                  ariaLabel="Loading repair records"
+                  className="p-4 sm:p-6 motion-reduce:animate-none"
+                >
+                  <TableSkeleton rows={6} columns={7} decorativeOnly />
+                </SkeletonRegion>
               ) : filteredRepairs.length === 0 ? (
                 <div className="p-16 text-center text-slate-500 text-xs font-medium">
                   No repairs found matching your criteria.
@@ -782,10 +787,13 @@ export default function PermanentDeletionHub() {
 
             <CardContent className="p-0">
               {warrantyLoading ? (
-                <div className="p-16 flex flex-col items-center justify-center gap-3 text-slate-400">
-                  <Loader2 className="w-8 h-8 animate-spin text-emerald-600" />
-                  <p className="text-xs font-semibold text-slate-500">Loading battery warranty records...</p>
-                </div>
+                <SkeletonRegion
+                  label="Loading battery warranty records..."
+                  ariaLabel="Loading battery warranty records"
+                  className="p-4 sm:p-6 motion-reduce:animate-none"
+                >
+                  <TableSkeleton rows={6} columns={7} decorativeOnly />
+                </SkeletonRegion>
               ) : filteredWarranties.length === 0 ? (
                 <div className="p-16 text-center text-slate-500 text-xs font-medium">
                   No battery warranty records found.

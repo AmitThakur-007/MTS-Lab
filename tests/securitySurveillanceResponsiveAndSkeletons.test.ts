@@ -318,7 +318,9 @@ test('SecurityMetricsSummary renders dark-mode accessible cards and tabular numb
     })
   );
   assert.ok(loadedMetrics.includes('tabular-nums'));
-  assert.ok(loadedMetrics.includes('motion-safe:animate-ping motion-reduce:animate-none'));
+  assert.ok(loadedMetrics.includes('bg-[var(--ok-soft)] text-[var(--ok)]'));
+  assert.ok(loadedMetrics.includes('bg-[var(--ok)]'));
+  assert.ok(loadedMetrics.includes('motion-reduce:animate-none'));
   assert.ok(loadedMetrics.includes('Live'));
 });
 
@@ -389,7 +391,7 @@ test('Security & Surveillance page layout, modal responsiveness, dark mode, and 
 
   const activeSrc = readSrc('src/components/security/ActiveStaffSurveillance.tsx');
   assert.ok(activeSrc.includes('<colgroup>'));
-  assert.ok(activeSrc.includes('dark:bg-slate-900'));
+  assert.ok(activeSrc.includes('bg-[var(--surface)]') && activeSrc.includes('border-[var(--line)]'));
   assert.ok(activeSrc.includes('motion-reduce:animate-none'));
   assert.ok(!activeSrc.includes('min-w-[1000px]'));
 
@@ -402,7 +404,10 @@ test('Security & Surveillance page layout, modal responsiveness, dark mode, and 
     assert.ok(src.includes('SecurityModuleTableSkeleton'), `${siblingPath} should use SecurityModuleTableSkeleton`);
     assert.ok(src.includes('max-w-[calc(100vw-1.5rem)]'), `${siblingPath} dialogs should constrain width on mobile`);
     assert.ok(src.includes('max-h-[85vh] overflow-y-auto'), `${siblingPath} dialogs should scroll cleanly on short screens`);
-    assert.ok(src.includes('dark:bg-slate-900'), `${siblingPath} should include dark mode styles`);
+    assert.ok(
+      src.includes('bg-[var(--surface)]') && src.includes('border-[var(--line)]'),
+      `${siblingPath} should use semantic theme surface and border tokens`
+    );
   }
 
   // Verify RBAC for Security Surveillance stays restricted to ADMIN and SUPER_ADMIN

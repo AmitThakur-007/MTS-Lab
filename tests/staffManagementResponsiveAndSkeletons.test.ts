@@ -145,12 +145,13 @@ test('Staff Management Dashboard Responsive Layout, Theme & Skeleton Suite', asy
       staffSrc.indexOf('const getRoleConfig ='),
       staffSrc.indexOf('export function StaffManagementContent')
     );
-    assert.match(roleConfigSlice, /bg-\[var\(--brand-soft\)\] text-\[var\(--brand\)\] border-\[var\(--line\)\]/);
-    assert.match(roleConfigSlice, /bg-\[var\(--ok-soft\)\] text-\[var\(--ok\)\] border-\[var\(--line\)\]/);
-    assert.match(roleConfigSlice, /bg-\[var\(--warn-soft\)\] text-\[var\(--warn\)\] border-\[var\(--line\)\]/);
+    assert.match(roleConfigSlice, /bg-\[var\(--brand-soft\)\] text-\[var\(--brand\)\] border-\[var\(--brand\)\]\/30/);
+    assert.match(roleConfigSlice, /bg-\[var\(--info-soft\)\] text-\[var\(--info\)\] border-\[var\(--info\)\]\/30/);
+    assert.match(roleConfigSlice, /bg-\[var\(--ok-soft\)\] text-\[var\(--ok\)\] border-\[var\(--ok\)\]\/30/);
+    assert.match(roleConfigSlice, /bg-\[var\(--warn-soft\)\] text-\[var\(--warn\)\] border-\[var\(--warn\)\]\/30/);
     assert.match(
       staffSrc,
-      /bg-\[var\(--bad-soft\)\] border border-\[var\(--line\)\]/,
+      /bg-\[var\(--bad-soft\)\] border border-\[var\(--bad\)\]\/30/,
       'Error banner adapts cleanly via semantic CSS tokens'
     );
   });

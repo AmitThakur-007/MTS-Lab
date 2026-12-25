@@ -45,22 +45,25 @@ export function SlideshowCmsFiltersSkeleton() {
 export function SlideshowCmsListSkeleton({
   rows = 5,
   isCollapsed = false,
+  decorativeOnly = false,
 }: {
   rows?: number;
   isCollapsed?: boolean;
+  decorativeOnly?: boolean;
 }) {
   const desktopTableClass = cn('hidden', isCollapsed ? 'lg:block' : 'xl:block');
   const tabletTableClass = cn('hidden md:block', isCollapsed ? 'lg:hidden' : 'xl:hidden');
 
   return (
     <div
-      role="status"
-      aria-busy="true"
-      aria-label="Loading Slideshow CMS banners"
+      role={decorativeOnly ? undefined : 'status'}
+      aria-busy={decorativeOnly ? undefined : 'true'}
+      aria-label={decorativeOnly ? undefined : 'Loading Slideshow CMS banners'}
+      aria-hidden={decorativeOnly ? 'true' : undefined}
       data-testid="slideshow-cms-list-skeleton"
       className="space-y-4 min-w-0 w-full motion-reduce:animate-none"
     >
-      <span className="sr-only">Loading promotional banners...</span>
+      {!decorativeOnly && <span className="sr-only">Loading promotional banners...</span>}
 
       {/* Mobile Stacked Cards (< md) */}
       <div className="md:hidden space-y-3" aria-hidden="true">
@@ -269,7 +272,7 @@ export function SlideshowCmsSkeleton({
       <span className="sr-only">Loading Slideshow CMS workspace...</span>
       <SlideshowCmsStatsSkeleton />
       <SlideshowCmsFiltersSkeleton />
-      <SlideshowCmsListSkeleton rows={rows} isCollapsed={isCollapsed} />
+      <SlideshowCmsListSkeleton rows={rows} isCollapsed={isCollapsed} decorativeOnly />
     </div>
   );
 }

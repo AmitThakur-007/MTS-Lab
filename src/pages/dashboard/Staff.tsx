@@ -80,6 +80,7 @@ import { format } from 'date-fns';
 import { useAuthStore } from '@/store/authStore';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { StatCardSkeleton, FilterBarSkeleton, StaffManagementTableSkeleton } from '@/components/common/SkeletonLoaders';
+import { SkeletonRegion } from '@/components/common/SkeletonShapes';
 import Pagination from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, clampPage, paginateArray } from '@/lib/pagination';
 import { useDashboardSidebar } from '@/context/SidebarContext';
@@ -700,9 +701,16 @@ export function StaffManagementContent() {
 
   if (loading && !hasLoaded) {
     return (
-      <div className="flex-1 min-w-0 w-full max-w-full space-y-6 pb-20">
+      <SkeletonRegion
+        label="Loading staff management directory..."
+        ariaLabel="Loading staff management directory"
+        className="flex-1 min-w-0 w-full max-w-full space-y-6 pb-20 motion-reduce:animate-none"
+      >
         {/* Header Skeleton */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[var(--surface)] p-4 sm:p-6 rounded-3xl border border-[var(--line)] shadow-sm min-w-0">
+        <div
+          aria-hidden="true"
+          className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[var(--surface)] p-4 sm:p-6 rounded-3xl border border-[var(--line)] shadow-sm min-w-0"
+        >
           <div className="flex items-center gap-3 min-w-0">
             <Skeleton className="w-10 h-10 rounded-xl shrink-0" />
             <div className="space-y-2 min-w-0 flex-1">
@@ -717,7 +725,10 @@ export function StaffManagementContent() {
         </div>
 
         {/* Metric Counters Skeleton */}
-        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 min-w-0">
+        <div
+          aria-hidden="true"
+          className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 min-w-0"
+        >
           <StatCardSkeleton />
           <StatCardSkeleton />
           <StatCardSkeleton />
@@ -725,15 +736,16 @@ export function StaffManagementContent() {
         </div>
 
         {/* Filter Bar Skeleton */}
-        <FilterBarSkeleton />
+        <FilterBarSkeleton decorativeOnly />
 
         {/* Responsive Staff Cards / 6-Column Fixed Table Skeleton */}
         <StaffManagementTableSkeleton
           rows={6}
           isCollapsed={isCollapsed}
           viewMode={viewMode}
+          decorativeOnly
         />
-      </div>
+      </SkeletonRegion>
     );
   }
 

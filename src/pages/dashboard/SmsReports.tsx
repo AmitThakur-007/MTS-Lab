@@ -1137,7 +1137,7 @@ export default function SmsReports() {
           </span>
         </div>
         {statsLoading ? (
-          <SmsKpiCardsSkeleton count={5} />
+          <SmsKpiCardsSkeleton count={5} decorativeOnly />
         ) : (
           <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4 min-w-0">
             <Card
@@ -1298,7 +1298,7 @@ export default function SmsReports() {
           </span>
         </div>
         {statsLoading ? (
-          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 min-w-0">
+          <div aria-hidden="true" className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 min-w-0">
             <StatCardSkeleton />
             <StatCardSkeleton />
             <StatCardSkeleton />

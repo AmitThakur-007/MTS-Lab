@@ -72,7 +72,14 @@ export default function SecurityMetricsSummary({ stats, loading }: SecurityMetri
   ];
 
   return (
-    <div id="security-metrics-summary-grid" className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 min-w-0">
+    <div
+      id="security-metrics-summary-grid"
+      role={loading ? 'status' : undefined}
+      aria-busy={loading ? 'true' : undefined}
+      aria-label={loading ? 'Loading security metrics summary' : undefined}
+      className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 min-w-0 motion-reduce:animate-none"
+    >
+      {loading && <span className="sr-only">Loading security metrics summary...</span>}
       {cards.map((card) => {
         const Icon = card.icon;
         return (

@@ -54,6 +54,7 @@ import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 import { Tooltip } from '@/components/ui/tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SkeletonRegion } from '@/components/common/SkeletonShapes';
 import { ProductsInventorySkeleton } from '@/components/common/SkeletonLoaders';
 
 export default function Products() {
@@ -179,29 +180,33 @@ export default function Products() {
 
   if (loading) {
     return (
-      <div
-        role="status"
-        aria-busy="true"
-        aria-label="Loading product inventory"
-        className="space-y-6 sm:space-y-8 pb-24 min-w-0 w-full"
+      <SkeletonRegion
+        label="Loading product inventory..."
+        ariaLabel="Loading product inventory"
+        className="space-y-6 sm:space-y-8 pb-24 min-w-0 w-full motion-reduce:animate-none"
       >
-        <span className="sr-only">Loading product inventory...</span>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
-          <div className="space-y-2">
-            <Skeleton className="h-8 sm:h-10 w-56 rounded-xl" />
+        <div
+          aria-hidden="true"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0"
+        >
+          <div className="space-y-2 min-w-0">
+            <Skeleton className="h-8 sm:h-10 w-56 max-w-full rounded-xl" />
             <Skeleton className="h-4 sm:h-5 w-80 max-w-full rounded-lg" />
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Skeleton className="h-10 w-36 rounded-xl" />
             <Skeleton className="h-11 sm:h-12 w-44 rounded-2xl" />
           </div>
         </div>
-        <div className="mts-surface-card p-3.5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] flex items-center justify-between gap-3">
+        <div
+          aria-hidden="true"
+          className="mts-surface-card p-3.5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] flex items-center justify-between gap-3 shadow-[var(--shadow)]"
+        >
           <Skeleton className="h-10 w-full max-w-md rounded-xl" />
           <Skeleton className="h-9 w-28 rounded-xl shrink-0" />
         </div>
-        <ProductsInventorySkeleton cards={8} />
-      </div>
+        <ProductsInventorySkeleton cards={8} decorativeOnly />
+      </SkeletonRegion>
     );
   }
 

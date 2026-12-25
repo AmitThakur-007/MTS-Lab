@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileWarning, History, Edit3, Loader2 } from 'lucide-react';
+import { FileWarning, History, Edit3 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { 
@@ -14,6 +14,8 @@ import { formatDeviceName } from '@/lib/device';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Tooltip } from '@/components/ui/tooltip';
+import { Skeleton } from '@/components/ui/skeleton';
+import { SkeletonRegion } from '@/components/common/SkeletonShapes';
 
 interface Props {
   isOpen: boolean;
@@ -67,10 +69,42 @@ export const DamageDetailsDialog: React.FC<Props> = ({
 
         <div className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
           {loading ? (
-            <div className="py-12 text-center flex flex-col items-center justify-center gap-2">
-              <Loader2 className="h-6 w-6 animate-spin text-[var(--ink-3)]" />
-              <p className="text-xs text-[var(--ink-2)] font-medium">Loading record details and audit history...</p>
-            </div>
+            <SkeletonRegion
+              label="Loading record details and audit history..."
+              ariaLabel="Loading damage record details"
+              className="space-y-4 motion-reduce:animate-none"
+            >
+              <div
+                aria-hidden="true"
+                className="mts-surface-secondary grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 sm:p-4 bg-[var(--raised)] rounded-2xl border border-[var(--line)]"
+              >
+                <div className="space-y-2">
+                  <Skeleton className="h-2.5 w-28" />
+                  <Skeleton className="h-4 w-36 max-w-full" />
+                  <Skeleton className="h-2.5 w-20" />
+                </div>
+                <div className="space-y-2">
+                  <Skeleton className="h-2.5 w-32" />
+                  <Skeleton className="h-5 w-24 rounded-lg" />
+                </div>
+              </div>
+              <div
+                aria-hidden="true"
+                className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 sm:p-4 space-y-2.5"
+              >
+                <Skeleton className="h-3 w-36" />
+                <Skeleton className="h-4 w-3/4 max-w-full" />
+                <Skeleton className="h-3 w-1/2 max-w-full" />
+              </div>
+              <div
+                aria-hidden="true"
+                className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 sm:p-4 space-y-2"
+              >
+                <Skeleton className="h-3 w-28" />
+                <Skeleton className="h-3 w-full" />
+                <Skeleton className="h-3 w-5/6" />
+              </div>
+            </SkeletonRegion>
           ) : record ? (
             <>
               {/* Staff & Incident Core */}

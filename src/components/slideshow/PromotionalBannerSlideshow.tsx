@@ -9,6 +9,8 @@ import {
 } from '@/types/promotionalBanner';
 import { cn } from '@/lib/utils';
 import { getLocalWebpSource, optimizeImageUrl } from '@/lib/imageOptimization';
+import { Skeleton } from '@/components/ui/skeleton';
+import { SkeletonRegion } from '@/components/common/SkeletonShapes';
 import {
   ArrowRight,
   ChevronLeft,
@@ -198,13 +200,18 @@ export function PromotionalBannerSlideshow({
 
   if (loading) {
     return (
-      <div
-        className={cn(
-          'w-full rounded-2xl border border-[var(--border-default)] bg-[var(--surface-secondary)] animate-pulse h-[320px] sm:h-[380px]',
-          className
-        )}
-        aria-label="Loading promotional banners"
-      />
+      <SkeletonRegion
+        label="Loading promotional banners..."
+        ariaLabel="Loading promotional banners"
+        className="w-full motion-reduce:animate-none"
+      >
+        <Skeleton
+          className={cn(
+            'w-full rounded-2xl border border-[var(--border-default)] h-[320px] sm:h-[380px]',
+            className
+          )}
+        />
+      </SkeletonRegion>
     );
   }
 

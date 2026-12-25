@@ -31,6 +31,8 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
+import { SkeletonRegion } from '@/components/common/SkeletonShapes';
 import { StaffRosterItem } from './TodayRosterView';
 
 // 1. Edit / Correct Record Modal
@@ -261,10 +263,28 @@ export const StaffHistoryModal: React.FC<StaffHistoryModalProps> = ({
         {/* Log List */}
         <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 divide-y divide-slate-100 dark:divide-slate-800">
           {isLoading ? (
-            <div className="p-8 text-center text-slate-400 text-xs font-medium">
-              <Loader2 className="w-6 h-6 animate-spin motion-reduce:animate-none mx-auto mb-2 text-indigo-600 dark:text-indigo-400" />
-              Loading staff calendar...
-            </div>
+            <SkeletonRegion
+              label="Loading staff calendar..."
+              ariaLabel="Loading staff calendar"
+              className="divide-y divide-[var(--line)] motion-reduce:animate-none"
+            >
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  aria-hidden="true"
+                  className="py-2.5 flex items-center justify-between gap-2.5 sm:gap-3 min-w-0"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <Skeleton className="w-8 h-8 rounded-lg shrink-0" />
+                    <div className="min-w-0 space-y-1.5 flex-1">
+                      <Skeleton className="h-3.5 w-24 max-w-full" />
+                      <Skeleton className="h-2.5 w-28 max-w-full" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-5 w-16 rounded-md shrink-0" />
+                </div>
+              ))}
+            </SkeletonRegion>
           ) : dailyLogs.length === 0 ? (
             <div className="p-8 text-center text-slate-400 text-xs font-medium">
               No daily logs recorded for this month.

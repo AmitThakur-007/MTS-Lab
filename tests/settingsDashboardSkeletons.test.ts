@@ -36,27 +36,27 @@ test('MTS LAB Settings Dashboard — Role-Aware Skeletons, Dark Mode, Error Reco
   await t.test('1. All Settings & Theme Controller skeletons render accessible, dual-theme markup with zero mock data', () => {
     const headerHtml = renderToStaticMarkup(React.createElement(SettingsPageHeaderSkeleton));
     assert.match(headerHtml, /motion-reduce:animate-none/, 'SettingsPageHeaderSkeleton respects reduced motion');
-    assert.match(headerHtml, /dark:bg-slate-800\/80/, 'SettingsPageHeaderSkeleton supports dark mode tab surface');
+    assert.match(headerHtml, /bg-\[var\(--raised\)\]/, 'SettingsPageHeaderSkeleton uses semantic tab surface token');
 
     const profileViewHtml = renderToStaticMarkup(React.createElement(SettingsProfileSkeleton, { editing: false }));
     assert.match(profileViewHtml, /role="status"/, 'SettingsProfileSkeleton exposes status role');
     assert.match(profileViewHtml, /aria-label="Loading profile identity settings"/);
-    assert.match(profileViewHtml, /dark:bg-slate-900/, 'SettingsProfileSkeleton adapts to dark mode');
+    assert.match(profileViewHtml, /bg-\[var\(--surface\)\]/, 'SettingsProfileSkeleton uses semantic surface token');
 
     const profileEditHtml = renderToStaticMarkup(React.createElement(SettingsProfileSkeleton, { editing: true }));
     assert.match(profileEditHtml, /border-dashed/, 'Edit mode skeleton matches profile photo upload dropzone');
 
     const appearanceHtml = renderToStaticMarkup(React.createElement(SettingsAppearanceSkeleton));
     assert.match(appearanceHtml, /aria-label="Loading display and theme settings"/);
-    assert.match(appearanceHtml, /dark:bg-slate-900/);
+    assert.match(appearanceHtml, /bg-\[var\(--surface\)\]/);
 
     const workspaceHtml = renderToStaticMarkup(React.createElement(SettingsWorkspaceSkeleton));
     assert.match(workspaceHtml, /aria-label="Loading workshop and regional defaults"/);
-    assert.match(workspaceHtml, /dark:bg-slate-800\/50/);
+    assert.match(workspaceHtml, /bg-\[var\(--raised\)\]/);
 
     const sessionsHtml = renderToStaticMarkup(React.createElement(SettingsSessionsSkeleton, { rows: 4 }));
     assert.match(sessionsHtml, /aria-label="Loading active device sessions"/);
-    assert.match(sessionsHtml, /dark:border-slate-700\/60/);
+    assert.match(sessionsHtml, /border-\[var\(--line\)\]/);
 
     const logsHtml = renderToStaticMarkup(React.createElement(SettingsActivityLogsSkeleton, { rows: 5 }));
     assert.match(logsHtml, /aria-label="Loading authentication activity logs"/);
@@ -65,7 +65,7 @@ test('MTS LAB Settings Dashboard — Role-Aware Skeletons, Dark Mode, Error Reco
 
     const themeCtrlHtml = renderToStaticMarkup(React.createElement(ThemeControllerSkeleton));
     assert.match(themeCtrlHtml, /aria-label="Loading global theme controller"/);
-    assert.match(themeCtrlHtml, /auto-fit,minmax\(min\(100%,260px\),1fr\)/, 'ThemeControllerSkeleton uses container-safe auto-fit grid');
+    assert.match(themeCtrlHtml, /grid-cols-1 sm:grid-cols-2 xl:grid-cols-4/, 'ThemeControllerSkeleton matches 1/2/4-col responsive grid');
 
     for (const tab of SETTINGS_TABS) {
       const fullShellHtml = renderToStaticMarkup(
@@ -97,7 +97,7 @@ test('MTS LAB Settings Dashboard — Role-Aware Skeletons, Dark Mode, Error Reco
       })
     );
     assert.doesNotMatch(secMetricsHtml, />—</, 'SecurityMetricsSummary uses structured Skeleton blocks instead of dash placeholders');
-    assert.match(secMetricsHtml, /dark:bg-slate-700/, 'SecurityMetricsSummary skeleton adapts to dark mode');
+    assert.match(secMetricsHtml, /bg-\[var\(--skeleton-bg\)\]/, 'SecurityMetricsSummary skeleton uses semantic skeleton token');
   });
 
   await t.test('2. Role-based skeleton boundaries restrict SUPER_ADMIN-only settings across all supported dashboard roles', () => {
