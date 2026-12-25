@@ -1461,9 +1461,9 @@ export default function Inventory() {
   if (!canManage && !isTechnician) {
     return (
       <div className="h-full flex flex-col items-center justify-center p-8 text-center space-y-4">
-        <ShieldAlert className="h-16 w-16 text-rose-500" />
-        <h2 className="text-2xl font-black text-slate-900">Restricted Access</h2>
-        <p className="text-slate-500 max-w-md">Internal Inventory Management is restricted to authorized office personnel and technicians.</p>
+        <ShieldAlert className="h-16 w-16 text-[var(--bad)]" />
+        <h2 className="text-2xl font-black text-[var(--ink)]">Restricted Access</h2>
+        <p className="text-[var(--ink-2)] max-w-md">Internal Inventory Management is restricted to authorized office personnel and technicians.</p>
       </div>
     );
   }
@@ -1504,7 +1504,7 @@ export default function Inventory() {
         <FilterBarSkeleton />
 
         {/* Table Skeleton */}
-        <div className="mts-surface-card bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-sm">
+        <div className="mts-surface-card bg-[var(--surface)] rounded-3xl border border-[var(--line)] p-4 sm:p-6 shadow-sm">
           <TableSkeleton rows={8} columns={8} />
         </div>
       </div>
@@ -1517,17 +1517,17 @@ export default function Inventory() {
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 min-w-0">
         <div className="flex flex-col gap-1 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-11 w-11 rounded-2xl bg-black dark:bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-black/10 shrink-0">
+            <div className="h-11 w-11 rounded-2xl bg-[var(--brand-fill)] text-[var(--on-brand)] flex items-center justify-center shadow-lg shadow-black/10 shrink-0">
               <Package className="h-5 w-5 shrink-0" />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl md:text-3xl font-black tracking-tight text-slate-900 dark:text-white">Internal Inventory Hub</h1>
-                <Badge className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 font-bold text-[10px] uppercase shrink-0">
+                <h1 className="text-2xl md:text-3xl font-black tracking-tight text-[var(--ink)]">Internal Inventory Hub</h1>
+                <Badge className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 font-bold text-[10px] uppercase shrink-0">
                   Production
                 </Badge>
               </div>
-              <p className="text-slate-500 dark:text-slate-400 font-medium text-xs md:text-sm">Hierarchical smartphone parts catalog, physical stock tracking &amp; repair consumption</p>
+              <p className="text-[var(--ink-2)] font-medium text-xs md:text-sm">Hierarchical smartphone parts catalog, physical stock tracking &amp; repair consumption</p>
             </div>
           </div>
         </div>
@@ -1546,15 +1546,15 @@ export default function Inventory() {
               <Button
                 variant="outline"
                 onClick={() => handleOpenNewFolder()}
-                className="rounded-2xl h-11 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-xs md:text-sm shadow-xs"
+                className="rounded-2xl h-11 border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--raised)] font-bold text-xs md:text-sm shadow-xs"
               >
-                <FolderPlus className="mr-2 h-4 w-4 text-amber-500 shrink-0" />
+                <FolderPlus className="mr-2 h-4 w-4 text-[var(--warn)] shrink-0" />
                 + New Folder
               </Button>
 
               <Button 
                 onClick={handleOpenAddItem}
-                className="rounded-2xl h-11 bg-black dark:bg-indigo-600 text-white hover:bg-slate-800 dark:hover:bg-indigo-500 font-bold text-xs md:text-sm shadow-xl shadow-black/10 flex items-center gap-2"
+                className="rounded-2xl h-11 bg-[var(--brand-fill)] text-[var(--on-brand)] hover:bg-[var(--brand-fill-hover)] font-bold text-xs md:text-sm shadow-xl shadow-black/10 flex items-center gap-2"
               >
                 <Plus className="h-4 w-4 shrink-0" />
                 + Add Part / Item
@@ -1566,22 +1566,22 @@ export default function Inventory() {
 
       {/* Stats Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-        <Card className="rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+        <Card className="rounded-3xl border-[var(--line)] bg-[var(--surface)] shadow-xs">
           <CardContent className="p-4 md:p-5 flex flex-col justify-between">
-            <span className="text-[11px] font-black tracking-wider uppercase text-slate-400 dark:text-slate-500">Total Parts</span>
+            <span className="text-[11px] font-black tracking-wider uppercase text-[var(--ink-3)]">Total Parts</span>
             <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-2xl md:text-3xl font-black text-slate-900 dark:text-white">{stats.totalProducts}</span>
-              <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-none font-bold text-[10px]">Catalog</Badge>
+              <span className="text-2xl md:text-3xl font-black text-[var(--ink)]">{stats.totalProducts}</span>
+              <Badge className="bg-[var(--raised)] text-[var(--ink-2)] border-none font-bold text-[10px]">Catalog</Badge>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+        <Card className="rounded-3xl border-[var(--line)] bg-[var(--surface)] shadow-xs">
           <CardContent className="p-4 md:p-5 flex flex-col justify-between">
-            <span className="text-[11px] font-black tracking-wider uppercase text-slate-400 dark:text-slate-500">Physical Units</span>
+            <span className="text-[11px] font-black tracking-wider uppercase text-[var(--ink-3)]">Physical Units</span>
             <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-2xl md:text-3xl font-black text-slate-900 dark:text-white">{stats.totalStockUnits}</span>
-              <Badge className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 font-bold text-[10px]">On Hand</Badge>
+              <span className="text-2xl md:text-3xl font-black text-[var(--ink)]">{stats.totalStockUnits}</span>
+              <Badge className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 font-bold text-[10px]">On Hand</Badge>
             </div>
           </CardContent>
         </Card>
@@ -1589,15 +1589,15 @@ export default function Inventory() {
         <Card 
           onClick={() => setStockFilter(stockFilter === 'LOW_STOCK' ? 'ALL' : 'LOW_STOCK')}
           className={cn(
-            "rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs cursor-pointer transition-all hover:scale-[1.02]",
-            stockFilter === 'LOW_STOCK' && "border-amber-500 ring-2 ring-amber-500/20 bg-amber-50/20 dark:bg-amber-950/20"
+            "rounded-3xl border-[var(--line)] bg-[var(--surface)] shadow-xs cursor-pointer transition-all hover:scale-[1.02]",
+            stockFilter === 'LOW_STOCK' && "border-[var(--warn)]/50 ring-2 ring-[var(--warn)]/30 bg-[var(--warn-soft)]"
           )}
         >
           <CardContent className="p-4 md:p-5 flex flex-col justify-between">
-            <span className="text-[11px] font-black tracking-wider uppercase text-amber-600 dark:text-amber-400">Low Stock Alert</span>
+            <span className="text-[11px] font-black tracking-wider uppercase text-[var(--warn)]">Low Stock Alert</span>
             <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-2xl md:text-3xl font-black text-amber-600 dark:text-amber-400">{stats.lowStockCount}</span>
-              <Badge className="bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-none font-bold text-[10px] flex items-center gap-1">
+              <span className="text-2xl md:text-3xl font-black text-[var(--warn)]">{stats.lowStockCount}</span>
+              <Badge className="bg-[var(--warn-soft)] text-[var(--warn)] border-none font-bold text-[10px] flex items-center gap-1">
                 <AlertTriangle className="h-3 w-3" />
                 Alert
               </Badge>
@@ -1608,15 +1608,15 @@ export default function Inventory() {
         <Card 
           onClick={() => setStockFilter(stockFilter === 'OUT_OF_STOCK' ? 'ALL' : 'OUT_OF_STOCK')}
           className={cn(
-            "rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs cursor-pointer transition-all hover:scale-[1.02]",
-            stockFilter === 'OUT_OF_STOCK' && "border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/20 dark:bg-rose-950/20"
+            "rounded-3xl border-[var(--line)] bg-[var(--surface)] shadow-xs cursor-pointer transition-all hover:scale-[1.02]",
+            stockFilter === 'OUT_OF_STOCK' && "border-[var(--bad)]/50 ring-2 ring-[var(--bad)]/30 bg-[var(--bad-soft)]"
           )}
         >
           <CardContent className="p-4 md:p-5 flex flex-col justify-between">
-            <span className="text-[11px] font-black tracking-wider uppercase text-rose-600 dark:text-rose-400">Out of Stock</span>
+            <span className="text-[11px] font-black tracking-wider uppercase text-[var(--bad)]">Out of Stock</span>
             <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-2xl md:text-3xl font-black text-rose-600 dark:text-rose-400">{stats.outOfStockCount}</span>
-              <Badge className="bg-rose-100 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-none font-bold text-[10px] flex items-center gap-1">
+              <span className="text-2xl md:text-3xl font-black text-[var(--bad)]">{stats.outOfStockCount}</span>
+              <Badge className="bg-[var(--bad-soft)] text-[var(--bad)] border-none font-bold text-[10px] flex items-center gap-1">
                 <XCircle className="h-3 w-3" />
                 Empty
               </Badge>
@@ -1624,30 +1624,30 @@ export default function Inventory() {
           </CardContent>
         </Card>
 
-        <Card className="col-span-2 sm:col-span-1 rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+        <Card className="col-span-2 sm:col-span-1 rounded-3xl border-[var(--line)] bg-[var(--surface)] shadow-xs">
           <CardContent className="p-4 md:p-5 flex flex-col justify-between h-full">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-black tracking-wider uppercase text-indigo-600 dark:text-indigo-400">Stock Valuation</span>
+              <span className="text-[11px] font-black tracking-wider uppercase text-[var(--brand)]">Stock Valuation</span>
               {stats.profitMargin !== undefined && stats.profitMargin > 0 && (
-                <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                <span className="text-[10px] font-extrabold text-[var(--ok)] bg-[var(--ok-soft)] px-1.5 py-0.5 rounded-full border border-[var(--ok)]/30">
                   +{stats.profitMargin}% margin
                 </span>
               )}
             </div>
             <div className="mt-2 flex flex-col">
-              <span className="text-xl md:text-2xl font-black text-slate-900 dark:text-white truncate">
+              <span className="text-xl md:text-2xl font-black text-[var(--ink)] truncate">
                 {stats.totalValuation > 0 ? formatNPR(stats.totalValuation) : 'N/A'}
               </span>
-              <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 font-medium mt-1">
+              <div className="flex items-center justify-between text-[10px] text-[var(--ink-2)] font-medium mt-1">
                 <span>Cost Basis</span>
                 {stats.totalSellingValuation && stats.totalSellingValuation > 0 && (
-                  <span className="text-indigo-600 dark:text-indigo-400 font-bold">
+                  <span className="text-[var(--brand)] font-bold">
                     Retail: {formatNPR(stats.totalSellingValuation)}
                   </span>
                 )}
               </div>
               {stats.archivedProductsCount !== undefined && stats.archivedProductsCount > 0 && (
-                <div className="mt-1 pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500">
+                <div className="mt-1 pt-1 border-t border-[var(--line)] flex items-center justify-between text-[10px] text-[var(--ink-3)]">
                   <span>Archived ({stats.archivedProductsCount})</span>
                   <span>{formatNPR(stats.archivedValuation || 0)}</span>
                 </div>
@@ -1659,20 +1659,20 @@ export default function Inventory() {
 
       {/* Switcher Tabs: Parts Inventory vs Technical Documentation */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 p-1 bg-slate-100/90 dark:bg-slate-800/90 rounded-2xl border border-slate-200/80 dark:border-slate-700 w-fit">
+        <div className="flex items-center gap-1.5 p-1 bg-[var(--raised)] rounded-2xl border border-[var(--line)] w-fit">
           <button
             type="button"
             onClick={() => setFolderTab('PARTS')}
             className={cn(
               "px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2",
               folderTab === 'PARTS'
-                ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white"
+                ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                : "text-[var(--ink-2)] hover:text-[var(--ink)]"
             )}
           >
-            <Boxes className="h-4 w-4 text-slate-700 dark:text-slate-300" />
+            <Boxes className="h-4 w-4 text-[var(--ink-2)]" />
             <span>Spare Parts & Stock</span>
-            <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--raised)] text-[var(--ink-2)]">
               {stats.totalProducts}
             </span>
           </button>
@@ -1682,23 +1682,23 @@ export default function Inventory() {
             className={cn(
               "px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2",
               folderTab === 'FILES'
-                ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-xs"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white"
+                ? "bg-[var(--surface)] text-[var(--brand)] shadow-xs"
+                : "text-[var(--ink-2)] hover:text-[var(--ink)]"
             )}
           >
-            <FileText className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
+            <FileText className="h-4 w-4 text-[var(--brand)]" />
             <span>Technical Files & Schematics</span>
           </button>
         </div>
 
-        <div className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
-          <Info className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
-          <span>Folder Context: <strong className="text-slate-800 font-bold">{navPath.category ? `${navPath.brand} > ${navPath.model} > ${navPath.category}` : navPath.model ? `${navPath.brand} > ${navPath.model}` : navPath.brand || 'All Brands & Devices'}</strong></span>
+        <div className="text-xs text-[var(--ink-2)] font-medium flex items-center gap-1.5">
+          <Info className="h-3.5 w-3.5 text-[var(--brand)] shrink-0" />
+          <span>Folder Context: <strong className="text-[var(--ink)] font-bold">{navPath.category ? `${navPath.brand} > ${navPath.model} > ${navPath.category}` : navPath.model ? `${navPath.brand} > ${navPath.model}` : navPath.brand || 'All Brands & Devices'}</strong></span>
         </div>
       </div>
 
       {/* Breadcrumb Navigation & Action Bar */}
-      <Card className="rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+      <Card className="rounded-3xl border-[var(--line)] bg-[var(--surface)] shadow-xs overflow-hidden">
         <CardContent className="p-3.5 md:p-5 space-y-4">
           <div className="flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center">
             {/* Breadcrumb Trail */}
@@ -1708,8 +1708,8 @@ export default function Inventory() {
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-extrabold transition-all shrink-0 cursor-pointer",
                   !navPath.brand && !searchTerm.trim()
-                    ? "bg-black dark:bg-indigo-600 text-white shadow-xs" 
-                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    ? "bg-[var(--brand-fill)] text-[var(--on-brand)] shadow-xs" 
+                    : "text-[var(--ink-2)] hover:bg-[var(--raised)]"
                 )}
               >
                 <Boxes className="h-4 w-4" />
@@ -1718,17 +1718,17 @@ export default function Inventory() {
 
               {navPath.brand && (
                 <>
-                  <ChevronRight className="h-4 w-4 text-slate-300 shrink-0" />
+                  <ChevronRight className="h-4 w-4 text-[var(--ink-3)] shrink-0" />
                   <button
                     onClick={() => setNavPath(prev => ({ ...prev, model: null, category: null }))}
                     className={cn(
                       "flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-extrabold transition-all shrink-0",
                       navPath.brand && !navPath.model
-                        ? "bg-black text-white shadow-xs" 
-                        : "text-slate-600 hover:bg-slate-100"
+                        ? "bg-[var(--brand-fill)] text-[var(--on-brand)] shadow-xs" 
+                        : "text-[var(--ink-2)] hover:bg-[var(--raised)]"
                     )}
                   >
-                    <Folder className="h-3.5 w-3.5 text-amber-500" />
+                    <Folder className="h-3.5 w-3.5 text-[var(--warn)]" />
                     <span>{navPath.brand}</span>
                   </button>
                 </>
@@ -1736,17 +1736,17 @@ export default function Inventory() {
 
               {navPath.model && (
                 <>
-                  <ChevronRight className="h-4 w-4 text-slate-300 shrink-0" />
+                  <ChevronRight className="h-4 w-4 text-[var(--ink-3)] shrink-0" />
                   <button
                     onClick={() => setNavPath(prev => ({ ...prev, category: null }))}
                     className={cn(
                       "flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-extrabold transition-all shrink-0",
                       navPath.model && !navPath.category
-                        ? "bg-black text-white shadow-xs" 
-                        : "text-slate-600 hover:bg-slate-100"
+                        ? "bg-[var(--brand-fill)] text-[var(--on-brand)] shadow-xs" 
+                        : "text-[var(--ink-2)] hover:bg-[var(--raised)]"
                     )}
                   >
-                    <Smartphone className="h-3.5 w-3.5 text-indigo-500" />
+                    <Smartphone className="h-3.5 w-3.5 text-[var(--brand)]" />
                     <span>{navPath.model}</span>
                   </button>
                 </>
@@ -1754,8 +1754,8 @@ export default function Inventory() {
 
               {navPath.category && (
                 <>
-                  <ChevronRight className="h-4 w-4 text-slate-300 shrink-0" />
-                  <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-black bg-black text-white shadow-xs shrink-0">
+                  <ChevronRight className="h-4 w-4 text-[var(--ink-3)] shrink-0" />
+                  <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-black bg-[var(--brand-fill)] text-[var(--on-brand)] shadow-xs shrink-0">
                     <Layers className="h-3.5 w-3.5 text-emerald-400" />
                     <span>{navPath.category}</span>
                   </span>
@@ -1767,7 +1767,7 @@ export default function Inventory() {
                   size="xs"
                   variant="ghost"
                   onClick={handleGoBack}
-                  className="rounded-xl ml-2 text-slate-500 hover:bg-slate-100 font-bold shrink-0"
+                  className="rounded-xl ml-2 text-[var(--ink-2)] hover:bg-[var(--raised)] font-bold shrink-0"
                 >
                   <ChevronLeft className="h-3.5 w-3.5 mr-1" />
                   Up Level
@@ -1781,7 +1781,7 @@ export default function Inventory() {
                 {navPath.category && (
                   <>
                     <Select value={sortBy} onValueChange={(val: any) => setSortBy(val)}>
-                      <SelectTrigger className="h-10 rounded-2xl border-slate-200 w-32 text-xs font-bold bg-slate-50/50">
+                      <SelectTrigger className="h-10 rounded-2xl border-[var(--line)] w-32 text-xs font-bold bg-[var(--raised)]">
                         <SelectValue placeholder="Sort By" />
                       </SelectTrigger>
                       <SelectContent className="rounded-2xl">
@@ -1799,23 +1799,23 @@ export default function Inventory() {
                         variant="outline"
                         onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
                         aria-label={sortOrder === 'asc' ? 'Sort ascending' : 'Sort descending'}
-                        className="rounded-2xl h-10 w-10 border-slate-200 bg-slate-50/50"
+                        className="rounded-2xl h-10 w-10 border-[var(--line)] bg-[var(--raised)]"
                       >
-                        <ArrowUpDown className="h-3.5 w-3.5 text-slate-600" />
+                        <ArrowUpDown className="h-3.5 w-3.5 text-[var(--ink-2)]" />
                       </Button>
                     </Tooltip>
                   </>
                 )}
 
                 {/* View Toggle */}
-                <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl border border-slate-200/60 dark:border-slate-700">
+                <div className="flex items-center bg-[var(--raised)] p-1 rounded-2xl border border-[var(--line)]">
                   <Tooltip content="Grid View" side="top">
                     <button
                       onClick={() => setViewMode('grid')}
                       aria-label="Grid View"
                       className={cn(
                         "p-2 rounded-xl transition-all cursor-pointer",
-                        viewMode === 'grid' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-bold" : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                        viewMode === 'grid' ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs font-bold" : "text-[var(--ink-3)] hover:text-[var(--ink-2)]"
                       )}
                     >
                       <Grid className="h-4 w-4" />
@@ -1827,7 +1827,7 @@ export default function Inventory() {
                       aria-label="Table View"
                       className={cn(
                         "p-2 rounded-xl transition-all cursor-pointer",
-                        viewMode === 'table' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-bold" : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                        viewMode === 'table' ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs font-bold" : "text-[var(--ink-3)] hover:text-[var(--ink-2)]"
                       )}
                     >
                       <List className="h-4 w-4" />
@@ -1843,17 +1843,17 @@ export default function Inventory() {
             <div className="space-y-3">
               <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center min-w-0">
                 <div className="relative flex-1 min-w-0">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 shrink-0" />
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)] shrink-0" />
                   <Input
                     placeholder="Universal Search across part name, brand, model, SKU, compatibility, supplier, location..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 h-11 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:bg-white dark:focus:bg-slate-900"
+                    className="pl-10 h-11 rounded-2xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-sm focus:bg-[var(--surface)]"
                   />
                   {searchTerm && (
                     <button 
                       onClick={() => setSearchTerm('')} 
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs font-bold"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ink-3)] hover:text-[var(--ink-2)] text-xs font-bold"
                     >
                       Clear
                     </button>
@@ -1875,8 +1875,8 @@ export default function Inventory() {
                       className={cn(
                         "px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap border shrink-0",
                         stockFilter === tab.id 
-                          ? "bg-black dark:bg-indigo-600 text-white border-black dark:border-indigo-600 shadow-xs" 
-                          : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+                          ? "bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--brand-fill)] shadow-xs" 
+                          : "bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)] hover:bg-[var(--raised)]"
                       )}
                     >
                       {tab.label}
@@ -1886,8 +1886,8 @@ export default function Inventory() {
               </div>
 
               {/* Device Type Quick Filter Bar */}
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1 flex items-center gap-1">
+              <div className="pt-2 border-t border-[var(--line)] flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-black uppercase tracking-wider text-[var(--ink-3)] mr-1 flex items-center gap-1">
                   <Filter className="h-3 w-3 shrink-0" />
                   Device:
                 </span>
@@ -1909,16 +1909,16 @@ export default function Inventory() {
                       className={cn(
                         "px-3 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border",
                         isSelected
-                          ? "bg-slate-900 dark:bg-indigo-600 text-white border-slate-900 dark:border-indigo-600 shadow-xs"
-                          : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-300"
+                          ? "bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--line-strong)] shadow-xs"
+                          : "bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:bg-[var(--raised)] hover:border-[var(--line-strong)]"
                       )}
                     >
-                      <Icon className={cn("h-3.5 w-3.5 shrink-0", isSelected ? "text-white" : "text-slate-400 dark:text-slate-400")} />
+                      <Icon className={cn("h-3.5 w-3.5 shrink-0", isSelected ? "text-white" : "text-[var(--ink-3)]")} />
                       <span>{dev.label}</span>
                       {dev.count !== undefined && (
                         <span className={cn(
                           "ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold",
-                          isSelected ? "bg-white/20 text-white" : "bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300"
+                          isSelected ? "bg-white/20 text-white" : "bg-[var(--raised)] text-[var(--ink-2)]"
                         )}>
                           {dev.count}
                         </span>
@@ -1936,16 +1936,16 @@ export default function Inventory() {
       {/* TECHNICAL DOCUMENTATION & FILES VIEW */}
       {/* ========================================================= */}
       {folderTab === 'FILES' ? (
-        <Card className="rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-5 md:p-6">
-          <div className="mb-4 pb-3 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <Card className="rounded-3xl border-[var(--line)] bg-[var(--surface)] shadow-xs p-5 md:p-6">
+          <div className="mb-4 pb-3 border-b border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                <FileText className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+              <h3 className="text-base font-black text-[var(--ink)] flex items-center gap-2">
+                <FileText className="h-5 w-5 text-[var(--brand)]" />
                 Technical Documentation & Schematics
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[var(--ink-2)] mt-0.5">
                 Service manuals, pinouts, boardviews, and component datasheets for{' '}
-                <span className="font-bold text-slate-800 dark:text-slate-200">
+                <span className="font-bold text-[var(--ink)]">
                   {navPath.category ? `${navPath.brand} > ${navPath.model} > ${navPath.category}` :
                    navPath.model ? `${navPath.brand} > ${navPath.model}` :
                    navPath.brand ? navPath.brand : 'All Brands & Hardware'}
@@ -1953,7 +1953,7 @@ export default function Inventory() {
               </p>
             </div>
             {navPath.brand && (
-              <Badge className="bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-100 dark:border-indigo-800 font-bold text-xs px-2.5 py-1 w-fit">
+              <Badge className="bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30 font-bold text-xs px-2.5 py-1 w-fit">
                 Filtered by {navPath.brand} {navPath.model ? `› ${navPath.model}` : ''}
               </Badge>
             )}
@@ -1976,16 +1976,16 @@ export default function Inventory() {
       {searchTerm.trim() ? (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <h3 className="text-sm font-black uppercase tracking-wider text-[var(--ink-2)]">
               Search Results ({searchResults.length} matches found)
             </h3>
             {searchResults.length > 0 && (
               <div className="flex items-center gap-2">
-                <Button size="xs" variant="outline" onClick={handleSelectAllCurrent} className="rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 dark:text-slate-200">
+                <Button size="xs" variant="outline" onClick={handleSelectAllCurrent} className="rounded-xl text-xs font-bold border-[var(--line)]">
                   <CheckSquare className="h-3.5 w-3.5 mr-1" /> Select All
                 </Button>
                 {selectedIds.length > 0 && (
-                  <Button size="xs" variant="ghost" onClick={handleClearSelection} className="rounded-xl text-xs text-rose-500 font-bold">
+                  <Button size="xs" variant="ghost" onClick={handleClearSelection} className="rounded-xl text-xs text-[var(--bad)] font-bold">
                     Clear Selection
                   </Button>
                 )}
@@ -1994,12 +1994,12 @@ export default function Inventory() {
           </div>
 
           {searchResults.length === 0 ? (
-            <Card className="rounded-3xl border-dashed border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center">
+            <Card className="rounded-3xl border-dashed border-2 border-[var(--line)] bg-[var(--surface)] p-12 text-center">
               <div className="max-w-md mx-auto space-y-3">
-                <Package className="h-12 w-12 text-slate-300 mx-auto" />
-                <h3 className="text-lg font-bold text-slate-900">No Inventory Parts Found</h3>
-                <p className="text-slate-500 text-xs">No parts match "{searchTerm}". Try a different keyword or catalog a new part.</p>
-                <Button onClick={handleOpenAddItem} className="rounded-2xl bg-black text-white font-bold text-xs mt-2">
+                <Package className="h-12 w-12 text-[var(--ink-3)] mx-auto" />
+                <h3 className="text-lg font-bold text-[var(--ink)]">No Inventory Parts Found</h3>
+                <p className="text-[var(--ink-2)] text-xs">No parts match "{searchTerm}". Try a different keyword or catalog a new part.</p>
+                <Button onClick={handleOpenAddItem} className="rounded-2xl bg-[var(--brand-fill)] text-[var(--on-brand)] font-bold text-xs mt-2">
                   <Plus className="mr-2 h-4 w-4" /> Add Part
                 </Button>
               </div>
@@ -2049,17 +2049,17 @@ export default function Inventory() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-black text-slate-900">Smartphone Brands ({brandList.length})</h3>
-                  <p className="text-xs text-slate-500 font-medium">Select a brand folder to explore supported device models and spare parts</p>
+                  <h3 className="text-base font-black text-[var(--ink)]">Smartphone Brands ({brandList.length})</h3>
+                  <p className="text-xs text-[var(--ink-2)] font-medium">Select a brand folder to explore supported device models and spare parts</p>
                 </div>
               </div>
 
               {brandList.length === 0 ? (
-                <Card className="rounded-3xl border-dashed border-2 border-slate-200 bg-white p-12 text-center">
-                  <Folder className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-                  <h3 className="text-lg font-bold text-slate-900">No Brand Folders Available</h3>
-                  <p className="text-slate-500 text-xs mt-1">Create your first brand folder to organize parts.</p>
-                  <Button onClick={() => handleOpenNewFolder('brand')} className="rounded-2xl bg-black text-white font-bold text-xs mt-4">
+                <Card className="rounded-3xl border-dashed border-2 border-[var(--line)] bg-[var(--surface)] p-12 text-center">
+                  <Folder className="h-12 w-12 text-[var(--ink-3)] mx-auto mb-3" />
+                  <h3 className="text-lg font-bold text-[var(--ink)]">No Brand Folders Available</h3>
+                  <p className="text-[var(--ink-2)] text-xs mt-1">Create your first brand folder to organize parts.</p>
+                  <Button onClick={() => handleOpenNewFolder('brand')} className="rounded-2xl bg-[var(--brand-fill)] text-[var(--on-brand)] font-bold text-xs mt-4">
                     <FolderPlus className="mr-2 h-4 w-4" /> Create Brand Folder
                   </Button>
                 </Card>
@@ -2070,43 +2070,43 @@ export default function Inventory() {
                       <Card
                         key={b.brand}
                         onClick={() => handleSelectBrand(b.brand)}
-                        className="rounded-3xl border-slate-200/80 bg-white shadow-xs hover:shadow-md hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between overflow-hidden"
+                        className="rounded-3xl border-[var(--line)] bg-[var(--surface)] shadow-xs hover:shadow-md hover:border-[var(--line-strong)] transition-all cursor-pointer group flex flex-col justify-between overflow-hidden"
                       >
                         <CardContent className="p-5">
                           <div className="flex items-start justify-between gap-2">
-                            <div className="h-12 w-12 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 group-hover:scale-110 transition-transform">
-                              <Folder className="h-6 w-6 fill-amber-400 text-amber-500" />
+                            <div className="h-12 w-12 rounded-2xl bg-[var(--warn-soft)] border border-[var(--warn)]/30 flex items-center justify-center text-[var(--warn)] group-hover:scale-110 transition-transform">
+                              <Folder className="h-6 w-6 fill-amber-400 text-[var(--warn)]" />
                             </div>
                             {b.hasLowStock && (
-                              <Badge className="bg-amber-100 text-amber-800 border-none font-bold text-[10px] flex items-center gap-1">
+                              <Badge className="bg-[var(--warn-soft)] text-[var(--warn)] border-none font-bold text-[10px] flex items-center gap-1">
                                 <AlertTriangle className="h-3 w-3" /> Low Stock
                               </Badge>
                             )}
                           </div>
 
                           <div className="mt-4">
-                            <h4 className="font-extrabold text-slate-900 text-base group-hover:text-black transition-colors">{b.brand}</h4>
-                            <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
+                            <h4 className="font-extrabold text-[var(--ink)] text-base group-hover:text-[var(--ink)] transition-colors">{b.brand}</h4>
+                            <div className="flex items-center gap-2 mt-1 text-xs text-[var(--ink-2)]">
                               <span>{b.modelCount} Model{b.modelCount === 1 ? '' : 's'}</span>
                               <span>•</span>
                               <span>{b.itemCount} Part{b.itemCount === 1 ? '' : 's'}</span>
                             </div>
                           </div>
 
-                          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                            <span className="text-slate-400 font-semibold">Physical Units</span>
-                            <span className="font-black text-slate-900">{b.totalUnits} pcs</span>
+                          <div className="mt-4 pt-3 border-t border-[var(--line)] flex items-center justify-between text-xs">
+                            <span className="text-[var(--ink-3)] font-semibold">Physical Units</span>
+                            <span className="font-black text-[var(--ink)]">{b.totalUnits} pcs</span>
                           </div>
                         </CardContent>
 
                         {canManage && (
-                          <div className="px-5 py-2.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
+                          <div className="px-5 py-2.5 bg-[var(--raised)] border-t border-[var(--line)] flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
                             {stockFilter === 'ARCHIVED' ? (
                               <Button
                                 size="xs"
                                 variant="outline"
                                 onClick={() => handleOpenRestoreFolder('brand', b.brand, b.brand, null, null, b.itemCount)}
-                                className="rounded-xl border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold text-xs flex items-center gap-1.5"
+                                className="rounded-xl border-[var(--ok)]/30 bg-[var(--ok-soft)] text-[var(--ok)] hover:bg-[var(--ok-soft)] font-bold text-xs flex items-center gap-1.5"
                               >
                                 <RotateCcw className="h-3.5 w-3.5" />
                                 Restore Folder
@@ -2119,7 +2119,7 @@ export default function Inventory() {
                                     variant="ghost"
                                     onClick={() => handleOpenRenameFolder('brand', b.brand)}
                                     aria-label="Rename Brand"
-                                    className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
+                                    className="rounded-xl text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--line)]"
                                   >
                                     <Edit3 className="h-3.5 w-3.5" />
                                   </Button>
@@ -2131,7 +2131,7 @@ export default function Inventory() {
                                       variant="ghost"
                                       onClick={() => handleOpenDeleteFolder('brand', b.brand)}
                                       aria-label="Delete Brand Folder"
-                                      className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
+                                      className="rounded-xl text-rose-400 hover:text-[var(--bad)] hover:bg-[var(--bad-soft)]"
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
@@ -2163,28 +2163,28 @@ export default function Inventory() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-black text-slate-900">{navPath.brand} Models ({modelList.length})</h3>
-                  <p className="text-xs text-slate-500 font-medium">Select a device model to manage parts & stock</p>
+                  <h3 className="text-base font-black text-[var(--ink)]">{navPath.brand} Models ({modelList.length})</h3>
+                  <p className="text-xs text-[var(--ink-2)] font-medium">Select a device model to manage parts & stock</p>
                 </div>
                 {canManage && (
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => handleOpenNewFolder('model')}
-                    className="rounded-2xl border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs shadow-xs"
+                    className="rounded-2xl border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)] font-bold text-xs shadow-xs"
                   >
-                    <FolderPlus className="mr-1.5 h-3.5 w-3.5 text-amber-500" />
+                    <FolderPlus className="mr-1.5 h-3.5 w-3.5 text-[var(--warn)]" />
                     + New Model
                   </Button>
                 )}
               </div>
 
               {modelList.length === 0 ? (
-                <Card className="rounded-3xl border-dashed border-2 border-slate-200 bg-white p-12 text-center">
-                  <Smartphone className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-                  <h3 className="text-lg font-bold text-slate-900">No Models for {navPath.brand}</h3>
-                  <p className="text-slate-500 text-xs mt-1">Create a model folder (e.g. Galaxy S23 Ultra, iPhone 14 Pro) to add components.</p>
-                  <Button onClick={() => handleOpenNewFolder('model')} className="rounded-2xl bg-black text-white font-bold text-xs mt-4">
+                <Card className="rounded-3xl border-dashed border-2 border-[var(--line)] bg-[var(--surface)] p-12 text-center">
+                  <Smartphone className="h-12 w-12 text-[var(--ink-3)] mx-auto mb-3" />
+                  <h3 className="text-lg font-bold text-[var(--ink)]">No Models for {navPath.brand}</h3>
+                  <p className="text-[var(--ink-2)] text-xs mt-1">Create a model folder (e.g. Galaxy S23 Ultra, iPhone 14 Pro) to add components.</p>
+                  <Button onClick={() => handleOpenNewFolder('model')} className="rounded-2xl bg-[var(--brand-fill)] text-[var(--on-brand)] font-bold text-xs mt-4">
                     <FolderPlus className="mr-2 h-4 w-4" /> Create Model Folder
                   </Button>
                 </Card>
@@ -2195,43 +2195,43 @@ export default function Inventory() {
                       <Card
                         key={m.model}
                         onClick={() => handleSelectModel(m.model)}
-                        className="rounded-3xl border-slate-200/80 bg-white shadow-xs hover:shadow-md hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between overflow-hidden"
+                        className="rounded-3xl border-[var(--line)] bg-[var(--surface)] shadow-xs hover:shadow-md hover:border-[var(--line-strong)] transition-all cursor-pointer group flex flex-col justify-between overflow-hidden"
                       >
                         <CardContent className="p-5">
                           <div className="flex items-start justify-between gap-2">
-                            <div className="h-12 w-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 group-hover:scale-110 transition-transform">
+                            <div className="h-12 w-12 rounded-2xl bg-[var(--brand-soft)] border border-[var(--brand)]/30 flex items-center justify-center text-[var(--brand)] group-hover:scale-110 transition-transform">
                               <Smartphone className="h-6 w-6" />
                             </div>
                             {m.hasLowStock && (
-                              <Badge className="bg-amber-100 text-amber-800 border-none font-bold text-[10px] flex items-center gap-1">
+                              <Badge className="bg-[var(--warn-soft)] text-[var(--warn)] border-none font-bold text-[10px] flex items-center gap-1">
                                 <AlertTriangle className="h-3 w-3" /> Low Stock
                               </Badge>
                             )}
                           </div>
 
                           <div className="mt-4">
-                            <h4 className="font-extrabold text-slate-900 text-base group-hover:text-black transition-colors">{m.model}</h4>
-                            <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
+                            <h4 className="font-extrabold text-[var(--ink)] text-base group-hover:text-[var(--ink)] transition-colors">{m.model}</h4>
+                            <div className="flex items-center gap-2 mt-1 text-xs text-[var(--ink-2)]">
                               <span>{m.categoryCount} Categories</span>
                               <span>•</span>
                               <span>{m.itemCount} Parts</span>
                             </div>
                           </div>
 
-                          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                            <span className="text-slate-400 font-semibold">Available Units</span>
-                            <span className="font-black text-slate-900">{m.totalUnits} pcs</span>
+                          <div className="mt-4 pt-3 border-t border-[var(--line)] flex items-center justify-between text-xs">
+                            <span className="text-[var(--ink-3)] font-semibold">Available Units</span>
+                            <span className="font-black text-[var(--ink)]">{m.totalUnits} pcs</span>
                           </div>
                         </CardContent>
 
                         {canManage && (
-                          <div className="px-5 py-2.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
+                          <div className="px-5 py-2.5 bg-[var(--raised)] border-t border-[var(--line)] flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
                             {stockFilter === 'ARCHIVED' ? (
                               <Button
                                 size="xs"
                                 variant="outline"
                                 onClick={() => handleOpenRestoreFolder('model', m.model, navPath.brand || '', m.model, null, m.itemCount)}
-                                className="rounded-xl border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold text-xs flex items-center gap-1.5"
+                                className="rounded-xl border-[var(--ok)]/30 bg-[var(--ok-soft)] text-[var(--ok)] hover:bg-[var(--ok-soft)] font-bold text-xs flex items-center gap-1.5"
                               >
                                 <RotateCcw className="h-3.5 w-3.5" />
                                 Restore Folder
@@ -2244,7 +2244,7 @@ export default function Inventory() {
                                     variant="ghost"
                                     onClick={() => handleOpenRenameFolder('model', m.model)}
                                     aria-label="Rename Model"
-                                    className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
+                                    className="rounded-xl text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--line)]"
                                   >
                                     <Edit3 className="h-3.5 w-3.5" />
                                   </Button>
@@ -2256,7 +2256,7 @@ export default function Inventory() {
                                       variant="ghost"
                                       onClick={() => handleOpenDeleteFolder('model', m.model)}
                                       aria-label="Delete Model Folder"
-                                      className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
+                                      className="rounded-xl text-rose-400 hover:text-[var(--bad)] hover:bg-[var(--bad-soft)]"
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
@@ -2288,32 +2288,32 @@ export default function Inventory() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-black text-slate-900">{navPath.brand} {navPath.model} Categories ({categoryList.length})</h3>
-                  <p className="text-xs text-slate-500 font-medium">Select a part category to view parts and perform stock operations</p>
+                  <h3 className="text-base font-black text-[var(--ink)]">{navPath.brand} {navPath.model} Categories ({categoryList.length})</h3>
+                  <p className="text-xs text-[var(--ink-2)] font-medium">Select a part category to view parts and perform stock operations</p>
                 </div>
                 {canManage && (
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => handleOpenNewFolder('category')}
-                    className="rounded-2xl border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs shadow-xs"
+                    className="rounded-2xl border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)] font-bold text-xs shadow-xs"
                   >
-                    <FolderPlus className="mr-1.5 h-3.5 w-3.5 text-amber-500" />
+                    <FolderPlus className="mr-1.5 h-3.5 w-3.5 text-[var(--warn)]" />
                     + New Category
                   </Button>
                 )}
               </div>
 
               {categoryList.length === 0 ? (
-                <Card className="rounded-3xl border-dashed border-2 border-slate-200 bg-white p-12 text-center">
-                  <Layers className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-                  <h3 className="text-lg font-bold text-slate-900">No Categories Found for {navPath.model}</h3>
-                  <p className="text-slate-500 text-xs mt-1">Create a category folder or add a new part.</p>
+                <Card className="rounded-3xl border-dashed border-2 border-[var(--line)] bg-[var(--surface)] p-12 text-center">
+                  <Layers className="h-12 w-12 text-[var(--ink-3)] mx-auto mb-3" />
+                  <h3 className="text-lg font-bold text-[var(--ink)]">No Categories Found for {navPath.model}</h3>
+                  <p className="text-[var(--ink-2)] text-xs mt-1">Create a category folder or add a new part.</p>
                   <div className="flex justify-center gap-3 mt-4">
                     <Button onClick={() => handleOpenNewFolder('category')} variant="outline" className="rounded-2xl font-bold text-xs">
-                      <FolderPlus className="mr-2 h-4 w-4 text-amber-500" /> Create Category
+                      <FolderPlus className="mr-2 h-4 w-4 text-[var(--warn)]" /> Create Category
                     </Button>
-                    <Button onClick={handleOpenAddItem} className="rounded-2xl bg-black text-white font-bold text-xs">
+                    <Button onClick={handleOpenAddItem} className="rounded-2xl bg-[var(--brand-fill)] text-[var(--on-brand)] font-bold text-xs">
                       <Plus className="mr-2 h-4 w-4" /> Add Part
                     </Button>
                   </div>
@@ -2325,41 +2325,41 @@ export default function Inventory() {
                       <Card
                         key={c.category}
                         onClick={() => handleSelectCategory(c.category)}
-                        className="rounded-3xl border-slate-200/80 bg-white shadow-xs hover:shadow-md hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between overflow-hidden"
+                        className="rounded-3xl border-[var(--line)] bg-[var(--surface)] shadow-xs hover:shadow-md hover:border-[var(--line-strong)] transition-all cursor-pointer group flex flex-col justify-between overflow-hidden"
                       >
                         <CardContent className="p-5">
                           <div className="flex items-start justify-between gap-2">
-                            <div className="h-12 w-12 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 group-hover:scale-110 transition-transform">
+                            <div className="h-12 w-12 rounded-2xl bg-[var(--ok-soft)] border border-[var(--ok)]/30 flex items-center justify-center text-[var(--ok)] group-hover:scale-110 transition-transform">
                               <Layers className="h-6 w-6" />
                             </div>
                             {c.hasLowStock && (
-                              <Badge className="bg-amber-100 text-amber-800 border-none font-bold text-[10px] flex items-center gap-1">
+                              <Badge className="bg-[var(--warn-soft)] text-[var(--warn)] border-none font-bold text-[10px] flex items-center gap-1">
                                 <AlertTriangle className="h-3 w-3" /> Low Stock
                               </Badge>
                             )}
                           </div>
 
                           <div className="mt-4">
-                            <h4 className="font-extrabold text-slate-900 text-base group-hover:text-black transition-colors">{c.category}</h4>
-                            <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
+                            <h4 className="font-extrabold text-[var(--ink)] text-base group-hover:text-[var(--ink)] transition-colors">{c.category}</h4>
+                            <div className="flex items-center gap-2 mt-1 text-xs text-[var(--ink-2)]">
                               <span>{c.itemCount} Item{c.itemCount === 1 ? '' : 's'}</span>
                             </div>
                           </div>
 
-                          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                            <span className="text-slate-400 font-semibold">Current Stock</span>
-                            <span className="font-black text-slate-900">{c.totalUnits} pcs</span>
+                          <div className="mt-4 pt-3 border-t border-[var(--line)] flex items-center justify-between text-xs">
+                            <span className="text-[var(--ink-3)] font-semibold">Current Stock</span>
+                            <span className="font-black text-[var(--ink)]">{c.totalUnits} pcs</span>
                           </div>
                         </CardContent>
 
                         {canManage && (
-                          <div className="px-5 py-2.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
+                          <div className="px-5 py-2.5 bg-[var(--raised)] border-t border-[var(--line)] flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
                             {stockFilter === 'ARCHIVED' ? (
                               <Button
                                 size="xs"
                                 variant="outline"
                                 onClick={() => handleOpenRestoreFolder('category', c.category, navPath.brand || '', navPath.model, c.category, c.itemCount)}
-                                className="rounded-xl border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold text-xs flex items-center gap-1.5"
+                                className="rounded-xl border-[var(--ok)]/30 bg-[var(--ok-soft)] text-[var(--ok)] hover:bg-[var(--ok-soft)] font-bold text-xs flex items-center gap-1.5"
                               >
                                 <RotateCcw className="h-3.5 w-3.5" />
                                 Restore Folder
@@ -2372,7 +2372,7 @@ export default function Inventory() {
                                     variant="ghost"
                                     onClick={() => handleOpenRenameFolder('category', c.category)}
                                     aria-label="Rename Category"
-                                    className="rounded-xl text-slate-500 hover:text-black hover:bg-slate-200"
+                                    className="rounded-xl text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--line)]"
                                   >
                                     <Edit3 className="h-3.5 w-3.5" />
                                   </Button>
@@ -2384,7 +2384,7 @@ export default function Inventory() {
                                       variant="ghost"
                                       onClick={() => handleOpenDeleteFolder('category', c.category)}
                                       aria-label="Delete Category Folder"
-                                      className="rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50"
+                                      className="rounded-xl text-rose-400 hover:text-[var(--bad)] hover:bg-[var(--bad-soft)]"
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
@@ -2416,10 +2416,10 @@ export default function Inventory() {
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div>
-                  <h3 className="text-base font-black text-slate-900">
+                  <h3 className="text-base font-black text-[var(--ink)]">
                     {navPath.brand} {navPath.model} &bull; {navPath.category} ({currentFolderItems.length})
                   </h3>
-                  <p className="text-xs text-slate-500 font-medium">Physical spare parts and restoration stock</p>
+                  <p className="text-xs text-[var(--ink-2)] font-medium">Physical spare parts and restoration stock</p>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -2427,7 +2427,7 @@ export default function Inventory() {
                     <CheckSquare className="h-3.5 w-3.5 mr-1" /> Select All
                   </Button>
                   {selectedIds.length > 0 && (
-                    <Button size="xs" variant="ghost" onClick={handleClearSelection} className="rounded-xl text-xs text-rose-500 font-bold">
+                    <Button size="xs" variant="ghost" onClick={handleClearSelection} className="rounded-xl text-xs text-[var(--bad)] font-bold">
                       Clear Selection
                     </Button>
                   )}
@@ -2435,28 +2435,28 @@ export default function Inventory() {
               </div>
 
               {currentFolderItems.length === 0 ? (
-                <Card className="rounded-3xl border-dashed border-2 border-slate-200 bg-white p-12 text-center">
-                  <Package className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-                  <h3 className="text-lg font-bold text-slate-900">No Parts in {navPath.category}</h3>
-                  <p className="text-slate-500 text-xs mt-1">Catalog a new spare part for {navPath.brand} {navPath.model}.</p>
-                  <Button onClick={handleOpenAddItem} className="rounded-2xl bg-black text-white font-bold text-xs mt-4">
+                <Card className="rounded-3xl border-dashed border-2 border-[var(--line)] bg-[var(--surface)] p-12 text-center">
+                  <Package className="h-12 w-12 text-[var(--ink-3)] mx-auto mb-3" />
+                  <h3 className="text-lg font-bold text-[var(--ink)]">No Parts in {navPath.category}</h3>
+                  <p className="text-[var(--ink-2)] text-xs mt-1">Catalog a new spare part for {navPath.brand} {navPath.model}.</p>
+                  <Button onClick={handleOpenAddItem} className="rounded-2xl bg-[var(--brand-fill)] text-[var(--on-brand)] font-bold text-xs mt-4">
                     <Plus className="mr-2 h-4 w-4" /> Add First Part
                   </Button>
                 </Card>
               ) : viewMode === 'table' ? (
                 /* Table View */
-                <Card className="rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden min-w-0">
+                <Card className="rounded-3xl border-[var(--line)] bg-[var(--surface)] shadow-xs overflow-hidden min-w-0">
                   <div className="mts-table-scroll">
                     <Table className={isCollapsed ? "min-w-[760px] lg:min-w-0" : "min-w-[820px] xl:min-w-0"}>
-                      <TableHeader className="bg-slate-50/80 dark:bg-slate-800/70">
-                        <TableRow className="border-slate-100 dark:border-slate-800">
+                      <TableHeader className="bg-[var(--raised)]">
+                        <TableRow className="border-[var(--line)]">
                           <TableHead className="w-12 text-center py-4"></TableHead>
-                          <TableHead className="font-extrabold text-slate-700 dark:text-slate-300 text-xs py-4">Part / Product Name</TableHead>
-                          <TableHead className="font-extrabold text-slate-700 dark:text-slate-300 text-xs py-4">SKU &amp; Specs</TableHead>
-                          <TableHead className="font-extrabold text-slate-700 dark:text-slate-300 text-xs py-4 text-center">Current Stock</TableHead>
-                          <TableHead className="font-extrabold text-slate-700 dark:text-slate-300 text-xs py-4 text-right">Purchase Cost</TableHead>
-                          <TableHead className="font-extrabold text-slate-700 dark:text-slate-300 text-xs py-4 text-right">Selling Price</TableHead>
-                          <TableHead className="font-extrabold text-slate-700 dark:text-slate-300 text-xs py-4 text-center">Actions</TableHead>
+                          <TableHead className="font-extrabold text-[var(--ink-2)] text-xs py-4">Part / Product Name</TableHead>
+                          <TableHead className="font-extrabold text-[var(--ink-2)] text-xs py-4">SKU &amp; Specs</TableHead>
+                          <TableHead className="font-extrabold text-[var(--ink-2)] text-xs py-4 text-center">Current Stock</TableHead>
+                          <TableHead className="font-extrabold text-[var(--ink-2)] text-xs py-4 text-right">Purchase Cost</TableHead>
+                          <TableHead className="font-extrabold text-[var(--ink-2)] text-xs py-4 text-right">Selling Price</TableHead>
+                          <TableHead className="font-extrabold text-[var(--ink-2)] text-xs py-4 text-center">Actions</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -2466,16 +2466,16 @@ export default function Inventory() {
                           const isSelected = selectedIds.includes(item.id);
 
                           return (
-                            <TableRow key={item.id} className={cn("border-slate-100 dark:border-slate-800 transition-colors", isSelected ? "bg-indigo-50/30 dark:bg-indigo-950/20" : "hover:bg-slate-50/50 dark:hover:bg-slate-800/40")}>
+                            <TableRow key={item.id} className={cn("border-[var(--line)] transition-colors", isSelected ? "bg-[var(--brand-soft)]" : "hover:bg-[var(--raised)]")}>
                               <TableCell className="py-4 text-center">
                                 <Tooltip content={`Select ${item.name}`} side="top" maxWidth={260}>
                                   <button
                                     type="button"
                                     onClick={() => handleToggleSelectId(item.id)}
                                     aria-label={`Select ${item.name}`}
-                                    className="text-slate-400 hover:text-black dark:hover:text-white"
+                                    className="text-[var(--ink-3)] hover:text-[var(--ink)]"
                                   >
-                                    {isSelected ? <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" /> : <Square className="h-4 w-4 shrink-0" />}
+                                    {isSelected ? <CheckSquare className="h-4 w-4 text-[var(--brand)] shrink-0" /> : <Square className="h-4 w-4 shrink-0" />}
                                   </button>
                                 </Tooltip>
                               </TableCell>
@@ -2483,51 +2483,51 @@ export default function Inventory() {
                               <TableCell className="py-4" onClick={() => handleOpenDetails(item)}>
                                 <div className="cursor-pointer min-w-0">
                                   <Tooltip content={item.name} side="top" maxWidth={280}>
-                                    <span className="font-bold text-slate-900 dark:text-slate-100 text-sm block hover:underline break-words">{item.name}</span>
+                                    <span className="font-bold text-[var(--ink)] text-sm block hover:underline break-words">{item.name}</span>
                                   </Tooltip>
                                   <div className="flex flex-wrap items-center gap-2 mt-0.5">
                                     {item.storageLocation && (
-                                      <span className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded font-mono">
+                                      <span className="text-[10px] bg-[var(--raised)] text-[var(--ink-2)] px-1.5 py-0.5 rounded font-mono">
                                         <MapPin className="inline-block h-2.5 w-2.5 mr-0.5 shrink-0" />
                                         {item.storageLocation}
                                       </span>
                                     )}
                                     {item.supplier && (
-                                      <span className="text-[10px] text-slate-400 dark:text-slate-500">Vendor: {item.supplier}</span>
+                                      <span className="text-[10px] text-[var(--ink-3)]">Vendor: {item.supplier}</span>
                                     )}
                                   </div>
                                 </div>
                               </TableCell>
 
                               <TableCell className="py-4">
-                                {item.sku && <span className="text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300 block">{item.sku}</span>}
-                                {item.compatibility && <span className="text-[10px] text-slate-400 dark:text-slate-500 block">{item.compatibility}</span>}
+                                {item.sku && <span className="text-[11px] font-mono font-bold text-[var(--ink-2)] block">{item.sku}</span>}
+                                {item.compatibility && <span className="text-[10px] text-[var(--ink-3)] block">{item.compatibility}</span>}
                               </TableCell>
 
                               <TableCell className="py-4 text-center">
                                 <div className="flex flex-col items-center">
                                   <span className={cn(
                                     "font-black text-base",
-                                    isOut ? "text-rose-600 dark:text-rose-400" : isLow ? "text-amber-600 dark:text-amber-400" : "text-slate-900 dark:text-white"
+                                    isOut ? "text-[var(--bad)]" : isLow ? "text-[var(--warn)]" : "text-[var(--ink)]"
                                   )}>
                                     {item.currentStock} {item.unit || 'pc'}
                                   </span>
                                   {isOut ? (
-                                    <Badge className="bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-none font-extrabold text-[10px] mt-0.5">OUT OF STOCK</Badge>
+                                    <Badge className="bg-[var(--bad-soft)] text-[var(--bad)] border-none font-extrabold text-[10px] mt-0.5">OUT OF STOCK</Badge>
                                   ) : isLow ? (
-                                    <Badge className="bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-none font-extrabold text-[10px] mt-0.5">LOW ({item.minStockLevel})</Badge>
+                                    <Badge className="bg-[var(--warn-soft)] text-[var(--warn)] border-none font-extrabold text-[10px] mt-0.5">LOW ({item.minStockLevel})</Badge>
                                   ) : (
-                                    <span className="text-[10px] text-slate-400 dark:text-slate-500">Min: {item.minStockLevel}</span>
+                                    <span className="text-[10px] text-[var(--ink-3)]">Min: {item.minStockLevel}</span>
                                   )}
                                 </div>
                               </TableCell>
 
-                              <TableCell className="py-4 text-right font-semibold text-xs text-slate-700 dark:text-slate-300">
-                                {item.purchasePrice !== null && item.purchasePrice !== undefined ? formatNPR(item.purchasePrice) : <span className="text-slate-300 dark:text-slate-600 font-normal">N/A</span>}
+                              <TableCell className="py-4 text-right font-semibold text-xs text-[var(--ink-2)]">
+                                {item.purchasePrice !== null && item.purchasePrice !== undefined ? formatNPR(item.purchasePrice) : <span className="text-[var(--ink-3)] font-normal">N/A</span>}
                               </TableCell>
 
-                              <TableCell className="py-4 text-right font-semibold text-xs text-slate-700 dark:text-slate-300">
-                                {item.sellingPrice !== null && item.sellingPrice !== undefined ? formatNPR(item.sellingPrice) : <span className="text-slate-300 dark:text-slate-600 font-normal">N/A</span>}
+                              <TableCell className="py-4 text-right font-semibold text-xs text-[var(--ink-2)]">
+                                {item.sellingPrice !== null && item.sellingPrice !== undefined ? formatNPR(item.sellingPrice) : <span className="text-[var(--ink-3)] font-normal">N/A</span>}
                               </TableCell>
 
                               <TableCell className="py-4 text-center">
@@ -2537,7 +2537,7 @@ export default function Inventory() {
                                       <Button
                                         size="xs"
                                         onClick={() => handleRestoreItem(item)}
-                                        className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900 font-bold flex items-center gap-1"
+                                        className="rounded-xl bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--ok)]/30 hover:bg-[var(--ok-soft)] font-bold flex items-center gap-1"
                                       >
                                         <RotateCcw className="h-3.5 w-3.5 mr-1 shrink-0" /> Restore Part
                                       </Button>
@@ -2548,7 +2548,7 @@ export default function Inventory() {
                                         <Button
                                           size="xs"
                                           onClick={() => handleOpenStockIn(item)}
-                                          className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900 font-bold"
+                                          className="rounded-xl bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 hover:bg-[var(--ok-soft)] font-bold"
                                         >
                                           <ArrowDownLeft className="h-3.5 w-3.5 mr-1 shrink-0" /> + Stock
                                         </Button>
@@ -2559,7 +2559,7 @@ export default function Inventory() {
                                           size="xs"
                                           onClick={() => handleOpenStockOut(item)}
                                           disabled={item.currentStock <= 0}
-                                          className="rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900 font-bold disabled:opacity-40"
+                                          className="rounded-xl bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30 hover:bg-[var(--brand-soft)] font-bold disabled:opacity-40"
                                         >
                                           <ArrowUpRight className="h-3.5 w-3.5 mr-1 shrink-0" /> - Use
                                         </Button>
@@ -2571,7 +2571,7 @@ export default function Inventory() {
                                           variant="ghost"
                                           onClick={() => handleOpenAdjustStock(item)}
                                           aria-label="Physical Stock Adjustment"
-                                          className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                                          className="rounded-xl text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--raised)] shrink-0"
                                         >
                                           <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
                                         </Button>
@@ -2583,7 +2583,7 @@ export default function Inventory() {
                                           variant="ghost"
                                           onClick={() => handleOpenHistory(item)}
                                           aria-label="Stock Movement Logs"
-                                          className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                                          className="rounded-xl text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--raised)] shrink-0"
                                         >
                                           <History className="h-3.5 w-3.5 shrink-0" />
                                         </Button>
@@ -2596,7 +2596,7 @@ export default function Inventory() {
                                             variant="ghost"
                                             onClick={() => handleOpenEditItem(item)}
                                             aria-label="Edit Specs"
-                                            className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                                            className="rounded-xl text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--raised)] shrink-0"
                                           >
                                             <Edit3 className="h-3.5 w-3.5 shrink-0" />
                                           </Button>
@@ -2610,7 +2610,7 @@ export default function Inventory() {
                                             variant="ghost"
                                             onClick={() => handleArchiveSingleItem(item)}
                                             aria-label="Archive Part"
-                                            className="rounded-xl text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0"
+                                            className="rounded-xl text-rose-400 hover:text-[var(--bad)] hover:bg-[var(--bad-soft)] shrink-0"
                                           >
                                             <Trash2 className="h-3.5 w-3.5 shrink-0" />
                                           </Button>
@@ -2695,7 +2695,7 @@ export default function Inventory() {
                   size="xs"
                   variant="outline"
                   onClick={handleOpenMoveSelected}
-                  className="rounded-xl border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 font-bold text-xs"
+                  className="rounded-xl border-[var(--line-strong)] bg-[var(--raised)] text-[var(--ink)] hover:bg-[var(--line)] font-bold text-xs"
                 >
                   <MoveRight className="h-3.5 w-3.5 mr-1" /> Move
                 </Button>
@@ -2704,7 +2704,7 @@ export default function Inventory() {
                   size="xs"
                   variant="outline"
                   onClick={() => handleBulkStatusToggle('ACTIVE')}
-                  className="rounded-xl border-slate-700 bg-slate-800 text-emerald-400 hover:bg-slate-700 font-bold text-xs"
+                  className="rounded-xl border-[var(--ok)]/30 bg-[var(--ok-soft)] text-[var(--ok)] hover:opacity-90 font-bold text-xs"
                 >
                   Set Active
                 </Button>
@@ -2713,7 +2713,7 @@ export default function Inventory() {
                   size="xs"
                   variant="outline"
                   onClick={() => handleBulkStatusToggle('INACTIVE')}
-                  className="rounded-xl border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 font-bold text-xs"
+                  className="rounded-xl border-[var(--line-strong)] bg-slate-800 text-[var(--ink-3)] hover:bg-[var(--ink-3)] font-bold text-xs"
                 >
                   Set Inactive
                 </Button>
@@ -2735,7 +2735,7 @@ export default function Inventory() {
               size="icon-xs"
               variant="ghost"
               onClick={handleClearSelection}
-              className="rounded-xl text-slate-400 hover:text-white"
+              className="rounded-xl text-[var(--ink-3)] hover:text-white"
             >
               <X className="h-4 w-4" />
             </Button>
@@ -2749,13 +2749,13 @@ export default function Inventory() {
       <Dialog open={isNewFolderOpen} onOpenChange={setIsNewFolderOpen}>
         <DialogContent className="max-w-md rounded-3xl p-6">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
-              <FolderPlus className="h-5 w-5 text-amber-500" />
+            <DialogTitle className="text-xl font-black text-[var(--ink)] flex items-center gap-2">
+              <FolderPlus className="h-5 w-5 text-[var(--warn)]" />
               {folderLevel === 'brand' && 'Create Brand Folder'}
               {folderLevel === 'model' && 'Create Device Model Folder'}
               {folderLevel === 'category' && 'Create Part Category Folder'}
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               {folderLevel === 'brand' && 'Add a new phone or device manufacturer directory.'}
               {folderLevel === 'model' && `Add a device model folder under ${folderFormData.brand || navPath.brand || 'selected brand'}.`}
               {folderLevel === 'category' && `Add a component or spare parts folder under ${folderFormData.brand || navPath.brand || 'Brand'} > ${folderFormData.model || navPath.model || 'Model'}.`}
@@ -2763,13 +2763,13 @@ export default function Inventory() {
           </DialogHeader>
 
           {/* Level Switcher Tabs */}
-          <div className="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl gap-1 my-1 border border-slate-200/60 dark:border-slate-700">
+          <div className="flex p-1 bg-[var(--raised)] rounded-2xl gap-1 my-1 border border-[var(--line)]">
             <button
               type="button"
               onClick={() => setFolderLevel('brand')}
               className={cn(
                 "flex-1 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer",
-                folderLevel === 'brand' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                folderLevel === 'brand' ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-2)] hover:text-[var(--ink)]"
               )}
             >
               1. Brand
@@ -2784,7 +2784,7 @@ export default function Inventory() {
               }}
               className={cn(
                 "flex-1 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer",
-                folderLevel === 'model' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                folderLevel === 'model' ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-2)] hover:text-[var(--ink)]"
               )}
             >
               2. Model
@@ -2801,7 +2801,7 @@ export default function Inventory() {
               }}
               className={cn(
                 "flex-1 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer",
-                folderLevel === 'category' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                folderLevel === 'category' ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-2)] hover:text-[var(--ink)]"
               )}
             >
               3. Category
@@ -2811,10 +2811,10 @@ export default function Inventory() {
           <form onSubmit={handleCreateFolderSubmit} className="space-y-3.5 py-1">
             {/* BRAND INPUT */}
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                <span>Brand Name <span className="text-rose-500">*</span></span>
+              <label className="text-xs font-bold text-[var(--ink-2)] flex items-center justify-between">
+                <span>Brand Name <span className="text-[var(--bad)]">*</span></span>
                 {folderLevel !== 'brand' && folderFormData.brand && (
-                  <span className="text-[10px] text-slate-400 font-normal">Parent Brand</span>
+                  <span className="text-[10px] text-[var(--ink-3)] font-normal">Parent Brand</span>
                 )}
               </label>
               <Input
@@ -2822,27 +2822,27 @@ export default function Inventory() {
                 placeholder="e.g. Samsung, Apple, Google, Xiaomi, Vivo, Oppo, Relife"
                 value={folderFormData.brand}
                 onChange={e => setFolderFormData({ ...folderFormData, brand: e.target.value })}
-                className="h-11 rounded-2xl border-slate-200 text-sm font-semibold"
+                className="h-11 rounded-2xl border-[var(--line)] text-sm font-semibold"
               />
             </div>
 
             {/* MODEL INPUT (Optional for brand, Required for model & category) */}
             {folderLevel === 'brand' ? (
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Initial Device Model (Optional)</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Initial Device Model (Optional)</label>
                 <Input
                   placeholder="e.g. Galaxy S24 Ultra, iPhone 16 Pro (leave blank for brand only)"
                   value={folderFormData.model}
                   onChange={e => setFolderFormData({ ...folderFormData, model: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm"
                 />
               </div>
             ) : (
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                  <span>Device Model Name <span className="text-rose-500">*</span></span>
+                <label className="text-xs font-bold text-[var(--ink-2)] flex items-center justify-between">
+                  <span>Device Model Name <span className="text-[var(--bad)]">*</span></span>
                   {folderLevel === 'category' && (
-                    <span className="text-[10px] text-slate-400 font-normal">Target Model</span>
+                    <span className="text-[10px] text-[var(--ink-3)] font-normal">Target Model</span>
                   )}
                 </label>
                 <Input
@@ -2850,7 +2850,7 @@ export default function Inventory() {
                   placeholder="e.g. Galaxy S24 Ultra, iPhone 16 Pro Max, Pixel 8, Universal / All"
                   value={folderFormData.model}
                   onChange={e => setFolderFormData({ ...folderFormData, model: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm font-semibold"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm font-semibold"
                 />
               </div>
             )}
@@ -2858,19 +2858,19 @@ export default function Inventory() {
             {/* CATEGORY INPUT (Shown when level is category) */}
             {folderLevel === 'category' && (
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-700">
-                  Part Category Name <span className="text-rose-500">*</span>
+                <label className="text-xs font-bold text-[var(--ink-2)]">
+                  Part Category Name <span className="text-[var(--bad)]">*</span>
                 </label>
                 <Input
                   required
                   placeholder="Type custom category name (e.g. Displays, Cameras, Charging Flex)..."
                   value={folderFormData.category}
                   onChange={e => setFolderFormData({ ...folderFormData, category: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm font-semibold"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm font-semibold"
                 />
 
                 <div className="space-y-1.5 pt-1">
-                  <span className="text-[11px] font-semibold text-slate-500">Quick-select popular category:</span>
+                  <span className="text-[11px] font-semibold text-[var(--ink-2)]">Quick-select popular category:</span>
                   <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
                     {categories.map(c => (
                       <button
@@ -2881,7 +2881,7 @@ export default function Inventory() {
                           "px-2.5 py-1 text-xs rounded-xl font-medium border transition-all cursor-pointer",
                           folderFormData.category === c
                             ? "bg-amber-500 border-amber-600 text-white font-bold shadow-xs"
-                            : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                            : "bg-[var(--raised)] border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
                         )}
                       >
                         {c}
@@ -2893,10 +2893,10 @@ export default function Inventory() {
             )}
 
             <DialogFooter className="pt-3 gap-2">
-              <Button type="button" variant="outline" onClick={() => setIsNewFolderOpen(false)} className="h-11 rounded-2xl border-slate-200">
+              <Button type="button" variant="outline" onClick={() => setIsNewFolderOpen(false)} className="h-11 rounded-2xl border-[var(--line)]">
                 Cancel
               </Button>
-              <Button type="submit" disabled={submitting} className="h-11 rounded-2xl bg-black text-white font-bold px-6">
+              <Button type="submit" disabled={submitting} className="h-11 rounded-2xl bg-[var(--brand-fill)] text-[var(--on-brand)] font-bold px-6">
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <FolderPlus className="h-4 w-4 mr-2" />}
                 {folderLevel === 'brand' && 'Create Brand Folder'}
                 {folderLevel === 'model' && 'Create Model Folder'}
@@ -2913,10 +2913,10 @@ export default function Inventory() {
       <Dialog open={isAddItemOpen} onOpenChange={setIsAddItemOpen}>
         <DialogContent className="max-w-2xl rounded-3xl p-6 max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
-              <Package className="h-5 w-5 text-indigo-600" /> Catalog New Part
+            <DialogTitle className="text-xl font-black text-[var(--ink)] flex items-center gap-2">
+              <Package className="h-5 w-5 text-[var(--brand)]" /> Catalog New Part
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Folder context auto-applied from {navPath.brand || 'Root'}{navPath.model ? ` > ${navPath.model}` : ''}{navPath.category ? ` > ${navPath.category}` : ''}.
             </DialogDescription>
           </DialogHeader>
@@ -2924,44 +2924,44 @@ export default function Inventory() {
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="md:col-span-2 space-y-1">
-                <label className="text-xs font-bold text-slate-700">Part / Product Name <span className="text-rose-500">*</span></label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Part / Product Name <span className="text-[var(--bad)]">*</span></label>
                 <Input
                   required
                   placeholder="e.g. Samsung Galaxy S23 Ultra Dynamic AMOLED 2X Display Combo"
                   value={itemFormData.name}
                   onChange={e => setItemFormData({ ...itemFormData, name: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm font-semibold"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm font-semibold"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Brand <span className="text-rose-500">*</span></label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Brand <span className="text-[var(--bad)]">*</span></label>
                 <Input
                   required
                   placeholder="e.g. Samsung"
                   value={itemFormData.brand}
                   onChange={e => setItemFormData({ ...itemFormData, brand: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm font-semibold"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm font-semibold"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Device Model</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Device Model</label>
                 <Input
                   placeholder="e.g. Galaxy S23 Ultra"
                   value={itemFormData.model}
                   onChange={e => setItemFormData({ ...itemFormData, model: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Category <span className="text-rose-500">*</span></label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Category <span className="text-[var(--bad)]">*</span></label>
                 <Select
                   value={itemFormData.category}
                   onValueChange={val => setItemFormData({ ...itemFormData, category: val })}
                 >
-                  <SelectTrigger className="h-11 rounded-2xl border-slate-200 text-sm font-semibold">
+                  <SelectTrigger className="h-11 rounded-2xl border-[var(--line)] text-sm font-semibold">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-2xl max-h-56">
@@ -2973,43 +2973,43 @@ export default function Inventory() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Part SKU / Barcode</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Part SKU / Barcode</label>
                 <Input
                   placeholder="Auto-generated if left blank"
                   value={itemFormData.sku}
                   onChange={e => setItemFormData({ ...itemFormData, sku: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm font-mono"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm font-mono"
                 />
               </div>
 
               <div className="md:col-span-2 space-y-1">
-                <label className="text-xs font-bold text-slate-700">Device Compatibility</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Device Compatibility</label>
                 <Input
                   placeholder="e.g. Galaxy S23 Ultra / SM-S918B / SM-S918U"
                   value={itemFormData.compatibility}
                   onChange={e => setItemFormData({ ...itemFormData, compatibility: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Opening Physical Stock</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Opening Physical Stock</label>
                 <Input
                   type="number"
                   min="0"
                   value={itemFormData.currentStock}
                   onChange={e => setItemFormData({ ...itemFormData, currentStock: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm font-black"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm font-black"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Unit</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Unit</label>
                 <Select
                   value={itemFormData.unit}
                   onValueChange={val => setItemFormData({ ...itemFormData, unit: val })}
                 >
-                  <SelectTrigger className="h-11 rounded-2xl border-slate-200 text-sm">
+                  <SelectTrigger className="h-11 rounded-2xl border-[var(--line)] text-sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-2xl">
@@ -3021,32 +3021,32 @@ export default function Inventory() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Low Stock Alert Threshold</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Low Stock Alert Threshold</label>
                 <Input
                   type="number"
                   min="0"
                   value={itemFormData.minStockLevel}
                   onChange={e => setItemFormData({ ...itemFormData, minStockLevel: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Storage Location / Rack</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Storage Location / Rack</label>
                 <Input
                   placeholder="e.g. Rack D-2, Drawer 04"
                   value={itemFormData.storageLocation}
                   onChange={e => setItemFormData({ ...itemFormData, storageLocation: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm"
                 />
               </div>
 
               {/* Financial Section */}
-              <div className="md:col-span-2 bg-slate-50 p-4 rounded-2xl border border-slate-200/60 space-y-3">
-                <span className="text-xs font-black text-slate-700 uppercase tracking-wider block">Financial Records (Optional)</span>
+              <div className="md:col-span-2 bg-[var(--raised)] p-4 rounded-2xl border border-[var(--line)] space-y-3">
+                <span className="text-xs font-black text-[var(--ink-2)] uppercase tracking-wider block">Financial Records (Optional)</span>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-600">Purchase / Cost Price (NPR)</label>
+                    <label className="text-xs font-semibold text-[var(--ink-2)]">Purchase / Cost Price (NPR)</label>
                     <Input
                       type="number"
                       step="any"
@@ -3054,11 +3054,11 @@ export default function Inventory() {
                       placeholder="Optional cost"
                       value={itemFormData.purchasePrice}
                       onChange={e => setItemFormData({ ...itemFormData, purchasePrice: e.target.value })}
-                      className="h-10 rounded-xl border-slate-200 bg-white text-sm"
+                      className="h-10 rounded-xl border-[var(--line)] bg-[var(--surface)] text-sm"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-600">Selling Price (NPR)</label>
+                    <label className="text-xs font-semibold text-[var(--ink-2)]">Selling Price (NPR)</label>
                     <Input
                       type="number"
                       step="any"
@@ -3066,35 +3066,35 @@ export default function Inventory() {
                       placeholder="Optional price"
                       value={itemFormData.sellingPrice}
                       onChange={e => setItemFormData({ ...itemFormData, sellingPrice: e.target.value })}
-                      className="h-10 rounded-xl border-slate-200 bg-white text-sm"
+                      className="h-10 rounded-xl border-[var(--line)] bg-[var(--surface)] text-sm"
                     />
                   </div>
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Vendor / Supplier</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Vendor / Supplier</label>
                 <Input
                   placeholder="e.g. Korea Tech, Shenzhen Apex"
                   value={itemFormData.supplier}
                   onChange={e => setItemFormData({ ...itemFormData, supplier: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Description / Specs</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Description / Specs</label>
                 <Input
                   placeholder="Technical notes or specs"
                   value={itemFormData.description}
                   onChange={e => setItemFormData({ ...itemFormData, description: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm"
                 />
               </div>
             </div>
 
             <DialogFooter className="pt-4 gap-2">
-              <Button type="button" variant="outline" onClick={() => setIsAddItemOpen(false)} className="h-11 rounded-2xl border-slate-200">
+              <Button type="button" variant="outline" onClick={() => setIsAddItemOpen(false)} className="h-11 rounded-2xl border-[var(--line)]">
                 Cancel
               </Button>
               <Button 
@@ -3102,7 +3102,7 @@ export default function Inventory() {
                 variant="outline" 
                 disabled={submitting} 
                 onClick={() => handleCreateItemSubmit(true)} 
-                className="h-11 rounded-2xl border-slate-200 font-bold"
+                className="h-11 rounded-2xl border-[var(--line)] font-bold"
               >
                 Save & Add Another
               </Button>
@@ -3110,7 +3110,7 @@ export default function Inventory() {
                 type="button" 
                 disabled={submitting} 
                 onClick={() => handleCreateItemSubmit(false)} 
-                className="h-11 rounded-2xl bg-black text-white hover:bg-slate-800 font-bold px-6"
+                className="h-11 rounded-2xl bg-[var(--brand-fill)] text-[var(--on-brand)] hover:bg-[var(--brand-fill-hover)] font-bold px-6"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
                 Save Part
@@ -3126,10 +3126,10 @@ export default function Inventory() {
       <Dialog open={isEditItemOpen} onOpenChange={setIsEditItemOpen}>
         <DialogContent className="max-w-2xl rounded-3xl p-6 max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
-              <Edit3 className="h-5 w-5 text-indigo-600" /> Edit Part Specifications
+            <DialogTitle className="text-xl font-black text-[var(--ink)] flex items-center gap-2">
+              <Edit3 className="h-5 w-5 text-[var(--brand)]" /> Edit Part Specifications
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Note: Stock quantity changes must be recorded via dedicated Stock In, Stock Out, or Stock Adjustment operations.
             </DialogDescription>
           </DialogHeader>
@@ -3137,40 +3137,40 @@ export default function Inventory() {
           <form onSubmit={handleEditItemSubmit} className="space-y-4 py-2">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="md:col-span-2 space-y-1">
-                <label className="text-xs font-bold text-slate-700">Part Name <span className="text-rose-500">*</span></label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Part Name <span className="text-[var(--bad)]">*</span></label>
                 <Input
                   required
                   value={itemFormData.name}
                   onChange={e => setItemFormData({ ...itemFormData, name: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm font-semibold"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm font-semibold"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Brand</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Brand</label>
                 <Input
                   value={itemFormData.brand}
                   onChange={e => setItemFormData({ ...itemFormData, brand: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Model Number</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Model Number</label>
                 <Input
                   value={itemFormData.model}
                   onChange={e => setItemFormData({ ...itemFormData, model: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Category</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Category</label>
                 <Select
                   value={itemFormData.category}
                   onValueChange={val => setItemFormData({ ...itemFormData, category: val })}
                 >
-                  <SelectTrigger className="h-11 rounded-2xl border-slate-200 text-sm font-semibold">
+                  <SelectTrigger className="h-11 rounded-2xl border-[var(--line)] text-sm font-semibold">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-2xl max-h-56">
@@ -3182,82 +3182,82 @@ export default function Inventory() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">SKU Code</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">SKU Code</label>
                 <Input
                   value={itemFormData.sku}
                   onChange={e => setItemFormData({ ...itemFormData, sku: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm font-mono"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm font-mono"
                 />
               </div>
 
               <div className="md:col-span-2 space-y-1">
-                <label className="text-xs font-bold text-slate-700">Device Compatibility</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Device Compatibility</label>
                 <Input
                   value={itemFormData.compatibility}
                   onChange={e => setItemFormData({ ...itemFormData, compatibility: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Min Alert Threshold</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Min Alert Threshold</label>
                 <Input
                   type="number"
                   value={itemFormData.minStockLevel}
                   onChange={e => setItemFormData({ ...itemFormData, minStockLevel: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm font-bold"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm font-bold"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Storage Location</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Storage Location</label>
                 <Input
                   value={itemFormData.storageLocation}
                   onChange={e => setItemFormData({ ...itemFormData, storageLocation: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Purchase / Cost Price (NPR)</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Purchase / Cost Price (NPR)</label>
                 <Input
                   type="number"
                   step="any"
                   placeholder="Optional"
                   value={itemFormData.purchasePrice}
                   onChange={e => setItemFormData({ ...itemFormData, purchasePrice: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Selling Price (NPR)</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Selling Price (NPR)</label>
                 <Input
                   type="number"
                   step="any"
                   placeholder="Optional"
                   value={itemFormData.sellingPrice}
                   onChange={e => setItemFormData({ ...itemFormData, sellingPrice: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Supplier Vendor</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Supplier Vendor</label>
                 <Input
                   value={itemFormData.supplier}
                   onChange={e => setItemFormData({ ...itemFormData, supplier: e.target.value })}
-                  className="h-11 rounded-2xl border-slate-200 text-sm"
+                  className="h-11 rounded-2xl border-[var(--line)] text-sm"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Status</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Status</label>
                 <Select
                   value={itemFormData.status}
                   onValueChange={val => setItemFormData({ ...itemFormData, status: val })}
                 >
-                  <SelectTrigger className="h-11 rounded-2xl border-slate-200 text-sm">
+                  <SelectTrigger className="h-11 rounded-2xl border-[var(--line)] text-sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-2xl">
@@ -3270,10 +3270,10 @@ export default function Inventory() {
             </div>
 
             <DialogFooter className="pt-4 gap-2">
-              <Button type="button" variant="outline" onClick={() => setIsEditItemOpen(false)} className="h-11 rounded-2xl border-slate-200">
+              <Button type="button" variant="outline" onClick={() => setIsEditItemOpen(false)} className="h-11 rounded-2xl border-[var(--line)]">
                 Cancel
               </Button>
-              <Button type="submit" disabled={submitting} className="h-11 rounded-2xl bg-black text-white font-bold px-6">
+              <Button type="submit" disabled={submitting} className="h-11 rounded-2xl bg-[var(--brand-fill)] text-[var(--on-brand)] font-bold px-6">
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : 'Update Specifications'}
               </Button>
             </DialogFooter>
@@ -3287,32 +3287,32 @@ export default function Inventory() {
       <Dialog open={isStockInOpen} onOpenChange={setIsStockInOpen}>
         <DialogContent className="max-w-md rounded-3xl p-6">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
-              <ArrowDownLeft className="h-5 w-5 text-emerald-600" /> Stock Intake (+1)
+            <DialogTitle className="text-xl font-black text-[var(--ink)] flex items-center gap-2">
+              <ArrowDownLeft className="h-5 w-5 text-[var(--ok)]" /> Stock Intake (+1)
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              Increase physical inventory for <span className="font-bold text-slate-900">{selectedItem?.name}</span>.
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
+              Increase physical inventory for <span className="font-bold text-[var(--ink)]">{selectedItem?.name}</span>.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleStockInSubmit} className="space-y-4 py-2">
-            <div className="bg-emerald-50 p-4 rounded-2xl border border-emerald-100 flex items-center justify-between">
+            <div className="bg-[var(--ok-soft)] p-4 rounded-2xl border border-[var(--ok)]/30 flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block">Current Stock</span>
-                <span className="text-2xl font-black text-emerald-900">{selectedItem?.currentStock} {selectedItem?.unit}s</span>
+                <span className="text-[11px] font-bold text-[var(--ok)] uppercase tracking-wider block">Current Stock</span>
+                <span className="text-2xl font-black text-[var(--ok)]">{selectedItem?.currentStock} {selectedItem?.unit}s</span>
               </div>
-              <Badge className="bg-emerald-200 text-emerald-900 font-bold border-none">Physical Stock</Badge>
+              <Badge className="bg-emerald-200 text-[var(--ok)] font-bold border-none">Physical Stock</Badge>
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Addition Quantity (+)</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Addition Quantity (+)</label>
               <Input
                 type="number"
                 min="1"
                 required
                 value={stockInForm.quantity}
                 onChange={e => setStockInForm({ ...stockInForm, quantity: e.target.value })}
-                className="h-12 rounded-2xl border-slate-200 text-lg font-black text-emerald-600"
+                className="h-12 rounded-2xl border-[var(--line)] text-lg font-black text-[var(--ok)]"
               />
               <div className="flex gap-1.5 mt-2 flex-wrap">
                 {['1', '2', '5', '10', '25', '50', '100'].map(num => (
@@ -3320,7 +3320,7 @@ export default function Inventory() {
                     key={num}
                     type="button"
                     onClick={() => setStockInForm({ ...stockInForm, quantity: num })}
-                    className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition-all"
+                    className="px-2.5 py-1 bg-[var(--raised)] hover:bg-[var(--line)] text-[var(--ink)] font-bold text-xs rounded-xl transition-all"
                   >
                     +{num}
                   </button>
@@ -3329,27 +3329,27 @@ export default function Inventory() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Vendor / Supplier</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Vendor / Supplier</label>
               <Input
                 placeholder="Supplier name"
                 value={stockInForm.supplier}
                 onChange={e => setStockInForm({ ...stockInForm, supplier: e.target.value })}
-                className="h-11 rounded-2xl border-slate-200 text-sm"
+                className="h-11 rounded-2xl border-[var(--line)] text-sm"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Invoice / Shipment Reference</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Invoice / Shipment Reference</label>
               <Input
                 placeholder="e.g. INV-8842, PO-9921"
                 value={stockInForm.reference}
                 onChange={e => setStockInForm({ ...stockInForm, reference: e.target.value })}
-                className="h-11 rounded-2xl border-slate-200 text-sm"
+                className="h-11 rounded-2xl border-[var(--line)] text-sm"
               />
             </div>
 
             <DialogFooter className="pt-4 gap-2">
-              <Button type="button" variant="outline" onClick={() => setIsStockInOpen(false)} className="h-11 rounded-2xl border-slate-200">
+              <Button type="button" variant="outline" onClick={() => setIsStockInOpen(false)} className="h-11 rounded-2xl border-[var(--line)]">
                 Cancel
               </Button>
               <Button type="submit" disabled={submitting} className="h-11 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6">
@@ -3367,25 +3367,25 @@ export default function Inventory() {
       <Dialog open={isStockOutOpen} onOpenChange={setIsStockOutOpen}>
         <DialogContent className="max-w-md rounded-3xl p-6">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
-              <ArrowUpRight className="h-5 w-5 text-indigo-600" /> Deduct Stock / Use in Repair
+            <DialogTitle className="text-xl font-black text-[var(--ink)] flex items-center gap-2">
+              <ArrowUpRight className="h-5 w-5 text-[var(--brand)]" /> Deduct Stock / Use in Repair
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              Consume stock for <span className="font-bold text-slate-900">{selectedItem?.name}</span>.
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
+              Consume stock for <span className="font-bold text-[var(--ink)]">{selectedItem?.name}</span>.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleStockOutSubmit} className="space-y-4 py-2">
-            <div className="bg-indigo-50 p-4 rounded-2xl border border-indigo-100 flex items-center justify-between">
+            <div className="bg-[var(--brand-soft)] p-4 rounded-2xl border border-[var(--brand)]/30 flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-bold text-indigo-800 uppercase tracking-wider block">Available In Stock</span>
-                <span className="text-2xl font-black text-indigo-900">{selectedItem?.currentStock} {selectedItem?.unit}s</span>
+                <span className="text-[11px] font-bold text-[var(--brand)] uppercase tracking-wider block">Available In Stock</span>
+                <span className="text-2xl font-black text-[var(--brand)]">{selectedItem?.currentStock} {selectedItem?.unit}s</span>
               </div>
-              <Badge className="bg-indigo-200 text-indigo-900 font-bold border-none">On Hand</Badge>
+              <Badge className="bg-indigo-200 text-[var(--brand)] font-bold border-none">On Hand</Badge>
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Deduction Quantity (-)</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Deduction Quantity (-)</label>
               <Input
                 type="number"
                 min="1"
@@ -3393,17 +3393,17 @@ export default function Inventory() {
                 required
                 value={stockOutForm.quantity}
                 onChange={e => setStockOutForm({ ...stockOutForm, quantity: e.target.value })}
-                className="h-12 rounded-2xl border-slate-200 text-lg font-black text-indigo-600"
+                className="h-12 rounded-2xl border-[var(--line)] text-lg font-black text-[var(--brand)]"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Reason</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Reason</label>
               <Select
                 value={stockOutForm.reason}
                 onValueChange={val => setStockOutForm({ ...stockOutForm, reason: val })}
               >
-                <SelectTrigger className="h-11 rounded-2xl border-slate-200 text-sm font-semibold">
+                <SelectTrigger className="h-11 rounded-2xl border-[var(--line)] text-sm font-semibold">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl">
@@ -3418,17 +3418,17 @@ export default function Inventory() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Associated Repair Number (Optional)</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Associated Repair Number (Optional)</label>
               <Input
                 placeholder="e.g. MTS-2026-0042"
                 value={stockOutForm.repairNumber}
                 onChange={e => setStockOutForm({ ...stockOutForm, repairNumber: e.target.value })}
-                className="h-11 rounded-2xl border-slate-200 text-sm font-mono"
+                className="h-11 rounded-2xl border-[var(--line)] text-sm font-mono"
               />
             </div>
 
             <DialogFooter className="pt-4 gap-2">
-              <Button type="button" variant="outline" onClick={() => setIsStockOutOpen(false)} className="h-11 rounded-2xl border-slate-200">
+              <Button type="button" variant="outline" onClick={() => setIsStockOutOpen(false)} className="h-11 rounded-2xl border-[var(--line)]">
                 Cancel
               </Button>
               <Button type="submit" disabled={submitting} className="h-11 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6">
@@ -3446,25 +3446,25 @@ export default function Inventory() {
       <Dialog open={isAdjustStockOpen} onOpenChange={setIsAdjustStockOpen}>
         <DialogContent className="max-w-md rounded-3xl p-6">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
-              <SlidersHorizontal className="h-5 w-5 text-amber-500" /> Physical Stock Count Adjustment
+            <DialogTitle className="text-xl font-black text-[var(--ink)] flex items-center gap-2">
+              <SlidersHorizontal className="h-5 w-5 text-[var(--warn)]" /> Physical Stock Count Adjustment
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              Perform audited physical inventory count correction for <span className="font-bold text-slate-900">{selectedItem?.name}</span>.
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
+              Perform audited physical inventory count correction for <span className="font-bold text-[var(--ink)]">{selectedItem?.name}</span>.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleAdjustStockSubmit} className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+            <div className="grid grid-cols-2 gap-3 bg-[var(--raised)] p-4 rounded-2xl border border-[var(--line)]">
               <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Current System</span>
-                <span className="text-xl font-black text-slate-800">{selectedItem?.currentStock} {selectedItem?.unit}s</span>
+                <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase tracking-wider block">Current System</span>
+                <span className="text-xl font-black text-[var(--ink)]">{selectedItem?.currentStock} {selectedItem?.unit}s</span>
               </div>
               <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Calculated Delta</span>
+                <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase tracking-wider block">Calculated Delta</span>
                 <span className={cn(
                   "text-xl font-black",
-                  parseInt(adjustStockForm.newStock) - (selectedItem?.currentStock || 0) >= 0 ? "text-emerald-600" : "text-rose-600"
+                  parseInt(adjustStockForm.newStock) - (selectedItem?.currentStock || 0) >= 0 ? "text-[var(--ok)]" : "text-[var(--bad)]"
                 )}>
                   {parseInt(adjustStockForm.newStock) - (selectedItem?.currentStock || 0) > 0 ? '+' : ''}
                   {(parseInt(adjustStockForm.newStock) || 0) - (selectedItem?.currentStock || 0)}
@@ -3473,24 +3473,24 @@ export default function Inventory() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Actual Physical Stock Count</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Actual Physical Stock Count</label>
               <Input
                 type="number"
                 min="0"
                 required
                 value={adjustStockForm.newStock}
                 onChange={e => setAdjustStockForm({ ...adjustStockForm, newStock: e.target.value })}
-                className="h-12 rounded-2xl border-slate-200 text-lg font-black text-slate-900"
+                className="h-12 rounded-2xl border-[var(--line)] text-lg font-black text-[var(--ink)]"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Adjustment Reason <span className="text-rose-500">*</span></label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Adjustment Reason <span className="text-[var(--bad)]">*</span></label>
               <Select
                 value={adjustStockForm.reason}
                 onValueChange={val => setAdjustStockForm({ ...adjustStockForm, reason: val })}
               >
-                <SelectTrigger className="h-11 rounded-2xl border-slate-200 text-sm font-semibold">
+                <SelectTrigger className="h-11 rounded-2xl border-[var(--line)] text-sm font-semibold">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl">
@@ -3504,20 +3504,20 @@ export default function Inventory() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Audit Notes</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Audit Notes</label>
               <Input
                 placeholder="Reason details for audit trail"
                 value={adjustStockForm.notes}
                 onChange={e => setAdjustStockForm({ ...adjustStockForm, notes: e.target.value })}
-                className="h-11 rounded-2xl border-slate-200 text-sm"
+                className="h-11 rounded-2xl border-[var(--line)] text-sm"
               />
             </div>
 
             <DialogFooter className="pt-4 gap-2">
-              <Button type="button" variant="outline" onClick={() => setIsAdjustStockOpen(false)} className="h-11 rounded-2xl border-slate-200">
+              <Button type="button" variant="outline" onClick={() => setIsAdjustStockOpen(false)} className="h-11 rounded-2xl border-[var(--line)]">
                 Cancel
               </Button>
-              <Button type="submit" disabled={submitting} className="h-11 rounded-2xl bg-black text-white font-bold px-6">
+              <Button type="submit" disabled={submitting} className="h-11 rounded-2xl bg-[var(--brand-fill)] text-[var(--on-brand)] font-bold px-6">
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : 'Save Physical Count'}
               </Button>
             </DialogFooter>
@@ -3531,37 +3531,37 @@ export default function Inventory() {
       <Dialog open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
         <DialogContent className="max-w-2xl rounded-3xl p-6 max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
-              <History className="h-5 w-5 text-indigo-600" /> Stock Movement Audit Log
+            <DialogTitle className="text-xl font-black text-[var(--ink)] flex items-center gap-2">
+              <History className="h-5 w-5 text-[var(--brand)]" /> Stock Movement Audit Log
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              Complete traceable history of all additions, consumptions, and adjustments for <span className="font-bold text-slate-900">{selectedItem?.name}</span>.
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
+              Complete traceable history of all additions, consumptions, and adjustments for <span className="font-bold text-[var(--ink)]">{selectedItem?.name}</span>.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3 py-2">
             {itemHistory.length === 0 ? (
-              <div className="text-center py-8 text-slate-400 text-xs">No stock movement logs recorded yet.</div>
+              <div className="text-center py-8 text-[var(--ink-3)] text-xs">No stock movement logs recorded yet.</div>
             ) : (
               <div className="space-y-3">
                 <div className="space-y-2">
                   {paginatedItemHistory.data.map((tx, idx) => (
-                    <div key={tx.id || idx} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
+                    <div key={tx.id || idx} className="p-3.5 rounded-2xl bg-[var(--raised)] border border-[var(--line)] flex items-center justify-between text-xs">
                       <div className="flex items-center gap-3">
                         <div className={cn(
                           "h-9 w-9 rounded-xl flex items-center justify-center font-bold text-sm shrink-0",
-                          tx.type === 'STOCK_IN' ? "bg-emerald-100 text-emerald-700" :
-                          tx.type === 'STOCK_OUT' ? "bg-indigo-100 text-indigo-700" :
-                          "bg-amber-100 text-amber-700"
+                          tx.type === 'STOCK_IN' ? "bg-[var(--ok-soft)] text-[var(--ok)]" :
+                          tx.type === 'STOCK_OUT' ? "bg-[var(--brand-soft)] text-[var(--brand)]" :
+                          "bg-[var(--warn-soft)] text-[var(--warn)]"
                         )}>
                           {tx.type === 'STOCK_IN' ? '+' : '-'}
                         </div>
                         <div>
-                          <span className="font-bold text-slate-900 block">{tx.reason || tx.type}</span>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                          <span className="font-bold text-[var(--ink)] block">{tx.reason || tx.type}</span>
+                          <div className="flex items-center gap-2 text-[11px] text-[var(--ink-2)] mt-0.5">
                             <span>By: {tx.performedByName || 'Staff'}</span>
                             {tx.repairNumber && (
-                              <span className="bg-indigo-50 text-indigo-700 font-mono px-1.5 py-0.5 rounded font-bold">
+                              <span className="bg-[var(--brand-soft)] text-[var(--brand)] font-mono px-1.5 py-0.5 rounded font-bold">
                                 Repair #{tx.repairNumber}
                               </span>
                             )}
@@ -3573,12 +3573,12 @@ export default function Inventory() {
                       <div className="text-right">
                         <span className={cn(
                           "font-black text-sm block",
-                          tx.type === 'STOCK_IN' ? "text-emerald-600" :
-                          tx.type === 'STOCK_OUT' ? "text-indigo-600" : "text-amber-600"
+                          tx.type === 'STOCK_IN' ? "text-[var(--ok)]" :
+                          tx.type === 'STOCK_OUT' ? "text-[var(--brand)]" : "text-[var(--warn)]"
                         )}>
                           {tx.type === 'STOCK_IN' ? '+' : '-'}{tx.quantity} {selectedItem?.unit || 'pcs'}
                         </span>
-                        <span className="text-[10px] text-slate-400 font-mono">
+                        <span className="text-[10px] text-[var(--ink-3)] font-mono">
                           {tx.previousStock} &rarr; {tx.newStock}
                         </span>
                       </div>
@@ -3607,64 +3607,64 @@ export default function Inventory() {
       <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
         <DialogContent className="max-w-2xl rounded-3xl p-6 max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
-              <Package className="h-5 w-5 text-indigo-600" /> Part Specifications & Documentation
+            <DialogTitle className="text-xl font-black text-[var(--ink)] flex items-center gap-2">
+              <Package className="h-5 w-5 text-[var(--brand)]" /> Part Specifications & Documentation
             </DialogTitle>
           </DialogHeader>
 
           {selectedItem && (
             <div className="space-y-4 py-2">
               <div>
-                <h3 className="font-black text-slate-900 text-lg">{selectedItem.name}</h3>
-                <p className="text-xs text-slate-500">{selectedItem.brand} {selectedItem.model ? `(${selectedItem.model})` : ''} &bull; {selectedItem.category}</p>
+                <h3 className="font-black text-[var(--ink)] text-lg">{selectedItem.name}</h3>
+                <p className="text-xs text-[var(--ink-2)]">{selectedItem.brand} {selectedItem.model ? `(${selectedItem.model})` : ''} &bull; {selectedItem.category}</p>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[var(--raised)] p-4 rounded-2xl border border-[var(--line)]">
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">SKU Code</span>
-                  <span className="text-xs font-mono font-bold text-slate-900">{selectedItem.sku || 'N/A'}</span>
+                  <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase tracking-wider block">SKU Code</span>
+                  <span className="text-xs font-mono font-bold text-[var(--ink)]">{selectedItem.sku || 'N/A'}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Current Stock</span>
-                  <span className="text-xs font-black text-emerald-600">{selectedItem.currentStock} {selectedItem.unit}</span>
+                  <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase tracking-wider block">Current Stock</span>
+                  <span className="text-xs font-black text-[var(--ok)]">{selectedItem.currentStock} {selectedItem.unit}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Min Alert</span>
-                  <span className="text-xs font-bold text-slate-700">{selectedItem.minStockLevel} {selectedItem.unit}</span>
+                  <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase tracking-wider block">Min Alert</span>
+                  <span className="text-xs font-bold text-[var(--ink-2)]">{selectedItem.minStockLevel} {selectedItem.unit}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Cost Price</span>
-                  <span className="text-xs font-bold text-slate-900">{selectedItem.purchasePrice ? formatNPR(selectedItem.purchasePrice) : 'N/A'}</span>
+                  <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase tracking-wider block">Cost Price</span>
+                  <span className="text-xs font-bold text-[var(--ink)]">{selectedItem.purchasePrice ? formatNPR(selectedItem.purchasePrice) : 'N/A'}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Selling Price</span>
-                  <span className="text-xs font-bold text-slate-900">{selectedItem.sellingPrice ? formatNPR(selectedItem.sellingPrice) : 'N/A'}</span>
+                  <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase tracking-wider block">Selling Price</span>
+                  <span className="text-xs font-bold text-[var(--ink)]">{selectedItem.sellingPrice ? formatNPR(selectedItem.sellingPrice) : 'N/A'}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Storage Location</span>
-                  <span className="text-xs font-bold text-slate-900">{selectedItem.storageLocation || 'N/A'}</span>
+                  <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase tracking-wider block">Storage Location</span>
+                  <span className="text-xs font-bold text-[var(--ink)]">{selectedItem.storageLocation || 'N/A'}</span>
                 </div>
               </div>
 
               {selectedItem.compatibility && (
-                <div className="p-3 bg-slate-100/60 rounded-2xl border border-slate-200/60 text-xs">
-                  <span className="font-bold text-slate-700 block mb-0.5">Device Compatibility:</span>
-                  <span className="text-slate-600">{selectedItem.compatibility}</span>
+                <div className="p-3 bg-[var(--raised)] rounded-2xl border border-[var(--line)] text-xs">
+                  <span className="font-bold text-[var(--ink-2)] block mb-0.5">Device Compatibility:</span>
+                  <span className="text-[var(--ink-2)]">{selectedItem.compatibility}</span>
                 </div>
               )}
 
               {selectedItem.description && (
-                <div className="p-3 bg-slate-100/60 rounded-2xl border border-slate-200/60 text-xs">
-                  <span className="font-bold text-slate-700 block mb-0.5">Description & Specs:</span>
-                  <span className="text-slate-600">{selectedItem.description}</span>
+                <div className="p-3 bg-[var(--raised)] rounded-2xl border border-[var(--line)] text-xs">
+                  <span className="font-bold text-[var(--ink-2)] block mb-0.5">Description & Specs:</span>
+                  <span className="text-[var(--ink-2)]">{selectedItem.description}</span>
                 </div>
               )}
 
               {/* Technical Attachments & Schematics */}
-              <div className="pt-3 border-t border-slate-100 space-y-3">
+              <div className="pt-3 border-t border-[var(--line)] space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-black text-slate-900 flex items-center gap-1.5 uppercase tracking-wider">
-                    <FileText className="h-4 w-4 text-indigo-600" /> Attached Schematics, Datasheets & Pinouts
+                  <h4 className="text-xs font-black text-[var(--ink)] flex items-center gap-1.5 uppercase tracking-wider">
+                    <FileText className="h-4 w-4 text-[var(--brand)]" /> Attached Schematics, Datasheets & Pinouts
                   </h4>
                 </div>
                 <InventoryFilesManager
@@ -3701,30 +3701,30 @@ export default function Inventory() {
       <Dialog open={isRenameFolderOpen} onOpenChange={setIsRenameFolderOpen}>
         <DialogContent className="max-w-md rounded-3xl p-6">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
-              <Edit3 className="h-5 w-5 text-amber-500" /> Rename {folderToEdit?.level}
+            <DialogTitle className="text-xl font-black text-[var(--ink)] flex items-center gap-2">
+              <Edit3 className="h-5 w-5 text-[var(--warn)]" /> Rename {folderToEdit?.level}
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Renaming will cascade across all contained inventory items and subfolders.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleRenameFolderSubmit} className="space-y-4 py-2">
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">New {folderToEdit?.level} Name</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">New {folderToEdit?.level} Name</label>
               <Input
                 required
                 value={renameFolderName}
                 onChange={e => setRenameFolderName(e.target.value)}
-                className="h-11 rounded-2xl border-slate-200 text-sm font-bold"
+                className="h-11 rounded-2xl border-[var(--line)] text-sm font-bold"
               />
             </div>
 
             <DialogFooter className="pt-3 gap-2">
-              <Button type="button" variant="outline" onClick={() => setIsRenameFolderOpen(false)} className="h-11 rounded-2xl border-slate-200">
+              <Button type="button" variant="outline" onClick={() => setIsRenameFolderOpen(false)} className="h-11 rounded-2xl border-[var(--line)]">
                 Cancel
               </Button>
-              <Button type="submit" disabled={submitting} className="h-11 rounded-2xl bg-black text-white font-bold px-6">
+              <Button type="submit" disabled={submitting} className="h-11 rounded-2xl bg-[var(--brand-fill)] text-[var(--on-brand)] font-bold px-6">
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : 'Rename'}
               </Button>
             </DialogFooter>
@@ -3738,43 +3738,43 @@ export default function Inventory() {
       <Dialog open={isMoveModalOpen} onOpenChange={setIsMoveModalOpen}>
         <DialogContent className="max-w-md rounded-3xl p-6">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
-              <MoveRight className="h-5 w-5 text-indigo-600" /> Move {selectedIds.length} Items
+            <DialogTitle className="text-xl font-black text-[var(--ink)] flex items-center gap-2">
+              <MoveRight className="h-5 w-5 text-[var(--brand)]" /> Move {selectedIds.length} Items
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Relocate selected inventory items to a target brand, model, or category.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleMoveSubmit} className="space-y-3.5 py-2">
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Destination Brand <span className="text-rose-500">*</span></label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Destination Brand <span className="text-[var(--bad)]">*</span></label>
               <Input
                 required
                 placeholder="e.g. Apple, Samsung, Xiaomi"
                 value={moveTarget.targetBrand}
                 onChange={e => setMoveTarget({ ...moveTarget, targetBrand: e.target.value })}
-                className="h-11 rounded-2xl border-slate-200 text-sm font-semibold"
+                className="h-11 rounded-2xl border-[var(--line)] text-sm font-semibold"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Destination Model</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Destination Model</label>
               <Input
                 placeholder="e.g. Galaxy S23 Ultra, iPhone 14 Pro"
                 value={moveTarget.targetModel}
                 onChange={e => setMoveTarget({ ...moveTarget, targetModel: e.target.value })}
-                className="h-11 rounded-2xl border-slate-200 text-sm"
+                className="h-11 rounded-2xl border-[var(--line)] text-sm"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Destination Category</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Destination Category</label>
               <Select
                 value={moveTarget.targetCategory}
                 onValueChange={val => setMoveTarget({ ...moveTarget, targetCategory: val })}
               >
-                <SelectTrigger className="h-11 rounded-2xl border-slate-200 text-sm font-semibold">
+                <SelectTrigger className="h-11 rounded-2xl border-[var(--line)] text-sm font-semibold">
                   <SelectValue placeholder="Select Category" />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl max-h-56">
@@ -3786,10 +3786,10 @@ export default function Inventory() {
             </div>
 
             <DialogFooter className="pt-3 gap-2">
-              <Button type="button" variant="outline" onClick={() => setIsMoveModalOpen(false)} className="h-11 rounded-2xl border-slate-200">
+              <Button type="button" variant="outline" onClick={() => setIsMoveModalOpen(false)} className="h-11 rounded-2xl border-[var(--line)]">
                 Cancel
               </Button>
-              <Button type="submit" disabled={submitting} className="h-11 rounded-2xl bg-black text-white font-bold px-6">
+              <Button type="submit" disabled={submitting} className="h-11 rounded-2xl bg-[var(--brand-fill)] text-[var(--on-brand)] font-bold px-6">
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <MoveRight className="h-4 w-4 mr-2" />}
                 Confirm Move
               </Button>
@@ -3804,21 +3804,21 @@ export default function Inventory() {
       <Dialog open={isDeleteFolderOpen} onOpenChange={setIsDeleteFolderOpen}>
         <DialogContent className="max-w-md rounded-3xl p-6">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black text-rose-600 flex items-center gap-2">
+            <DialogTitle className="text-xl font-black text-[var(--bad)] flex items-center gap-2">
               <AlertTriangle className="h-5 w-5" /> Archive / Delete {folderToEdit?.level} Folder?
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              Are you sure you want to remove <span className="font-bold text-slate-900">{folderToEdit?.name}</span>? Contained parts will be archived to protect stock history.
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
+              Are you sure you want to remove <span className="font-bold text-[var(--ink)]">{folderToEdit?.name}</span>? Contained parts will be archived to protect stock history.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="bg-rose-50 p-4 rounded-2xl border border-rose-100 space-y-2 text-xs text-rose-800">
+          <div className="bg-[var(--bad-soft)] p-4 rounded-2xl border border-[var(--bad)]/30 space-y-2 text-xs text-[var(--bad)]">
             <p className="font-bold">⚠️ Impact Warning:</p>
             <p>All nested items under this folder branch will be archived and hidden from active stock view. Historical repair references will remain intact.</p>
           </div>
 
           <DialogFooter className="pt-3 gap-2">
-            <Button type="button" variant="outline" onClick={() => setIsDeleteFolderOpen(false)} className="h-11 rounded-2xl border-slate-200">
+            <Button type="button" variant="outline" onClick={() => setIsDeleteFolderOpen(false)} className="h-11 rounded-2xl border-[var(--line)]">
               Cancel
             </Button>
             <Button 
@@ -3840,15 +3840,15 @@ export default function Inventory() {
       <Dialog open={isRestoreFolderOpen} onOpenChange={setIsRestoreFolderOpen}>
         <DialogContent className="max-w-md rounded-3xl p-6">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black text-emerald-700 flex items-center gap-2">
+            <DialogTitle className="text-xl font-black text-[var(--ok)] flex items-center gap-2">
               <RotateCcw className="h-5 w-5" /> Restore {folderToRestore?.level} Folder?
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              Restore <span className="font-bold text-slate-900">{folderToRestore?.name}</span> and all contained parts back to active stock?
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
+              Restore <span className="font-bold text-[var(--ink)]">{folderToRestore?.name}</span> and all contained parts back to active stock?
             </DialogDescription>
           </DialogHeader>
 
-          <div className="bg-emerald-50 p-4 rounded-2xl border border-emerald-100 space-y-2 text-xs text-emerald-800">
+          <div className="bg-[var(--ok-soft)] p-4 rounded-2xl border border-[var(--ok)]/30 space-y-2 text-xs text-[var(--ok)]">
             <p className="font-bold">✓ Restoration Plan:</p>
             <p>
               This folder and {folderToRestore?.count !== undefined ? `${folderToRestore.count} parts` : 'all archived parts within it'} will be restored to <strong>ACTIVE</strong> status and immediately available for workshop repairs.
@@ -3856,7 +3856,7 @@ export default function Inventory() {
           </div>
 
           <DialogFooter className="pt-3 gap-2">
-            <Button type="button" variant="outline" onClick={() => setIsRestoreFolderOpen(false)} className="h-11 rounded-2xl border-slate-200">
+            <Button type="button" variant="outline" onClick={() => setIsRestoreFolderOpen(false)} className="h-11 rounded-2xl border-[var(--line)]">
               Cancel
             </Button>
             <Button 
@@ -3918,44 +3918,44 @@ function ItemCard({
 
   return (
     <Card className={cn(
-      "rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden relative min-w-0",
-      isSelected && "ring-2 ring-indigo-500 border-indigo-500 bg-indigo-50/10 dark:bg-indigo-950/20"
+      "rounded-3xl border-[var(--line)] bg-[var(--surface)] shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden relative min-w-0",
+      isSelected && "ring-2 ring-[var(--brand)]/30 border-[var(--brand)]/50 bg-[var(--brand-soft)]"
     )}>
       <CardContent className="p-5 space-y-3 min-w-0">
         {/* Top Badges & Select Checkbox */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <button onClick={onToggleSelect} className="text-slate-400 hover:text-black dark:hover:text-white shrink-0">
-              {isSelected ? <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" /> : <Square className="h-4 w-4 shrink-0" />}
+            <button onClick={onToggleSelect} className="text-[var(--ink-3)] hover:text-[var(--ink)] shrink-0">
+              {isSelected ? <CheckSquare className="h-4 w-4 text-[var(--brand)] shrink-0" /> : <Square className="h-4 w-4 shrink-0" />}
             </button>
-            <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-none font-semibold text-[10px] truncate">
+            <Badge className="bg-[var(--raised)] text-[var(--ink-2)] border-none font-semibold text-[10px] truncate">
               {item.category}
             </Badge>
           </div>
 
           {isArchived ? (
-            <Badge className="bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-none font-bold text-[10px] shrink-0">ARCHIVED</Badge>
+            <Badge className="bg-[var(--line)] text-[var(--ink-2)] border-none font-bold text-[10px] shrink-0">ARCHIVED</Badge>
           ) : isOut ? (
-            <Badge className="bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-none font-bold text-[10px] shrink-0">OUT OF STOCK</Badge>
+            <Badge className="bg-[var(--bad-soft)] text-[var(--bad)] border-none font-bold text-[10px] shrink-0">OUT OF STOCK</Badge>
           ) : isLow ? (
-            <Badge className="bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-none font-bold text-[10px] shrink-0">LOW STOCK ({item.minStockLevel})</Badge>
+            <Badge className="bg-[var(--warn-soft)] text-[var(--warn)] border-none font-bold text-[10px] shrink-0">LOW STOCK ({item.minStockLevel})</Badge>
           ) : (
-            <Badge className="bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 font-bold text-[10px] shrink-0">IN STOCK</Badge>
+            <Badge className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 font-bold text-[10px] shrink-0">IN STOCK</Badge>
           )}
         </div>
 
         {/* Item Title & Specs */}
         <div onClick={onOpenDetails} className="cursor-pointer min-w-0">
-          <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm line-clamp-2 hover:underline break-words">{item.name}</h4>
-          <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5 truncate">{item.brand} {item.model ? `(${item.model})` : ''}</p>
-          {item.sku && <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono block mt-1 truncate">SKU: {item.sku}</span>}
+          <h4 className="font-bold text-[var(--ink)] text-sm line-clamp-2 hover:underline break-words">{item.name}</h4>
+          <p className="text-xs text-[var(--ink-3)] mt-0.5 truncate">{item.brand} {item.model ? `(${item.model})` : ''}</p>
+          {item.sku && <span className="text-[10px] text-[var(--ink-2)] font-mono block mt-1 truncate">SKU: {item.sku}</span>}
         </div>
 
         {/* Breadcrumb Path Preview for Global Search */}
         {onJumpLocation && (
           <div 
             onClick={onJumpLocation}
-            className="flex items-center gap-1 text-[11px] text-indigo-600 dark:text-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/40 hover:bg-indigo-100/80 dark:hover:bg-indigo-950/70 px-2.5 py-1 rounded-xl cursor-pointer transition-colors font-semibold min-w-0"
+            className="flex items-center gap-1 text-[11px] text-[var(--brand)] bg-[var(--brand-soft)] hover:bg-[var(--brand-soft)] px-2.5 py-1 rounded-xl cursor-pointer transition-colors font-semibold min-w-0"
           >
             <span className="truncate">{item.brand || 'Other'}</span>
             <span>&rsaquo;</span>
@@ -3967,34 +3967,34 @@ function ItemCard({
         )}
 
         {/* Stock & Cost Row */}
-        <div className="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-2xl flex items-center justify-between gap-2">
+        <div className="bg-[var(--raised)] p-3 rounded-2xl flex items-center justify-between gap-2">
           <div>
-            <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Quantity</span>
+            <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase tracking-wider block">Quantity</span>
             <span className={cn(
               "text-xl font-black",
-              isOut ? "text-rose-600 dark:text-rose-400" : isLow ? "text-amber-600 dark:text-amber-400" : "text-slate-900 dark:text-white"
+              isOut ? "text-[var(--bad)]" : isLow ? "text-[var(--warn)]" : "text-[var(--ink)]"
             )}>
-              {item.currentStock} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{item.unit || 'pcs'}</span>
+              {item.currentStock} <span className="text-xs font-normal text-[var(--ink-2)]">{item.unit || 'pcs'}</span>
             </span>
           </div>
           <div className="text-right">
-            <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Purchase Cost</span>
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+            <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase tracking-wider block">Purchase Cost</span>
+            <span className="text-xs font-bold text-[var(--ink-2)]">
               {item.purchasePrice !== null && item.purchasePrice !== undefined ? formatNPR(item.purchasePrice) : 'N/A'}
             </span>
           </div>
         </div>
 
         {item.storageLocation && (
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-            <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
+          <div className="flex items-center gap-1.5 text-[11px] text-[var(--ink-2)]">
+            <MapPin className="h-3 w-3 text-[var(--ink-3)] shrink-0" />
             <span className="truncate">{item.storageLocation}</span>
           </div>
         )}
       </CardContent>
 
       {/* Action Footer */}
-      <div className="p-3 bg-slate-50/50 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5 flex-wrap">
+      <div className="p-3 bg-[var(--raised)] border-t border-[var(--line)] flex items-center justify-between gap-1.5 flex-wrap">
         {!isArchived ? (
           <>
             <Button
@@ -4018,7 +4018,7 @@ function ItemCard({
                 variant="ghost"
                 onClick={onOpenAdjust}
                 aria-label="Adjust Physical Count"
-                className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
+                className="rounded-xl text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--line)] shrink-0"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
               </Button>
@@ -4029,7 +4029,7 @@ function ItemCard({
                 variant="ghost"
                 onClick={onOpenHistory}
                 aria-label="View History"
-                className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
+                className="rounded-xl text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--line)] shrink-0"
               >
                 <History className="h-3.5 w-3.5 shrink-0" />
               </Button>
@@ -4041,7 +4041,7 @@ function ItemCard({
                   variant="ghost"
                   onClick={onOpenEdit}
                   aria-label="Edit Specs"
-                  className="rounded-xl text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
+                  className="rounded-xl text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--line)] shrink-0"
                 >
                   <Edit3 className="h-3.5 w-3.5 shrink-0" />
                 </Button>
@@ -4054,7 +4054,7 @@ function ItemCard({
                   variant="ghost"
                   onClick={onArchive}
                   aria-label="Archive Part"
-                  className="rounded-xl text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0"
+                  className="rounded-xl text-rose-400 hover:text-[var(--bad)] hover:bg-[var(--bad-soft)] shrink-0"
                 >
                   <Trash2 className="h-3.5 w-3.5 shrink-0" />
                 </Button>
@@ -4065,7 +4065,7 @@ function ItemCard({
           <Button
             size="xs"
             onClick={onRestore}
-            className="w-full rounded-xl bg-slate-800 dark:bg-slate-700 text-white font-bold text-xs hover:bg-slate-700 dark:hover:bg-slate-600"
+            className="w-full rounded-xl bg-[var(--brand-fill)] text-[var(--on-brand)] font-bold text-xs hover:bg-[var(--ink-3)]"
           >
             <RotateCcw className="h-3 w-3 mr-1 shrink-0" /> Restore to Active Stock
           </Button>

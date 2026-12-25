@@ -935,13 +935,13 @@ export default function CourierManagement() {
     <DropdownMenuContent
       align="end"
       sideOffset={6}
-      className="w-52 z-50 rounded-xl p-1 shadow-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+      className="w-52 z-50 rounded-xl p-1 shadow-xl border-[var(--line)] bg-[var(--surface)]"
     >
       <DropdownMenuItem
         onClick={() => openStatusModalFor(shipment)}
         className="text-xs font-bold py-2 cursor-pointer gap-2"
       >
-        <RotateCw className="w-3.5 h-3.5 text-indigo-600 dark:text-cyan-400" />
+        <RotateCw className="w-3.5 h-3.5 text-[var(--brand)]" />
         <span>Update Milestone</span>
       </DropdownMenuItem>
 
@@ -949,13 +949,13 @@ export default function CourierManagement() {
         onClick={() => openEditModalFor(shipment)}
         className="text-xs font-bold py-2 cursor-pointer gap-2"
       >
-        <Edit3 className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+        <Edit3 className="w-3.5 h-3.5 text-[var(--info)]" />
         <span>Edit Shipment Details</span>
       </DropdownMenuItem>
 
       <DropdownMenuItem
         onClick={() => openWhatsAppModal(shipment, view.isOutbound ? 'DISPATCH' : 'RECEIVED')}
-        className="text-xs font-bold py-2 cursor-pointer gap-2 text-emerald-700 dark:text-emerald-400"
+        className="text-xs font-bold py-2 cursor-pointer gap-2 text-[var(--ok)]"
       >
         <MessageSquare className="w-3.5 h-3.5" />
         <span>Send WhatsApp Update</span>
@@ -968,7 +968,7 @@ export default function CourierManagement() {
         }}
         className="text-xs font-bold py-2 cursor-pointer gap-2"
       >
-        <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+        <Printer className="w-3.5 h-3.5 text-[var(--ink-2)]" />
         <span>Print Waybill Label</span>
       </DropdownMenuItem>
 
@@ -976,7 +976,7 @@ export default function CourierManagement() {
         onClick={() => navigate(`/dashboard/repairs/${shipment.id}`)}
         className="text-xs font-bold py-2 cursor-pointer gap-2"
       >
-        <FileText className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+        <FileText className="w-3.5 h-3.5 text-[var(--ink-2)]" />
         <span>View Core Repair Job</span>
       </DropdownMenuItem>
 
@@ -984,7 +984,7 @@ export default function CourierManagement() {
         onClick={() => window.open(`/track?repairNumber=${shipment.repairNumber}`, '_blank', 'noopener,noreferrer')}
         className="text-xs font-bold py-2 cursor-pointer gap-2"
       >
-        <ExternalLink className="w-3.5 h-3.5 text-blue-600 dark:text-cyan-400" />
+        <ExternalLink className="w-3.5 h-3.5 text-[var(--info)]" />
         <span>Customer Track Link</span>
       </DropdownMenuItem>
 
@@ -994,7 +994,7 @@ export default function CourierManagement() {
           {viewArchived ? (
             <DropdownMenuItem
               onClick={() => handleRestoreShipment(shipment)}
-              className="text-xs font-bold py-2 cursor-pointer gap-2 text-emerald-600 dark:text-emerald-400"
+              className="text-xs font-bold py-2 cursor-pointer gap-2 text-[var(--ok)]"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Restore Shipment</span>
@@ -1005,7 +1005,7 @@ export default function CourierManagement() {
                 setSelectedShipment(shipment);
                 setDeleteModalOpen(true);
               }}
-              className="text-xs font-bold py-2 cursor-pointer gap-2 text-rose-600 dark:text-rose-400"
+              className="text-xs font-bold py-2 cursor-pointer gap-2 text-[var(--bad)]"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Archive Record</span>
@@ -1019,25 +1019,25 @@ export default function CourierManagement() {
   return (
     <div className="w-full max-w-[1800px] mx-auto space-y-4 pb-12 min-w-0">
       {/* 1. Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 sm:p-4 lg:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--surface)] p-3.5 sm:p-4 lg:p-5 rounded-2xl border border-[var(--line)] shadow-2xs">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
-          <div className="w-10 h-10 bg-slate-950 dark:bg-slate-800 border border-slate-800 dark:border-cyan-500/30 text-white rounded-xl flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 bg-[var(--brand-fill)] border border-[var(--line-strong)] text-[var(--on-brand)] rounded-xl flex items-center justify-center shrink-0">
             <Truck className="w-5 h-5 text-cyan-400" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
+            <h1 className="text-lg sm:text-xl font-black text-[var(--ink)] tracking-tight">
               Courier Hub
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug mt-0.5 tabular-nums break-words">
+            <p className="text-xs text-[var(--ink-2)] leading-snug mt-0.5 tabular-nums break-words">
               Inbound & outbound consignments · Today:{' '}
-              <span className="font-semibold text-slate-700 dark:text-slate-300">
+              <span className="font-semibold text-[var(--ink-2)]">
                 {stats.incomingToday} in / {stats.outgoingToday} out
               </span>
               {stats.totalCharges > 0 && (
                 <span className="hidden sm:inline">
                   {' '}
                   · Freight:{' '}
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">
+                  <span className="font-semibold text-[var(--ink-2)]">
                     Rs. {Number(stats.totalCharges).toLocaleString()}
                   </span>
                 </span>
@@ -1110,9 +1110,9 @@ export default function CourierManagement() {
               });
               setOutgoingModalOpen(true);
             }}
-            className="rounded-xl min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 text-xs font-bold bg-slate-950 dark:bg-cyan-500 hover:bg-slate-900 dark:hover:bg-cyan-400 text-white dark:text-slate-950 shadow-xs cursor-pointer gap-1.5 whitespace-nowrap shrink-0"
+            className="rounded-xl min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 text-xs font-bold bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] shadow-xs cursor-pointer gap-1.5 whitespace-nowrap shrink-0"
           >
-            <ArrowUpRight className="w-3.5 h-3.5 text-cyan-400 dark:text-slate-950 stroke-[2.5] shrink-0" />
+            <ArrowUpRight className="w-3.5 h-3.5 text-cyan-400 stroke-[2.5] shrink-0" />
             <span>Send Courier</span>
           </Button>
         </div>
@@ -1128,23 +1128,23 @@ export default function CourierManagement() {
             aria-pressed={!viewArchived && statusFilter === 'ALL'}
             onClick={() => handleCardClick('TOTAL')}
             className={cn(
-              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-white dark:bg-slate-900 shadow-2xs min-w-0',
+              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
               !viewArchived && statusFilter === 'ALL'
-                ? 'border-slate-900 dark:border-cyan-400 ring-1 ring-slate-900/20 dark:ring-cyan-400/30 bg-slate-50/80 dark:bg-slate-800/80'
-                : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                ? 'border-[var(--line-strong)] ring-1 ring-slate-900/20 bg-[var(--raised)]'
+                : 'border-[var(--line)] hover:border-[var(--line-strong)]'
             )}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-[var(--ink-2)] uppercase tracking-wider">
                 Total Active
               </span>
-              <Layers className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
+              <Layers className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0" />
             </div>
             <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-xl font-black text-slate-900 dark:text-white">
+              <span className="text-xl font-black text-[var(--ink)]">
                 {stats.totalShipments}
               </span>
-              <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+              <span className="text-[11px] font-semibold text-[var(--ink-3)]">
                 Parcels
               </span>
             </div>
@@ -1155,23 +1155,23 @@ export default function CourierManagement() {
             aria-pressed={!viewArchived && statusFilter === 'IN_TRANSIT'}
             onClick={() => handleCardClick('IN_TRANSIT')}
             className={cn(
-              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-white dark:bg-slate-900 shadow-2xs min-w-0',
+              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
               !viewArchived && statusFilter === 'IN_TRANSIT'
-                ? 'border-indigo-500 dark:border-indigo-400 ring-1 ring-indigo-500/25 bg-indigo-50/50 dark:bg-indigo-950/35'
-                : 'border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-800'
+                ? 'border-[var(--brand)]/50 ring-1 ring-[var(--brand)]/30 bg-[var(--brand-soft)]'
+                : 'border-[var(--line)] hover:border-[var(--brand)]/30'
             )}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-[var(--brand)] uppercase tracking-wider">
                 In Transit
               </span>
-              <Truck className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <Truck className="w-3.5 h-3.5 text-[var(--brand)] shrink-0" />
             </div>
             <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-xl font-black text-slate-900 dark:text-white">
+              <span className="text-xl font-black text-[var(--ink)]">
                 {stats.inTransit}
               </span>
-              <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+              <span className="text-[11px] font-semibold text-[var(--brand)]">
                 Moving
               </span>
             </div>
@@ -1182,23 +1182,23 @@ export default function CourierManagement() {
             aria-pressed={!viewArchived && statusFilter === 'RECEIVED_AT_LAB'}
             onClick={() => handleCardClick('RECEIVED_AT_LAB')}
             className={cn(
-              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-white dark:bg-slate-900 shadow-2xs min-w-0',
+              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
               !viewArchived && statusFilter === 'RECEIVED_AT_LAB'
-                ? 'border-cyan-600 dark:border-cyan-400 ring-1 ring-cyan-500/25 bg-cyan-50/50 dark:bg-cyan-950/35'
-                : 'border-slate-200 dark:border-slate-800 hover:border-cyan-300 dark:hover:border-cyan-800'
+                ? 'border-cyan-600 ring-1 ring-[var(--brand)]/30 bg-[var(--info-soft)]'
+                : 'border-[var(--line)] hover:border-[var(--info)]/30'
             )}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-cyan-700 dark:text-cyan-400 uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-[var(--info)] uppercase tracking-wider">
                 Received
               </span>
-              <Package className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
+              <Package className="w-3.5 h-3.5 text-[var(--info)] shrink-0" />
             </div>
             <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-xl font-black text-slate-900 dark:text-white">
+              <span className="text-xl font-black text-[var(--ink)]">
                 {stats.receivedAtLab}
               </span>
-              <span className="text-[11px] font-semibold text-cyan-600 dark:text-cyan-400">
+              <span className="text-[11px] font-semibold text-[var(--info)]">
                 At Lab
               </span>
             </div>
@@ -1209,23 +1209,23 @@ export default function CourierManagement() {
             aria-pressed={!viewArchived && statusFilter === 'READY_FOR_DISPATCH'}
             onClick={() => handleCardClick('READY_FOR_DISPATCH')}
             className={cn(
-              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-white dark:bg-slate-900 shadow-2xs min-w-0',
+              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
               !viewArchived && statusFilter === 'READY_FOR_DISPATCH'
-                ? 'border-amber-600 dark:border-amber-400 ring-1 ring-amber-500/25 bg-amber-50/50 dark:bg-amber-950/35'
-                : 'border-slate-200 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-800'
+                ? 'border-amber-600 ring-1 ring-[var(--warn)]/30 bg-[var(--warn-soft)]'
+                : 'border-[var(--line)] hover:border-[var(--warn)]/30'
             )}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-[var(--warn)] uppercase tracking-wider">
                 Ready
               </span>
-              <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <Clock className="w-3.5 h-3.5 text-[var(--warn)] shrink-0" />
             </div>
             <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-xl font-black text-slate-900 dark:text-white">
+              <span className="text-xl font-black text-[var(--ink)]">
                 {stats.readyForDispatch}
               </span>
-              <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+              <span className="text-[11px] font-semibold text-[var(--warn)]">
                 Dispatch
               </span>
             </div>
@@ -1236,23 +1236,23 @@ export default function CourierManagement() {
             aria-pressed={!viewArchived && statusFilter === 'DISPATCHED'}
             onClick={() => handleCardClick('DISPATCHED')}
             className={cn(
-              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-white dark:bg-slate-900 shadow-2xs min-w-0',
+              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
               !viewArchived && statusFilter === 'DISPATCHED'
-                ? 'border-blue-600 dark:border-blue-400 ring-1 ring-blue-500/25 bg-blue-50/50 dark:bg-blue-950/35'
-                : 'border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-800'
+                ? 'border-blue-600 ring-1 ring-[var(--brand)]/30 bg-[var(--info-soft)]'
+                : 'border-[var(--line)] hover:border-[var(--info)]/30'
             )}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-[var(--info)] uppercase tracking-wider">
                 Dispatched
               </span>
-              <Send className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+              <Send className="w-3.5 h-3.5 text-[var(--info)] shrink-0" />
             </div>
             <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-xl font-black text-slate-900 dark:text-white">
+              <span className="text-xl font-black text-[var(--ink)]">
                 {stats.dispatched}
               </span>
-              <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400">
+              <span className="text-[11px] font-semibold text-[var(--info)]">
                 Outbound
               </span>
             </div>
@@ -1263,23 +1263,23 @@ export default function CourierManagement() {
             aria-pressed={!viewArchived && statusFilter === 'DELIVERED'}
             onClick={() => handleCardClick('DELIVERED')}
             className={cn(
-              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-white dark:bg-slate-900 shadow-2xs min-w-0',
+              'text-left p-3.5 rounded-xl border transition-colors cursor-pointer bg-[var(--surface)] shadow-2xs min-w-0',
               !viewArchived && statusFilter === 'DELIVERED'
-                ? 'border-emerald-600 dark:border-emerald-400 ring-1 ring-emerald-500/25 bg-emerald-50/50 dark:bg-emerald-950/35'
-                : 'border-slate-200 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-800'
+                ? 'border-emerald-600 ring-1 ring-[var(--ok)]/30 bg-[var(--ok-soft)]'
+                : 'border-[var(--line)] hover:border-[var(--ok)]/30'
             )}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-[var(--ok)] uppercase tracking-wider">
                 Delivered
               </span>
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
             </div>
             <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-xl font-black text-slate-900 dark:text-white">
+              <span className="text-xl font-black text-[var(--ink)]">
                 {stats.delivered}
               </span>
-              <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+              <span className="text-[11px] font-semibold text-[var(--ok)]">
                 Completed
               </span>
             </div>
@@ -1288,10 +1288,10 @@ export default function CourierManagement() {
       )}
 
       {/* 3. Main Filter & Control Toolbar */}
-      <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-3.5 shadow-2xs space-y-3">
+      <Card className="rounded-2xl border-[var(--line)] bg-[var(--surface)] p-3 sm:p-3.5 shadow-2xs space-y-3">
         <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-2.5 min-w-0">
           {/* Direction Tabs (+ Archived switcher when applicable) */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/90 rounded-xl border border-slate-200/70 dark:border-slate-700/80 w-full sm:w-fit shrink-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1 p-1 bg-[var(--raised)] rounded-xl border border-[var(--line)] w-full sm:w-fit shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -1302,8 +1302,8 @@ export default function CourierManagement() {
               className={cn(
                 'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer tabular-nums whitespace-nowrap flex-1 sm:flex-none min-h-[36px] sm:min-h-0',
                 !viewArchived && activeTab === 'ALL'
-                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-[var(--surface)] text-[var(--ink)] shadow-2xs'
+                  : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
               )}
             >
               All ({stats.allShipmentsCount ?? stats.totalShipments})
@@ -1319,7 +1319,7 @@ export default function CourierManagement() {
                 'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1 tabular-nums whitespace-nowrap flex-1 sm:flex-none min-h-[36px] sm:min-h-0',
                 !viewArchived && activeTab === 'INCOMING'
                   ? 'bg-emerald-600 text-white shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
               )}
             >
               <ArrowDownLeft className="w-3 h-3 stroke-[2.5] shrink-0" />
@@ -1335,8 +1335,8 @@ export default function CourierManagement() {
               className={cn(
                 'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1 tabular-nums whitespace-nowrap flex-1 sm:flex-none min-h-[36px] sm:min-h-0',
                 !viewArchived && activeTab === 'OUTGOING'
-                  ? 'bg-slate-950 dark:bg-cyan-500 text-white dark:text-slate-950 shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] shadow-2xs'
+                  : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
               )}
             >
               <ArrowUpRight className="w-3 h-3 stroke-[2.5] shrink-0" />
@@ -1354,7 +1354,7 @@ export default function CourierManagement() {
                   'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1 tabular-nums whitespace-nowrap min-h-[36px] sm:min-h-0',
                   viewArchived
                     ? 'bg-rose-600 text-white shadow-2xs'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                 )}
               >
                 <Archive className="w-3 h-3 shrink-0" />
@@ -1366,14 +1366,14 @@ export default function CourierManagement() {
           {/* Search & Actions */}
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0 justify-start 2xl:justify-end">
             <div className="relative flex-1 basis-full sm:basis-auto min-w-0 sm:min-w-[200px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--ink-3)] pointer-events-none" />
               <Input
                 type="text"
                 aria-label="Search courier shipments"
                 placeholder="Search AWB, repair #, customer, phone, IMEI, district..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="h-10 sm:h-9 pl-8 pr-8 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                className="h-10 sm:h-9 pl-8 pr-8 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
               />
               {searchInput && (
                 <button
@@ -1384,7 +1384,7 @@ export default function CourierManagement() {
                     setDebouncedSearch('');
                     setCurrentPage(1);
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer p-0.5"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-3)] hover:text-[var(--ink-2)] cursor-pointer p-0.5"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1400,7 +1400,7 @@ export default function CourierManagement() {
             >
               <SelectTrigger
                 aria-label="Filter by shipment status"
-                className="h-10 sm:h-9 w-full min-[420px]:w-[calc(50%-4px)] sm:w-[155px] lg:w-[165px] shrink-0 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-white"
+                className="h-10 sm:h-9 w-full min-[420px]:w-[calc(50%-4px)] sm:w-[155px] lg:w-[165px] shrink-0 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs font-bold text-[var(--ink)]"
               >
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
@@ -1419,14 +1419,14 @@ export default function CourierManagement() {
               size="sm"
               onClick={() => setShowAdvancedFilters((prev) => !prev)}
               className={cn(
-                'h-10 sm:h-9 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer gap-1.5 whitespace-nowrap shrink-0 flex-1 min-[420px]:flex-none',
+                'h-10 sm:h-9 rounded-xl border-[var(--line)] text-xs font-bold cursor-pointer gap-1.5 whitespace-nowrap shrink-0 flex-1 min-[420px]:flex-none',
                 showAdvancedFilters ||
                   courierCompanyFilter !== 'ALL' ||
                   districtFilter !== 'ALL' ||
                   paymentStatusFilter !== 'ALL' ||
                   dateRangeFilter !== 'ALL'
-                  ? 'bg-cyan-50 dark:bg-cyan-950/50 border-cyan-300 dark:border-cyan-700 text-cyan-800 dark:text-cyan-300'
-                  : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                  ? 'bg-[var(--info-soft)] border-[var(--info)]/30 text-[var(--info)]'
+                  : 'bg-[var(--raised)] hover:bg-[var(--raised)] text-[var(--ink-2)]'
               )}
             >
               <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
@@ -1445,12 +1445,12 @@ export default function CourierManagement() {
                 size="sm"
                 disabled={exportingCsv}
                 onClick={handleExportCSV}
-                className="h-10 sm:h-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer gap-1.5 whitespace-nowrap shrink-0"
+                className="h-10 sm:h-9 rounded-xl border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--raised)] text-xs font-bold text-[var(--ink-2)] cursor-pointer gap-1.5 whitespace-nowrap shrink-0"
               >
                 {exportingCsv ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                 ) : (
-                  <Download className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                  <Download className="w-3.5 h-3.5 text-[var(--ink-2)] shrink-0" />
                 )}
                 <span>Export CSV</span>
               </Button>
@@ -1462,11 +1462,11 @@ export default function CourierManagement() {
                 variant="outline"
                 size="icon"
                 onClick={() => fetchData({ forceFresh: true })}
-                className="h-10 w-10 sm:h-9 sm:w-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 cursor-pointer"
+                className="h-10 w-10 sm:h-9 sm:w-9 rounded-xl border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--raised)] shrink-0 cursor-pointer"
                 aria-label="Refresh courier data"
               >
                 <RotateCw
-                  className={cn('w-3.5 h-3.5 text-slate-700 dark:text-slate-300', loading && 'animate-spin')}
+                  className={cn('w-3.5 h-3.5 text-[var(--ink-2)]', loading && 'animate-spin')}
                 />
               </Button>
             </Tooltip>
@@ -1475,9 +1475,9 @@ export default function CourierManagement() {
 
         {/* Collapsible Advanced Filters Drawer */}
         {showAdvancedFilters && (
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+          <div className="pt-3 border-t border-[var(--line)] grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <label className="text-[10px] font-bold text-[var(--ink-2)] uppercase tracking-wider">
                 Courier Partner
               </label>
               <Select
@@ -1487,7 +1487,7 @@ export default function CourierManagement() {
                   setCurrentPage(1);
                 }}
               >
-                <SelectTrigger className="h-8.5 rounded-lg bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-white">
+                <SelectTrigger className="h-8.5 rounded-lg bg-[var(--raised)] border-[var(--line)] text-xs font-semibold text-[var(--ink)]">
                   <SelectValue placeholder="All Companies" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -1502,7 +1502,7 @@ export default function CourierManagement() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <label className="text-[10px] font-bold text-[var(--ink-2)] uppercase tracking-wider">
                 District
               </label>
               <Select
@@ -1512,7 +1512,7 @@ export default function CourierManagement() {
                   setCurrentPage(1);
                 }}
               >
-                <SelectTrigger className="h-8.5 rounded-lg bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-white">
+                <SelectTrigger className="h-8.5 rounded-lg bg-[var(--raised)] border-[var(--line)] text-xs font-semibold text-[var(--ink)]">
                   <SelectValue placeholder="All Districts" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -1527,7 +1527,7 @@ export default function CourierManagement() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <label className="text-[10px] font-bold text-[var(--ink-2)] uppercase tracking-wider">
                 Payment Status
               </label>
               <Select
@@ -1537,7 +1537,7 @@ export default function CourierManagement() {
                   setCurrentPage(1);
                 }}
               >
-                <SelectTrigger className="h-8.5 rounded-lg bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-white">
+                <SelectTrigger className="h-8.5 rounded-lg bg-[var(--raised)] border-[var(--line)] text-xs font-semibold text-[var(--ink)]">
                   <SelectValue placeholder="All Payment Status" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -1549,7 +1549,7 @@ export default function CourierManagement() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <label className="text-[10px] font-bold text-[var(--ink-2)] uppercase tracking-wider">
                 Date Range
               </label>
               <Select
@@ -1559,7 +1559,7 @@ export default function CourierManagement() {
                   setCurrentPage(1);
                 }}
               >
-                <SelectTrigger className="h-8.5 rounded-lg bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-white">
+                <SelectTrigger className="h-8.5 rounded-lg bg-[var(--raised)] border-[var(--line)] text-xs font-semibold text-[var(--ink)]">
                   <SelectValue placeholder="Date Range" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -1574,7 +1574,7 @@ export default function CourierManagement() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <label className="text-[10px] font-bold text-[var(--ink-2)] uppercase tracking-wider">
                 Sort By
               </label>
               <Select
@@ -1584,7 +1584,7 @@ export default function CourierManagement() {
                   setCurrentPage(1);
                 }}
               >
-                <SelectTrigger className="h-8.5 rounded-lg bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-white">
+                <SelectTrigger className="h-8.5 rounded-lg bg-[var(--raised)] border-[var(--line)] text-xs font-semibold text-[var(--ink)]">
                   <SelectValue placeholder="Sort by" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -1599,9 +1599,9 @@ export default function CourierManagement() {
             </div>
 
             {dateRangeFilter === 'CUSTOM' && (
-              <div className="min-[420px]:col-span-2 sm:col-span-3 lg:col-span-5 flex flex-wrap items-center gap-3 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+              <div className="min-[420px]:col-span-2 sm:col-span-3 lg:col-span-5 flex flex-wrap items-center gap-3 p-2.5 rounded-xl bg-[var(--raised)] border border-[var(--line)]">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-600 dark:text-slate-300">From:</span>
+                  <span className="text-xs font-bold text-[var(--ink-2)]">From:</span>
                   <Input
                     type="date"
                     value={customStartDate}
@@ -1609,11 +1609,11 @@ export default function CourierManagement() {
                       setCustomStartDate(e.target.value);
                       setCurrentPage(1);
                     }}
-                    className="h-8 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+                    className="h-8 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                   />
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-600 dark:text-slate-300">To:</span>
+                  <span className="text-xs font-bold text-[var(--ink-2)]">To:</span>
                   <Input
                     type="date"
                     value={customEndDate}
@@ -1621,7 +1621,7 @@ export default function CourierManagement() {
                       setCustomEndDate(e.target.value);
                       setCurrentPage(1);
                     }}
-                    className="h-8 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+                    className="h-8 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                   />
                 </div>
               </div>
@@ -1634,7 +1634,7 @@ export default function CourierManagement() {
                   variant="ghost"
                   size="sm"
                   onClick={handleResetFilters}
-                  className="h-7 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                  className="h-7 text-xs font-bold text-[var(--bad)] hover:bg-[var(--bad-soft)] cursor-pointer"
                 >
                   Reset All Filters
                 </Button>
@@ -1700,7 +1700,7 @@ export default function CourierManagement() {
               size="sm"
               variant="ghost"
               onClick={() => setSelectedIds([])}
-              className="h-8 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-bold cursor-pointer"
+              className="h-8 rounded-xl text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--raised)] text-xs font-bold cursor-pointer"
             >
               Clear
             </Button>
@@ -1712,14 +1712,14 @@ export default function CourierManagement() {
       {loading ? (
         <CourierRecordsSkeleton rows={8} />
       ) : shipments.length === 0 ? (
-        <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
-          <div className="p-8 sm:p-12 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-800/30 space-y-3">
-            <Truck className="w-9 h-9 mx-auto text-slate-300 dark:text-slate-600" />
+        <Card className="rounded-2xl border-[var(--line)] bg-[var(--surface)] p-4 shadow-2xs">
+          <div className="p-8 sm:p-12 text-center border border-dashed border-[var(--line)] rounded-xl bg-[var(--raised)] space-y-3">
+            <Truck className="w-9 h-9 mx-auto text-[var(--ink-3)]" />
             <div className="space-y-1">
-              <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+              <p className="text-sm font-bold text-[var(--ink)]">
                 {viewArchived ? 'No archived courier records' : 'No matching courier shipments'}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              <p className="text-xs text-[var(--ink-2)] max-w-md mx-auto">
                 {hasActiveFilters
                   ? 'Try broadening your search terms or clearing active filter criteria.'
                   : 'Register an inbound package or dispatch a completed repair to begin tracking.'}
@@ -1732,7 +1732,7 @@ export default function CourierManagement() {
                   variant="outline"
                   size="sm"
                   onClick={handleResetFilters}
-                  className="rounded-xl h-8.5 text-xs font-bold border-slate-200 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                  className="rounded-xl h-8.5 text-xs font-bold border-[var(--line)] cursor-pointer"
                 >
                   Reset Filters
                 </Button>
@@ -1756,7 +1756,7 @@ export default function CourierManagement() {
       ) : (
         <>
           {/* Desktop & Small Laptop 9-Column Table (lg+) — Fits all 9 columns with zero horizontal scroll */}
-          <div className="hidden lg:block min-w-0 w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs overflow-hidden">
+          <div className="hidden lg:block min-w-0 w-full bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-2xs overflow-hidden">
             <div className="mts-table-scroll">
               <table
                 className={cn(
@@ -1765,14 +1765,14 @@ export default function CourierManagement() {
                 )}
               >
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-extrabold uppercase tracking-wider text-[10px]">
+                  <tr className="bg-[var(--raised)] border-b border-[var(--line)] text-[var(--ink-2)] font-extrabold uppercase tracking-wider text-[10px]">
                     <th className="py-2.5 pl-2 pr-1 w-[32px] text-center">
                       <input
                         type="checkbox"
                         aria-label="Select all shipments on current page"
                         checked={shipments.length > 0 && selectedIds.length === shipments.length}
                         onChange={handleToggleSelectAll}
-                        className="rounded border-slate-300 dark:border-slate-600 cursor-pointer align-middle"
+                        className="rounded border-[var(--line-strong)] cursor-pointer align-middle"
                       />
                     </th>
                     <th className="py-2.5 px-1 w-[54px] xl:w-[56px]">Leg</th>
@@ -1785,7 +1785,7 @@ export default function CourierManagement() {
                     <th className="py-2.5 pl-1 pr-2 xl:pr-2.5 w-[120px] xl:w-[136px] text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-800 dark:text-slate-200">
+                <tbody className="divide-y divide-[var(--line)] text-[var(--ink)]">
                   {shipments.map((shipment) => {
                     const view = getShipmentViewFields(shipment, activeTab);
                     const isSelected = selectedIds.includes(shipment.id);
@@ -1795,8 +1795,8 @@ export default function CourierManagement() {
                       <tr
                         key={shipment.id}
                         className={cn(
-                          'hover:bg-slate-50/90 dark:hover:bg-slate-800/50 transition-colors group',
-                          isSelected && 'bg-cyan-50/40 dark:bg-cyan-950/30'
+                          'hover:bg-[var(--raised)] transition-colors group',
+                          isSelected && 'bg-[var(--info-soft)]'
                         )}
                       >
                         <td className="py-2.5 pl-2 pr-1 text-center align-middle">
@@ -1805,25 +1805,25 @@ export default function CourierManagement() {
                             aria-label={`Select shipment ${shipment.repairNumber}`}
                             checked={isSelected}
                             onChange={() => handleToggleSelectOne(shipment.id)}
-                            className="rounded border-slate-300 dark:border-slate-600 cursor-pointer align-middle"
+                            className="rounded border-[var(--line-strong)] cursor-pointer align-middle"
                           />
                         </td>
 
                         <td className="py-2.5 px-1 align-middle">
                           <div className="flex flex-col gap-0.5 items-start">
                             {view.isOutbound ? (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-900 dark:bg-slate-800 text-white border border-slate-800 dark:border-slate-700 whitespace-nowrap">
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[var(--brand-fill)] text-[var(--on-brand)] border border-[var(--line-strong)] whitespace-nowrap">
                                 <ArrowUpRight className="w-2.5 h-2.5 text-cyan-400 stroke-[2.5] shrink-0" />
                                 <span>OUT</span>
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 whitespace-nowrap">
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--ok)]/30 whitespace-nowrap">
                                 <ArrowDownLeft className="w-2.5 h-2.5 stroke-[2.5] shrink-0" />
                                 <span>IN</span>
                               </span>
                             )}
                             {view.hasBothLegs && (
-                              <span className="text-[9px] font-semibold text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                              <span className="text-[9px] font-semibold text-[var(--ink-3)] whitespace-nowrap">
                                 2-Way
                               </span>
                             )}
@@ -1837,7 +1837,7 @@ export default function CourierManagement() {
                                 <button
                                   type="button"
                                   onClick={() => openDetailModal(shipment)}
-                                  className="font-mono font-extrabold text-slate-900 dark:text-white hover:text-cyan-600 dark:hover:text-cyan-400 text-[11px] xl:text-xs tabular-nums cursor-pointer truncate min-w-0"
+                                  className="font-mono font-extrabold text-[var(--ink)] hover:text-[var(--info)] text-[11px] xl:text-xs tabular-nums cursor-pointer truncate min-w-0"
                                 >
                                   #{shipment.repairNumber}
                                 </button>
@@ -1846,11 +1846,11 @@ export default function CourierManagement() {
                                 <button
                                   type="button"
                                   onClick={() => copyToClipboard(shipment.repairNumber, `rep-${shipment.id}`)}
-                                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 shrink-0"
+                                  className="text-[var(--ink-3)] hover:text-[var(--ink-2)] cursor-pointer p-0.5 shrink-0"
                                   aria-label={`Copy repair number ${shipment.repairNumber}`}
                                 >
                                   {copiedId === `rep-${shipment.id}` ? (
-                                    <Check className="w-3 h-3 text-emerald-500 shrink-0" />
+                                    <Check className="w-3 h-3 text-[var(--ok)] shrink-0" />
                                   ) : (
                                     <Copy className="w-3 h-3 shrink-0" />
                                   )}
@@ -1858,7 +1858,7 @@ export default function CourierManagement() {
                               </Tooltip>
                             </div>
                             <Tooltip content={deviceLabel || 'Device'} side="top" maxWidth={240}>
-                              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block truncate">
+                              <span className="text-[11px] font-medium text-[var(--ink-2)] block truncate">
                                 {deviceLabel || 'Device'}
                               </span>
                             </Tooltip>
@@ -1868,7 +1868,7 @@ export default function CourierManagement() {
                         <td className="py-2.5 px-2 xl:px-2.5 align-middle min-w-0">
                           <div className="space-y-1 min-w-0">
                             <Tooltip content={view.contactName} side="top" maxWidth={240}>
-                              <span className="font-bold text-slate-900 dark:text-white block truncate text-xs">
+                              <span className="font-bold text-[var(--ink)] block truncate text-xs">
                                 {view.contactName}
                               </span>
                             </Tooltip>
@@ -1878,9 +1878,9 @@ export default function CourierManagement() {
                                   <button
                                     type="button"
                                     onClick={() => handleDirectCall(view.contactPhone)}
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-mono font-semibold text-[10px] cursor-pointer tabular-nums min-w-0 truncate"
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--raised)] hover:bg-[var(--line)] text-[var(--ink-2)] font-mono font-semibold text-[10px] cursor-pointer tabular-nums min-w-0 truncate"
                                   >
-                                    <Phone className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                    <Phone className="w-2.5 h-2.5 text-[var(--ok)] shrink-0" />
                                     <span className="truncate">{view.contactPhone}</span>
                                   </button>
                                 </Tooltip>
@@ -1890,7 +1890,7 @@ export default function CourierManagement() {
                                     onClick={() =>
                                       openWhatsAppModal(shipment, view.isOutbound ? 'DISPATCH' : 'RECEIVED')
                                     }
-                                    className="p-1 rounded bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-400 cursor-pointer shrink-0"
+                                    className="p-1 rounded bg-[var(--ok-soft)] hover:bg-[var(--ok-soft)] text-[var(--ok)] cursor-pointer shrink-0"
                                     aria-label={`Send WhatsApp update for ${shipment.repairNumber}`}
                                   >
                                     <MessageSquare className="w-3 h-3 shrink-0" />
@@ -1902,8 +1902,8 @@ export default function CourierManagement() {
                         </td>
 
                         <td className="py-2.5 px-2 xl:px-2.5 align-middle min-w-0">
-                          <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300 text-xs min-w-0">
-                            <MapPin className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
+                          <div className="flex items-center gap-1 text-[var(--ink-2)] text-xs min-w-0">
+                            <MapPin className="w-3 h-3 text-[var(--ink-3)] shrink-0" />
                             <Tooltip content={view.district} side="top">
                               <span className="truncate">
                                 {view.district}
@@ -1916,7 +1916,7 @@ export default function CourierManagement() {
                           <div className="space-y-1 min-w-0">
                             <div className="flex items-center gap-1 min-w-0">
                               <Tooltip content={view.courierName || 'Pending Partner'} side="top">
-                                <strong className="font-bold text-slate-900 dark:text-white text-xs truncate min-w-0">
+                                <strong className="font-bold text-[var(--ink)] text-xs truncate min-w-0">
                                   {view.courierName || 'Pending Partner'}
                                 </strong>
                               </Tooltip>
@@ -1926,7 +1926,7 @@ export default function CourierManagement() {
                                     href={NCM_TRACKING_URL}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 shrink-0"
+                                    className="text-[var(--ok)] hover:text-[var(--ok)] shrink-0"
                                     aria-label="Open Nepal Can Move Tracking Portal"
                                   >
                                     <ExternalLink className="w-3 h-3 shrink-0" />
@@ -1936,7 +1936,7 @@ export default function CourierManagement() {
                             </div>
                             <div className="flex items-center gap-1 min-w-0">
                               <Tooltip content={view.trackingNo || 'No AWB'} side="top">
-                                <span className="font-mono text-[10.5px] font-bold text-indigo-700 dark:text-cyan-300 bg-indigo-50 dark:bg-cyan-950/50 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-cyan-800/70 tabular-nums truncate min-w-0">
+                                <span className="font-mono text-[10.5px] font-bold text-[var(--brand)] bg-[var(--brand-soft)] px-1.5 py-0.5 rounded border border-[var(--brand)]/30 tabular-nums truncate min-w-0">
                                   {view.trackingNo || 'No AWB'}
                                 </span>
                               </Tooltip>
@@ -1945,11 +1945,11 @@ export default function CourierManagement() {
                                   <button
                                     type="button"
                                     onClick={() => copyToClipboard(view.trackingNo, `awb-${shipment.id}`)}
-                                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 shrink-0"
+                                    className="text-[var(--ink-3)] hover:text-[var(--ink-2)] cursor-pointer p-0.5 shrink-0"
                                     aria-label={`Copy AWB ${view.trackingNo}`}
                                   >
                                     {copiedId === `awb-${shipment.id}` ? (
-                                      <Check className="w-3 h-3 text-emerald-500 shrink-0" />
+                                      <Check className="w-3 h-3 text-[var(--ok)] shrink-0" />
                                     ) : (
                                       <Copy className="w-3 h-3 shrink-0" />
                                     )}
@@ -1976,7 +1976,7 @@ export default function CourierManagement() {
 
                         <td className="py-2.5 px-1.5 whitespace-nowrap align-middle">
                           <div className="space-y-0.5 text-[11px] tabular-nums">
-                            <span className="font-mono font-bold text-slate-900 dark:text-white block">
+                            <span className="font-mono font-bold text-[var(--ink)] block">
                               {view.charge !== null && view.charge > 0
                                 ? `Rs. ${view.charge.toLocaleString()}`
                                 : '—'}
@@ -1985,8 +1985,8 @@ export default function CourierManagement() {
                               className={cn(
                                 'text-[9.5px] font-extrabold uppercase block',
                                 view.paymentStatus === 'PAID'
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-amber-600 dark:text-amber-400'
+                                  ? 'text-[var(--ok)]'
+                                  : 'text-[var(--warn)]'
                               )}
                             >
                               {view.paymentStatus}
@@ -2001,7 +2001,7 @@ export default function CourierManagement() {
                               variant="ghost"
                               size="sm"
                               onClick={() => openDetailModal(shipment)}
-                              className="h-7 px-1.5 xl:px-2 rounded-lg text-[11px] xl:text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                              className="h-7 px-1.5 xl:px-2 rounded-lg text-[11px] xl:text-xs font-bold text-[var(--ink-2)] hover:bg-[var(--raised)] cursor-pointer shrink-0"
                             >
                               <Eye className="w-3 h-3 mr-1 shrink-0" /> View
                             </Button>
@@ -2012,7 +2012,7 @@ export default function CourierManagement() {
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => openEditModalFor(shipment)}
-                                className="h-7 w-6 xl:w-7 rounded-lg text-slate-500 dark:text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                                className="h-7 w-6 xl:w-7 rounded-lg text-[var(--ink-2)] hover:text-[var(--info)] hover:bg-[var(--raised)] cursor-pointer shrink-0"
                                 aria-label={`Edit shipment ${shipment.repairNumber}`}
                               >
                                 <Edit3 className="w-3.5 h-3.5 shrink-0" />
@@ -2023,7 +2023,7 @@ export default function CourierManagement() {
                               <Tooltip content="More actions" side="top">
                                 <DropdownMenuTrigger
                                   aria-label={`More actions for ${shipment.repairNumber}`}
-                                  className="h-7 w-6 xl:w-7 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer outline-none shrink-0"
+                                  className="h-7 w-6 xl:w-7 rounded-lg text-[var(--ink-2)] hover:bg-[var(--raised)] flex items-center justify-center cursor-pointer outline-none shrink-0"
                                 >
                                   <MoreVertical className="w-3.5 h-3.5 shrink-0" />
                                 </DropdownMenuTrigger>
@@ -2051,8 +2051,8 @@ export default function CourierManagement() {
                 <div
                   key={shipment.id}
                   className={cn(
-                    'p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs space-y-3 transition-colors min-w-0',
-                    isSelected && 'border-cyan-500 dark:border-cyan-500 bg-cyan-50/30 dark:bg-cyan-950/30'
+                    'p-3.5 sm:p-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-2xs space-y-3 transition-colors min-w-0',
+                    isSelected && 'border-[var(--info)]/50 bg-[var(--info-soft)]'
                   )}
                 >
                   {/* Top Section: Selection, LEG badge, Repair ID + Copy, Device Model, Milestone Pill */}
@@ -2063,16 +2063,16 @@ export default function CourierManagement() {
                         aria-label={`Select shipment ${shipment.repairNumber}`}
                         checked={isSelected}
                         onChange={() => handleToggleSelectOne(shipment.id)}
-                        className="mt-1 h-4 w-4 rounded border-slate-300 dark:border-slate-600 cursor-pointer shrink-0"
+                        className="mt-1 h-4 w-4 rounded border-[var(--line-strong)] cursor-pointer shrink-0"
                       />
                       <div className="flex flex-col items-start gap-0.5 shrink-0 pt-0.5">
                         {view.isOutbound ? (
-                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-900 dark:bg-slate-800 text-white border border-slate-800 dark:border-slate-700">
+                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[var(--brand-fill)] text-[var(--on-brand)] border border-[var(--line-strong)]">
                             <ArrowUpRight className="w-2.5 h-2.5 text-cyan-400 stroke-[2.5]" />
                             <span>OUT</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80">
+                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--ok)]/30">
                             <ArrowDownLeft className="w-2.5 h-2.5 stroke-[2.5]" />
                             <span>IN</span>
                           </span>
@@ -2084,7 +2084,7 @@ export default function CourierManagement() {
                             <button
                               type="button"
                               onClick={() => openDetailModal(shipment)}
-                              className="font-mono font-black text-slate-900 dark:text-white hover:text-cyan-600 dark:hover:text-cyan-400 text-xs truncate cursor-pointer tabular-nums"
+                              className="font-mono font-black text-[var(--ink)] hover:text-[var(--info)] text-xs truncate cursor-pointer tabular-nums"
                             >
                               #{shipment.repairNumber}
                             </button>
@@ -2093,11 +2093,11 @@ export default function CourierManagement() {
                             <button
                               type="button"
                               onClick={() => copyToClipboard(shipment.repairNumber, `mob-rep-${shipment.id}`)}
-                              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 -my-1 rounded cursor-pointer shrink-0"
+                              className="text-[var(--ink-3)] hover:text-[var(--ink-2)] p-1 -my-1 rounded cursor-pointer shrink-0"
                               aria-label={`Copy repair number ${shipment.repairNumber}`}
                             >
                               {copiedId === `mob-rep-${shipment.id}` ? (
-                                <Check className="w-3.5 h-3.5 text-emerald-500" />
+                                <Check className="w-3.5 h-3.5 text-[var(--ok)]" />
                               ) : (
                                 <Copy className="w-3.5 h-3.5" />
                               )}
@@ -2105,7 +2105,7 @@ export default function CourierManagement() {
                           </Tooltip>
                         </div>
                         <Tooltip content={deviceLabel || 'Device Model'} side="top" maxWidth={260}>
-                          <p className="text-xs font-medium text-slate-600 dark:text-slate-300 break-words leading-snug mt-0.5">
+                          <p className="text-xs font-medium text-[var(--ink-2)] break-words leading-snug mt-0.5">
                             {deviceLabel || 'Device Model'}
                           </p>
                         </Tooltip>
@@ -2124,12 +2124,12 @@ export default function CourierManagement() {
                   </div>
 
                   {/* Middle Section: Customer Name, Clickable Phone Badge, District, Partner & AWB */}
-                  <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs min-w-0">
+                  <div className="pt-2.5 border-t border-[var(--line)] space-y-2 text-xs min-w-0">
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 min-w-0">
-                      <span className="font-bold text-slate-900 dark:text-white break-words min-w-0">
+                      <span className="font-bold text-[var(--ink)] break-words min-w-0">
                         {view.contactName}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ink-2)] shrink-0">
                         <MapPin className="w-3 h-3 shrink-0" />
                         <span>{view.district}</span>
                       </span>
@@ -2141,9 +2141,9 @@ export default function CourierManagement() {
                           <button
                             type="button"
                             onClick={() => handleDirectCall(view.contactPhone)}
-                            className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-mono font-semibold text-xs cursor-pointer tabular-nums"
+                            className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg bg-[var(--raised)] hover:bg-[var(--line)] text-[var(--ink)] font-mono font-semibold text-xs cursor-pointer tabular-nums"
                           >
-                            <Phone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <Phone className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
                             <span>{view.contactPhone}</span>
                           </button>
                         </Tooltip>
@@ -2153,7 +2153,7 @@ export default function CourierManagement() {
                             onClick={() =>
                               openWhatsAppModal(shipment, view.isOutbound ? 'DISPATCH' : 'RECEIVED')
                             }
-                            className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70 text-xs font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg bg-[var(--ok-soft)] hover:bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--ok)]/30 text-xs font-bold cursor-pointer"
                             aria-label={`Send WhatsApp update for ${shipment.repairNumber}`}
                           >
                             <MessageSquare className="w-3.5 h-3.5 shrink-0" />
@@ -2163,9 +2163,9 @@ export default function CourierManagement() {
                       </div>
                     )}
 
-                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <div className="p-2.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-2 min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="font-bold text-slate-800 dark:text-slate-100 text-xs break-words">
+                        <span className="font-bold text-[var(--ink)] text-xs break-words">
                           {view.courierName || 'Pending Partner'}
                         </span>
                         {isNepalCanMove(view.courierName) && (
@@ -2174,7 +2174,7 @@ export default function CourierManagement() {
                               href={NCM_TRACKING_URL}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center justify-center w-7 h-7 rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 shrink-0"
+                              className="inline-flex items-center justify-center w-7 h-7 rounded-md text-[var(--ok)] hover:bg-[var(--ok-soft)] shrink-0"
                               aria-label="Open Nepal Can Move Tracking Portal"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
@@ -2185,7 +2185,7 @@ export default function CourierManagement() {
 
                       <div className="flex items-center gap-1 min-w-0">
                         <Tooltip content={view.trackingNo || 'No AWB'} side="top">
-                          <span className="font-mono text-[11px] font-bold text-indigo-700 dark:text-cyan-300 bg-indigo-50 dark:bg-cyan-950/50 border border-indigo-200 dark:border-cyan-800/70 px-2 py-0.5 rounded-md tabular-nums break-all">
+                          <span className="font-mono text-[11px] font-bold text-[var(--brand)] bg-[var(--brand-soft)] border border-[var(--brand)]/30 px-2 py-0.5 rounded-md tabular-nums break-all">
                             AWB: {view.trackingNo || 'N/A'}
                           </span>
                         </Tooltip>
@@ -2194,11 +2194,11 @@ export default function CourierManagement() {
                             <button
                               type="button"
                               onClick={() => copyToClipboard(view.trackingNo, `mob-awb-${shipment.id}`)}
-                              className="inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700 cursor-pointer shrink-0"
+                              className="inline-flex items-center justify-center w-7 h-7 rounded-md text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--line)] cursor-pointer shrink-0"
                               aria-label={`Copy AWB ${view.trackingNo}`}
                             >
                               {copiedId === `mob-awb-${shipment.id}` ? (
-                                <Check className="w-3.5 h-3.5 text-emerald-500" />
+                                <Check className="w-3.5 h-3.5 text-[var(--ok)]" />
                               ) : (
                                 <Copy className="w-3.5 h-3.5" />
                               )}
@@ -2210,9 +2210,9 @@ export default function CourierManagement() {
                   </div>
 
                   {/* Bottom Section: Charge / Payment Status on Left + Touch-Friendly View, Edit, More on Right */}
-                  <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                  <div className="pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
                     <div className="tabular-nums">
-                      <span className="font-mono font-bold text-xs text-slate-900 dark:text-white mr-1.5">
+                      <span className="font-mono font-bold text-xs text-[var(--ink)] mr-1.5">
                         {view.charge !== null && view.charge > 0
                           ? `Rs. ${view.charge.toLocaleString()}`
                           : '—'}
@@ -2221,8 +2221,8 @@ export default function CourierManagement() {
                         className={cn(
                           'text-[11px] font-extrabold uppercase',
                           view.paymentStatus === 'PAID'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-amber-600 dark:text-amber-400'
+                            ? 'text-[var(--ok)]'
+                            : 'text-[var(--warn)]'
                         )}
                       >
                         {view.paymentStatus}
@@ -2247,10 +2247,10 @@ export default function CourierManagement() {
                           size="icon"
                           variant="outline"
                           onClick={() => openEditModalFor(shipment)}
-                          className="h-10 w-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer"
+                          className="h-10 w-10 rounded-xl border-[var(--line)] bg-[var(--surface)] cursor-pointer"
                           aria-label={`Edit shipment ${shipment.repairNumber}`}
                         >
-                          <Edit3 className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+                          <Edit3 className="w-4 h-4 text-[var(--info)]" />
                         </Button>
                       </Tooltip>
 
@@ -2258,7 +2258,7 @@ export default function CourierManagement() {
                         <Tooltip content="More actions" side="top">
                           <DropdownMenuTrigger
                             aria-label={`More actions for ${shipment.repairNumber}`}
-                            className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center cursor-pointer outline-none shrink-0"
+                            className="h-10 w-10 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--raised)] flex items-center justify-center cursor-pointer outline-none shrink-0"
                           >
                             <MoreVertical className="w-4 h-4 shrink-0" />
                           </DropdownMenuTrigger>
@@ -2293,32 +2293,32 @@ export default function CourierManagement() {
 
       {/* MODAL 1: Receive Inbound Courier Modal */}
       <Dialog open={incomingModalOpen} onOpenChange={setIncomingModalOpen}>
-        <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-3xl md:max-w-4xl lg:max-w-5xl max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-          <DialogHeader className="pb-2.5 border-b border-slate-100 dark:border-slate-800 space-y-0">
+        <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-3xl md:max-w-4xl lg:max-w-5xl max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 bg-[var(--surface)] border border-[var(--line)] space-y-4">
+          <DialogHeader className="pb-2.5 border-b border-[var(--line)] space-y-0">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pr-6">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[var(--ok-soft)] border border-[var(--ok)]/30 text-[var(--ok)] flex items-center justify-center shrink-0">
                   <Package className="w-4 h-4" />
                 </div>
                 <div>
-                  <DialogTitle className="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-none">
+                  <DialogTitle className="text-base sm:text-lg font-black text-[var(--ink)] leading-none">
                     Receive Inbound Courier Shipment
                   </DialogTitle>
-                  <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
+                  <DialogDescription className="text-xs text-[var(--ink-2)] font-medium mt-1">
                     Intake customer parcel from across Nepal and link directly to repair workflow.
                   </DialogDescription>
                 </div>
               </div>
 
-              <div className="inline-flex p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/70 dark:border-slate-700 shrink-0 self-start sm:self-auto">
+              <div className="inline-flex p-0.5 bg-[var(--raised)] rounded-xl border border-[var(--line)] shrink-0 self-start sm:self-auto">
                 <button
                   type="button"
                   onClick={() => setIncomingMode('NEW')}
                   className={cn(
                     'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer',
                     incomingMode === 'NEW'
-                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      ? 'bg-[var(--surface)] text-[var(--ink)] shadow-2xs'
+                      : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                   )}
                 >
                   + New Intake Ticket
@@ -2332,8 +2332,8 @@ export default function CourierManagement() {
                   className={cn(
                     'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer',
                     incomingMode === 'EXISTING'
-                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      ? 'bg-[var(--surface)] text-[var(--ink)] shadow-2xs'
+                      : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                   )}
                 >
                   Link Existing Ticket
@@ -2345,14 +2345,14 @@ export default function CourierManagement() {
           <form onSubmit={handleIncomingSubmit} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
               {/* Left Column */}
-              <div className="space-y-3 p-3.5 sm:p-4 bg-slate-50/80 dark:bg-slate-800/40 rounded-2xl border border-slate-200/80 dark:border-slate-800">
-                <div className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center justify-between">
+              <div className="space-y-3 p-3.5 sm:p-4 bg-[var(--raised)] rounded-2xl border border-[var(--line)]">
+                <div className="text-xs font-black text-[var(--ink)] uppercase tracking-wider flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+                    <User className="w-3.5 h-3.5 text-[var(--info)]" />
                     <span>Customer & Device Details</span>
                   </div>
                   {incomingForm.customerId && (
-                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800">
+                    <span className="text-[10px] font-bold text-[var(--ok)] bg-[var(--ok-soft)] px-2 py-0.5 rounded-md border border-[var(--ok)]/30">
                       Existing Customer
                     </span>
                   )}
@@ -2360,7 +2360,7 @@ export default function CourierManagement() {
 
                 {incomingMode === 'EXISTING' ? (
                   <div className="space-y-2">
-                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-xs font-bold text-[var(--ink-2)]">
                       Select Existing Repair Ticket *
                     </Label>
                     <select
@@ -2379,7 +2379,7 @@ export default function CourierManagement() {
                           originAddress: rep?.customerAddress || rep?.customer?.address || '',
                         }));
                       }}
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500 cursor-pointer"
+                      className="w-full h-10 px-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/30 cursor-pointer"
                     >
                       <option value="">
                         {loadingRepairs
@@ -2394,7 +2394,7 @@ export default function CourierManagement() {
                       ))}
                     </select>
                     {eligibleRepairs.length === 0 && !loadingRepairs && (
-                      <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                      <p className="text-[11px] text-[var(--warn)] font-medium">
                         No repair tickets loaded. Switch to "+ New Intake Ticket" if creating fresh.
                       </p>
                     )}
@@ -2402,10 +2402,10 @@ export default function CourierManagement() {
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div className="space-y-1 relative">
-                      <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                      <Label className="text-[11px] font-bold text-[var(--ink-2)] flex items-center justify-between">
                         <span>Customer Phone *</span>
                         {isSearchingCustomers && (
-                          <span className="text-[10px] text-cyan-600 dark:text-cyan-400">
+                          <span className="text-[10px] text-[var(--info)]">
                             Searching...
                           </span>
                         )}
@@ -2415,21 +2415,21 @@ export default function CourierManagement() {
                         placeholder="98XXXXXXXX"
                         value={incomingForm.customerPhone}
                         onChange={(e) => handleCustomerPhoneInputChange(e.target.value)}
-                        className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                        className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
                       />
                       {customerSuggestions.length > 0 && (
-                        <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-50 max-h-40 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                        <div className="absolute left-0 right-0 top-full mt-1 bg-[var(--surface)] border border-[var(--line)] rounded-xl shadow-xl z-50 max-h-40 overflow-y-auto divide-y divide-[var(--line)]">
                           {customerSuggestions.map((c) => (
                             <button
                               type="button"
                               key={c.id}
                               onClick={() => handleSelectCustomerSuggestion(c)}
-                              className="w-full text-left p-2 hover:bg-cyan-50 dark:hover:bg-slate-800 text-xs cursor-pointer block"
+                              className="w-full text-left p-2 hover:bg-[var(--info-soft)] text-xs cursor-pointer block"
                             >
-                              <div className="font-bold text-slate-900 dark:text-white">
+                              <div className="font-bold text-[var(--ink)]">
                                 {c.name} ({c.phone})
                               </div>
-                              <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                              <div className="text-[10px] text-[var(--ink-2)]">
                                 {c.district || 'Nepal'} {c.address ? `· ${c.address}` : ''}
                               </div>
                             </button>
@@ -2439,7 +2439,7 @@ export default function CourierManagement() {
                     </div>
 
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                      <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                         Customer Name *
                       </Label>
                       <Input
@@ -2453,19 +2453,19 @@ export default function CourierManagement() {
                             senderName: e.target.value,
                           })
                         }
-                        className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                        className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                      <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                         Device Brand *
                       </Label>
                       <Select
                         value={incomingForm.deviceBrand}
                         onValueChange={(v) => setIncomingForm({ ...incomingForm, deviceBrand: v })}
                       >
-                        <SelectTrigger className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
+                        <SelectTrigger className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-bold text-[var(--ink)]">
                           <SelectValue placeholder="Select Brand" />
                         </SelectTrigger>
                         <SelectContent className="rounded-xl max-h-72 z-[70]">
@@ -2479,7 +2479,7 @@ export default function CourierManagement() {
                     </div>
 
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                      <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                         Device Model *
                       </Label>
                       <Input
@@ -2487,12 +2487,12 @@ export default function CourierManagement() {
                         placeholder="e.g. 14 Pro Max / S23 Ultra"
                         value={incomingForm.deviceModel}
                         onChange={(e) => setIncomingForm({ ...incomingForm, deviceModel: e.target.value })}
-                        className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                        className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                      <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                         Origin District *
                       </Label>
                       <Input
@@ -2506,12 +2506,12 @@ export default function CourierManagement() {
                             originDistrict: e.target.value,
                           })
                         }
-                        className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                        className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                      <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                         Physical Condition
                       </Label>
                       <Input
@@ -2520,12 +2520,12 @@ export default function CourierManagement() {
                         onChange={(e) =>
                           setIncomingForm({ ...incomingForm, deviceCondition: e.target.value })
                         }
-                        className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                        className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
                       />
                     </div>
 
                     <div className="space-y-1 sm:col-span-2">
-                      <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                      <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                         Reported Problem Description *
                       </Label>
                       <Input
@@ -2535,7 +2535,7 @@ export default function CourierManagement() {
                         onChange={(e) =>
                           setIncomingForm({ ...incomingForm, problemDescription: e.target.value })
                         }
-                        className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                        className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
                       />
                     </div>
                   </div>
@@ -2543,15 +2543,15 @@ export default function CourierManagement() {
               </div>
 
               {/* Right Column: Courier Waybill Logistics */}
-              <div className="space-y-3 p-3.5 sm:p-4 bg-slate-50/80 dark:bg-slate-800/40 rounded-2xl border border-slate-200/80 dark:border-slate-800">
-                <div className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                  <Truck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <div className="space-y-3 p-3.5 sm:p-4 bg-[var(--raised)] rounded-2xl border border-[var(--line)]">
+                <div className="text-xs font-black text-[var(--ink)] uppercase tracking-wider flex items-center gap-1.5">
+                  <Truck className="w-3.5 h-3.5 text-[var(--ok)]" />
                   <span>Courier Waybill Logistics</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div className="space-y-1.5 sm:col-span-2">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Courier Partner *
                     </Label>
                     <Input
@@ -2562,7 +2562,7 @@ export default function CourierManagement() {
                       onChange={(e) =>
                         setIncomingForm({ ...incomingForm, courierCompany: e.target.value })
                       }
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
+                      className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-bold text-[var(--ink)]"
                     />
                     <datalist id="courier-companies-in-list">
                       {POPULAR_COURIERS.map((c) => (
@@ -2586,8 +2586,8 @@ export default function CourierManagement() {
                           className={cn(
                             'px-2.5 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer border',
                             incomingForm.courierCompany === partner
-                              ? 'bg-slate-900 dark:bg-cyan-500 text-white dark:text-slate-950 border-slate-900 dark:border-cyan-400'
-                              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                              ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--line-strong)]'
+                              : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:bg-[var(--raised)]'
                           )}
                         >
                           {partner}
@@ -2597,7 +2597,7 @@ export default function CourierManagement() {
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Tracking / AWB Number *
                     </Label>
                     <Input
@@ -2611,12 +2611,12 @@ export default function CourierManagement() {
                         });
                         checkDuplicateAwb(e.target.value);
                       }}
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 font-mono font-bold text-xs text-indigo-700 dark:text-cyan-300"
+                      className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] font-mono font-bold text-xs text-[var(--brand)]"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Delivery Charge (NPR)
                     </Label>
                     <Input
@@ -2627,12 +2627,12 @@ export default function CourierManagement() {
                       onChange={(e) =>
                         setIncomingForm({ ...incomingForm, courierInCharge: e.target.value })
                       }
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 font-mono font-bold text-xs text-slate-900 dark:text-white"
+                      className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] font-mono font-bold text-xs text-[var(--ink)]"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Payment Status
                     </Label>
                     <Select
@@ -2641,7 +2641,7 @@ export default function CourierManagement() {
                         setIncomingForm({ ...incomingForm, courierInPaymentStatus: v })
                       }
                     >
-                      <SelectTrigger className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
+                      <SelectTrigger className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-bold text-[var(--ink)]">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl">
@@ -2652,7 +2652,7 @@ export default function CourierManagement() {
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Received at Lab Date
                     </Label>
                     <Input
@@ -2661,13 +2661,13 @@ export default function CourierManagement() {
                       onChange={(e) =>
                         setIncomingForm({ ...incomingForm, courierReceivedDate: e.target.value })
                       }
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                      className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
                     />
                   </div>
 
                   {duplicateAwbWarning && (
-                    <div className="p-2.5 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-lg text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2 sm:col-span-2">
-                      <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <div className="p-2.5 bg-[var(--warn-soft)] border border-[var(--warn)]/30 rounded-lg text-[var(--warn)] text-xs flex items-start gap-2 sm:col-span-2">
+                      <AlertCircle className="w-4 h-4 text-[var(--warn)] shrink-0 mt-0.5" />
                       <div>
                         <span className="font-bold">Duplicate AWB Detected: </span>
                         <span>
@@ -2679,7 +2679,7 @@ export default function CourierManagement() {
                   )}
 
                   <div className="space-y-1 sm:col-span-2">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Logistics Notes / Remarks
                     </Label>
                     <Input
@@ -2688,20 +2688,20 @@ export default function CourierManagement() {
                       onChange={(e) =>
                         setIncomingForm({ ...incomingForm, courierNotes: e.target.value })
                       }
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                      className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
                     />
                   </div>
                 </div>
               </div>
             </div>
 
-            <DialogFooter className="pt-2 border-t border-slate-100 dark:border-slate-800 gap-2">
+            <DialogFooter className="pt-2 border-t border-[var(--line)] gap-2">
               <Button
                 type="button"
                 variant="outline"
                 disabled={submittingIncoming}
                 onClick={() => setIncomingModalOpen(false)}
-                className="rounded-xl h-9 text-xs font-bold border-slate-200 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                className="rounded-xl h-9 text-xs font-bold border-[var(--line)] cursor-pointer"
               >
                 Cancel
               </Button>
@@ -2724,17 +2724,17 @@ export default function CourierManagement() {
 
       {/* MODAL 2: Send Outbound Courier Dispatch Modal */}
       <Dialog open={outgoingModalOpen} onOpenChange={setOutgoingModalOpen}>
-        <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-3xl md:max-w-4xl lg:max-w-5xl max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-          <DialogHeader className="pb-2.5 border-b border-slate-100 dark:border-slate-800 space-y-0">
+        <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-3xl md:max-w-4xl lg:max-w-5xl max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 bg-[var(--surface)] border border-[var(--line)] space-y-4">
+          <DialogHeader className="pb-2.5 border-b border-[var(--line)] space-y-0">
             <div className="flex items-center gap-2.5 pr-6">
-              <div className="w-9 h-9 rounded-xl bg-slate-950 dark:bg-slate-800 border border-slate-800 dark:border-cyan-500/30 text-white flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-[var(--brand-fill)] border border-[var(--line-strong)] text-[var(--on-brand)] flex items-center justify-center shrink-0">
                 <Send className="w-4 h-4 text-cyan-400" />
               </div>
               <div>
-                <DialogTitle className="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-none">
+                <DialogTitle className="text-base sm:text-lg font-black text-[var(--ink)] leading-none">
                   Send Outbound Courier Dispatch
                 </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
+                <DialogDescription className="text-xs text-[var(--ink-2)] font-medium mt-1">
                   Dispatch repaired devices back to customers across Nepal via courier partners.
                 </DialogDescription>
               </div>
@@ -2744,21 +2744,21 @@ export default function CourierManagement() {
           <form onSubmit={handleOutgoingSubmit} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
               {/* Left Column */}
-              <div className="space-y-3 p-3.5 sm:p-4 bg-slate-50/80 dark:bg-slate-800/40 rounded-2xl border border-slate-200/80 dark:border-slate-800">
-                <div className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+              <div className="space-y-3 p-3.5 sm:p-4 bg-[var(--raised)] rounded-2xl border border-[var(--line)]">
+                <div className="text-xs font-black text-[var(--ink)] uppercase tracking-wider flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-[var(--info)]" />
                   <span>Select Repair & Recipient</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div className="space-y-1 sm:col-span-2">
-                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-xs font-bold text-[var(--ink-2)]">
                       Select Completed / Ready Repair Job *
                     </Label>
                     <select
                       value={outgoingForm.repairId}
                       onChange={(e) => handleSelectEligibleRepair(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500 cursor-pointer"
+                      className="w-full h-10 px-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/30 cursor-pointer"
                     >
                       <option value="">
                         {loadingRepairs
@@ -2775,7 +2775,7 @@ export default function CourierManagement() {
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Receiver Name *
                     </Label>
                     <Input
@@ -2785,12 +2785,12 @@ export default function CourierManagement() {
                       onChange={(e) =>
                         setOutgoingForm({ ...outgoingForm, receiverName: e.target.value })
                       }
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                      className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Receiver Phone *
                     </Label>
                     <Input
@@ -2800,12 +2800,12 @@ export default function CourierManagement() {
                       onChange={(e) =>
                         setOutgoingForm({ ...outgoingForm, receiverPhone: e.target.value })
                       }
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                      className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Destination District *
                     </Label>
                     <Input
@@ -2815,12 +2815,12 @@ export default function CourierManagement() {
                       onChange={(e) =>
                         setOutgoingForm({ ...outgoingForm, destinationDistrict: e.target.value })
                       }
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                      className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Full Delivery Address
                     </Label>
                     <Input
@@ -2829,22 +2829,22 @@ export default function CourierManagement() {
                       onChange={(e) =>
                         setOutgoingForm({ ...outgoingForm, destinationAddress: e.target.value })
                       }
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                      className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Right Column */}
-              <div className="space-y-3 p-3.5 sm:p-4 bg-slate-50/80 dark:bg-slate-800/40 rounded-2xl border border-slate-200/80 dark:border-slate-800">
-                <div className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                  <Truck className="w-3.5 h-3.5 text-blue-600 dark:text-cyan-400" />
+              <div className="space-y-3 p-3.5 sm:p-4 bg-[var(--raised)] rounded-2xl border border-[var(--line)]">
+                <div className="text-xs font-black text-[var(--ink)] uppercase tracking-wider flex items-center gap-1.5">
+                  <Truck className="w-3.5 h-3.5 text-[var(--info)]" />
                   <span>Courier Partner & Consignment AWB</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div className="space-y-1.5 sm:col-span-2">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Courier Partner *
                     </Label>
                     <Input
@@ -2858,7 +2858,7 @@ export default function CourierManagement() {
                           returnCourierCompany: e.target.value,
                         })
                       }
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
+                      className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-bold text-[var(--ink)]"
                     />
                     <datalist id="courier-companies-out-list">
                       {POPULAR_COURIERS.map((c) => (
@@ -2882,8 +2882,8 @@ export default function CourierManagement() {
                           className={cn(
                             'px-2.5 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer border',
                             outgoingForm.returnCourierCompany === partner
-                              ? 'bg-slate-900 dark:bg-cyan-500 text-white dark:text-slate-950 border-slate-900 dark:border-cyan-400'
-                              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                              ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--line-strong)]'
+                              : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:bg-[var(--raised)]'
                           )}
                         >
                           {partner}
@@ -2893,7 +2893,7 @@ export default function CourierManagement() {
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Tracking / AWB Number *
                     </Label>
                     <Input
@@ -2906,12 +2906,12 @@ export default function CourierManagement() {
                           returnCourierTrackingNumber: e.target.value,
                         })
                       }
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 font-mono font-bold text-xs text-indigo-700 dark:text-cyan-300"
+                      className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] font-mono font-bold text-xs text-[var(--brand)]"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Courier Charge (NPR)
                     </Label>
                     <Input
@@ -2922,12 +2922,12 @@ export default function CourierManagement() {
                       onChange={(e) =>
                         setOutgoingForm({ ...outgoingForm, courierOutCharge: e.target.value })
                       }
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 font-mono font-bold text-xs text-slate-900 dark:text-white"
+                      className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] font-mono font-bold text-xs text-[var(--ink)]"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Payment Status
                     </Label>
                     <Select
@@ -2936,7 +2936,7 @@ export default function CourierManagement() {
                         setOutgoingForm({ ...outgoingForm, courierOutPaymentStatus: v })
                       }
                     >
-                      <SelectTrigger className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
+                      <SelectTrigger className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-bold text-[var(--ink)]">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl">
@@ -2947,7 +2947,7 @@ export default function CourierManagement() {
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Dispatch Date
                     </Label>
                     <Input
@@ -2959,12 +2959,12 @@ export default function CourierManagement() {
                           returnCourierDispatchDate: e.target.value,
                         })
                       }
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                      className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
                     />
                   </div>
 
                   <div className="space-y-1 sm:col-span-2">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                       Dispatch Notes / Remarks
                     </Label>
                     <Input
@@ -2976,17 +2976,17 @@ export default function CourierManagement() {
                           returnCourierNotes: e.target.value,
                         })
                       }
-                      className="h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                      className="h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
                     />
                   </div>
 
                   {isNepalCanMove(outgoingForm.returnCourierCompany) && (
-                    <div className="sm:col-span-2 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/80 text-xs text-emerald-900 dark:text-emerald-200 space-y-1">
+                    <div className="sm:col-span-2 p-2.5 rounded-xl bg-[var(--ok-soft)] border border-[var(--ok)]/30 text-xs text-[var(--ok)] space-y-1">
                       <div className="flex items-center gap-1.5 font-bold text-[11px]">
                         <Truck className="w-3.5 h-3.5" />
                         <span>Nepal Can Move Direct Tracking Activated</span>
                       </div>
-                      <p className="text-[10px] text-emerald-700 dark:text-emerald-300 leading-relaxed">
+                      <p className="text-[10px] text-[var(--ok)] leading-relaxed">
                         Official tracking link (<span className="font-mono">{NCM_TRACKING_URL}</span>)
                         and tracking ID will be embedded in the customer's WhatsApp dispatch message.
                       </p>
@@ -2996,20 +2996,20 @@ export default function CourierManagement() {
               </div>
             </div>
 
-            <DialogFooter className="pt-2 border-t border-slate-100 dark:border-slate-800 gap-2">
+            <DialogFooter className="pt-2 border-t border-[var(--line)] gap-2">
               <Button
                 type="button"
                 variant="outline"
                 disabled={submittingOutgoing}
                 onClick={() => setOutgoingModalOpen(false)}
-                className="rounded-xl h-9 text-xs font-bold border-slate-200 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                className="rounded-xl h-9 text-xs font-bold border-[var(--line)] cursor-pointer"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={submittingOutgoing}
-                className="rounded-xl h-9 text-xs font-bold bg-slate-950 dark:bg-cyan-500 hover:bg-slate-900 dark:hover:bg-cyan-400 text-white dark:text-slate-950 cursor-pointer px-5 gap-1.5"
+                className="rounded-xl h-9 text-xs font-bold bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] cursor-pointer px-5 gap-1.5"
               >
                 {submittingOutgoing ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -3065,13 +3065,13 @@ export default function CourierManagement() {
       {/* MODAL 4: Print Waybill Label Modal */}
       {selectedShipment && (
         <Dialog open={printModalOpen} onOpenChange={setPrintModalOpen}>
-          <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-md rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+          <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-md rounded-2xl p-5 bg-[var(--surface)] border border-[var(--line)] space-y-4">
             <DialogHeader>
-              <DialogTitle className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                <Printer className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+              <DialogTitle className="text-base font-black text-[var(--ink)] flex items-center gap-2">
+                <Printer className="w-5 h-5 text-[var(--info)]" />
                 <span>Courier Dispatch Waybill Slip</span>
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+              <DialogDescription className="text-xs text-[var(--ink-2)]">
                 Printable consignment label for device packaging.
               </DialogDescription>
             </DialogHeader>
@@ -3147,14 +3147,14 @@ export default function CourierManagement() {
                 type="button"
                 variant="outline"
                 onClick={() => setPrintModalOpen(false)}
-                className="rounded-xl h-9 text-xs font-bold border-slate-200 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                className="rounded-xl h-9 text-xs font-bold border-[var(--line)] cursor-pointer"
               >
                 Cancel
               </Button>
               <Button
                 type="button"
                 onClick={() => window.print()}
-                className="rounded-xl h-9 text-xs font-bold bg-slate-950 dark:bg-cyan-500 hover:bg-slate-900 dark:hover:bg-cyan-400 text-white dark:text-slate-950 px-5 gap-1.5 cursor-pointer"
+                className="rounded-xl h-9 text-xs font-bold bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] px-5 gap-1.5 cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" /> Print Waybill
               </Button>
@@ -3166,18 +3166,18 @@ export default function CourierManagement() {
       {/* MODAL 5: Dynamic WhatsApp Modal */}
       {selectedShipment && (
         <Dialog open={whatsappModalOpen} onOpenChange={setWhatsappModalOpen}>
-          <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-lg rounded-2xl p-4 sm:p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 max-h-[90dvh] overflow-y-auto">
+          <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-lg rounded-2xl p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line)] space-y-3 max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                <MessageSquare className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+              <DialogTitle className="text-base font-black text-[var(--ink)] flex items-center gap-2">
+                <MessageSquare className="w-5 h-5 text-[var(--ok)]" />
                 <span>Send WhatsApp Tracking Message</span>
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+              <DialogDescription className="text-xs text-[var(--ink-2)]">
                 Pre-composed tracking template for {selectedShipment.customerName}.
               </DialogDescription>
             </DialogHeader>
 
-            <div className="flex p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/70 dark:border-slate-700">
+            <div className="flex p-0.5 bg-[var(--raised)] rounded-xl border border-[var(--line)]">
               {(['DISPATCH', 'RECEIVED', 'DELIVERED'] as const).map((tpl) => (
                 <button
                   key={tpl}
@@ -3186,8 +3186,8 @@ export default function CourierManagement() {
                   className={cn(
                     'flex-1 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer',
                     whatsappTemplateType === tpl
-                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      ? 'bg-[var(--surface)] text-[var(--ink)] shadow-2xs'
+                      : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                   )}
                 >
                   {tpl === 'DISPATCH'
@@ -3200,14 +3200,14 @@ export default function CourierManagement() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              <Label className="text-xs font-bold text-[var(--ink-2)]">
                 Message Preview & Edit
               </Label>
               <Textarea
                 rows={7}
                 value={customWhatsappText}
                 onChange={(e) => setCustomWhatsappText(e.target.value)}
-                className="rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-medium leading-relaxed text-slate-900 dark:text-white"
+                className="rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs font-medium leading-relaxed text-[var(--ink)]"
               />
             </div>
 
@@ -3216,7 +3216,7 @@ export default function CourierManagement() {
                 type="button"
                 variant="outline"
                 onClick={() => setWhatsappModalOpen(false)}
-                className="rounded-xl h-9 text-xs font-bold border-slate-200 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                className="rounded-xl h-9 text-xs font-bold border-[var(--line)] cursor-pointer"
               >
                 Cancel
               </Button>
@@ -3235,13 +3235,13 @@ export default function CourierManagement() {
       {/* MODAL 6: Update Single Shipment Status Milestone */}
       {selectedShipment && (
         <Dialog open={statusModalOpen} onOpenChange={setStatusModalOpen}>
-          <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-md rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+          <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-md rounded-2xl p-5 bg-[var(--surface)] border border-[var(--line)] space-y-3">
             <DialogHeader>
-              <DialogTitle className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                <RotateCw className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+              <DialogTitle className="text-base font-black text-[var(--ink)] flex items-center gap-2">
+                <RotateCw className="w-5 h-5 text-[var(--info)]" />
                 <span>Update Shipment Milestone</span>
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+              <DialogDescription className="text-xs text-[var(--ink-2)]">
                 Update {statusUpdateForm.courierType === 'INCOMING' ? 'inbound' : 'outbound'}{' '}
                 milestone for Repair #{selectedShipment.repairNumber}.
               </DialogDescription>
@@ -3250,7 +3250,7 @@ export default function CourierManagement() {
             <form onSubmit={handleStatusUpdateSubmit} className="space-y-3">
               {selectedShipment.isCourierIn && isRecordOutbound(selectedShipment) && (
                 <div className="space-y-1">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  <Label className="text-xs font-bold text-[var(--ink-2)]">
                     Shipment Leg
                   </Label>
                   <Select
@@ -3263,7 +3263,7 @@ export default function CourierManagement() {
                       })
                     }
                   >
-                    <SelectTrigger className="h-9 rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
+                    <SelectTrigger className="h-9 rounded-xl bg-[var(--surface)] border-[var(--line)] text-xs font-bold text-[var(--ink)]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl">
@@ -3275,14 +3275,14 @@ export default function CourierManagement() {
               )}
 
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                <Label className="text-xs font-bold text-[var(--ink-2)]">
                   Next Status Milestone *
                 </Label>
                 <Select
                   value={statusUpdateForm.status}
                   onValueChange={(v) => setStatusUpdateForm({ ...statusUpdateForm, status: v })}
                 >
-                  <SelectTrigger className="h-10 rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
+                  <SelectTrigger className="h-10 rounded-xl bg-[var(--surface)] border-[var(--line)] text-xs font-bold text-[var(--ink)]">
                     <SelectValue placeholder="Select Status Milestone" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
@@ -3299,14 +3299,14 @@ export default function CourierManagement() {
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                <Label className="text-xs font-bold text-[var(--ink-2)]">
                   Status Update Note
                 </Label>
                 <Input
                   placeholder="e.g. Dispatched via NCM express route"
                   value={statusUpdateForm.notes}
                   onChange={(e) => setStatusUpdateForm({ ...statusUpdateForm, notes: e.target.value })}
-                  className="h-9 rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white"
+                  className="h-9 rounded-xl bg-[var(--surface)] border-[var(--line)] text-xs font-medium text-[var(--ink)]"
                 />
               </div>
 
@@ -3316,14 +3316,14 @@ export default function CourierManagement() {
                   variant="outline"
                   disabled={submittingStatus}
                   onClick={() => setStatusModalOpen(false)}
-                  className="rounded-xl h-9 text-xs font-bold border-slate-200 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                  className="rounded-xl h-9 text-xs font-bold border-[var(--line)] cursor-pointer"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={submittingStatus}
-                  className="rounded-xl h-9 text-xs font-bold bg-slate-950 dark:bg-cyan-500 hover:bg-slate-900 dark:hover:bg-cyan-400 text-white dark:text-slate-950 px-5 cursor-pointer"
+                  className="rounded-xl h-9 text-xs font-bold bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] px-5 cursor-pointer"
                 >
                   {submittingStatus ? 'Saving...' : 'Save Status'}
                 </Button>
@@ -3335,20 +3335,20 @@ export default function CourierManagement() {
 
       {/* MODAL 7: Bulk Status Update Modal */}
       <Dialog open={bulkStatusModalOpen} onOpenChange={setBulkStatusModalOpen}>
-        <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-md rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+        <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-md rounded-2xl p-5 bg-[var(--surface)] border border-[var(--line)] space-y-3">
           <DialogHeader>
-            <DialogTitle className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-              <RotateCw className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+            <DialogTitle className="text-base font-black text-[var(--ink)] flex items-center gap-2">
+              <RotateCw className="w-5 h-5 text-[var(--info)]" />
               <span>Bulk Update Status ({selectedIds.length} Shipments)</span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Update milestone status safely across selected shipments without altering direction.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleBulkStatusSubmit} className="space-y-3">
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              <Label className="text-xs font-bold text-[var(--ink-2)]">
                 Direction Mode
               </Label>
               <Select
@@ -3360,7 +3360,7 @@ export default function CourierManagement() {
                   })
                 }
               >
-                <SelectTrigger className="h-9 rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
+                <SelectTrigger className="h-9 rounded-xl bg-[var(--surface)] border-[var(--line)] text-xs font-bold text-[var(--ink)]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -3372,14 +3372,14 @@ export default function CourierManagement() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              <Label className="text-xs font-bold text-[var(--ink-2)]">
                 Milestone Status *
               </Label>
               <Select
                 value={bulkStatusForm.status}
                 onValueChange={(v) => setBulkStatusForm({ ...bulkStatusForm, status: v })}
               >
-                <SelectTrigger className="h-10 rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
+                <SelectTrigger className="h-10 rounded-xl bg-[var(--surface)] border-[var(--line)] text-xs font-bold text-[var(--ink)]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -3400,14 +3400,14 @@ export default function CourierManagement() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              <Label className="text-xs font-bold text-[var(--ink-2)]">
                 Remarks / Note
               </Label>
               <Input
                 placeholder="e.g. Batch logistics transit update"
                 value={bulkStatusForm.notes}
                 onChange={(e) => setBulkStatusForm({ ...bulkStatusForm, notes: e.target.value })}
-                className="h-9 rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+                className="h-9 rounded-xl bg-[var(--surface)] border-[var(--line)] text-xs text-[var(--ink)]"
               />
             </div>
 
@@ -3417,14 +3417,14 @@ export default function CourierManagement() {
                 variant="outline"
                 disabled={submittingBulkStatus}
                 onClick={() => setBulkStatusModalOpen(false)}
-                className="rounded-xl h-9 text-xs font-bold border-slate-200 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                className="rounded-xl h-9 text-xs font-bold border-[var(--line)] cursor-pointer"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={submittingBulkStatus}
-                className="rounded-xl h-9 text-xs font-bold bg-slate-950 dark:bg-cyan-500 hover:bg-slate-900 dark:hover:bg-cyan-400 text-white dark:text-slate-950 px-5 cursor-pointer"
+                className="rounded-xl h-9 text-xs font-bold bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] px-5 cursor-pointer"
               >
                 {submittingBulkStatus ? 'Applying...' : `Apply to ${selectedIds.length} Shipments`}
               </Button>
@@ -3436,15 +3436,15 @@ export default function CourierManagement() {
       {/* MODAL 8: Bulk Archive Modal */}
       {canArchive && (
         <Dialog open={bulkArchiveModalOpen} onOpenChange={setBulkArchiveModalOpen}>
-          <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-md rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+          <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-md rounded-2xl p-5 bg-[var(--surface)] border border-[var(--line)] space-y-3">
             <DialogHeader>
-              <div className="w-10 h-10 bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 rounded-xl flex items-center justify-center mb-1">
+              <div className="w-10 h-10 bg-[var(--bad-soft)] text-[var(--bad)] rounded-xl flex items-center justify-center mb-1">
                 <Trash2 className="w-5 h-5" />
               </div>
-              <DialogTitle className="text-base font-black text-slate-900 dark:text-white">
+              <DialogTitle className="text-base font-black text-[var(--ink)]">
                 Archive {selectedIds.length} Shipments?
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              <DialogDescription className="text-xs text-[var(--ink-2)] leading-relaxed">
                 This will soft-archive the selected courier shipment records from the active view. Core repair and customer history remain completely intact and can be restored anytime.
               </DialogDescription>
             </DialogHeader>
@@ -3455,7 +3455,7 @@ export default function CourierManagement() {
                 variant="outline"
                 disabled={submittingArchive}
                 onClick={() => setBulkArchiveModalOpen(false)}
-                className="rounded-xl h-9 text-xs font-bold border-slate-200 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                className="rounded-xl h-9 text-xs font-bold border-[var(--line)] cursor-pointer"
               >
                 Cancel
               </Button>
@@ -3475,17 +3475,17 @@ export default function CourierManagement() {
       {/* MODAL 9: Single Archive Confirmation Modal */}
       {selectedShipment && canArchive && (
         <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-          <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-md rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+          <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-md rounded-2xl p-5 bg-[var(--surface)] border border-[var(--line)] space-y-3">
             <DialogHeader>
-              <div className="w-10 h-10 bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 rounded-xl flex items-center justify-center mb-1">
+              <div className="w-10 h-10 bg-[var(--bad-soft)] text-[var(--bad)] rounded-xl flex items-center justify-center mb-1">
                 <Trash2 className="w-5 h-5" />
               </div>
-              <DialogTitle className="text-base font-black text-slate-900 dark:text-white">
+              <DialogTitle className="text-base font-black text-[var(--ink)]">
                 Archive Shipment Record?
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              <DialogDescription className="text-xs text-[var(--ink-2)] leading-relaxed">
                 This will soft-archive the courier shipment view for{' '}
-                <strong className="text-slate-800 dark:text-slate-200">
+                <strong className="text-[var(--ink)]">
                   Repair #{selectedShipment.repairNumber}
                 </strong>{' '}
                 ({selectedShipment.customerName}). Core repair and customer records remain completely intact.
@@ -3498,7 +3498,7 @@ export default function CourierManagement() {
                 variant="outline"
                 disabled={submittingArchive}
                 onClick={() => setDeleteModalOpen(false)}
-                className="rounded-xl h-9 text-xs font-bold border-slate-200 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                className="rounded-xl h-9 text-xs font-bold border-[var(--line)] cursor-pointer"
               >
                 Cancel
               </Button>

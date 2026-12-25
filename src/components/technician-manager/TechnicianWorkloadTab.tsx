@@ -115,21 +115,21 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
          ==================================================================== */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Available Capacity */}
-        <Card className="rounded-2xl border-emerald-200/80 dark:border-emerald-950/60 bg-emerald-50/20 dark:bg-emerald-950/20 shadow-xs">
+        <Card className="rounded-2xl border-[var(--ok)]/30 bg-[var(--ok-soft)] shadow-xs">
           <CardContent className="p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+              <span className="text-xs font-bold text-[var(--ok)] uppercase tracking-wider">
                 Available Capacity
               </span>
-              <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-[var(--ok-soft)] text-[var(--ok)] flex items-center justify-center">
                 <UserCheck className="w-4 h-4" />
               </div>
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black text-emerald-700 dark:text-emerald-300">
+              <span className="text-3xl font-black text-[var(--ok)]">
                 {capacityStats.availableCount}
               </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
+              <span className="text-xs text-[var(--ink-2)] font-semibold">
                 technicians (0-2 jobs)
               </span>
             </div>
@@ -137,21 +137,21 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
         </Card>
 
         {/* Normal Capacity */}
-        <Card className="rounded-2xl border-blue-200/80 dark:border-blue-950/60 bg-blue-50/20 dark:bg-blue-950/20 shadow-xs">
+        <Card className="rounded-2xl border-[var(--info)]/30 bg-[var(--info-soft)] shadow-xs">
           <CardContent className="p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-xs font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider">
+              <span className="text-xs font-bold text-[var(--info)] uppercase tracking-wider">
                 Normal Workload
               </span>
-              <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-[var(--info-soft)] text-[var(--info)] flex items-center justify-center">
                 <Activity className="w-4 h-4" />
               </div>
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black text-blue-700 dark:text-blue-300">
+              <span className="text-3xl font-black text-[var(--info)]">
                 {capacityStats.normalCount}
               </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
+              <span className="text-xs text-[var(--ink-2)] font-semibold">
                 technicians (3-6 jobs)
               </span>
             </div>
@@ -159,21 +159,21 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
         </Card>
 
         {/* Heavy Capacity */}
-        <Card className="rounded-2xl border-amber-200/80 dark:border-amber-950/60 bg-amber-50/20 dark:bg-amber-950/20 shadow-xs">
+        <Card className="rounded-2xl border-[var(--warn)]/30 bg-[var(--warn-soft)] shadow-xs">
           <CardContent className="p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-xs font-bold text-amber-800 dark:text-amber-400 uppercase tracking-wider">
+              <span className="text-xs font-bold text-[var(--warn)] uppercase tracking-wider">
                 Heavy Workload
               </span>
-              <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 flex items-center justify-center">
-                <Flame className="w-4 h-4 text-amber-600" />
+              <div className="w-8 h-8 rounded-xl bg-[var(--warn-soft)] text-[var(--warn)] flex items-center justify-center">
+                <Flame className="w-4 h-4 text-[var(--warn)]" />
               </div>
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black text-amber-800 dark:text-amber-400">
+              <span className="text-3xl font-black text-[var(--warn)]">
                 {capacityStats.heavyCount}
               </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
+              <span className="text-xs text-[var(--ink-2)] font-semibold">
                 technicians (7-9 jobs)
               </span>
             </div>
@@ -181,21 +181,21 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
         </Card>
 
         {/* Overloaded */}
-        <Card className="rounded-2xl border-rose-200/80 dark:border-rose-950/60 bg-rose-50/20 dark:bg-rose-950/20 shadow-xs">
+        <Card className="rounded-2xl border-[var(--bad)]/30 bg-[var(--bad-soft)] shadow-xs">
           <CardContent className="p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-xs font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
+              <span className="text-xs font-bold text-[var(--bad)] uppercase tracking-wider">
                 Overloaded Benches
               </span>
-              <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+              <div className="w-8 h-8 rounded-xl bg-[var(--bad-soft)] text-[var(--bad)] flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4 h-4 text-[var(--bad)] shrink-0" />
               </div>
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black text-rose-700 dark:text-rose-400">
+              <span className="text-3xl font-black text-[var(--bad)]">
                 {capacityStats.overloadedCount}
               </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
+              <span className="text-xs text-[var(--ink-2)] font-semibold">
                 technicians (10+ jobs)
               </span>
             </div>
@@ -206,7 +206,7 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
       {/* ====================================================================
           2. FILTER TOOLBAR
          ==================================================================== */}
-      <div className="mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div className="mts-surface-card bg-[var(--surface)] p-4 sm:p-5 rounded-2xl border border-[var(--line)] shadow-xs flex flex-wrap items-center justify-between gap-3">
         {/* Technician Filter Pill */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 max-w-full">
           <button
@@ -215,7 +215,7 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
               selectedTechId === 'ALL'
                 ? 'mts-btn-primary'
-                : 'mts-surface-secondary text-slate-700 dark:text-slate-300'
+                : 'mts-surface-secondary text-[var(--ink-2)]'
             }`}
           >
             All Technicians ({technicians.length})
@@ -231,7 +231,7 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
                   selectedTechId === t.id
                     ? 'mts-btn-primary'
-                    : 'mts-surface-secondary text-slate-700 dark:text-slate-300'
+                    : 'mts-surface-secondary text-[var(--ink-2)]'
                 }`}
               >
                 <WIcon className={`w-3.5 h-3.5 shrink-0 ${selectedTechId === t.id ? '' : wMeta.iconColorClass}`} />
@@ -244,11 +244,11 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
 
         {/* Device Category Filter */}
         <div className="flex items-center gap-1.5">
-          <span className="text-xs font-bold text-slate-400">Category:</span>
+          <span className="text-xs font-bold text-[var(--ink-3)]">Category:</span>
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value as any)}
-            className="mts-input-surface h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer"
+            className="mts-input-surface h-9 px-3 rounded-xl bg-[var(--raised)] border border-[var(--line)] text-xs font-bold text-[var(--ink)] cursor-pointer"
           >
             {DEVICE_CATEGORIES.map(c => (
               <option key={c.key} value={c.key}>
@@ -281,13 +281,13 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
           return (
             <div
               key={tech.id}
-              className="mts-surface-card bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden flex flex-col"
+              className="mts-surface-card bg-[var(--surface)] rounded-3xl border border-[var(--line)] shadow-xs overflow-hidden flex flex-col"
             >
               {/* Header Box */}
-              <div className="mts-surface-secondary p-4 sm:p-5 border-b border-[var(--border-subtle)] bg-slate-50/50 dark:bg-slate-800/40">
+              <div className="mts-surface-secondary p-4 sm:p-5 border-b border-[var(--border-subtle)] bg-[var(--raised)]">
                 <div className="flex items-start justify-between gap-3 min-w-0">
                   <div className="flex items-center gap-3 min-w-0">
-                    <Avatar className="w-10 h-10 rounded-2xl border border-slate-200 dark:border-slate-700 shrink-0">
+                    <Avatar className="w-10 h-10 rounded-2xl border border-[var(--line)] shrink-0">
                       {tech.profileImage ? (
                         <AvatarImage src={tech.profileImage} alt={tech.name} />
                       ) : null}
@@ -296,10 +296,10 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
-                      <span className="font-black text-sm text-slate-900 dark:text-white truncate block">
+                      <span className="font-black text-sm text-[var(--ink)] truncate block">
                         {tech.name}
                       </span>
-                      <span className="text-[11px] font-semibold text-slate-400 truncate block">
+                      <span className="text-[11px] font-semibold text-[var(--ink-3)] truncate block">
                         {tech.role.replace(/_/g, ' ')}
                       </span>
                     </div>
@@ -320,17 +320,17 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                 {/* Capacity Progress Bar */}
                 <div className="mt-3.5 space-y-1">
                   <div className="flex items-center justify-between text-[11px] font-bold">
-                    <span className="text-slate-500">Active Workload Capacity</span>
-                    <span className="text-slate-900 dark:text-white font-mono">{tech.activeRepairsCount} / 10 jobs</span>
+                    <span className="text-[var(--ink-2)]">Active Workload Capacity</span>
+                    <span className="text-[var(--ink)] font-mono">{tech.activeRepairsCount} / 10 jobs</span>
                   </div>
-                  <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-[var(--raised)] rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
                         tech.activeRepairsCount >= 10
-                          ? 'bg-rose-500'
+                          ? 'bg-[var(--bad)]'
                           : tech.activeRepairsCount >= 7
-                          ? 'bg-amber-500'
-                          : 'bg-emerald-500'
+                          ? 'bg-[var(--warn)]'
+                          : 'bg-[var(--ok)]'
                       }`}
                       style={{ width: `${Math.min(100, (tech.activeRepairsCount / 10) * 100)}%` }}
                     />
@@ -344,7 +344,7 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                     .map(([cat, count]) => (
                       <span
                         key={cat}
-                        className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                        className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--surface)] border border-[var(--line)] text-[var(--ink-2)]"
                       >
                         {cat}: {count}
                       </span>
@@ -355,39 +355,39 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
               {/* Status Counters Strip */}
               <div className="grid grid-cols-4 p-3 border-b border-[var(--border-subtle)] text-center divide-x divide-[var(--border-subtle)] text-xs">
                 <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Pending</span>
-                  <span className="font-extrabold text-slate-800 dark:text-slate-200">{tech.pendingCount}</span>
+                  <span className="text-[10px] text-[var(--ink-3)] font-bold uppercase block">Pending</span>
+                  <span className="font-extrabold text-[var(--ink)]">{tech.pendingCount}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-sky-600 font-bold uppercase block">In Prog</span>
-                  <span className="font-extrabold text-sky-700 dark:text-sky-300">{tech.inProgressCount}</span>
+                  <span className="text-[10px] text-[var(--info)] font-bold uppercase block">In Prog</span>
+                  <span className="font-extrabold text-[var(--info)]">{tech.inProgressCount}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-amber-600 font-bold uppercase block">Parts</span>
-                  <span className="font-extrabold text-amber-700 dark:text-amber-400">{tech.waitingForPartsCount}</span>
+                  <span className="text-[10px] text-[var(--warn)] font-bold uppercase block">Parts</span>
+                  <span className="font-extrabold text-[var(--warn)]">{tech.waitingForPartsCount}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-rose-600 font-bold uppercase block">Urgent</span>
-                  <span className="font-extrabold text-rose-700 dark:text-rose-400">{tech.highPriorityCount}</span>
+                  <span className="text-[10px] text-[var(--bad)] font-bold uppercase block">Urgent</span>
+                  <span className="font-extrabold text-[var(--bad)]">{tech.highPriorityCount}</span>
                 </div>
               </div>
 
               {/* Active Repairs List */}
               <div className="flex-1 p-3.5 space-y-2.5 overflow-y-auto max-h-[360px] min-h-[160px]">
                 {filteredActiveRepairs.length === 0 ? (
-                  <div className="py-8 text-center text-slate-400">
-                    <CheckCircle2 className="w-6 h-6 mx-auto mb-1 text-emerald-500 opacity-50" />
+                  <div className="py-8 text-center text-[var(--ink-3)]">
+                    <CheckCircle2 className="w-6 h-6 mx-auto mb-1 text-[var(--ok)] opacity-50" />
                     <p className="text-xs font-semibold">No active jobs in this view</p>
                   </div>
                 ) : (
                   paginatedBenchRepairs.map((repair) => {
                     const priorityMeta = getPriorityMeta(repair);
-                    const statusMeta = STATUS_STYLES[repair.status] || { label: repair.status, badge: 'bg-slate-100 text-slate-700' };
+                    const statusMeta = STATUS_STYLES[repair.status] || { label: repair.status, badge: 'bg-[var(--raised)] text-[var(--ink-2)]' };
 
                     return (
                       <div
                         key={repair.id}
-                        className="mts-surface-secondary p-3 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors space-y-1.5"
+                        className="mts-surface-secondary p-3 rounded-2xl border border-[var(--line)] bg-[var(--raised)] hover:bg-[var(--raised)] transition-colors space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono font-black text-xs text-[var(--accent-primary)]">
@@ -403,16 +403,16 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                           </div>
                         </div>
 
-                        <p className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                        <p className="font-bold text-xs text-[var(--ink)] truncate">
                           {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                         </p>
-                        <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                        <p className="text-[10.5px] text-[var(--ink-2)] truncate">
                           Customer: {repair.customerName}
                         </p>
 
                         {/* Reassign / Priority Quick Bar */}
                         <div className="pt-1.5 flex items-center justify-between border-t border-[var(--border-subtle)] text-[10px]">
-                          <span className="text-slate-400">
+                          <span className="text-[var(--ink-3)]">
                             {formatTimeAgo(repair.updatedAt)}
                           </span>
 
@@ -421,7 +421,7 @@ export const TechnicianWorkloadTab: React.FC<TechnicianWorkloadTabProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onOpenPriorityModal(repair)}
-                                className="px-2 py-0.5 rounded-md font-bold text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 cursor-pointer"
+                                className="px-2 py-0.5 rounded-md font-bold text-[var(--warn)] hover:bg-[var(--warn-soft)] cursor-pointer"
                               >
                                 Priority
                               </button>

@@ -191,7 +191,7 @@ export default function ShopSitemapRobotsPage() {
         <Card className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)]">
           <CardContent className="p-4 space-y-1">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Shop Products</p>
-            <p className="text-2xl font-black text-cyan-600 dark:text-cyan-400">{sitemap?.productCount ?? 0}</p>
+            <p className="text-2xl font-black text-[var(--info)]">{sitemap?.productCount ?? 0}</p>
           </CardContent>
         </Card>
         <Card className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)]">
@@ -220,7 +220,7 @@ export default function ShopSitemapRobotsPage() {
           <div className="p-4 border-b border-[var(--border-default)] bg-[var(--surface-secondary)] flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
-                <FileCode2 className="w-4 h-4 text-cyan-500" />
+                <FileCode2 className="w-4 h-4 text-[var(--info)]" />
                 Live Dynamic Sitemap XML
               </h3>
               <p className="text-[11px] text-[var(--text-muted)]">
@@ -281,7 +281,7 @@ export default function ShopSitemapRobotsPage() {
           <div className="p-4 border-b border-[var(--border-default)] bg-[var(--surface-secondary)] flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                <ShieldCheck className="w-4 h-4 text-[var(--ok)]" />
                 Robots.txt Configuration
               </h3>
               <p className="text-[11px] text-[var(--text-muted)]">
@@ -386,7 +386,7 @@ export default function ShopSitemapRobotsPage() {
 
                 <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--surface-secondary)] p-3 space-y-2">
                   <p className="text-[11px] font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-amber-500" />
+                    <Lock className="w-3.5 h-3.5 text-[var(--warn)]" />
                     Locked System Security Rules (Always Enforced)
                   </p>
                   <div className="flex flex-wrap gap-1.5">

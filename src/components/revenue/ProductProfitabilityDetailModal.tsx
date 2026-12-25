@@ -113,24 +113,24 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="mts-modal-surface sm:max-w-[760px] max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <DialogContent className="mts-modal-surface sm:max-w-[760px] max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 border-[var(--line)] bg-[var(--surface)]">
         <DialogHeader>
           <div className="flex flex-wrap items-start justify-between gap-2 pr-6">
             <div>
-              <DialogTitle className="text-lg font-black text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+              <DialogTitle className="text-lg font-black text-[var(--ink)] flex flex-wrap items-center gap-2">
                 <span>{line.name}</span>
                 <Badge
                   variant="outline"
                   className={`text-[10px] font-extrabold ${
                     line.volumeClassification === 'ACTUAL'
-                      ? 'border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
-                      : 'border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-300'
+                      ? 'border-[var(--ok)]/30 text-[var(--ok)]'
+                      : 'border-[var(--warn)]/30 text-[var(--warn)]'
                   }`}
                 >
                   {line.volumeClassification === 'ACTUAL' ? 'Actual Volume' : 'Projected Volume'}
                 </Badge>
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <DialogDescription className="text-xs text-[var(--ink-2)] mt-1">
                 {line.category}
                 {line.sku ? ` · SKU: ${line.sku}` : ''}
                 {` · Period: ${line.reportingMonth}`}
@@ -142,18 +142,18 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
 
         <div className="space-y-5 pt-2">
           {/* Core Per-Unit Cost & Profit Identity */}
-          <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
+          <div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--raised)] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <div className="text-xs font-extrabold text-[var(--ink)] flex items-center gap-1.5">
+                <Layers className="w-4 h-4 text-[var(--brand)] shrink-0" />
                 <span>Per-Unit Cost &amp; Profit Decomposition</span>
               </div>
               {hasVolume ? (
                 <span
                   className={`inline-flex items-center gap-1 text-xs font-bold ${
                     breakdown.isLoss
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-emerald-700 dark:text-emerald-400'
+                      ? 'text-[var(--bad)]'
+                      : 'text-[var(--ok)]'
                   }`}
                 >
                   {breakdown.isLoss ? (
@@ -169,7 +169,7 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
                   )}
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 dark:text-amber-400">
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--warn)]">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                   <span>Volume is 0 — Per-unit overhead allocation unavailable</span>
                 </span>
@@ -179,51 +179,51 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
             {hasVolume ? (
               <>
                 <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                    <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                       Selling Price (P)
                     </span>
-                    <span className="text-sm font-black font-mono text-slate-900 dark:text-white tabular-nums">
+                    <span className="text-sm font-black font-mono text-[var(--ink)] tabular-nums">
                       {formatNPR(breakdown.sellingPrice)}
                     </span>
-                    <span className="block text-[10px] text-slate-500 font-mono">100.0%</span>
+                    <span className="block text-[10px] text-[var(--ink-2)] font-mono">100.0%</span>
                   </div>
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                    <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                       Direct Cost (C)
                     </span>
-                    <span className="text-sm font-black font-mono text-amber-600 dark:text-amber-400 tabular-nums">
+                    <span className="text-sm font-black font-mono text-[var(--warn)] tabular-nums">
                       {formatNPR(breakdown.directCostPerUnit)}
                     </span>
-                    <span className="block text-[10px] text-slate-500 font-mono">
+                    <span className="block text-[10px] text-[var(--ink-2)] font-mono">
                       {formatPercent(breakdown.directCostPctOfPrice)}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                    <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                       Overhead / Unit
                     </span>
-                    <span className="text-sm font-black font-mono text-indigo-600 dark:text-indigo-400 tabular-nums">
+                    <span className="text-sm font-black font-mono text-[var(--brand)] tabular-nums">
                       {formatNPR(breakdown.allocatedOverheadPerUnit)}
                     </span>
-                    <span className="block text-[10px] text-slate-500 font-mono">
+                    <span className="block text-[10px] text-[var(--ink-2)] font-mono">
                       {formatPercent(breakdown.overheadPctOfPrice)}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                    <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                       {breakdown.isLoss ? 'Net Loss / Unit' : 'Net Profit / Unit'}
                     </span>
                     <span
                       className={`text-sm font-black font-mono tabular-nums ${
                         breakdown.isLoss
-                          ? 'text-rose-600 dark:text-rose-400'
-                          : 'text-emerald-700 dark:text-emerald-400'
+                          ? 'text-[var(--bad)]'
+                          : 'text-[var(--ok)]'
                       }`}
                     >
                       {formatNPR(breakdown.netProfitPerUnit)}
                     </span>
-                    <span className="block text-[10px] text-slate-500 font-mono">
+                    <span className="block text-[10px] text-[var(--ink-2)] font-mono">
                       {formatPercent(breakdown.netProfitPctOfPrice)}
                     </span>
                   </div>
@@ -232,40 +232,40 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
                 {/* Proportional Visual Composition or Explicit Loss Callout */}
                 {!breakdown.isLoss && breakdown.sellingPrice > 0 ? (
                   <div className="space-y-1.5">
-                    <div className="h-4 w-full rounded-full overflow-hidden flex bg-slate-200 dark:bg-slate-700">
+                    <div className="h-4 w-full rounded-full overflow-hidden flex bg-[var(--line)]">
                       <div
                         style={{ width: `${Math.max(0, breakdown.directCostPctOfPrice || 0)}%` }}
-                        className="bg-amber-500 h-full"
+                        className="bg-[var(--warn)] h-full"
                         title={`Direct Cost: ${formatNPR(breakdown.directCostPerUnit)}`}
                       />
                       <div
                         style={{ width: `${Math.max(0, breakdown.overheadPctOfPrice || 0)}%` }}
-                        className="bg-indigo-500 h-full"
+                        className="bg-[var(--brand)] h-full"
                         title={`Allocated Overhead/Unit: ${formatNPR(breakdown.allocatedOverheadPerUnit)}`}
                       />
                       <div
                         style={{ width: `${Math.max(0, breakdown.netProfitPctOfPrice || 0)}%` }}
-                        className="bg-emerald-500 h-full"
+                        className="bg-[var(--ok)] h-full"
                         title={`Net Profit/Unit: ${formatNPR(breakdown.netProfitPerUnit)}`}
                       />
                     </div>
-                    <div className="flex flex-wrap items-center gap-4 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    <div className="flex flex-wrap items-center gap-4 text-[11px] font-semibold text-[var(--ink-2)]">
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-xs bg-amber-500" />
+                        <span className="w-2.5 h-2.5 rounded-xs bg-[var(--warn)]" />
                         Direct Cost ({formatPercent(breakdown.directCostPctOfPrice)})
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-xs bg-indigo-500" />
+                        <span className="w-2.5 h-2.5 rounded-xs bg-[var(--brand)]" />
                         Overhead / Unit ({formatPercent(breakdown.overheadPctOfPrice)})
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />
+                        <span className="w-2.5 h-2.5 rounded-xs bg-[var(--ok)]" />
                         Net Profit / Unit ({formatPercent(breakdown.netProfitPctOfPrice)})
                       </span>
                     </div>
                   </div>
                 ) : (
-                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 space-y-1">
+                  <div className="p-3 rounded-xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 text-xs text-[var(--bad)] space-y-1">
                     <div className="font-extrabold flex items-center gap-1.5">
                       <AlertTriangle className="w-4 h-4 shrink-0" />
                       <span>
@@ -312,7 +312,7 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
                 </div>
               </>
             ) : (
-              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
+              <div className="p-3 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/30 text-xs text-[var(--warn)] flex items-start gap-2">
                 <Info className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
                   Monthly volume is 0 units, so Allocated Overhead per Unit and All-In Cost per Unit are undefined (N/A). Direct Cost per unit is {formatNPR(line.directCostPerUnit)} and Allocated Fixed Overhead pool is {formatNPR(line.allocatedOverhead)}.
@@ -323,47 +323,47 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
 
           {/* Monthly Portfolio Totals */}
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-            <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <span className="text-[10px] font-bold uppercase text-slate-500 block">
+            <div className="p-3 rounded-xl border border-[var(--line)]">
+              <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                 Monthly Revenue ({line.monthlyVolume} units)
               </span>
-              <span className="text-sm font-black font-mono text-slate-900 dark:text-white tabular-nums">
+              <span className="text-sm font-black font-mono text-[var(--ink)] tabular-nums">
                 {formatNPR(line.monthlyRevenue)}
               </span>
             </div>
-            <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <span className="text-[10px] font-bold uppercase text-slate-500 block">
+            <div className="p-3 rounded-xl border border-[var(--line)]">
+              <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                 Total Direct Costs
               </span>
-              <span className="text-sm font-black font-mono text-slate-900 dark:text-white tabular-nums">
+              <span className="text-sm font-black font-mono text-[var(--ink)] tabular-nums">
                 {formatNPR(line.monthlyDirectCosts)}
               </span>
             </div>
-            <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <span className="text-[10px] font-bold uppercase text-slate-500 block">
+            <div className="p-3 rounded-xl border border-[var(--line)]">
+              <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                 Gross Profit / Contribution
               </span>
-              <span className="text-sm font-black font-mono text-slate-900 dark:text-white tabular-nums">
+              <span className="text-sm font-black font-mono text-[var(--ink)] tabular-nums">
                 {formatNPR(line.monthlyContribution)} ({formatPercent(line.grossMarginPct)})
               </span>
             </div>
-            <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <span className="text-[10px] font-bold uppercase text-slate-500 block">
+            <div className="p-3 rounded-xl border border-[var(--line)]">
+              <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                 Allocated Overhead ({line.allocationPercentage.toFixed(2)}%)
               </span>
-              <span className="text-sm font-black font-mono text-indigo-600 dark:text-indigo-400 tabular-nums">
+              <span className="text-sm font-black font-mono text-[var(--brand)] tabular-nums">
                 {formatNPR(line.allocatedOverhead)}
               </span>
             </div>
-            <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <span className="text-[10px] font-bold uppercase text-slate-500 block">
+            <div className="p-3 rounded-xl border border-[var(--line)]">
+              <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                 Allocated Net Profit
               </span>
               <span
                 className={`text-sm font-black font-mono tabular-nums inline-flex items-center gap-1 ${
                   line.allocatedNetProfit >= 0
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
+                    ? 'text-[var(--ok)]'
+                    : 'text-[var(--bad)]'
                 }`}
               >
                 {line.allocatedNetProfit >= 0 ? (
@@ -374,11 +374,11 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
                 {formatNPR(line.allocatedNetProfit)} ({formatPercent(line.netProfitMarginPct)})
               </span>
             </div>
-            <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <span className="text-[10px] font-bold uppercase text-slate-500 block">
+            <div className="p-3 rounded-xl border border-[var(--line)]">
+              <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                 Break-Even Volume
               </span>
-              <span className="text-sm font-black font-mono text-slate-900 dark:text-white tabular-nums">
+              <span className="text-sm font-black font-mono text-[var(--ink)] tabular-nums">
                 {line.breakEvenReachable && line.breakEvenUnits !== null
                   ? `${line.breakEvenUnits.toLocaleString()} units`
                   : 'Unreachable'}
@@ -388,18 +388,18 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
 
           {/* Itemized Direct Cost Breakdown (if configured) */}
           {itemizedComponents.length > 0 && (
-            <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-2">
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="p-4 rounded-xl border border-[var(--line)] space-y-2">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink-2)]">
                 Itemized Direct Cost Components (Sum = {formatNPR(line.directCostPerUnit)})
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 {itemizedComponents.map((comp, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50"
+                    className="flex items-center justify-between p-2 rounded-lg bg-[var(--raised)]"
                   >
-                    <span className="text-slate-600 dark:text-slate-300 font-medium">{comp.label}</span>
-                    <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
+                    <span className="text-[var(--ink-2)] font-medium">{comp.label}</span>
+                    <span className="font-mono font-bold text-[var(--ink)] tabular-nums">
                       {formatNPR(comp.amount)}
                     </span>
                   </div>
@@ -425,7 +425,7 @@ export const ProductProfitabilityDetailModal: React.FC<ProductProfitabilityDetai
                 onClose();
                 onEditRequested(rawRecord);
               }}
-              className="rounded-xl bg-slate-950 dark:bg-indigo-600 text-white text-xs font-bold h-9 px-4 cursor-pointer"
+              className="rounded-xl bg-[var(--brand-fill)] text-[var(--on-brand)] text-xs font-bold h-9 px-4 cursor-pointer"
             >
               <Edit3 className="w-3.5 h-3.5 mr-1.5" />
               Edit Line Item

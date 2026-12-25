@@ -304,10 +304,10 @@ export default function UserOverviewCards({ className }: UserOverviewCardsProps)
 
                   {/* Rate / Percentage */}
                   <div className="p-3 sm:p-3.5 rounded-2xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-center space-y-0.5 min-w-0">
-                    <span className="text-[10px] font-extrabold text-[var(--accent-primary)] dark:text-[var(--accent-light)] uppercase tracking-wider block">
+                    <span className="text-[10px] font-extrabold text-[var(--accent-primary)] uppercase tracking-wider block">
                       Rate
                     </span>
-                    <strong className="text-xl sm:text-2xl font-black text-[var(--accent-primary)] dark:text-[var(--accent-light)] tabular-nums block">
+                    <strong className="text-xl sm:text-2xl font-black text-[var(--accent-primary)] tabular-nums block">
                       {attendanceData.stats.attendanceRate !== null ? `${attendanceData.stats.attendanceRate}%` : '—'}
                     </strong>
                     <span className="text-[10px] font-semibold text-[var(--text-muted)] block">

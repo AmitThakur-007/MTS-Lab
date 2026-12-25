@@ -47,22 +47,14 @@ function DialogContent({
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
 }) {
-  const classNameStr = typeof className === 'string' ? className : '';
-  const hasDarkBg = classNameStr.includes('dark:bg-');
-  const hasBgWhite = classNameStr.includes('bg-white') || classNameStr.includes('bg-slate-50') || classNameStr.includes('bg-gray-50');
-  const hasLightBorder = classNameStr.includes('border-slate-200') || classNameStr.includes('border-gray-200') || classNameStr.includes('border-slate-100') || classNameStr.includes('border-gray-100');
-  const hasDarkBorder = classNameStr.includes('dark:border-');
-
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid min-w-0 [&>*]:min-w-0 w-[calc(100vw-1.5rem)] sm:w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-[var(--border-default)] bg-[var(--modal-surface)] p-4 sm:p-6 text-sm text-[var(--text-primary)] mts-popover-shadow duration-100 outline-none max-h-[88dvh] sm:max-h-[90dvh] overflow-y-auto data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-          className,
-          hasBgWhite && !hasDarkBg && "mts-modal-surface",
-          hasLightBorder && !hasDarkBorder && "border-[var(--border-default)]"
+          "fixed top-1/2 left-1/2 z-50 grid min-w-0 [&>*]:min-w-0 w-[calc(100vw-1.5rem)] sm:w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] p-4 sm:p-6 text-sm text-[var(--ink)] duration-100 outline-none max-h-[88dvh] sm:max-h-[90dvh] overflow-y-auto data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          className
         )}
         {...props}
       >
@@ -109,7 +101,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t border-[var(--border-default)] bg-[var(--surface-secondary)] p-4 sm:flex-row sm:justify-end",
+        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t border-[var(--line)] bg-[var(--raised)] p-4 sm:flex-row sm:justify-end",
         className
       )}
       {...props}
@@ -129,7 +121,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        "font-heading text-base leading-none font-semibold text-[var(--text-primary)]",
+        "font-heading text-base leading-none font-semibold text-[var(--ink)]",
         className
       )}
       {...props}
@@ -145,7 +137,7 @@ function DialogDescription({
     <DialogPrimitive.Description
       data-slot="dialog-description"
       className={cn(
-        "text-sm text-[var(--text-secondary)] *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-[var(--text-primary)]",
+        "text-sm text-[var(--ink-2)] *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-[var(--ink)]",
         className
       )}
       {...props}

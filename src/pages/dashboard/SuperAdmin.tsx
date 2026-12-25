@@ -433,15 +433,15 @@ export default function SuperAdmin() {
   const getActionBadgeColor = (action: string) => {
     const act = (action || '').toUpperCase();
     if (act.includes('SUCCESS') || act.includes('CREATED') || act.includes('ENABLED')) {
-      return 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/80';
+      return 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30';
     }
     if (act.includes('FAILED') || act.includes('DELETED') || act.includes('DISABLED') || act.includes('DENIED') || act.includes('BLOCKED')) {
-      return 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/80';
+      return 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30';
     }
     if (act.includes('OTP') || act.includes('PASSWORD') || act.includes('EMAIL') || act.includes('STATUS') || act.includes('ROLE')) {
-      return 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/80';
+      return 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30';
     }
-    return 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+    return 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]';
   };
 
   const formatAuditDetails = (rawDetails?: string | null): { text: string; pairs: Array<{ key: string; value: string }> | null } => {
@@ -494,30 +494,30 @@ export default function SuperAdmin() {
   return (
     <div className="flex-1 min-w-0 w-full max-w-full space-y-6 sm:space-y-8 pb-20">
       {/* Header Banner */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white dark:bg-slate-900 p-4 sm:p-6 lg:p-7 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xs min-w-0">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-[var(--surface)] p-4 sm:p-6 lg:p-7 rounded-3xl border border-[var(--line)] shadow-2xs min-w-0">
         <div className="space-y-2 max-w-2xl min-w-0 w-full lg:w-auto">
           <Button 
             variant="ghost" 
             size="sm" 
-            className="w-fit gap-1.5 font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-xl px-2.5 h-8 cursor-pointer" 
+            className="w-fit gap-1.5 font-bold text-[var(--ink-2)] hover:text-[var(--ink)] rounded-xl px-2.5 h-8 cursor-pointer" 
             onClick={() => navigate(-1)}
           >
             <ArrowLeft className="h-4 w-4 shrink-0" /> Back to Dashboard
           </Button>
           <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 min-w-0">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-100 dark:border-rose-900/60 flex items-center justify-center text-rose-600 dark:text-rose-400 shadow-2xs shrink-0 mt-0.5 sm:mt-0">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 flex items-center justify-center text-[var(--bad)] shadow-2xs shrink-0 mt-0.5 sm:mt-0">
               <ShieldAlert className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap min-w-0">
-                <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-slate-900 dark:text-white break-words">
+                <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-[var(--ink)] break-words">
                   Super Admin Console
                 </h1>
-                <Badge className="h-auto min-h-5 whitespace-normal bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-900/60 font-extrabold text-[10px]">
+                <Badge className="h-auto min-h-5 whitespace-normal bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 font-extrabold text-[10px]">
                   RESTRICTED PRIVILEGES
                 </Badge>
               </div>
-              <p className="text-slate-500 dark:text-slate-400 font-medium text-xs mt-1 leading-relaxed">
+              <p className="text-[var(--ink-2)] font-medium text-xs mt-1 leading-relaxed">
                 Security surveillance, immutable audit logs, applet federation &amp; system data governance.
               </p>
             </div>
@@ -546,34 +546,34 @@ export default function SuperAdmin() {
 
       {/* Main Tabs */}
       <Tabs defaultValue="audit-logs" className="space-y-6 min-w-0">
-        <TabsList className="bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-full flex flex-wrap gap-1.5 h-auto">
-          <TabsTrigger value="audit-logs" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-700 dark:data-[state=active]:text-white data-[state=active]:shadow-sm whitespace-normal text-left">
-            <Shield className="h-4 w-4 mr-1.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+        <TabsList className="bg-[var(--raised)] p-1.5 rounded-2xl border border-[var(--line)] w-full max-w-full flex flex-wrap gap-1.5 h-auto">
+          <TabsTrigger value="audit-logs" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] data-[state=active]:shadow-sm whitespace-normal text-left">
+            <Shield className="h-4 w-4 mr-1.5 text-[var(--brand)] shrink-0" />
             <span>Activity &amp; Security Logs</span>
-            <span className="ml-1.5 text-[10px] font-mono font-black bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded-md tabular-nums">{auditTotal}</span>
+            <span className="ml-1.5 text-[10px] font-mono font-black bg-[var(--line)] text-[var(--ink-2)] px-1.5 py-0.5 rounded-md tabular-nums">{auditTotal}</span>
           </TabsTrigger>
-          <TabsTrigger value="theme-controller" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-700 dark:data-[state=active]:text-white data-[state=active]:shadow-sm whitespace-normal text-left">
-            <Palette className="h-4 w-4 mr-1.5 text-pink-600 dark:text-pink-400 shrink-0" />
+          <TabsTrigger value="theme-controller" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] data-[state=active]:shadow-sm whitespace-normal text-left">
+            <Palette className="h-4 w-4 mr-1.5 text-[var(--bad)] shrink-0" />
             <span>Theme Controller</span>
           </TabsTrigger>
-          <TabsTrigger value="permanent-deletion" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-700 dark:data-[state=active]:text-white data-[state=active]:shadow-sm whitespace-normal text-left">
-            <Trash2 className="h-4 w-4 mr-1.5 text-rose-600 dark:text-rose-400 shrink-0" />
+          <TabsTrigger value="permanent-deletion" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] data-[state=active]:shadow-sm whitespace-normal text-left">
+            <Trash2 className="h-4 w-4 mr-1.5 text-[var(--bad)] shrink-0" />
             <span>Permanent Deletion</span>
           </TabsTrigger>
-          <TabsTrigger value="staff-directory" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-700 dark:data-[state=active]:text-white data-[state=active]:shadow-sm whitespace-normal text-left">
-            <Users className="h-4 w-4 mr-1.5 text-purple-600 dark:text-purple-400 shrink-0" />
+          <TabsTrigger value="staff-directory" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] data-[state=active]:shadow-sm whitespace-normal text-left">
+            <Users className="h-4 w-4 mr-1.5 text-[var(--brand)] shrink-0" />
             <span>Staff Directory</span>
           </TabsTrigger>
-          <TabsTrigger value="slideshow-cms" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-700 dark:data-[state=active]:text-white data-[state=active]:shadow-sm whitespace-normal text-left">
-            <Layers className="h-4 w-4 mr-1.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+          <TabsTrigger value="slideshow-cms" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] data-[state=active]:shadow-sm whitespace-normal text-left">
+            <Layers className="h-4 w-4 mr-1.5 text-[var(--brand)] shrink-0" />
             <span>Hero Slideshow CMS</span>
           </TabsTrigger>
-          <TabsTrigger value="data-wipe" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-700 dark:data-[state=active]:text-white data-[state=active]:shadow-sm whitespace-normal text-left">
-            <ShieldAlert className="h-4 w-4 mr-1.5 text-amber-600 dark:text-amber-400 shrink-0" />
+          <TabsTrigger value="data-wipe" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] data-[state=active]:shadow-sm whitespace-normal text-left">
+            <ShieldAlert className="h-4 w-4 mr-1.5 text-[var(--warn)] shrink-0" />
             <span>System Data Purge</span>
           </TabsTrigger>
-          <TabsTrigger value="applet-sharing" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-700 dark:data-[state=active]:text-white data-[state=active]:shadow-sm whitespace-normal text-left">
-            <FileDown className="h-4 w-4 mr-1.5 text-blue-600 dark:text-blue-400 shrink-0" />
+          <TabsTrigger value="applet-sharing" className="rounded-xl py-2 px-3 sm:px-4 font-bold text-xs data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] data-[state=active]:shadow-sm whitespace-normal text-left">
+            <FileDown className="h-4 w-4 mr-1.5 text-[var(--info)] shrink-0" />
             <span>Federation &amp; Sharing</span>
           </TabsTrigger>
         </TabsList>
@@ -600,16 +600,16 @@ export default function SuperAdmin() {
 
         {/* Tab 1: Activity & Security Logs */}
         <TabsContent value="audit-logs" className="space-y-6 min-w-0">
-          <Card className="py-0 gap-0 rounded-3xl sm:rounded-[32px] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden min-w-0">
-            <CardHeader className="p-5 sm:p-7 lg:p-8 bg-slate-900 dark:bg-slate-950 text-white flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+          <Card className="py-0 gap-0 rounded-3xl sm:rounded-[32px] border border-[var(--line)] shadow-sm bg-[var(--surface)] overflow-hidden min-w-0">
+            <CardHeader className="p-5 sm:p-7 lg:p-8 bg-[var(--raised)] border-b border-[var(--line)] text-[var(--ink)] flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <Badge className="bg-indigo-500/20 text-indigo-300 border-indigo-500/30 text-[10px] font-bold">
+                  <Badge className="bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30 text-[10px] font-bold">
                     IMMUTABLE AUDIT TRAIL
                   </Badge>
                 </div>
-                <CardTitle className="text-xl sm:text-2xl font-black mt-2 text-white">Security &amp; Activity Surveillance</CardTitle>
-                <CardDescription className="text-slate-400 text-xs font-semibold">
+                <CardTitle className="text-xl sm:text-2xl font-black mt-2 text-[var(--ink)]">Security &amp; Activity Surveillance</CardTitle>
+                <CardDescription className="text-[var(--ink-2)] text-xs font-semibold">
                   Real-time recording of logins, 2FA verifications, password updates, role mutations, and system events.
                 </CardDescription>
               </div>
@@ -633,9 +633,9 @@ export default function SuperAdmin() {
                       size="sm"
                       variant="outline"
                       onClick={() => setIsClearLogsOpen(true)}
-                      className="h-10 px-3.5 bg-slate-800 text-rose-300 border-rose-900/50 hover:bg-rose-950/40 hover:text-rose-200 rounded-xl text-xs font-bold gap-2 cursor-pointer transition-colors"
+                      className="h-10 px-3.5 bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 hover:opacity-90 rounded-xl text-xs font-bold gap-2 cursor-pointer transition-colors"
                     >
-                      <AlertTriangle className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+                      <AlertTriangle className="h-3.5 w-3.5 text-[var(--bad)] shrink-0" />
                       <span>Clear Logs</span>
                     </Button>
                   </Tooltip>
@@ -646,37 +646,37 @@ export default function SuperAdmin() {
                     variant="outline"
                     onClick={() => fetchAuditLogs()}
                     disabled={auditLoading}
-                    className="h-10 px-3.5 bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700 hover:text-white rounded-xl text-xs font-bold gap-2 cursor-pointer transition-colors"
+                    className="h-10 px-3.5 bg-[var(--surface)] text-[var(--ink)] border-[var(--line-strong)] hover:bg-[var(--line)] rounded-xl text-xs font-bold gap-2 cursor-pointer transition-colors"
                   >
-                    <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${auditLoading ? 'animate-spin text-indigo-400' : 'text-slate-400'}`} />
+                    <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${auditLoading ? 'animate-spin text-[var(--brand)]' : 'text-[var(--ink-2)]'}`} />
                     <span>Sync</span>
                   </Button>
                 </Tooltip>
-                <div className="px-3.5 py-2 bg-slate-800/80 rounded-2xl border border-slate-700/60 text-right ml-auto sm:ml-0">
-                  <div className="text-[10px] uppercase font-bold text-slate-400">Total Entries</div>
-                  <div className="text-lg sm:text-xl font-black text-emerald-400 tabular-nums">{auditTotal.toLocaleString()}</div>
+                <div className="px-3.5 py-2 bg-[var(--surface)] rounded-2xl border border-[var(--line)] text-right ml-auto sm:ml-0">
+                  <div className="text-[10px] uppercase font-bold text-[var(--ink-2)]">Total Entries</div>
+                  <div className="text-lg sm:text-xl font-black text-[var(--ok)] tabular-nums">{auditTotal.toLocaleString()}</div>
                 </div>
               </div>
             </CardHeader>
 
             <CardContent className="p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 min-w-0">
               {/* Search & Filter Bar */}
-              <div className="flex flex-col gap-3 bg-slate-50 dark:bg-slate-800/60 p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-700 min-w-0">
+              <div className="flex flex-col gap-3 bg-[var(--raised)] p-3.5 sm:p-4 rounded-2xl border border-[var(--line)] min-w-0">
                 <form onSubmit={handleSearchSubmit} className="w-full flex flex-col sm:flex-row gap-2 min-w-0">
                   <div className="relative flex-1 min-w-0">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)] pointer-events-none" />
                     <Input 
                       placeholder="Search action, email, user, IP, resource..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full min-w-0 pl-10 pr-8 h-11 bg-white dark:bg-slate-900 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-semibold dark:text-white"
+                      className="w-full min-w-0 pl-10 pr-8 h-11 bg-[var(--surface)] rounded-xl border-[var(--line)] text-xs font-semibold"
                     />
                     {searchQuery && (
                       <Tooltip content="Clear search" side="top">
                         <button
                           type="button"
                           onClick={handleClearSearch}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-white text-xs font-bold p-1 cursor-pointer"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-3)] hover:text-[var(--ink-2)] text-xs font-bold p-1 cursor-pointer"
                           aria-label="Clear search"
                         >
                           ✕
@@ -684,7 +684,7 @@ export default function SuperAdmin() {
                       </Tooltip>
                     )}
                   </div>
-                  <Button type="submit" size="sm" className="h-11 px-5 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white font-bold text-xs cursor-pointer shrink-0">
+                  <Button type="submit" size="sm" className="h-11 px-5 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-bold text-xs cursor-pointer shrink-0">
                     Search
                   </Button>
                 </form>
@@ -695,7 +695,7 @@ export default function SuperAdmin() {
                     aria-label="Filter by action"
                     value={filterAction} 
                     onChange={(e) => { setFilterAction(e.target.value); setAuditPage(1); }}
-                    className="w-full min-w-0 h-11 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
+                    className="w-full min-w-0 h-11 px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--ink-2)] outline-none"
                   >
                     <option value="ALL">All Actions</option>
                     <option value="LOGIN_SUCCESS">Login Success</option>
@@ -720,7 +720,7 @@ export default function SuperAdmin() {
                     aria-label="Filter by role"
                     value={filterRole} 
                     onChange={(e) => { setFilterRole(e.target.value); setAuditPage(1); }}
-                    className="w-full min-w-0 h-11 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
+                    className="w-full min-w-0 h-11 px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--ink-2)] outline-none"
                   >
                     <option value="ALL">All Roles</option>
                     <option value="SUPER_ADMIN">Super Admin</option>
@@ -738,7 +738,7 @@ export default function SuperAdmin() {
                     aria-label="Filter by status"
                     value={filterStatus} 
                     onChange={(e) => { setFilterStatus(e.target.value); setAuditPage(1); }}
-                    className="w-full min-w-0 h-11 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
+                    className="w-full min-w-0 h-11 px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--ink-2)] outline-none"
                   >
                     <option value="ALL">All Statuses</option>
                     <option value="SUCCESS">Success</option>
@@ -750,7 +750,7 @@ export default function SuperAdmin() {
                     aria-label="Filter by resource"
                     value={filterResource} 
                     onChange={(e) => { setFilterResource(e.target.value); setAuditPage(1); }}
-                    className="w-full min-w-0 h-11 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
+                    className="w-full min-w-0 h-11 px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--ink-2)] outline-none"
                   >
                     <option value="ALL">All Resources</option>
                     <option value="AUTH">AUTH</option>
@@ -762,24 +762,24 @@ export default function SuperAdmin() {
                   </select>
 
                   {/* Date Range Filters */}
-                  <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 h-11 min-w-0">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">From</span>
+                  <div className="flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--line)] rounded-xl px-2.5 h-11 min-w-0">
+                    <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase shrink-0">From</span>
                     <input
                       aria-label="Filter start date"
                       type="date"
                       value={filterStartDate}
                       onChange={(e) => { setFilterStartDate(e.target.value); setAuditPage(1); }}
-                      className="w-full min-w-0 text-xs font-bold text-slate-700 dark:text-slate-200 bg-transparent outline-none cursor-pointer"
+                      className="w-full min-w-0 text-xs font-bold text-[var(--ink-2)] bg-transparent outline-none cursor-pointer"
                     />
                   </div>
-                  <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 h-11 min-w-0">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">To</span>
+                  <div className="flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--line)] rounded-xl px-2.5 h-11 min-w-0">
+                    <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase shrink-0">To</span>
                     <input
                       aria-label="Filter end date"
                       type="date"
                       value={filterEndDate}
                       onChange={(e) => { setFilterEndDate(e.target.value); setAuditPage(1); }}
-                      className="w-full min-w-0 text-xs font-bold text-slate-700 dark:text-slate-200 bg-transparent outline-none cursor-pointer"
+                      className="w-full min-w-0 text-xs font-bold text-[var(--ink-2)] bg-transparent outline-none cursor-pointer"
                     />
                   </div>
                 </div>
@@ -791,7 +791,7 @@ export default function SuperAdmin() {
                       variant="outline"
                       size="sm"
                       onClick={handleResetFilters}
-                      className="h-9 px-3.5 rounded-xl border-dashed border-slate-300 dark:border-slate-600 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      className="h-9 px-3.5 rounded-xl border-dashed border-[var(--line-strong)] text-xs font-bold text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--raised)] cursor-pointer"
                     >
                       Reset Filters
                     </Button>
@@ -809,31 +809,31 @@ export default function SuperAdmin() {
               ) : (
                 <div
                   aria-busy={isAuditRefreshing}
-                  className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden min-w-0 w-full bg-white dark:bg-slate-900"
+                  className="border border-[var(--line)] rounded-2xl overflow-hidden min-w-0 w-full bg-[var(--surface)]"
                 >
                   {auditError ? (
-                    <div className="py-12 px-4 text-center text-rose-500 dark:text-rose-400">
-                      <AlertTriangle className="h-8 w-8 mx-auto mb-2 text-rose-500 dark:text-rose-400 shrink-0" />
-                      <p className="font-bold text-xs text-rose-700 dark:text-rose-300">{auditError}</p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Unable to load audit logs from the database.</p>
+                    <div className="py-12 px-4 text-center text-[var(--bad)]">
+                      <AlertTriangle className="h-8 w-8 mx-auto mb-2 text-[var(--bad)] shrink-0" />
+                      <p className="font-bold text-xs text-[var(--bad)]">{auditError}</p>
+                      <p className="text-[11px] text-[var(--ink-2)] mt-1">Unable to load audit logs from the database.</p>
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() => fetchAuditLogs()}
-                        className="mt-3 h-8 px-4 text-xs font-bold border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                        className="mt-3 h-8 px-4 text-xs font-bold border-[var(--bad)]/30 text-[var(--bad)] hover:bg-[var(--bad-soft)] cursor-pointer"
                       >
                         Retry
                       </Button>
                     </div>
                   ) : auditLogs.length === 0 ? (
-                    <div className="py-12 px-4 text-center text-slate-400">
+                    <div className="py-12 px-4 text-center text-[var(--ink-3)]">
                       <Activity className="h-8 w-8 mx-auto mb-2 opacity-30 shrink-0" />
-                      <p className="font-semibold text-xs text-slate-700 dark:text-slate-300">
+                      <p className="font-semibold text-xs text-[var(--ink-2)]">
                         {hasActiveFilters ? 'No audit logs matching current filter criteria' : 'No audit logs recorded in system yet'}
                       </p>
                       {hasActiveFilters && (
                         <div className="mt-2">
-                          <p className="text-[11px] text-slate-400 mb-2">Try adjusting search keywords or clearing active filters.</p>
+                          <p className="text-[11px] text-[var(--ink-3)] mb-2">Try adjusting search keywords or clearing active filters.</p>
                           <Button
                             size="sm"
                             variant="outline"
@@ -850,16 +850,16 @@ export default function SuperAdmin() {
                       {/* Mobile & Tablet (< 1280px / xl): Structured Responsive Cards with all 7 fields */}
                       <div className="xl:hidden">
                         {isSuperAdmin && auditLogs.length > 0 && (
-                          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800">
+                          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[var(--raised)] border-b border-[var(--line)]">
                             <button
                               type="button"
                               onClick={handleToggleSelectAll}
-                              className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer py-1 px-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors"
+                              className="inline-flex items-center gap-2 text-xs font-bold text-[var(--ink-2)] cursor-pointer py-1 px-1.5 rounded-lg hover:bg-[var(--line)] transition-colors"
                             >
                               {selectedLogIds.length === auditLogs.length ? (
-                                <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                                <CheckSquare className="h-4 w-4 text-[var(--brand)] shrink-0" />
                               ) : (
-                                <Square className="h-4 w-4 text-slate-400 shrink-0" />
+                                <Square className="h-4 w-4 text-[var(--ink-3)] shrink-0" />
                               )}
                               <span>
                                 {selectedLogIds.length === auditLogs.length
@@ -868,7 +868,7 @@ export default function SuperAdmin() {
                               </span>
                             </button>
                             {selectedLogIds.length > 0 && (
-                              <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
+                              <span className="text-[11px] font-bold text-[var(--brand)] tabular-nums">
                                 {selectedLogIds.length} selected
                               </span>
                             )}
@@ -890,8 +890,8 @@ export default function SuperAdmin() {
                                 key={log.id}
                                 className={`rounded-2xl border p-3.5 sm:p-4 space-y-3 min-w-0 transition-colors ${
                                   isSelected
-                                    ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/40 dark:bg-indigo-950/20'
-                                    : 'border-slate-200/90 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30'
+                                    ? 'border-[var(--brand)]/30 bg-[var(--brand-soft)]'
+                                    : 'border-[var(--line)] bg-[var(--raised)]'
                                 }`}
                               >
                                 {/* Field 1 & 2: Action & Timestamp */}
@@ -902,28 +902,28 @@ export default function SuperAdmin() {
                                         <button
                                           type="button"
                                           onClick={() => handleToggleSelectLog(log.id)}
-                                          className="h-8 w-8 -ml-1 -mt-0.5 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg cursor-pointer transition-colors shrink-0"
+                                          className="h-8 w-8 -ml-1 -mt-0.5 flex items-center justify-center hover:bg-[var(--line)] rounded-lg cursor-pointer transition-colors shrink-0"
                                           aria-label={`Select audit log ${log.action}`}
                                         >
                                           {isSelected ? (
-                                            <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                                            <CheckSquare className="h-4 w-4 text-[var(--brand)] shrink-0" />
                                           ) : (
-                                            <Square className="h-4 w-4 text-slate-400 dark:text-slate-500 shrink-0" />
+                                            <Square className="h-4 w-4 text-[var(--ink-3)] shrink-0" />
                                           )}
                                         </button>
                                       </Tooltip>
                                     )}
                                     <div className="min-w-0 space-y-0.5">
-                                      <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                      <span className="block text-[9px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                                         Action
                                       </span>
                                       <span
                                         className={`inline-flex max-w-full items-start gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-black border leading-tight ${getActionBadgeColor(log.action)}`}
                                       >
                                         {log.status === 'SUCCESS' ? (
-                                          <CheckCircle className="h-3 w-3 mt-0.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                          <CheckCircle className="h-3 w-3 mt-0.5 text-[var(--ok)] shrink-0" />
                                         ) : (
-                                          <XCircle className="h-3 w-3 mt-0.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                                          <XCircle className="h-3 w-3 mt-0.5 text-[var(--bad)] shrink-0" />
                                         )}
                                         <span className="min-w-0 break-words [overflow-wrap:anywhere]">{log.action}</span>
                                       </span>
@@ -931,30 +931,30 @@ export default function SuperAdmin() {
                                   </div>
 
                                   <div className="text-left sm:text-right shrink-0">
-                                    <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                    <span className="block text-[9px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                                       Timestamp
                                     </span>
-                                    <span className="font-mono text-[11px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                                    <span className="font-mono text-[11px] font-semibold text-[var(--ink-2)] tabular-nums">
                                       {fullStr}
                                     </span>
                                   </div>
                                 </div>
 
                                 {/* Field 3 & 4: Actor/Role & Resource */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 border-t border-slate-200/70 dark:border-slate-700/60 min-w-0">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 border-t border-[var(--line)] min-w-0">
                                   <div className="min-w-0 space-y-1">
-                                    <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                    <span className="block text-[9px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                                       Actor / Role
                                     </span>
-                                    <div className="font-bold text-xs text-slate-900 dark:text-slate-100 leading-snug break-words [overflow-wrap:anywhere]">
+                                    <div className="font-bold text-xs text-[var(--ink)] leading-snug break-words [overflow-wrap:anywhere]">
                                       {actorName}
                                     </div>
-                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug break-all [overflow-wrap:anywhere]">
+                                    <div className="text-[11px] text-[var(--ink-2)] leading-snug break-all [overflow-wrap:anywhere]">
                                       {actorEmail}
                                     </div>
                                     {actorRole && (
                                       <div className="pt-0.5">
-                                        <Badge className="h-auto min-h-5 max-w-full whitespace-normal break-words text-left text-[9px] font-black leading-tight bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 px-1.5 py-0.5 rounded-md">
+                                        <Badge className="h-auto min-h-5 max-w-full whitespace-normal break-words text-left text-[9px] font-black leading-tight bg-[var(--raised)] text-[var(--ink-2)] border border-[var(--line)] px-1.5 py-0.5 rounded-md">
                                           {actorRole}
                                         </Badge>
                                       </div>
@@ -962,16 +962,16 @@ export default function SuperAdmin() {
                                   </div>
 
                                   <div className="min-w-0 space-y-1">
-                                    <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                    <span className="block text-[9px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                                       Resource
                                     </span>
                                     <div>
-                                      <Badge className="h-auto min-h-5 max-w-full whitespace-normal break-words text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 px-2 py-0.5 rounded-md">
+                                      <Badge className="h-auto min-h-5 max-w-full whitespace-normal break-words text-[10px] font-bold bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30 px-2 py-0.5 rounded-md">
                                         {log.resource || 'SYSTEM'}
                                       </Badge>
                                     </div>
                                     {log.resourceId && (
-                                      <div className="font-mono text-[10px] leading-snug text-slate-500 dark:text-slate-400 break-all [overflow-wrap:anywhere]">
+                                      <div className="font-mono text-[10px] leading-snug text-[var(--ink-2)] break-all [overflow-wrap:anywhere]">
                                         ID: {log.resourceId}
                                       </div>
                                     )}
@@ -979,42 +979,42 @@ export default function SuperAdmin() {
                                 </div>
 
                                 {/* Field 5: Details */}
-                                <div className="p-2.5 sm:p-3 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/60 space-y-1 min-w-0">
-                                  <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                <div className="p-2.5 sm:p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-1 min-w-0">
+                                  <span className="block text-[9px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                                     Details
                                   </span>
                                   {parsedDetails.pairs ? (
-                                    <div className="space-y-1 text-[11px] leading-relaxed text-slate-700 dark:text-slate-300">
+                                    <div className="space-y-1 text-[11px] leading-relaxed text-[var(--ink-2)]">
                                       {parsedDetails.pairs.map((pair) => (
                                         <div key={pair.key} className="break-words [overflow-wrap:anywhere]">
-                                          <span className="font-bold text-slate-800 dark:text-slate-200">{pair.key}:</span>{' '}
+                                          <span className="font-bold text-[var(--ink)]">{pair.key}:</span>{' '}
                                           <span>{pair.value}</span>
                                         </div>
                                       ))}
                                     </div>
                                   ) : (
-                                    <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300 break-words [overflow-wrap:anywhere]">
+                                    <p className="text-xs leading-relaxed text-[var(--ink-2)] break-words [overflow-wrap:anywhere]">
                                       {parsedDetails.text}
                                     </p>
                                   )}
                                 </div>
 
                                 {/* Field 6 & 7: IP / Device & Actions */}
-                                <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-200/70 dark:border-slate-700/60 min-w-0">
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--line)] min-w-0">
                                   <div className="min-w-0 flex-1 space-y-0.5">
-                                    <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                    <span className="block text-[9px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                                       IP / Device
                                     </span>
-                                    <div className="font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200 break-words">
+                                    <div className="font-mono text-[11px] font-semibold text-[var(--ink-2)] break-words">
                                       {log.ipAddress || '127.0.0.1'}
                                     </div>
-                                    <div className="text-[10px] leading-snug text-slate-500 dark:text-slate-400 break-words [overflow-wrap:anywhere]">
+                                    <div className="text-[10px] leading-snug text-[var(--ink-2)] break-words [overflow-wrap:anywhere]">
                                       {deviceLabel}
                                     </div>
                                   </div>
 
                                   <div className="flex flex-col items-end gap-0.5 shrink-0">
-                                    <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                    <span className="text-[9px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                                       Actions
                                     </span>
                                     <div className="flex items-center gap-1.5">
@@ -1022,11 +1022,11 @@ export default function SuperAdmin() {
                                         <Button
                                           size="sm"
                                           variant="outline"
-                                          className="h-9 w-9 p-0 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                          className="h-9 w-9 p-0 rounded-xl border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--raised)] cursor-pointer"
                                           onClick={() => setSelectedLog(log)}
                                           aria-label="Inspect log details"
                                         >
-                                          <Eye className="h-4 w-4 text-slate-600 dark:text-slate-300 shrink-0" />
+                                          <Eye className="h-4 w-4 text-[var(--ink-2)] shrink-0" />
                                         </Button>
                                       </Tooltip>
                                       {isSuperAdmin && (
@@ -1034,7 +1034,7 @@ export default function SuperAdmin() {
                                           <Button
                                             size="sm"
                                             variant="outline"
-                                            className="h-9 w-9 p-0 rounded-xl border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400 cursor-pointer"
+                                            className="h-9 w-9 p-0 rounded-xl border-[var(--bad)]/30 bg-[var(--surface)] hover:bg-[var(--bad-soft)] text-[var(--bad)] cursor-pointer"
                                             onClick={() => {
                                               setTargetDeleteLog(log);
                                               setIsSingleDeleteOpen(true);
@@ -1082,20 +1082,20 @@ export default function SuperAdmin() {
                             )}
                           </colgroup>
                           <thead>
-                            <tr className="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-[10px]">
+                            <tr className="bg-[var(--raised)] border-b border-[var(--line)] font-bold text-[var(--ink-2)] uppercase tracking-wider text-[10px]">
                               {isSuperAdmin && (
                                 <th className="py-3.5 px-2 text-center">
                                   <Tooltip content={selectedLogIds.length === auditLogs.length && auditLogs.length > 0 ? 'Deselect all' : 'Select all logs on page'} side="top">
                                     <button
                                       type="button"
                                       onClick={handleToggleSelectAll}
-                                      className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer transition-colors"
+                                      className="p-1 hover:bg-[var(--line)] rounded cursor-pointer transition-colors"
                                       aria-label={selectedLogIds.length === auditLogs.length && auditLogs.length > 0 ? 'Deselect all logs on page' : 'Select all logs on page'}
                                     >
                                       {auditLogs.length > 0 && selectedLogIds.length === auditLogs.length ? (
-                                        <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                                        <CheckSquare className="h-4 w-4 text-[var(--brand)] shrink-0" />
                                       ) : (
-                                        <Square className="h-4 w-4 text-slate-400 shrink-0" />
+                                        <Square className="h-4 w-4 text-[var(--ink-3)] shrink-0" />
                                       )}
                                     </button>
                                   </Tooltip>
@@ -1110,7 +1110,7 @@ export default function SuperAdmin() {
                               <th className={`py-3.5 ${desktopEdgePad} text-center leading-tight`}>Actions</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          <tbody className="divide-y divide-[var(--line)]">
                             {auditLogs.map((log) => {
                               const { dateStr, timeStr, fullStr } = formatAuditDateParts(log.createdAt);
                               const parsedDetails = formatAuditDetails(log.details);
@@ -1122,8 +1122,8 @@ export default function SuperAdmin() {
                               return (
                                 <tr
                                   key={log.id}
-                                  className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors ${
-                                    selectedLogIds.includes(log.id) ? 'bg-indigo-50/40 dark:bg-indigo-950/20' : ''
+                                  className={`hover:bg-[var(--raised)] transition-colors ${
+                                    selectedLogIds.includes(log.id) ? 'bg-[var(--brand-soft)]' : ''
                                   }`}
                                 >
                                   {isSuperAdmin && (
@@ -1132,13 +1132,13 @@ export default function SuperAdmin() {
                                         <button
                                           type="button"
                                           onClick={() => handleToggleSelectLog(log.id)}
-                                          className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer transition-colors"
+                                          className="p-1 hover:bg-[var(--line)] rounded cursor-pointer transition-colors"
                                           aria-label={`Select audit log ${log.action}`}
                                         >
                                           {selectedLogIds.includes(log.id) ? (
-                                            <CheckSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                                            <CheckSquare className="h-4 w-4 text-[var(--brand)] shrink-0" />
                                           ) : (
-                                            <Square className="h-4 w-4 text-slate-300 dark:text-slate-600 shrink-0" />
+                                            <Square className="h-4 w-4 text-[var(--ink-3)] shrink-0" />
                                           )}
                                         </button>
                                       </Tooltip>
@@ -1146,12 +1146,12 @@ export default function SuperAdmin() {
                                   )}
 
                                   {/* 1. TIMESTAMP */}
-                                  <td className={`py-3.5 ${desktopEdgePad} align-top text-slate-600 dark:text-slate-300 font-mono text-[11px] tabular-nums leading-snug`}>
+                                  <td className={`py-3.5 ${desktopEdgePad} align-top text-[var(--ink-2)] font-mono text-[11px] tabular-nums leading-snug`}>
                                     <Tooltip content={fullStr} side="top">
                                       <div>
-                                        <div className="font-semibold text-slate-800 dark:text-slate-200">{dateStr}</div>
+                                        <div className="font-semibold text-[var(--ink)]">{dateStr}</div>
                                         {timeStr && (
-                                          <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{timeStr}</div>
+                                          <div className="text-[10px] text-[var(--ink-2)] mt-0.5">{timeStr}</div>
                                         )}
                                       </div>
                                     </Tooltip>
@@ -1163,9 +1163,9 @@ export default function SuperAdmin() {
                                       className={`inline-flex max-w-full items-start gap-1.5 px-2 py-1 rounded-xl text-[10px] font-black border leading-tight text-left ${getActionBadgeColor(log.action)}`}
                                     >
                                       {log.status === 'SUCCESS' ? (
-                                        <CheckCircle className="h-3 w-3 mt-0.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                        <CheckCircle className="h-3 w-3 mt-0.5 text-[var(--ok)] shrink-0" />
                                       ) : (
-                                        <XCircle className="h-3 w-3 mt-0.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                                        <XCircle className="h-3 w-3 mt-0.5 text-[var(--bad)] shrink-0" />
                                       )}
                                       <span className="min-w-0 break-words [overflow-wrap:anywhere]">{log.action}</span>
                                     </span>
@@ -1174,18 +1174,18 @@ export default function SuperAdmin() {
                                   {/* 3. ACTOR / ROLE */}
                                   <td className={`py-3.5 ${desktopCellPad} align-top min-w-0`}>
                                     <Tooltip content={actorName} side="top" maxWidth={260}>
-                                      <div className="font-bold text-slate-900 dark:text-slate-100 leading-snug break-words [overflow-wrap:anywhere]">
+                                      <div className="font-bold text-[var(--ink)] leading-snug break-words [overflow-wrap:anywhere]">
                                         {actorName}
                                       </div>
                                     </Tooltip>
                                     <Tooltip content={actorEmail} side="bottom" maxWidth={280}>
-                                      <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug break-all [overflow-wrap:anywhere] mt-0.5">
+                                      <div className="text-[10px] text-[var(--ink-2)] leading-snug break-all [overflow-wrap:anywhere] mt-0.5">
                                         {actorEmail}
                                       </div>
                                     </Tooltip>
                                     {actorRole && (
                                       <div className="mt-1.5">
-                                        <Badge className="h-auto min-h-5 max-w-full whitespace-normal break-words text-left text-[9px] font-black leading-tight bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 px-1.5 py-0.5 rounded-md">
+                                        <Badge className="h-auto min-h-5 max-w-full whitespace-normal break-words text-left text-[9px] font-black leading-tight bg-[var(--raised)] text-[var(--ink-2)] border border-[var(--line)] px-1.5 py-0.5 rounded-md">
                                           {actorRole}
                                         </Badge>
                                       </div>
@@ -1195,13 +1195,13 @@ export default function SuperAdmin() {
                                   {/* 4. RESOURCE */}
                                   <td className={`py-3.5 ${desktopCellPad} align-top min-w-0`}>
                                     <div>
-                                      <Badge className="h-auto min-h-5 max-w-full whitespace-normal break-words text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 px-2 py-0.5 rounded-md">
+                                      <Badge className="h-auto min-h-5 max-w-full whitespace-normal break-words text-[10px] font-bold bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30 px-2 py-0.5 rounded-md">
                                         {log.resource || 'SYSTEM'}
                                       </Badge>
                                     </div>
                                     {log.resourceId && (
                                       <Tooltip content={`ID: ${log.resourceId}`} side="top" maxWidth={280}>
-                                        <div className="font-mono text-[10px] leading-snug text-slate-500 dark:text-slate-400 break-all [overflow-wrap:anywhere] mt-1">
+                                        <div className="font-mono text-[10px] leading-snug text-[var(--ink-2)] break-all [overflow-wrap:anywhere] mt-1">
                                           ID: {log.resourceId}
                                         </div>
                                       </Tooltip>
@@ -1209,13 +1209,13 @@ export default function SuperAdmin() {
                                   </td>
 
                                   {/* 5. DETAILS */}
-                                  <td className={`py-3.5 ${desktopCellPad} align-top min-w-0 font-medium text-slate-700 dark:text-slate-300`}>
+                                  <td className={`py-3.5 ${desktopCellPad} align-top min-w-0 font-medium text-[var(--ink-2)]`}>
                                     {parsedDetails.pairs ? (
                                       <Tooltip content={parsedDetails.text} side="top" maxWidth={340}>
                                         <div className="line-clamp-3 text-[11px] leading-relaxed break-words [overflow-wrap:anywhere]">
                                           {parsedDetails.pairs.map((pair, idx) => (
                                             <span key={pair.key} className="mr-2 inline-block break-words [overflow-wrap:anywhere]">
-                                              <span className="font-bold text-slate-800 dark:text-slate-200">{pair.key}:</span>{' '}
+                                              <span className="font-bold text-[var(--ink)]">{pair.key}:</span>{' '}
                                               <span>{pair.value}</span>
                                               {idx < parsedDetails.pairs!.length - 1 ? ' •' : ''}
                                             </span>
@@ -1232,12 +1232,12 @@ export default function SuperAdmin() {
                                   </td>
 
                                   {/* 6. IP / DEVICE */}
-                                  <td className={`py-3.5 ${desktopCellPad} align-top min-w-0 text-[11px] text-slate-500 dark:text-slate-400`}>
-                                    <div className="font-mono font-semibold text-slate-700 dark:text-slate-200 break-words">
+                                  <td className={`py-3.5 ${desktopCellPad} align-top min-w-0 text-[11px] text-[var(--ink-2)]`}>
+                                    <div className="font-mono font-semibold text-[var(--ink-2)] break-words">
                                       {log.ipAddress || '127.0.0.1'}
                                     </div>
                                     <Tooltip content={deviceLabel} side="top" maxWidth={280}>
-                                      <div className="text-[10px] leading-snug text-slate-500 dark:text-slate-400 break-words [overflow-wrap:anywhere] mt-0.5">
+                                      <div className="text-[10px] leading-snug text-[var(--ink-2)] break-words [overflow-wrap:anywhere] mt-0.5">
                                         {deviceLabel}
                                       </div>
                                     </Tooltip>
@@ -1250,11 +1250,11 @@ export default function SuperAdmin() {
                                         <Button
                                           size="sm"
                                           variant="ghost"
-                                          className="h-8 w-8 p-0 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                                          className="h-8 w-8 p-0 rounded-lg hover:bg-[var(--line)] cursor-pointer shrink-0"
                                           onClick={() => setSelectedLog(log)}
                                           aria-label="Inspect log details"
                                         >
-                                          <Eye className="h-4 w-4 text-slate-600 dark:text-slate-300 shrink-0" />
+                                          <Eye className="h-4 w-4 text-[var(--ink-2)] shrink-0" />
                                         </Button>
                                       </Tooltip>
                                       {isSuperAdmin && (
@@ -1262,7 +1262,7 @@ export default function SuperAdmin() {
                                           <Button
                                             size="sm"
                                             variant="ghost"
-                                            className="h-8 w-8 p-0 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950/50 text-rose-500 dark:text-rose-400 hover:text-rose-700 cursor-pointer shrink-0"
+                                            className="h-8 w-8 p-0 rounded-lg hover:bg-[var(--bad-soft)] text-[var(--bad)] hover:text-[var(--bad)] cursor-pointer shrink-0"
                                             onClick={() => {
                                               setTargetDeleteLog(log);
                                               setIsSingleDeleteOpen(true);
@@ -1285,8 +1285,8 @@ export default function SuperAdmin() {
                   )}
 
                   {/* Pagination footer */}
-                  <div className="bg-slate-50 dark:bg-slate-800/60 p-3.5 sm:p-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-center gap-3">
-                    <div className="text-xs text-slate-500 dark:text-slate-400 font-semibold tabular-nums text-center sm:text-left">
+                  <div className="bg-[var(--raised)] p-3.5 sm:p-4 border-t border-[var(--line)] flex flex-col sm:flex-row justify-between items-center gap-3">
+                    <div className="text-xs text-[var(--ink-2)] font-semibold tabular-nums text-center sm:text-left">
                       Page <b>{auditPage}</b> of <b>{auditTotalPages}</b> &bull; Showing{' '}
                       <b>{auditTotal === 0 ? 0 : (auditPage - 1) * auditLimit + 1}</b>–<b>{Math.min(auditPage * auditLimit, auditTotal)}</b> of{' '}
                       <b>{auditTotal}</b> logs
@@ -1322,45 +1322,45 @@ export default function SuperAdmin() {
         <TabsContent value="data-wipe" className="space-y-6 min-w-0">
           <div className="grid lg:grid-cols-3 gap-6 lg:gap-8 min-w-0">
             <div className="lg:col-span-2 space-y-6 lg:space-y-8 min-w-0">
-              <Card className="py-0 gap-0 rounded-3xl sm:rounded-[32px] border-none shadow-2xl overflow-hidden bg-white dark:bg-slate-900 min-w-0">
-                <CardHeader className="bg-slate-900 dark:bg-slate-950 p-5 sm:p-8 text-white">
+              <Card className="py-0 gap-0 rounded-3xl sm:rounded-[32px] border border-[var(--line)] shadow-sm overflow-hidden bg-[var(--surface)] min-w-0">
+                <CardHeader className="bg-[var(--raised)] border-b border-[var(--line)] p-5 sm:p-8 text-[var(--ink)]">
                   <div className="flex justify-between items-center gap-3">
                     <div className="min-w-0">
-                      <CardTitle className="text-xl sm:text-2xl font-black text-white">Forensic Data Management</CardTitle>
-                      <CardDescription className="text-slate-400 font-bold uppercase tracking-widest text-[10px]">Select targeted deletion parameters</CardDescription>
+                      <CardTitle className="text-xl sm:text-2xl font-black text-[var(--ink)]">Forensic Data Management</CardTitle>
+                      <CardDescription className="text-[var(--ink-2)] font-bold uppercase tracking-widest text-[10px]">Select targeted deletion parameters</CardDescription>
                     </div>
-                    <div className="p-2.5 sm:p-3 bg-rose-600 rounded-2xl shadow-xl shadow-rose-600/30 shrink-0">
-                      <Activity className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
+                    <div className="p-2.5 sm:p-3 bg-[var(--bad-soft)] border border-[var(--bad)]/30 rounded-2xl shrink-0">
+                      <Activity className="h-5 w-5 sm:h-6 sm:w-6 text-[var(--bad)]" />
                     </div>
                   </div>
                 </CardHeader>
                 <CardContent className="p-5 sm:p-8 min-w-0">
                   <Tabs defaultValue="ALL" onValueChange={(v) => setDeletionType(v as any)}>
-                    <TabsList className="grid grid-cols-2 sm:grid-cols-5 h-auto min-h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 p-1.5 gap-1 mb-6">
-                      <TabsTrigger value="ALL" className="rounded-xl font-bold uppercase text-[10px] tracking-wider py-2 data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-700 dark:data-[state=active]:text-white text-slate-600 dark:text-slate-300 data-[state=active]:shadow-sm">Global</TabsTrigger>
-                      <TabsTrigger value="DATE" className="rounded-xl font-bold uppercase text-[10px] tracking-wider py-2 data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-700 dark:data-[state=active]:text-white text-slate-600 dark:text-slate-300 data-[state=active]:shadow-sm">Daily</TabsTrigger>
-                      <TabsTrigger value="MONTH" className="rounded-xl font-bold uppercase text-[10px] tracking-wider py-2 data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-700 dark:data-[state=active]:text-white text-slate-600 dark:text-slate-300 data-[state=active]:shadow-sm">Monthly</TabsTrigger>
-                      <TabsTrigger value="YEAR" className="rounded-xl font-bold uppercase text-[10px] tracking-wider py-2 data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-700 dark:data-[state=active]:text-white text-slate-600 dark:text-slate-300 data-[state=active]:shadow-sm">Yearly</TabsTrigger>
-                      <TabsTrigger value="RANGE" className="col-span-2 sm:col-span-1 rounded-xl font-bold uppercase text-[10px] tracking-wider py-2 data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-700 dark:data-[state=active]:text-white text-slate-600 dark:text-slate-300 data-[state=active]:shadow-sm">Range</TabsTrigger>
+                    <TabsList className="grid grid-cols-2 sm:grid-cols-5 h-auto min-h-12 rounded-2xl bg-[var(--raised)] p-1.5 gap-1 mb-6">
+                      <TabsTrigger value="ALL" className="rounded-xl font-bold uppercase text-[10px] tracking-wider py-2 data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] text-[var(--ink-2)] data-[state=active]:shadow-sm">Global</TabsTrigger>
+                      <TabsTrigger value="DATE" className="rounded-xl font-bold uppercase text-[10px] tracking-wider py-2 data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] text-[var(--ink-2)] data-[state=active]:shadow-sm">Daily</TabsTrigger>
+                      <TabsTrigger value="MONTH" className="rounded-xl font-bold uppercase text-[10px] tracking-wider py-2 data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] text-[var(--ink-2)] data-[state=active]:shadow-sm">Monthly</TabsTrigger>
+                      <TabsTrigger value="YEAR" className="rounded-xl font-bold uppercase text-[10px] tracking-wider py-2 data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] text-[var(--ink-2)] data-[state=active]:shadow-sm">Yearly</TabsTrigger>
+                      <TabsTrigger value="RANGE" className="col-span-2 sm:col-span-1 rounded-xl font-bold uppercase text-[10px] tracking-wider py-2 data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] text-[var(--ink-2)] data-[state=active]:shadow-sm">Range</TabsTrigger>
                     </TabsList>
 
-                    <div className="min-h-[140px] flex items-center justify-center bg-slate-50 dark:bg-slate-800/40 rounded-2xl sm:rounded-[32px] p-5 sm:p-8 border border-dashed border-slate-200 dark:border-slate-700 min-w-0">
+                    <div className="min-h-[140px] flex items-center justify-center bg-[var(--raised)] rounded-2xl sm:rounded-[32px] p-5 sm:p-8 border border-dashed border-[var(--line)] min-w-0">
                       <AnimatePresence mode="wait">
                         {deletionType === 'ALL' && (
                           <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="text-center space-y-4">
-                            <FileWarning className="mx-auto h-12 w-12 text-rose-500" />
+                            <FileWarning className="mx-auto h-12 w-12 text-[var(--bad)]" />
                             <div className="space-y-1">
-                              <p className="font-black text-lg sm:text-xl text-slate-900 dark:text-white leading-tight">COMPLETE SYSTEM DATA WIPE</p>
-                              <p className="text-slate-500 dark:text-slate-400 font-bold text-xs sm:text-sm">Targets: Every repair, customer, and transactional record.</p>
+                              <p className="font-black text-lg sm:text-xl text-[var(--ink)] leading-tight">COMPLETE SYSTEM DATA WIPE</p>
+                              <p className="text-[var(--ink-2)] font-bold text-xs sm:text-sm">Targets: Every repair, customer, and transactional record.</p>
                             </div>
                           </motion.div>
                         )}
                         {deletionType === 'DATE' && (
                           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} className="w-full flex flex-col items-center gap-4">
-                            <Label className="text-xs font-black uppercase tracking-widest text-slate-400">Select Specific Day</Label>
+                            <Label className="text-xs font-black uppercase tracking-widest text-[var(--ink-3)]">Select Specific Day</Label>
                             <Input 
                               type="date" 
-                              className="h-14 w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl font-bold text-base sm:text-lg text-center dark:text-white" 
+                              className="h-14 w-full max-w-sm rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-xl font-bold text-base sm:text-lg text-center" 
                               value={selectedDate}
                               onChange={e => setSelectedDate(e.target.value)}
                             />
@@ -1368,10 +1368,10 @@ export default function SuperAdmin() {
                         )}
                         {deletionType === 'MONTH' && (
                           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} className="w-full flex flex-col items-center gap-4">
-                            <Label className="text-xs font-black uppercase tracking-widest text-slate-400">Select Month</Label>
+                            <Label className="text-xs font-black uppercase tracking-widest text-[var(--ink-3)]">Select Month</Label>
                             <Input 
                               type="month" 
-                              className="h-14 w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl font-bold text-base sm:text-lg text-center dark:text-white" 
+                              className="h-14 w-full max-w-sm rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-xl font-bold text-base sm:text-lg text-center" 
                               value={selectedMonth}
                               onChange={e => setSelectedMonth(e.target.value)}
                             />
@@ -1379,12 +1379,12 @@ export default function SuperAdmin() {
                         )}
                         {deletionType === 'YEAR' && (
                           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} className="w-full flex shrink-0 flex-col items-center gap-4">
-                            <Label className="text-xs font-black uppercase tracking-widest text-slate-400">Select Year</Label>
+                            <Label className="text-xs font-black uppercase tracking-widest text-[var(--ink-3)]">Select Year</Label>
                             <Input 
                               type="number" 
                               min="2020" 
                               max="2030" 
-                              className="h-14 w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl font-bold text-base sm:text-lg text-center dark:text-white" 
+                              className="h-14 w-full max-w-sm rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-xl font-bold text-base sm:text-lg text-center" 
                               value={selectedYear}
                               onChange={e => setSelectedYear(e.target.value)}
                             />
@@ -1393,19 +1393,19 @@ export default function SuperAdmin() {
                         {deletionType === 'RANGE' && (
                           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} className="w-full grid grid-cols-1 sm:grid-cols-2 gap-4 min-w-0">
                             <div className="space-y-2 min-w-0">
-                              <Label className="text-xs font-black uppercase tracking-widest text-slate-400">Start Date</Label>
+                              <Label className="text-xs font-black uppercase tracking-widest text-[var(--ink-3)]">Start Date</Label>
                               <Input 
                                 type="date" 
-                                className="w-full h-14 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl font-bold text-sm dark:text-white" 
+                                className="w-full h-14 rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-xl font-bold text-sm" 
                                 value={startDate}
                                 onChange={e => setStartDate(e.target.value)}
                               />
                             </div>
                             <div className="space-y-2 min-w-0">
-                              <Label className="text-xs font-black uppercase tracking-widest text-slate-400">End Date</Label>
+                              <Label className="text-xs font-black uppercase tracking-widest text-[var(--ink-3)]">End Date</Label>
                               <Input 
                                 type="date" 
-                                className="w-full h-14 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl font-bold text-sm dark:text-white" 
+                                className="w-full h-14 rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-xl font-bold text-sm" 
                                 value={endDate}
                                 onChange={e => setEndDate(e.target.value)}
                               />
@@ -1418,7 +1418,7 @@ export default function SuperAdmin() {
                     <div className="mt-6 sm:mt-8 flex justify-end">
                       <Button 
                         variant="destructive" 
-                        className="w-full sm:w-auto h-12 sm:h-14 px-6 sm:px-10 rounded-2xl sm:rounded-3xl font-black bg-rose-600 hover:bg-rose-700 shadow-2xl shadow-rose-600/30 text-sm sm:text-base transition-all active:scale-95 flex items-center justify-center gap-3 cursor-pointer"
+                        className="w-full sm:w-auto h-12 sm:h-14 px-6 sm:px-10 rounded-2xl sm:rounded-3xl font-black bg-[var(--bad)] hover:bg-rose-700 shadow-2xl shadow-rose-600/30 text-sm sm:text-base transition-all active:scale-95 flex items-center justify-center gap-3 cursor-pointer"
                         onClick={() => setIsDeleteDialogOpen(true)}
                       >
                         <Trash2 className="h-5 w-5 shrink-0" /> Execute System Purge
@@ -1431,25 +1431,25 @@ export default function SuperAdmin() {
 
             {/* Deletion Audit History */}
             <div className="space-y-6 lg:space-y-8 min-w-0">
-              <Card className="py-0 gap-0 rounded-3xl sm:rounded-[32px] border-none shadow-2xl overflow-hidden bg-white dark:bg-slate-900 min-h-0 lg:min-h-[500px] min-w-0">
+              <Card className="py-0 gap-0 rounded-3xl sm:rounded-[32px] border-none shadow-2xl overflow-hidden bg-[var(--surface)] min-h-0 lg:min-h-[500px] min-w-0">
                 <CardHeader className="p-5 sm:p-8 pb-4">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 bg-slate-100 dark:bg-slate-800 rounded-xl shrink-0">
-                      <History className="h-5 w-5 text-slate-600 dark:text-slate-300" />
+                    <div className="p-2 bg-[var(--raised)] rounded-xl shrink-0">
+                      <History className="h-5 w-5 text-[var(--ink-2)]" />
                     </div>
-                    <CardTitle className="text-xl font-black text-slate-900 dark:text-white">Purge Audit Log</CardTitle>
+                    <CardTitle className="text-xl font-black text-[var(--ink)]">Purge Audit Log</CardTitle>
                   </div>
                 </CardHeader>
                 <CardContent className="p-5 sm:p-8 pt-2 space-y-4 min-w-0">
                   {history.length > 0 ? (
                     <>
                       {paginatedHistory.map((event, i) => (
-                        <div key={event.id || i} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700 space-y-1">
-                          <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-black text-xs">
+                        <div key={event.id || i} className="p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] space-y-1">
+                          <div className="flex items-center gap-2 text-[var(--bad)] font-black text-xs">
                             <Trash2 className="h-4 w-4 shrink-0" /> System Purge
                           </div>
-                          <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300 leading-relaxed break-words [overflow-wrap:anywhere]">{event.details}</p>
-                          <span className="inline-block text-[9px] font-black text-slate-400 tabular-nums">
+                          <p className="text-[11px] font-medium text-[var(--ink-2)] leading-relaxed break-words [overflow-wrap:anywhere]">{event.details}</p>
+                          <span className="inline-block text-[9px] font-black text-[var(--ink-3)] tabular-nums">
                             {formatAuditDateParts(event.createdAt).dateStr} &bull; {formatAuditDateParts(event.createdAt).timeStr}
                           </span>
                         </div>
@@ -1466,7 +1466,7 @@ export default function SuperAdmin() {
                       />
                     </>
                   ) : (
-                    <div className="text-center py-12 text-slate-400 italic text-xs">No purge events recorded</div>
+                    <div className="text-center py-12 text-[var(--ink-3)] italic text-xs">No purge events recorded</div>
                   )}
                 </CardContent>
               </Card>
@@ -1476,45 +1476,45 @@ export default function SuperAdmin() {
 
         {/* Tab 3: Applet Sharing */}
         <TabsContent value="applet-sharing" className="space-y-6 min-w-0">
-          <Card className="py-0 gap-0 rounded-3xl sm:rounded-[32px] border-none shadow-2xl overflow-hidden bg-white dark:bg-slate-900 min-w-0">
-            <CardHeader className="bg-slate-900 dark:bg-slate-950 p-5 sm:p-8 text-white">
+          <Card className="py-0 gap-0 rounded-3xl sm:rounded-[32px] border border-[var(--line)] shadow-sm overflow-hidden bg-[var(--surface)] min-w-0">
+            <CardHeader className="bg-[var(--raised)] border-b border-[var(--line)] p-5 sm:p-8 text-[var(--ink)]">
               <div className="flex justify-between items-center gap-3">
                 <div className="min-w-0">
-                  <CardTitle className="text-xl sm:text-2xl font-black text-white">Applet Federation &amp; Sharing</CardTitle>
-                  <CardDescription className="text-slate-400 font-bold uppercase tracking-widest text-[10px]">
+                  <CardTitle className="text-xl sm:text-2xl font-black text-[var(--ink)]">Applet Federation &amp; Sharing</CardTitle>
+                  <CardDescription className="text-[var(--ink-2)] font-bold uppercase tracking-widest text-[10px]">
                     Deploy and federate MTS Lab modules across authorized workspaces
                   </CardDescription>
                 </div>
-                <div className="p-2.5 sm:p-3 bg-amber-500 rounded-2xl shadow-xl shadow-amber-500/30 shrink-0">
-                  <FileDown className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
+                <div className="p-2.5 sm:p-3 bg-[var(--warn-soft)] border border-[var(--warn)]/30 rounded-2xl shrink-0">
+                  <FileDown className="h-5 w-5 sm:h-6 sm:w-6 text-[var(--warn)]" />
                 </div>
               </div>
             </CardHeader>
             <CardContent className="p-5 sm:p-8 space-y-8 min-w-0">
               <form onSubmit={handleShareApplet} className="space-y-6 max-w-2xl">
                 <div className="space-y-2">
-                  <Label className="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Applet Name</Label>
+                  <Label className="text-xs font-black uppercase tracking-widest text-[var(--ink-2)]">Applet Name</Label>
                   <Input 
                     value={shareForm.appletName}
                     onChange={(e) => setShareForm({ ...shareForm, appletName: e.target.value })}
-                    className="h-12 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 dark:text-white font-bold"
+                    className="h-12 rounded-xl bg-[var(--raised)] border-[var(--line)] font-bold"
                     required
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Description</Label>
+                  <Label className="text-xs font-black uppercase tracking-widest text-[var(--ink-2)]">Description</Label>
                   <Input 
                     value={shareForm.description}
                     onChange={(e) => setShareForm({ ...shareForm, description: e.target.value })}
-                    className="h-12 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 dark:text-white font-bold"
+                    className="h-12 rounded-xl bg-[var(--raised)] border-[var(--line)] font-bold"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Visibility</Label>
+                  <Label className="text-xs font-black uppercase tracking-widest text-[var(--ink-2)]">Visibility</Label>
                   <select
                     value={shareForm.visibility}
                     onChange={(e) => setShareForm({ ...shareForm, visibility: e.target.value as any })}
-                    className="h-12 w-full rounded-xl bg-slate-50 dark:bg-slate-800 px-4 font-bold border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white outline-none"
+                    className="h-12 w-full rounded-xl bg-[var(--raised)] px-4 font-bold border border-[var(--line)] text-sm text-[var(--ink)] outline-none"
                   >
                     <option value="PUBLIC">PUBLIC (All System Admins)</option>
                     <option value="SHARED">SHARED (Specific Target Recipient)</option>
@@ -1524,7 +1524,7 @@ export default function SuperAdmin() {
                 <Button 
                   type="submit" 
                   disabled={shareLoading}
-                  className="w-full sm:w-auto h-12 sm:h-14 px-8 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold cursor-pointer"
+                  className="w-full sm:w-auto h-12 sm:h-14 px-8 rounded-2xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-bold cursor-pointer"
                 >
                   {shareLoading ? <Loader2 className="h-5 w-5 animate-spin mr-2" /> : <FileDown className="h-4 w-4 mr-2" />}
                   Publish Applet Module
@@ -1532,20 +1532,20 @@ export default function SuperAdmin() {
               </form>
 
               {/* Published Shares */}
-              <div className="pt-6 border-t border-slate-100 dark:border-slate-800 space-y-4">
-                <h3 className="text-lg font-black text-slate-900 dark:text-white uppercase">Published Applet Shares</h3>
+              <div className="pt-6 border-t border-[var(--line)] space-y-4">
+                <h3 className="text-lg font-black text-[var(--ink)] uppercase">Published Applet Shares</h3>
                 {sharingHistory.length > 0 ? (
                   <>
                     <div className="grid sm:grid-cols-2 gap-4">
                       {paginatedSharing.map((item, index) => (
-                        <div key={item.id || index} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2 min-w-0">
+                        <div key={item.id || index} className="p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] space-y-2 min-w-0">
                           <div className="flex justify-between items-start gap-2">
-                            <span className="font-extrabold text-slate-900 dark:text-white text-sm break-words">{item.appletName}</span>
-                            <span className="text-[10px] font-black uppercase px-2 py-0.5 bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 rounded-full shrink-0">
+                            <span className="font-extrabold text-[var(--ink)] text-sm break-words">{item.appletName}</span>
+                            <span className="text-[10px] font-black uppercase px-2 py-0.5 bg-[var(--brand-soft)] text-[var(--brand)] rounded-full shrink-0">
                               {item.visibility}
                             </span>
                           </div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 break-words [overflow-wrap:anywhere]">{item.description}</p>
+                          <p className="text-xs text-[var(--ink-2)] break-words [overflow-wrap:anywhere]">{item.description}</p>
                         </div>
                       ))}
                     </div>
@@ -1561,7 +1561,7 @@ export default function SuperAdmin() {
                     />
                   </>
                 ) : (
-                  <p className="text-xs text-slate-400 italic">No published applet shares recorded.</p>
+                  <p className="text-xs text-[var(--ink-3)] italic">No published applet shares recorded.</p>
                 )}
               </div>
             </CardContent>
@@ -1571,8 +1571,8 @@ export default function SuperAdmin() {
 
       {/* Log Details Modal */}
       <Dialog open={!!selectedLog} onOpenChange={(open) => !open && setSelectedLog(null)}>
-        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-xl rounded-3xl sm:rounded-[32px] p-0 overflow-hidden border border-slate-200 dark:border-slate-800 shadow-2xl">
-          <div className="bg-slate-900 p-5 sm:p-6 text-white">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-xl rounded-3xl sm:rounded-[32px] p-0 overflow-hidden border border-[var(--line)] shadow-2xl">
+          <div className="bg-[var(--brand-fill)] p-5 sm:p-6 text-[var(--on-brand)]">
             <div className="flex flex-wrap justify-between items-start gap-2">
               <div className="min-w-0 flex-1">
                 <span className="text-[10px] font-black tracking-widest text-indigo-400 uppercase">AUDIT EVENT INSPECTION</span>
@@ -1583,57 +1583,57 @@ export default function SuperAdmin() {
               </Badge>
             </div>
           </div>
-          <div className="p-5 sm:p-6 space-y-4 max-h-[70dvh] overflow-y-auto bg-white dark:bg-slate-900 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-800 min-w-0">
+          <div className="p-5 sm:p-6 space-y-4 max-h-[70dvh] overflow-y-auto bg-[var(--surface)] text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 bg-[var(--raised)] rounded-2xl border border-[var(--line)] min-w-0">
               <div className="min-w-0">
-                <div className="text-[10px] uppercase font-bold text-slate-400">Timestamp</div>
-                <div className="font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
+                <div className="text-[10px] uppercase font-bold text-[var(--ink-3)]">Timestamp</div>
+                <div className="font-mono font-semibold text-[var(--ink)] tabular-nums">
                   {selectedLog && formatAuditDateParts(selectedLog.createdAt).fullStr}
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="text-[10px] uppercase font-bold text-slate-400">Resource</div>
-                <div className="font-semibold text-slate-800 dark:text-slate-200 break-all [overflow-wrap:anywhere]">
+                <div className="text-[10px] uppercase font-bold text-[var(--ink-3)]">Resource</div>
+                <div className="font-semibold text-[var(--ink)] break-all [overflow-wrap:anywhere]">
                   {selectedLog?.resource} {selectedLog?.resourceId ? `(#${selectedLog.resourceId})` : ''}
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="text-[10px] uppercase font-bold text-slate-400">Actor</div>
-                <div className="font-semibold text-slate-800 dark:text-slate-200 break-words [overflow-wrap:anywhere]">
+                <div className="text-[10px] uppercase font-bold text-[var(--ink-3)]">Actor</div>
+                <div className="font-semibold text-[var(--ink)] break-words [overflow-wrap:anywhere]">
                   {selectedLog?.userName || 'System'} ({selectedLog?.userRole || 'N/A'})
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="text-[10px] uppercase font-bold text-slate-400">Actor Email</div>
-                <div className="font-semibold text-slate-800 dark:text-slate-200 break-all [overflow-wrap:anywhere]">
+                <div className="text-[10px] uppercase font-bold text-[var(--ink-3)]">Actor Email</div>
+                <div className="font-semibold text-[var(--ink)] break-all [overflow-wrap:anywhere]">
                   {selectedLog?.userEmail || 'N/A'}
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="text-[10px] uppercase font-bold text-slate-400">Client IP</div>
-                <div className="font-mono font-semibold text-slate-800 dark:text-slate-200 break-words">
+                <div className="text-[10px] uppercase font-bold text-[var(--ink-3)]">Client IP</div>
+                <div className="font-mono font-semibold text-[var(--ink)] break-words">
                   {selectedLog?.ipAddress || '127.0.0.1'}
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="text-[10px] uppercase font-bold text-slate-400">Device Info</div>
-                <div className="font-semibold text-slate-800 dark:text-slate-200 break-words [overflow-wrap:anywhere]">
+                <div className="text-[10px] uppercase font-bold text-[var(--ink-3)]">Device Info</div>
+                <div className="font-semibold text-[var(--ink)] break-words [overflow-wrap:anywhere]">
                   {selectedLog?.deviceInfo || 'N/A'}
                 </div>
               </div>
             </div>
 
             <div>
-              <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">Details</div>
-              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-800 font-medium text-slate-800 dark:text-slate-200 leading-relaxed break-words [overflow-wrap:anywhere]">
+              <div className="text-[10px] uppercase font-bold text-[var(--ink-3)] mb-1">Details</div>
+              <div className="p-3.5 bg-[var(--raised)] rounded-2xl border border-[var(--line)] font-medium text-[var(--ink)] leading-relaxed break-words [overflow-wrap:anywhere]">
                 {selectedLog?.details || 'No details provided'}
               </div>
             </div>
 
             {selectedLog?.previousValue && (
               <div>
-                <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">Previous Value</div>
-                <pre className="p-3 bg-slate-900 text-slate-100 rounded-2xl font-mono text-[11px] whitespace-pre-wrap break-words [overflow-wrap:anywhere] border border-slate-800">
+                <div className="text-[10px] uppercase font-bold text-[var(--ink-3)] mb-1">Previous Value</div>
+                <pre className="p-3 bg-[var(--raised)] text-[var(--ink)] rounded-2xl font-mono text-[11px] whitespace-pre-wrap break-words [overflow-wrap:anywhere] border border-[var(--line)]">
                   {selectedLog.previousValue}
                 </pre>
               </div>
@@ -1641,8 +1641,8 @@ export default function SuperAdmin() {
 
             {selectedLog?.newValue && (
               <div>
-                <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">New Value</div>
-                <pre className="p-3 bg-slate-900 text-slate-100 rounded-2xl font-mono text-[11px] whitespace-pre-wrap break-words [overflow-wrap:anywhere] border border-slate-800">
+                <div className="text-[10px] uppercase font-bold text-[var(--ink-3)] mb-1">New Value</div>
+                <pre className="p-3 bg-[var(--raised)] text-[var(--ink)] rounded-2xl font-mono text-[11px] whitespace-pre-wrap break-words [overflow-wrap:anywhere] border border-[var(--line)]">
                   {selectedLog.newValue}
                 </pre>
               </div>
@@ -1650,15 +1650,15 @@ export default function SuperAdmin() {
 
             {selectedLog?.userAgent && (
               <div>
-                <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">User Agent</div>
-                <div className="p-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl font-mono text-[10px] text-slate-600 dark:text-slate-300 border border-slate-100 dark:border-slate-700 break-all">
+                <div className="text-[10px] uppercase font-bold text-[var(--ink-3)] mb-1">User Agent</div>
+                <div className="p-2.5 bg-[var(--raised)] rounded-xl font-mono text-[10px] text-[var(--ink-2)] border border-[var(--line)] break-all">
                   {selectedLog.userAgent}
                 </div>
               </div>
             )}
           </div>
-          <DialogFooter className="p-4 bg-slate-50 dark:bg-slate-950 border-t border-slate-100 dark:border-slate-800">
-            <Button className="rounded-xl font-bold w-full bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white cursor-pointer" onClick={() => setSelectedLog(null)}>
+          <DialogFooter className="p-4 bg-[var(--raised)] border-t border-[var(--line)]">
+            <Button className="rounded-xl font-bold w-full bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] cursor-pointer" onClick={() => setSelectedLog(null)}>
               Close Inspection
             </Button>
           </DialogFooter>
@@ -1667,7 +1667,7 @@ export default function SuperAdmin() {
 
       {/* Deletion Dialog */}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-lg rounded-3xl sm:rounded-[32px] p-0 overflow-hidden border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-lg rounded-3xl sm:rounded-[32px] p-0 overflow-hidden border border-[var(--line)] shadow-2xl max-h-[90dvh] overflow-y-auto">
           <div className="bg-rose-600 p-6 sm:p-8 text-white relative">
             <div className="space-y-2">
                <DialogTitle className="text-xl sm:text-2xl font-black uppercase">PERMANENT SYSTEM DATA PURGE</DialogTitle>
@@ -1676,33 +1676,33 @@ export default function SuperAdmin() {
                </DialogDescription>
             </div>
           </div>
-          <div className="p-6 sm:p-8 space-y-6 bg-white dark:bg-slate-900">
+          <div className="p-6 sm:p-8 space-y-6 bg-[var(--surface)]">
             <div className="space-y-2">
-               <Label className="text-xs font-bold text-slate-600 dark:text-slate-300">Type <span className="text-rose-600 font-black">DELETE</span> to confirm:</Label>
+               <Label className="text-xs font-bold text-[var(--ink-2)]">Type <span className="text-[var(--bad)] font-black">DELETE</span> to confirm:</Label>
                <Input 
                  placeholder="DELETE" 
-                 className="h-12 rounded-xl text-center font-black tracking-widest bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                 className="h-12 rounded-xl text-center font-black tracking-widest bg-[var(--raised)] border-[var(--line)] text-[var(--ink)]"
                  value={confirmText}
                  onChange={e => setConfirmText(e.target.value.toUpperCase())}
                />
             </div>
             <div className="space-y-2">
-              <Label className="text-xs font-bold text-slate-600 dark:text-slate-300">Authority Master Password:</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Authority Master Password:</Label>
               <Input 
                 type="password" 
                 placeholder="Enter password" 
-                className="h-12 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="h-12 rounded-xl bg-[var(--raised)] border-[var(--line)] text-[var(--ink)]"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
               />
             </div>
             <DialogFooter className="grid grid-cols-2 gap-3 pt-2">
-              <Button variant="ghost" className="h-12 rounded-xl font-bold dark:text-slate-300 dark:hover:text-white cursor-pointer" onClick={() => setIsDeleteDialogOpen(false)}>
+              <Button variant="ghost" className="h-12 rounded-xl font-bold cursor-pointer" onClick={() => setIsDeleteDialogOpen(false)}>
                 Cancel
               </Button>
               <Button 
                 variant="destructive" 
-                className="h-12 rounded-xl font-black bg-rose-600 hover:bg-rose-700 cursor-pointer"
+                className="h-12 rounded-xl font-black bg-[var(--bad)] hover:bg-rose-700 cursor-pointer"
                 onClick={handleDeleteData}
                 disabled={deleting || confirmText !== 'DELETE' || !password}
               >
@@ -1715,7 +1715,7 @@ export default function SuperAdmin() {
 
       {/* Single Log Deletion Confirmation Dialog */}
       <Dialog open={isSingleDeleteOpen} onOpenChange={setIsSingleDeleteOpen}>
-        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md rounded-3xl sm:rounded-[32px] p-0 overflow-hidden border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md rounded-3xl sm:rounded-[32px] p-0 overflow-hidden border border-[var(--line)] shadow-2xl max-h-[90dvh] overflow-y-auto">
           <div className="bg-rose-600 p-5 sm:p-6 text-white">
             <div className="flex items-center gap-2 mb-1">
               <Badge className="bg-white/20 text-white font-bold text-[10px]">
@@ -1727,34 +1727,34 @@ export default function SuperAdmin() {
               Are you sure you want to permanently delete this security log record?
             </DialogDescription>
           </div>
-          <div className="p-5 sm:p-6 space-y-4 bg-white dark:bg-slate-900">
+          <div className="p-5 sm:p-6 space-y-4 bg-[var(--surface)]">
             {targetDeleteLog && (
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs space-y-2">
+              <div className="p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] text-xs space-y-2">
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500 font-bold shrink-0">Action:</span>
-                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200 break-all text-right">{targetDeleteLog.action}</span>
+                  <span className="text-[var(--ink-2)] font-bold shrink-0">Action:</span>
+                  <span className="font-mono font-bold text-[var(--ink)] break-all text-right">{targetDeleteLog.action}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500 font-bold shrink-0">Resource:</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200 break-all text-right">{targetDeleteLog.resource}</span>
+                  <span className="text-[var(--ink-2)] font-bold shrink-0">Resource:</span>
+                  <span className="font-bold text-[var(--ink)] break-all text-right">{targetDeleteLog.resource}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500 font-bold shrink-0">Actor:</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200 break-words text-right">{targetDeleteLog.userName || 'System'}</span>
+                  <span className="text-[var(--ink-2)] font-bold shrink-0">Actor:</span>
+                  <span className="font-bold text-[var(--ink)] break-words text-right">{targetDeleteLog.userName || 'System'}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500 font-bold shrink-0">Timestamp:</span>
-                  <span className="font-mono text-slate-600 dark:text-slate-400 tabular-nums text-right">{formatAuditDateParts(targetDeleteLog.createdAt).fullStr}</span>
+                  <span className="text-[var(--ink-2)] font-bold shrink-0">Timestamp:</span>
+                  <span className="font-mono text-[var(--ink-2)] tabular-nums text-right">{formatAuditDateParts(targetDeleteLog.createdAt).fullStr}</span>
                 </div>
               </div>
             )}
-            <p className="text-xs text-rose-600 dark:text-rose-400 font-semibold leading-relaxed">
+            <p className="text-xs text-[var(--bad)] font-semibold leading-relaxed">
               Warning: This record will be permanently deleted from database storage. This action cannot be undone.
             </p>
             <DialogFooter className="grid grid-cols-2 gap-3 pt-2">
               <Button
                 variant="ghost"
-                className="h-11 rounded-xl font-bold dark:text-slate-300 cursor-pointer"
+                className="h-11 rounded-xl font-bold cursor-pointer"
                 onClick={() => setIsSingleDeleteOpen(false)}
                 disabled={singleDeleting}
               >
@@ -1776,7 +1776,7 @@ export default function SuperAdmin() {
 
       {/* Bulk Log Deletion Dialog */}
       <Dialog open={isBulkDeleteOpen} onOpenChange={setIsBulkDeleteOpen}>
-        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md rounded-3xl sm:rounded-[32px] p-0 overflow-hidden border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md rounded-3xl sm:rounded-[32px] p-0 overflow-hidden border border-[var(--line)] shadow-2xl max-h-[90dvh] overflow-y-auto">
           <div className="bg-rose-600 p-5 sm:p-6 text-white">
             <div className="flex items-center gap-2 mb-1">
               <Badge className="bg-white/20 text-white font-bold text-[10px]">
@@ -1788,17 +1788,17 @@ export default function SuperAdmin() {
               Permanently delete {selectedLogIds.length} selected security audit logs.
             </DialogDescription>
           </div>
-          <div className="p-5 sm:p-6 space-y-4 bg-white dark:bg-slate-900">
-            <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-800 dark:text-rose-300">
+          <div className="p-5 sm:p-6 space-y-4 bg-[var(--surface)]">
+            <div className="p-4 rounded-2xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 text-xs text-[var(--bad)]">
               <p className="font-bold">You are about to delete {selectedLogIds.length} selected records.</p>
-              <p className="text-[11px] text-rose-700/80 dark:text-rose-400 mt-1">
+              <p className="text-[11px] text-[var(--bad)] mt-1">
                 Records will be completely purged from the primary audit table. An administrative proof-of-action entry will be safely preserved in protected compliance storage.
               </p>
             </div>
             <DialogFooter className="grid grid-cols-2 gap-3 pt-2">
               <Button
                 variant="ghost"
-                className="h-11 rounded-xl font-bold dark:text-slate-300 cursor-pointer"
+                className="h-11 rounded-xl font-bold cursor-pointer"
                 onClick={() => setIsBulkDeleteOpen(false)}
                 disabled={bulkDeleting}
               >
@@ -1820,7 +1820,7 @@ export default function SuperAdmin() {
 
       {/* Clear Logs / Category Purge Dialog */}
       <Dialog open={isClearLogsOpen} onOpenChange={setIsClearLogsOpen}>
-        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md rounded-3xl sm:rounded-[32px] p-0 overflow-hidden border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md rounded-3xl sm:rounded-[32px] p-0 overflow-hidden border border-[var(--line)] shadow-2xl max-h-[90dvh] overflow-y-auto">
           <div className="bg-rose-600 p-5 sm:p-6 text-white">
             <div className="flex items-center gap-2 mb-1">
               <Badge className="bg-white/20 text-white font-bold text-[10px]">
@@ -1832,13 +1832,13 @@ export default function SuperAdmin() {
               Select category and confirm permanent deletion.
             </DialogDescription>
           </div>
-          <div className="p-5 sm:p-6 space-y-4 bg-white dark:bg-slate-900">
+          <div className="p-5 sm:p-6 space-y-4 bg-[var(--surface)]">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Select Category to Clear:</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Select Category to Clear:</Label>
               <select
                 value={clearCategory}
                 onChange={(e) => setClearCategory(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 outline-none"
+                className="w-full h-11 px-3 rounded-xl bg-[var(--raised)] border border-[var(--line)] text-xs font-bold text-[var(--ink)] outline-none"
               >
                 <option value="ALL">ALL LOGS (Entire Ordinary Audit Dataset)</option>
                 <option value="AUTH">Authentication Events (Login, Logout, 2FA)</option>
@@ -1847,20 +1847,20 @@ export default function SuperAdmin() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Type <span className="font-mono text-rose-600 font-black">PERMANENTLY_DELETE</span> to confirm:
+              <Label className="text-xs font-bold text-[var(--ink-2)]">
+                Type <span className="font-mono text-[var(--bad)] font-black">PERMANENTLY_DELETE</span> to confirm:
               </Label>
               <Input
                 placeholder="PERMANENTLY_DELETE"
                 value={clearConfirmPhrase}
                 onChange={(e) => setClearConfirmPhrase(e.target.value.trim().toUpperCase())}
-                className="h-11 rounded-xl text-center font-black tracking-wider bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="h-11 rounded-xl text-center font-black tracking-wider bg-[var(--raised)] border-[var(--line)] text-[var(--ink)]"
               />
             </div>
             <DialogFooter className="grid grid-cols-2 gap-3 pt-2">
               <Button
                 variant="ghost"
-                className="h-11 rounded-xl font-bold dark:text-slate-300 cursor-pointer"
+                className="h-11 rounded-xl font-bold cursor-pointer"
                 onClick={() => {
                   setIsClearLogsOpen(false);
                   setClearConfirmPhrase('');

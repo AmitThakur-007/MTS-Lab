@@ -342,7 +342,7 @@ export default function ActivityTimelineSurveillance({
     const isFail = status === 'FAILED';
     if (isFail) {
       return (
-        <Badge className="bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800 gap-1 font-mono text-[10px] max-w-full truncate">
+        <Badge className="bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 gap-1 font-mono text-[10px] max-w-full truncate">
           <ShieldAlert className="w-3 h-3 shrink-0" /> <span className="truncate">{action}</span>
         </Badge>
       );
@@ -350,7 +350,7 @@ export default function ActivityTimelineSurveillance({
 
     if (action.includes('LOGIN')) {
       return (
-        <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 gap-1 font-mono text-[10px] max-w-full truncate">
+        <Badge className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 gap-1 font-mono text-[10px] max-w-full truncate">
           <KeyRound className="w-3 h-3 shrink-0" /> <span className="truncate">{action}</span>
         </Badge>
       );
@@ -358,7 +358,7 @@ export default function ActivityTimelineSurveillance({
 
     if (action.includes('DEVICE') || action.includes('BLOCKED') || action.includes('REVOKE')) {
       return (
-        <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800 gap-1 font-mono text-[10px] max-w-full truncate">
+        <Badge className="bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30 gap-1 font-mono text-[10px] max-w-full truncate">
           <Laptop className="w-3 h-3 shrink-0" /> <span className="truncate">{action}</span>
         </Badge>
       );
@@ -366,29 +366,29 @@ export default function ActivityTimelineSurveillance({
 
     if (action.includes('DELETE') || action.includes('PURGE')) {
       return (
-        <Badge className="bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300 border-red-200 dark:border-red-800 gap-1 font-mono text-[10px] max-w-full truncate">
+        <Badge className="bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 gap-1 font-mono text-[10px] max-w-full truncate">
           <span className="truncate">{action}</span>
         </Badge>
       );
     }
 
     return (
-      <Badge variant="outline" className="font-mono text-[10px] text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 max-w-full truncate">
+      <Badge variant="outline" className="font-mono text-[10px] text-[var(--ink-2)] bg-[var(--raised)] max-w-full truncate">
         <span className="truncate">{action}</span>
       </Badge>
     );
   };
 
   return (
-    <Card id="activity-timeline-surveillance-card" className="border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
-      <CardHeader className="p-5 border-b border-slate-100 dark:border-slate-800 pb-4">
+    <Card id="activity-timeline-surveillance-card" className="border-[var(--line)] shadow-xs bg-[var(--surface)]">
+      <CardHeader className="p-5 border-b border-[var(--line)] pb-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="min-w-0">
-            <CardTitle className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <Activity className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
+            <CardTitle className="text-lg font-semibold text-[var(--ink)] flex items-center gap-2">
+              <Activity className="w-5 h-5 text-[var(--info)] shrink-0" />
               <span>System Activity &amp; Audit Surveillance Timeline</span>
             </CardTitle>
-            <CardDescription className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">
+            <CardDescription className="text-[var(--ink-2)] text-xs mt-0.5">
               Authoritative, tamper-evident audit record capturing authentication, authorization, and administrative events.
             </CardDescription>
           </div>
@@ -414,9 +414,9 @@ export default function ActivityTimelineSurveillance({
                   variant="outline"
                   size="sm"
                   onClick={() => setIsClearLogsOpen(true)}
-                  className="h-8 text-xs bg-white dark:bg-slate-800 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold"
+                  className="h-8 text-xs bg-[var(--surface)] border-[var(--bad)]/30 text-[var(--bad)] hover:bg-[var(--bad-soft)] font-bold"
                 >
-                  <AlertTriangle className="w-3.5 h-3.5 mr-1 text-rose-600 dark:text-rose-400 shrink-0" /> Clear Timeline
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1 text-[var(--bad)] shrink-0" /> Clear Timeline
                 </Button>
               </Tooltip>
             )}
@@ -425,7 +425,7 @@ export default function ActivityTimelineSurveillance({
               variant="outline"
               size="sm"
               onClick={handleExportCSV}
-              className="h-8 text-xs bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
+              className="h-8 text-xs bg-[var(--surface)] border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
             >
               <Download className="w-3.5 h-3.5 mr-1 shrink-0" /> Export CSV
             </Button>
@@ -434,7 +434,7 @@ export default function ActivityTimelineSurveillance({
               variant="outline"
               size="sm"
               onClick={() => fetchTimeline()}
-              className="h-8 text-xs bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
+              className="h-8 text-xs bg-[var(--surface)] border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
             >
               <RefreshCw className="w-3.5 h-3.5 mr-1 shrink-0" /> Refresh
             </Button>
@@ -445,13 +445,13 @@ export default function ActivityTimelineSurveillance({
         <div className="mt-4 space-y-3">
           <form onSubmit={handleSearchSubmit} className="flex gap-2">
             <div className="relative flex-1 min-w-0">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 shrink-0" />
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-[var(--ink-3)] shrink-0" />
               <Input
                 id="timeline-search-input"
                 placeholder="Search by staff name, action, resource, IP, or payload details..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 text-sm h-9 bg-slate-50/50 dark:bg-slate-800/80 dark:border-slate-700 dark:text-slate-100"
+                className="pl-9 text-sm h-9 bg-[var(--raised)]"
               />
             </div>
             <Button type="submit" size="sm" className="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white text-xs shrink-0">
@@ -462,7 +462,7 @@ export default function ActivityTimelineSurveillance({
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-2.5 text-xs">
             {/* Staff Filter */}
             <div className="min-w-0">
-              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Staff Member</label>
+              <label className="block text-[11px] font-medium text-[var(--ink-2)] mb-1">Staff Member</label>
               <select
                 id="timeline-staff-filter"
                 value={selectedStaffId}
@@ -470,7 +470,7 @@ export default function ActivityTimelineSurveillance({
                   setSelectedStaffId(e.target.value);
                   setPage(1);
                 }}
-                className="w-full h-8 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="w-full h-8 bg-[var(--raised)] border border-[var(--line)] rounded-md px-2 text-xs text-[var(--ink-2)] focus:outline-none focus:ring-1 focus:ring-[var(--brand)]/30"
               >
                 <option value="ALL">All Staff Personnel</option>
                 {staffList.map((s) => (
@@ -483,7 +483,7 @@ export default function ActivityTimelineSurveillance({
 
             {/* Category Filter */}
             <div className="min-w-0">
-              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Action Category</label>
+              <label className="block text-[11px] font-medium text-[var(--ink-2)] mb-1">Action Category</label>
               <select
                 id="timeline-category-filter"
                 value={categoryFilter}
@@ -491,7 +491,7 @@ export default function ActivityTimelineSurveillance({
                   setCategoryFilter(e.target.value);
                   setPage(1);
                 }}
-                className="w-full h-8 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="w-full h-8 bg-[var(--raised)] border border-[var(--line)] rounded-md px-2 text-xs text-[var(--ink-2)] focus:outline-none focus:ring-1 focus:ring-[var(--brand)]/30"
               >
                 <option value="ALL">All Categories</option>
                 <option value="AUTH">Authentication (Login/Logout/2FA)</option>
@@ -502,7 +502,7 @@ export default function ActivityTimelineSurveillance({
 
             {/* Resource Filter */}
             <div className="min-w-0">
-              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Resource Entity</label>
+              <label className="block text-[11px] font-medium text-[var(--ink-2)] mb-1">Resource Entity</label>
               <select
                 id="timeline-resource-filter"
                 value={resourceFilter}
@@ -510,7 +510,7 @@ export default function ActivityTimelineSurveillance({
                   setResourceFilter(e.target.value);
                   setPage(1);
                 }}
-                className="w-full h-8 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="w-full h-8 bg-[var(--raised)] border border-[var(--line)] rounded-md px-2 text-xs text-[var(--ink-2)] focus:outline-none focus:ring-1 focus:ring-[var(--brand)]/30"
               >
                 <option value="ALL">All Resources</option>
                 <option value="User">User Accounts</option>
@@ -526,7 +526,7 @@ export default function ActivityTimelineSurveillance({
 
             {/* Date Range Start */}
             <div className="min-w-0">
-              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">From Date</label>
+              <label className="block text-[11px] font-medium text-[var(--ink-2)] mb-1">From Date</label>
               <Input
                 id="timeline-start-date"
                 type="date"
@@ -535,13 +535,13 @@ export default function ActivityTimelineSurveillance({
                   setStartDate(e.target.value);
                   setPage(1);
                 }}
-                className="h-8 text-xs bg-slate-50/50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+                className="h-8 text-xs bg-[var(--raised)]"
               />
             </div>
 
             {/* Date Range End */}
             <div className="min-w-0">
-              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">To Date</label>
+              <label className="block text-[11px] font-medium text-[var(--ink-2)] mb-1">To Date</label>
               <Input
                 id="timeline-end-date"
                 type="date"
@@ -550,7 +550,7 @@ export default function ActivityTimelineSurveillance({
                   setEndDate(e.target.value);
                   setPage(1);
                 }}
-                className="h-8 text-xs bg-slate-50/50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+                className="h-8 text-xs bg-[var(--raised)]"
               />
             </div>
           </div>
@@ -561,31 +561,31 @@ export default function ActivityTimelineSurveillance({
         {loading ? (
           <SecurityModuleTableSkeleton rows={6} columns={isSuperAdmin ? 7 : 6} isCollapsed={isCollapsed} />
         ) : error ? (
-          <div className="text-center py-10 px-4 text-rose-600 dark:text-rose-400">
-            <p className="text-sm font-bold text-rose-700 dark:text-rose-300">{error}</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Unable to load activity logs from server.</p>
+          <div className="text-center py-10 px-4 text-[var(--bad)]">
+            <p className="text-sm font-bold text-[var(--bad)]">{error}</p>
+            <p className="text-xs text-[var(--ink-2)] mt-1">Unable to load activity logs from server.</p>
             <Button
               size="sm"
               variant="outline"
               onClick={() => fetchTimeline()}
-              className="mt-3 h-8 px-4 text-xs font-bold border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+              className="mt-3 h-8 px-4 text-xs font-bold border-[var(--bad)]/30 text-[var(--bad)] hover:bg-[var(--bad-soft)]"
             >
               Retry
             </Button>
           </div>
         ) : logs.length === 0 ? (
-          <div className="text-center py-10 px-4 text-slate-500 dark:text-slate-400">
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+          <div className="text-center py-10 px-4 text-[var(--ink-2)]">
+            <p className="text-sm font-medium text-[var(--ink-2)]">
               {hasActiveFilters ? 'No activity records match your criteria.' : 'No activity records logged in system yet.'}
             </p>
             {hasActiveFilters && (
               <div className="mt-2">
-                <p className="text-xs text-slate-400 mb-2">Try broadening your date range or clearing specific filters.</p>
+                <p className="text-xs text-[var(--ink-3)] mb-2">Try broadening your date range or clearing specific filters.</p>
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={handleResetFilters}
-                  className="h-8 px-3 text-xs font-bold dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+                  className="h-8 px-3 text-xs font-bold"
                 >
                   Reset Filters
                 </Button>
@@ -602,8 +602,8 @@ export default function ActivityTimelineSurveillance({
                   className={cn(
                     'rounded-xl border p-3.5 space-y-2.5 min-w-0',
                     selectedLogIds.includes(log.id)
-                      ? 'border-blue-300 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/20'
-                      : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30'
+                      ? 'border-[var(--info)]/30 bg-[var(--info-soft)]'
+                      : 'border-[var(--line)] bg-[var(--raised)]'
                   )}
                 >
                   <div className="flex items-start justify-between gap-2 min-w-0">
@@ -612,21 +612,21 @@ export default function ActivityTimelineSurveillance({
                         <button
                           type="button"
                           onClick={() => handleToggleSelectLog(log.id)}
-                          className="p-0.5 mt-0.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer shrink-0"
+                          className="p-0.5 mt-0.5 hover:bg-[var(--line)] rounded cursor-pointer shrink-0"
                           aria-label={`Select activity log ${log.action}`}
                         >
                           {selectedLogIds.includes(log.id) ? (
-                            <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                            <CheckSquare className="w-4 h-4 text-[var(--info)] shrink-0" />
                           ) : (
-                            <Square className="w-4 h-4 text-slate-400 dark:text-slate-600 shrink-0" />
+                            <Square className="w-4 h-4 text-[var(--ink-3)] shrink-0" />
                           )}
                         </button>
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        <p className="text-xs font-semibold text-[var(--ink)] truncate">
                           {log.userName || log.userEmail || 'System Process'}
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                        <p className="text-[11px] text-[var(--ink-2)] tabular-nums">
                           {format(new Date(log.createdAt), 'MMM d, yyyy · HH:mm:ss')}
                         </p>
                       </div>
@@ -635,26 +635,26 @@ export default function ActivityTimelineSurveillance({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                    <span className="font-semibold text-[var(--ink-2)] bg-[var(--surface)] px-2 py-0.5 rounded border border-[var(--line)]">
                       {log.resource}{log.resourceId ? ` #${log.resourceId}` : ''}
                     </span>
-                    <span className="font-mono bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded-sm border border-slate-200 dark:border-slate-700">
+                    <span className="font-mono bg-[var(--raised)] text-[var(--ink-2)] px-1.5 py-0.5 rounded-sm border border-[var(--line)]">
                       {log.ipAddress || 'Internal'}
                     </span>
                   </div>
 
                   {log.details && (
-                    <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 break-words">
+                    <p className="text-xs text-[var(--ink-2)] line-clamp-2 break-words">
                       {typeof log.details === 'string' ? log.details : JSON.stringify(log.details)}
                     </p>
                   )}
 
-                  <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                  <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-[var(--line)]">
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => setSelectedLog(log)}
-                      className="h-8 text-xs text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800 dark:bg-slate-800"
+                      className="h-8 text-xs text-[var(--info)] border-[var(--info)]/30"
                     >
                       <Info className="w-3.5 h-3.5 mr-1 shrink-0" />
                       Details
@@ -668,7 +668,7 @@ export default function ActivityTimelineSurveillance({
                           setIsSingleDeleteOpen(true);
                         }}
                         aria-label="Permanently Delete Log Record"
-                        className="h-8 w-8 p-0 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        className="h-8 w-8 p-0 text-[var(--bad)] hover:bg-[var(--bad-soft)]"
                       >
                         <Trash2 className="w-3.5 h-3.5 shrink-0" />
                       </Button>
@@ -691,21 +691,21 @@ export default function ActivityTimelineSurveillance({
                   <col className="w-[21%]" />
                   <col className="w-[11%]" />
                 </colgroup>
-                <TableHeader className="bg-slate-50/80 dark:bg-slate-800/80">
-                  <TableRow className="dark:border-slate-800">
+                <TableHeader className="bg-[var(--raised)]">
+                  <TableRow className="">
                     {isSuperAdmin && (
                       <TableHead className="w-10 text-center">
                         <Tooltip content={selectedLogIds.length === logs.length && logs.length > 0 ? "Deselect all" : "Select all logs on page"} side="top">
                           <button
                             type="button"
                             onClick={handleToggleSelectAll}
-                            className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer"
+                            className="p-1 hover:bg-[var(--line)] rounded cursor-pointer"
                             aria-label={selectedLogIds.length === logs.length && logs.length > 0 ? "Deselect all logs" : "Select all logs"}
                           >
                             {logs.length > 0 && selectedLogIds.length === logs.length ? (
-                              <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                              <CheckSquare className="w-4 h-4 text-[var(--info)] shrink-0" />
                             ) : (
-                              <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                              <Square className="w-4 h-4 text-[var(--ink-3)] shrink-0" />
                             )}
                           </button>
                         </Tooltip>
@@ -720,22 +720,22 @@ export default function ActivityTimelineSurveillance({
                     <TableHead className="text-right whitespace-nowrap text-xs pr-3">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody className="dark:divide-slate-800">
+                <TableBody className="">
                   {logs.map((log) => (
-                    <TableRow key={log.id} id={`audit-log-row-${log.id}`} className={`hover:bg-slate-50/60 dark:hover:bg-slate-800/40 dark:border-slate-800 ${selectedLogIds.includes(log.id) ? 'bg-blue-50/40 dark:bg-blue-950/20' : ''}`}>
+                    <TableRow key={log.id} id={`audit-log-row-${log.id}`} className={`hover:bg-[var(--raised)] ${selectedLogIds.includes(log.id) ? 'bg-[var(--info-soft)]' : ''}`}>
                       {isSuperAdmin && (
                         <TableCell className="text-center">
                           <Tooltip content="Select record for deletion" side="top">
                             <button
                               type="button"
                               onClick={() => handleToggleSelectLog(log.id)}
-                              className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded cursor-pointer"
+                              className="p-1 hover:bg-[var(--line)] rounded cursor-pointer"
                               aria-label={`Select activity log ${log.action}`}
                             >
                               {selectedLogIds.includes(log.id) ? (
-                                <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                                <CheckSquare className="w-4 h-4 text-[var(--info)] shrink-0" />
                               ) : (
-                                <Square className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0" />
+                                <Square className="w-4 h-4 text-[var(--ink-3)] shrink-0" />
                               )}
                             </button>
                           </Tooltip>
@@ -743,10 +743,10 @@ export default function ActivityTimelineSurveillance({
                       )}
                       <TableCell className="whitespace-normal min-w-0 pl-3">
                         <div className="text-xs tabular-nums min-w-0">
-                          <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                          <p className="font-semibold text-[var(--ink)] truncate">
                             {format(new Date(log.createdAt), 'MMM d, yyyy')}
                           </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
+                          <p className="text-[11px] text-[var(--ink-2)] font-mono truncate">
                             {format(new Date(log.createdAt), 'HH:mm:ss')}
                           </p>
                         </div>
@@ -755,12 +755,12 @@ export default function ActivityTimelineSurveillance({
                       <TableCell className="whitespace-normal min-w-0">
                         <div className="text-xs min-w-0">
                           <Tooltip content={log.userName || log.userEmail || 'System Process'} side="top" maxWidth={260}>
-                            <p className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                            <p className="font-medium text-[var(--ink)] truncate">
                               {log.userName || log.userEmail || 'System Process'}
                             </p>
                           </Tooltip>
                           {log.userRole && (
-                            <span className="text-[10px] text-slate-400 font-mono block truncate">{log.userRole}</span>
+                            <span className="text-[10px] text-[var(--ink-3)] font-mono block truncate">{log.userRole}</span>
                           )}
                         </div>
                       </TableCell>
@@ -771,10 +771,10 @@ export default function ActivityTimelineSurveillance({
 
                       <TableCell className="whitespace-normal min-w-0">
                         <div className="text-xs min-w-0">
-                          <span className="font-medium text-slate-800 dark:text-slate-200 block truncate">{log.resource}</span>
+                          <span className="font-medium text-[var(--ink)] block truncate">{log.resource}</span>
                           {log.resourceId && (
                             <Tooltip content={`#${log.resourceId}`} side="top" maxWidth={280}>
-                              <span className="text-[10px] text-slate-400 block font-mono truncate">
+                              <span className="text-[10px] text-[var(--ink-3)] block font-mono truncate">
                                 #{log.resourceId}
                               </span>
                             </Tooltip>
@@ -785,11 +785,11 @@ export default function ActivityTimelineSurveillance({
                       <TableCell className="whitespace-normal min-w-0">
                         <div className="text-xs min-w-0">
                           {log.ipAddress ? (
-                            <span className="font-mono text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded-sm border border-slate-200 dark:border-slate-700 inline-block max-w-full truncate">
+                            <span className="font-mono text-[11px] bg-[var(--raised)] text-[var(--ink-2)] px-1.5 py-0.5 rounded-sm border border-[var(--line)] inline-block max-w-full truncate">
                               {log.ipAddress}
                             </span>
                           ) : (
-                            <span className="text-slate-400">Internal</span>
+                            <span className="text-[var(--ink-3)]">Internal</span>
                           )}
                         </div>
                       </TableCell>
@@ -800,7 +800,7 @@ export default function ActivityTimelineSurveillance({
                           side="top"
                           maxWidth={340}
                         >
-                          <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
+                          <p className="text-xs text-[var(--ink-2)] truncate">
                             {log.details ? (typeof log.details === 'string' ? log.details : JSON.stringify(log.details)) : '—'}
                           </p>
                         </Tooltip>
@@ -814,7 +814,7 @@ export default function ActivityTimelineSurveillance({
                               variant="ghost"
                               size="sm"
                               onClick={() => setSelectedLog(log)}
-                              className="h-7 text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 px-2"
+                              className="h-7 text-xs text-[var(--info)] hover:text-[var(--info)] hover:bg-[var(--info-soft)] px-2"
                             >
                               <Info className="w-3.5 h-3.5 mr-1 shrink-0" />
                               Details
@@ -831,7 +831,7 @@ export default function ActivityTimelineSurveillance({
                                   setIsSingleDeleteOpen(true);
                                 }}
                                 aria-label="Permanently Delete Log Record (Super Admin)"
-                                className="h-7 text-xs text-rose-600 dark:text-rose-400 hover:text-rose-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-1.5"
+                                className="h-7 text-xs text-[var(--bad)] hover:text-[var(--bad)] hover:bg-[var(--bad-soft)] px-1.5"
                               >
                                 <Trash2 className="w-3.5 h-3.5 shrink-0" />
                               </Button>
@@ -848,16 +848,16 @@ export default function ActivityTimelineSurveillance({
         )}
 
         {/* Pagination bar */}
-        <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+        <div className="p-4 border-t border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs text-[var(--ink-2)] tabular-nums">
             Showing{' '}
-            <span className="font-semibold text-slate-800 dark:text-slate-200">
+            <span className="font-semibold text-[var(--ink)]">
               {total === 0 ? 0 : (page - 1) * limit + 1}
               {total > 0 && logs.length > 0 ? `–${Math.min((page - 1) * limit + logs.length, total)}` : ''}
             </span>{' '}
-            of <span className="font-semibold text-slate-800 dark:text-slate-200">{total}</span> total events
-            <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-            <span className="font-medium text-slate-600 dark:text-slate-300">
+            of <span className="font-semibold text-[var(--ink)]">{total}</span> total events
+            <span className="mx-1.5 text-[var(--ink-3)]" aria-hidden="true">·</span>
+            <span className="font-medium text-[var(--ink-2)]">
               Page {page} of {totalPages}
             </span>
           </p>
@@ -869,7 +869,7 @@ export default function ActivityTimelineSurveillance({
               size="sm"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1 || loading}
-              className="h-8 text-xs shrink-0 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+              className="h-8 text-xs shrink-0"
             >
               <ChevronLeft className="w-3.5 h-3.5 mr-1 shrink-0" /> Prev
             </Button>
@@ -891,8 +891,8 @@ export default function ActivityTimelineSurveillance({
                   onClick={() => setPage(pNum)}
                   className={`h-8 min-w-[32px] px-2 text-xs tabular-nums ${
                     pNum === page
-                      ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white'
-                      : 'text-slate-600 dark:text-slate-300 dark:bg-slate-800 dark:border-slate-700'
+                      ? 'bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--ink)]'
+                      : 'text-[var(--ink-2)]'
                   }`}
                 >
                   {pNum}
@@ -916,54 +916,54 @@ export default function ActivityTimelineSurveillance({
 
       {/* Log Details Inspector Modal */}
       <Dialog open={!!selectedLog} onOpenChange={(open) => !open && setSelectedLog(null)}>
-        <DialogContent className="max-w-[calc(100vw-1.5rem)] sm:max-w-xl max-h-[85vh] overflow-y-auto bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100">
+        <DialogContent className="max-w-[calc(100vw-1.5rem)] sm:max-w-xl max-h-[85vh] overflow-y-auto bg-[var(--surface)] border-[var(--line)] text-[var(--ink)]">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-slate-900 dark:text-white">
-              <Activity className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
+            <DialogTitle className="flex items-center gap-2 text-[var(--ink)]">
+              <Activity className="w-5 h-5 text-[var(--info)] shrink-0" />
               <span>Audit Event Forensics Inspector</span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 break-all">
+            <DialogDescription className="text-xs text-[var(--ink-2)] break-all">
               Complete metadata snapshot for event #{selectedLog?.id}
             </DialogDescription>
           </DialogHeader>
 
           {selectedLog && (
             <div className="space-y-4 py-2 text-xs min-w-0">
-              <div className="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-lg border border-slate-200 dark:border-slate-700 space-y-2">
-                <div className="flex flex-wrap justify-between items-center gap-2 pb-2 border-b border-slate-200 dark:border-slate-700">
-                  <span className="text-slate-500 dark:text-slate-400">Action:</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100 break-all">{selectedLog.action}</span>
+              <div className="bg-[var(--raised)] p-3.5 rounded-lg border border-[var(--line)] space-y-2">
+                <div className="flex flex-wrap justify-between items-center gap-2 pb-2 border-b border-[var(--line)]">
+                  <span className="text-[var(--ink-2)]">Action:</span>
+                  <span className="font-mono font-bold text-[var(--ink)] break-all">{selectedLog.action}</span>
                 </div>
                 <div className="flex flex-wrap justify-between items-center gap-2">
-                  <span className="text-slate-500 dark:text-slate-400">Resource Entity:</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200 break-all">{selectedLog.resource} {selectedLog.resourceId && `(#${selectedLog.resourceId})`}</span>
+                  <span className="text-[var(--ink-2)]">Resource Entity:</span>
+                  <span className="font-semibold text-[var(--ink)] break-all">{selectedLog.resource} {selectedLog.resourceId && `(#${selectedLog.resourceId})`}</span>
                 </div>
                 <div className="flex flex-wrap justify-between items-center gap-2">
-                  <span className="text-slate-500 dark:text-slate-400">Status:</span>
-                  <span className={`font-bold ${selectedLog.status === 'SUCCESS' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                  <span className="text-[var(--ink-2)]">Status:</span>
+                  <span className={`font-bold ${selectedLog.status === 'SUCCESS' ? 'text-[var(--ok)]' : 'text-[var(--bad)]'}`}>
                     {selectedLog.status}
                   </span>
                 </div>
                 <div className="flex flex-wrap justify-between items-center gap-2">
-                  <span className="text-slate-500 dark:text-slate-400">Staff Account:</span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200 break-all">{selectedLog.userName} ({selectedLog.userEmail || 'System'})</span>
+                  <span className="text-[var(--ink-2)]">Staff Account:</span>
+                  <span className="font-medium text-[var(--ink)] break-all">{selectedLog.userName} ({selectedLog.userEmail || 'System'})</span>
                 </div>
                 <div className="flex flex-wrap justify-between items-center gap-2">
-                  <span className="text-slate-500 dark:text-slate-400">IP Address:</span>
-                  <span className="font-mono bg-white dark:bg-slate-900 px-2 py-0.5 rounded-sm border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
+                  <span className="text-[var(--ink-2)]">IP Address:</span>
+                  <span className="font-mono bg-[var(--surface)] px-2 py-0.5 rounded-sm border border-[var(--line)] text-[var(--ink)]">
                     {selectedLog.ipAddress || 'Not recorded'}
                   </span>
                 </div>
                 <div className="flex flex-wrap justify-between items-center gap-2">
-                  <span className="text-slate-500 dark:text-slate-400">Timestamp:</span>
-                  <span className="text-slate-800 dark:text-slate-200 font-medium tabular-nums">{format(new Date(selectedLog.createdAt), 'PPpp')}</span>
+                  <span className="text-[var(--ink-2)]">Timestamp:</span>
+                  <span className="text-[var(--ink)] font-medium tabular-nums">{format(new Date(selectedLog.createdAt), 'PPpp')}</span>
                 </div>
               </div>
 
               {selectedLog.details && (
                 <div>
-                  <p className="font-medium text-slate-700 dark:text-slate-300 mb-1">Details Payload:</p>
-                  <pre className="bg-slate-900 dark:bg-slate-950 text-slate-100 p-3 rounded-md font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-words">
+                  <p className="font-medium text-[var(--ink-2)] mb-1">Details Payload:</p>
+                  <pre className="bg-slate-900 text-slate-100 p-3 rounded-md font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-words">
                     {(() => {
                       try {
                         return JSON.stringify(typeof selectedLog.details === 'string' ? JSON.parse(selectedLog.details) : selectedLog.details, null, 2);
@@ -977,8 +977,8 @@ export default function ActivityTimelineSurveillance({
 
               {selectedLog.deviceInfo && (
                 <div>
-                  <p className="font-medium text-slate-700 dark:text-slate-300 mb-1">Device / Hardware Context:</p>
-                  <pre className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 p-2.5 rounded-md font-mono text-[10px] overflow-x-auto whitespace-pre-wrap break-words">
+                  <p className="font-medium text-[var(--ink-2)] mb-1">Device / Hardware Context:</p>
+                  <pre className="bg-[var(--raised)] text-[var(--ink)] p-2.5 rounded-md font-mono text-[10px] overflow-x-auto whitespace-pre-wrap break-words">
                     {(() => {
                       try {
                         return JSON.stringify(typeof selectedLog.deviceInfo === 'string' ? JSON.parse(selectedLog.deviceInfo) : selectedLog.deviceInfo, null, 2);
@@ -992,8 +992,8 @@ export default function ActivityTimelineSurveillance({
 
               {selectedLog.userAgent && (
                 <div>
-                  <p className="font-medium text-slate-700 dark:text-slate-300 mb-1">Client User-Agent:</p>
-                  <p className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 p-2 rounded-md font-mono text-[10px] break-all">
+                  <p className="font-medium text-[var(--ink-2)] mb-1">Client User-Agent:</p>
+                  <p className="bg-[var(--raised)] text-[var(--ink-2)] p-2 rounded-md font-mono text-[10px] break-all">
                     {selectedLog.userAgent}
                   </p>
                 </div>
@@ -1002,7 +1002,7 @@ export default function ActivityTimelineSurveillance({
           )}
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setSelectedLog(null)} className="text-xs dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200">
+            <Button variant="outline" onClick={() => setSelectedLog(null)} className="text-xs">
               Close Inspector
             </Button>
           </DialogFooter>
@@ -1011,7 +1011,7 @@ export default function ActivityTimelineSurveillance({
 
       {/* Single Activity Log Deletion Confirmation Dialog */}
       <Dialog open={isSingleDeleteOpen} onOpenChange={setIsSingleDeleteOpen}>
-        <DialogContent className="rounded-2xl max-w-[calc(100vw-1.5rem)] sm:max-w-md max-h-[85vh] overflow-y-auto p-0 border border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900">
+        <DialogContent className="rounded-2xl max-w-[calc(100vw-1.5rem)] sm:max-w-md max-h-[85vh] overflow-y-auto p-0 border border-[var(--line)] shadow-xl bg-[var(--surface)]">
           <div className="bg-rose-600 p-5 text-white">
             <div className="flex items-center gap-2 mb-1">
               <Badge className="bg-white/20 text-white font-bold text-[10px]">
@@ -1023,34 +1023,34 @@ export default function ActivityTimelineSurveillance({
               Permanently purge this activity event from the database.
             </DialogDescription>
           </div>
-          <div className="p-5 space-y-4 bg-white dark:bg-slate-900">
+          <div className="p-5 space-y-4 bg-[var(--surface)]">
             {targetDeleteLog && (
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs space-y-1.5">
+              <div className="p-3.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] text-xs space-y-1.5">
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500 dark:text-slate-400 font-medium">Event:</span>
-                  <span className="font-mono font-bold text-slate-800 dark:text-slate-100 break-all">{targetDeleteLog.action}</span>
+                  <span className="text-[var(--ink-2)] font-medium">Event:</span>
+                  <span className="font-mono font-bold text-[var(--ink)] break-all">{targetDeleteLog.action}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500 dark:text-slate-400 font-medium">Resource:</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">{targetDeleteLog.resource}</span>
+                  <span className="text-[var(--ink-2)] font-medium">Resource:</span>
+                  <span className="font-semibold text-[var(--ink)]">{targetDeleteLog.resource}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500 dark:text-slate-400 font-medium">Staff:</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200 break-all">{targetDeleteLog.userName || targetDeleteLog.userEmail || 'System'}</span>
+                  <span className="text-[var(--ink-2)] font-medium">Staff:</span>
+                  <span className="font-semibold text-[var(--ink)] break-all">{targetDeleteLog.userName || targetDeleteLog.userEmail || 'System'}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500 dark:text-slate-400 font-medium">Time:</span>
-                  <span className="font-mono text-slate-600 dark:text-slate-300 tabular-nums">{format(new Date(targetDeleteLog.createdAt), 'MMM d, yyyy HH:mm:ss')}</span>
+                  <span className="text-[var(--ink-2)] font-medium">Time:</span>
+                  <span className="font-mono text-[var(--ink-2)] tabular-nums">{format(new Date(targetDeleteLog.createdAt), 'MMM d, yyyy HH:mm:ss')}</span>
                 </div>
               </div>
             )}
-            <p className="text-xs text-rose-600 dark:text-rose-400 font-medium leading-relaxed">
+            <p className="text-xs text-[var(--bad)] font-medium leading-relaxed">
               This log will be permanently erased. An administrative proof-of-action entry will be kept in the protected immutable audit trail.
             </p>
             <DialogFooter className="grid grid-cols-2 gap-2 pt-1">
               <Button
                 variant="ghost"
-                className="h-9 rounded-lg font-bold dark:text-slate-200"
+                className="h-9 rounded-lg font-bold"
                 onClick={() => setIsSingleDeleteOpen(false)}
                 disabled={singleDeleting}
               >
@@ -1072,7 +1072,7 @@ export default function ActivityTimelineSurveillance({
 
       {/* Bulk Timeline Deletion Dialog */}
       <Dialog open={isBulkDeleteOpen} onOpenChange={setIsBulkDeleteOpen}>
-        <DialogContent className="rounded-2xl max-w-[calc(100vw-1.5rem)] sm:max-w-md max-h-[85vh] overflow-y-auto p-0 border border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900">
+        <DialogContent className="rounded-2xl max-w-[calc(100vw-1.5rem)] sm:max-w-md max-h-[85vh] overflow-y-auto p-0 border border-[var(--line)] shadow-xl bg-[var(--surface)]">
           <div className="bg-rose-600 p-5 text-white">
             <div className="flex items-center gap-2 mb-1">
               <Badge className="bg-white/20 text-white font-bold text-[10px]">
@@ -1084,17 +1084,17 @@ export default function ActivityTimelineSurveillance({
               Permanently delete {selectedLogIds.length} selected timeline records.
             </DialogDescription>
           </div>
-          <div className="p-5 space-y-4 bg-white dark:bg-slate-900">
-            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-800 dark:text-rose-200">
+          <div className="p-5 space-y-4 bg-[var(--surface)]">
+            <div className="p-3.5 rounded-xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 text-xs text-[var(--bad)]">
               <p className="font-semibold">Confirm bulk deletion of {selectedLogIds.length} activity records.</p>
-              <p className="text-[11px] text-rose-700 dark:text-rose-300 mt-1">
+              <p className="text-[11px] text-[var(--bad)] mt-1">
                 Selected entries will be removed from the database surveillance timeline.
               </p>
             </div>
             <DialogFooter className="grid grid-cols-2 gap-2 pt-1">
               <Button
                 variant="ghost"
-                className="h-9 rounded-lg font-bold dark:text-slate-200"
+                className="h-9 rounded-lg font-bold"
                 onClick={() => setIsBulkDeleteOpen(false)}
                 disabled={bulkDeleting}
               >
@@ -1116,7 +1116,7 @@ export default function ActivityTimelineSurveillance({
 
       {/* Clear Timeline Category Dialog */}
       <Dialog open={isClearLogsOpen} onOpenChange={setIsClearLogsOpen}>
-        <DialogContent className="rounded-2xl max-w-[calc(100vw-1.5rem)] sm:max-w-md max-h-[85vh] overflow-y-auto p-0 border border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900">
+        <DialogContent className="rounded-2xl max-w-[calc(100vw-1.5rem)] sm:max-w-md max-h-[85vh] overflow-y-auto p-0 border border-[var(--line)] shadow-xl bg-[var(--surface)]">
           <div className="bg-rose-600 p-5 text-white">
             <div className="flex items-center gap-2 mb-1">
               <Badge className="bg-white/20 text-white font-bold text-[10px]">
@@ -1128,13 +1128,13 @@ export default function ActivityTimelineSurveillance({
               Select category and confirm permanent deletion.
             </DialogDescription>
           </div>
-          <div className="p-5 space-y-4 bg-white dark:bg-slate-900">
+          <div className="p-5 space-y-4 bg-[var(--surface)]">
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Select Category to Purge:</label>
+              <label className="block text-xs font-semibold text-[var(--ink-2)]">Select Category to Purge:</label>
               <select
                 value={clearCategory}
                 onChange={(e) => setClearCategory(e.target.value)}
-                className="w-full h-9 px-3 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 outline-none"
+                className="w-full h-9 px-3 rounded-lg bg-[var(--raised)] border border-[var(--line)] text-xs font-semibold text-[var(--ink)] outline-none"
               >
                 <option value="ALL">ALL TIMELINE RECORDS</option>
                 <option value="AUTH">Authentication Only (Logins, 2FA)</option>
@@ -1143,20 +1143,20 @@ export default function ActivityTimelineSurveillance({
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Type <span className="font-mono text-rose-600 dark:text-rose-400 font-bold">PERMANENTLY_DELETE</span> to confirm:
+              <label className="block text-xs font-semibold text-[var(--ink-2)]">
+                Type <span className="font-mono text-[var(--bad)] font-bold">PERMANENTLY_DELETE</span> to confirm:
               </label>
               <Input
                 placeholder="PERMANENTLY_DELETE"
                 value={clearConfirmPhrase}
                 onChange={(e) => setClearConfirmPhrase(e.target.value.trim().toUpperCase())}
-                className="h-9 rounded-lg text-center font-bold tracking-wider bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                className="h-9 rounded-lg text-center font-bold tracking-wider bg-[var(--raised)] border-[var(--line)] text-[var(--ink)]"
               />
             </div>
             <DialogFooter className="grid grid-cols-2 gap-2 pt-1">
               <Button
                 variant="ghost"
-                className="h-9 rounded-lg font-bold dark:text-slate-200"
+                className="h-9 rounded-lg font-bold"
                 onClick={() => {
                   setIsClearLogsOpen(false);
                   setClearConfirmPhrase('');

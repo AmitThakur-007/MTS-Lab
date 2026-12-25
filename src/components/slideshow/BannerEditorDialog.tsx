@@ -82,27 +82,27 @@ const STATUS_BADGE_MAP: Record<
   ACTIVE: {
     label: 'Active Live',
     className:
-      'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+      'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30',
   },
   SCHEDULED: {
     label: 'Scheduled',
     className:
-      'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+      'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30',
   },
   DRAFT: {
     label: 'Draft',
     className:
-      'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+      'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
   },
   EXPIRED: {
     label: 'Expired',
     className:
-      'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
+      'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30',
   },
   INACTIVE: {
     label: 'Inactive',
     className:
-      'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700',
+      'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
   },
 };
 
@@ -1142,7 +1142,7 @@ export function BannerEditorDialog({
               <div
                 className={cn(
                   'rounded-2xl border border-[var(--border-default)] p-4 sm:p-6 flex items-center justify-center transition-colors',
-                  previewTheme === 'dark' ? 'bg-slate-950' : 'bg-slate-100'
+                  previewTheme === 'dark' ? 'bg-slate-950' : 'bg-[var(--raised)]'
                 )}
               >
                 <div
@@ -1163,7 +1163,7 @@ export function BannerEditorDialog({
                       forcedTheme={previewTheme}
                     />
                   ) : (
-                    <div className="rounded-2xl border border-dashed border-slate-500/40 p-10 text-center text-xs text-slate-400">
+                    <div className="rounded-2xl border border-dashed border-[var(--line-strong)] p-10 text-center text-xs text-[var(--ink-3)]">
                       Upload a Desktop image in Step 2 to render the live banner preview.
                     </div>
                   )}
@@ -1316,7 +1316,7 @@ function ViewportMediaSection({
                     : config.objectPosition,
               }}
               fallback={
-                <span className="text-xs text-slate-400 font-medium px-3 text-center">
+                <span className="text-xs text-[var(--ink-3)] font-medium px-3 text-center">
                   Preview unavailable for this URL
                 </span>
               }

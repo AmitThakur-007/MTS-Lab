@@ -209,21 +209,21 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
   const badgePad = isCollapsed ? 'px-1 2xl:px-2' : 'px-0.5 2xl:px-1.5';
 
   return (
-    <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
-      <CardHeader className="p-4 sm:p-5 pb-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
+    <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] overflow-hidden">
+      <CardHeader className="p-4 sm:p-5 pb-4 border-b border-[var(--line)] bg-[var(--raised)]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 min-w-0">
           <div className="min-w-0 flex-1">
-            <CardTitle className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2 min-w-0">
-              <Layers className="w-4 h-4 text-slate-900 dark:text-indigo-400 shrink-0" />
+            <CardTitle className="text-base font-extrabold text-[var(--ink)] tracking-tight flex items-center gap-2 min-w-0">
+              <Layers className="w-4 h-4 text-[var(--ink)] shrink-0" />
               <span className="break-words">Repair-Level Profitability &amp; Billing Ledger</span>
               {isBackgroundRefreshing && (
                 <RefreshCw
-                  className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 animate-spin motion-reduce:animate-none shrink-0"
+                  className="w-3.5 h-3.5 text-[var(--ink-3)] animate-spin motion-reduce:animate-none shrink-0"
                   aria-label="Refreshing ledger data"
                 />
               )}
             </CardTitle>
-            <CardDescription className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 break-words">
+            <CardDescription className="text-xs text-[var(--ink-2)] font-medium mt-0.5 break-words">
               Granular breakdown of quoted charges, customer collections, parts cost, damage deduction, and net ticket margins.
             </CardDescription>
           </div>
@@ -233,9 +233,9 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
               variant="outline"
               size="sm"
               onClick={handleExportCSV}
-              className="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold h-9 px-3 gap-1.5 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+              className="rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] text-xs font-bold h-9 px-3 gap-1.5 cursor-pointer hover:bg-[var(--raised)] shrink-0"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <FileSpreadsheet className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
               <span>Export CSV</span>
             </Button>
             <Button
@@ -243,9 +243,9 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
               variant="outline"
               size="sm"
               onClick={handleExportPDF}
-              className="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold h-9 px-3 gap-1.5 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+              className="rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] text-xs font-bold h-9 px-3 gap-1.5 cursor-pointer hover:bg-[var(--raised)] shrink-0"
             >
-              <Download className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <Download className="w-3.5 h-3.5 text-[var(--brand)] shrink-0" />
               <span>Export PDF</span>
             </Button>
           </div>
@@ -254,7 +254,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
         {/* Responsive Filter & Sort Controls Bar */}
         <div className="flex flex-col 2xl:flex-row 2xl:items-center gap-2.5 pt-4 min-w-0">
           <div className="relative w-full 2xl:flex-1 2xl:min-w-[220px] min-w-0">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none shrink-0" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-3)] pointer-events-none shrink-0" />
             <Input
               aria-label="Search repair profitability ledger"
               placeholder="Search job#, customer, phone, device..."
@@ -263,7 +263,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              className="pl-9 pr-8 h-9 text-xs font-medium rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 w-full min-w-0"
+              className="pl-9 pr-8 h-9 text-xs font-medium rounded-xl border-[var(--line)] bg-[var(--surface)] w-full min-w-0"
             />
             {search && (
               <button
@@ -273,7 +273,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                   setPage(1);
                 }}
                 aria-label="Clear ledger search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-3)] hover:text-[var(--ink-2)] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5 shrink-0" />
               </button>
@@ -289,14 +289,14 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                   setPage(1);
                 }}
               >
-                <SelectTrigger aria-label="Filter by payment status" className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+                <SelectTrigger aria-label="Filter by payment status" className="w-full h-9 rounded-xl text-xs font-bold border-[var(--line)] bg-[var(--surface)]">
                   <SelectValue placeholder="Payment Status" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl shadow-xl">
                   <SelectItem value="ALL" className="text-xs font-bold">All Payments</SelectItem>
-                  <SelectItem value="PAID" className="text-xs font-bold text-emerald-700 dark:text-emerald-400">Fully Paid</SelectItem>
-                  <SelectItem value="PARTIAL" className="text-xs font-bold text-amber-700 dark:text-amber-400">Partial Payment</SelectItem>
-                  <SelectItem value="UNPAID" className="text-xs font-bold text-rose-700 dark:text-rose-400">Unpaid Due</SelectItem>
+                  <SelectItem value="PAID" className="text-xs font-bold text-[var(--ok)]">Fully Paid</SelectItem>
+                  <SelectItem value="PARTIAL" className="text-xs font-bold text-[var(--warn)]">Partial Payment</SelectItem>
+                  <SelectItem value="UNPAID" className="text-xs font-bold text-[var(--bad)]">Unpaid Due</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -309,7 +309,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                   setPage(1);
                 }}
               >
-                <SelectTrigger aria-label="Filter by repair status" className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+                <SelectTrigger aria-label="Filter by repair status" className="w-full h-9 rounded-xl text-xs font-bold border-[var(--line)] bg-[var(--surface)]">
                   <SelectValue placeholder="Repair Status" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl shadow-xl">
@@ -332,7 +332,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                   setPage(1);
                 }}
               >
-                <SelectTrigger aria-label="Filter by device brand" className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+                <SelectTrigger aria-label="Filter by device brand" className="w-full h-9 rounded-xl text-xs font-bold border-[var(--line)] bg-[var(--surface)]">
                   <SelectValue placeholder="Brand" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl shadow-xl max-h-72">
@@ -354,7 +354,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                   setPage(1);
                 }}
               >
-                <SelectTrigger aria-label="Sort ledger records" className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+                <SelectTrigger aria-label="Sort ledger records" className="w-full h-9 rounded-xl text-xs font-bold border-[var(--line)] bg-[var(--surface)]">
                   <SelectValue placeholder="Sort By" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl shadow-xl">
@@ -375,7 +375,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
           <RevenueLedgerTableSkeleton rows={8} isCollapsed={isCollapsed} />
         ) : loadError && !hasLoaded ? (
           <div className="p-6 text-center space-y-3">
-            <p className="text-xs font-bold text-rose-600 dark:text-rose-400">{loadError}</p>
+            <p className="text-xs font-bold text-[var(--bad)]">{loadError}</p>
             <Button
               type="button"
               size="sm"
@@ -387,7 +387,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
             </Button>
           </div>
         ) : repairs.length === 0 ? (
-          <div className="py-12 px-4 text-center text-slate-400 dark:text-slate-500 text-xs">
+          <div className="py-12 px-4 text-center text-[var(--ink-3)] text-xs">
             No repair tickets match the selected filters.
           </div>
         ) : (
@@ -406,15 +406,15 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                 return (
                   <div
                     key={r.id}
-                    className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-2.5 text-xs min-w-0 flex flex-col justify-between shadow-2xs"
+                    className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3.5 space-y-2.5 text-xs min-w-0 flex flex-col justify-between shadow-2xs"
                   >
                     <div className="space-y-2.5 min-w-0">
                       <div className="flex items-start justify-between gap-2 min-w-0">
                         <div className="min-w-0">
-                          <div className="font-mono font-black text-slate-900 dark:text-white break-all">
+                          <div className="font-mono font-black text-[var(--ink)] break-all">
                             #{r.repairNumber}
                           </div>
-                          <div className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
+                          <div className="text-[10px] text-[var(--ink-2)] font-semibold">
                             {r.nepalDate}
                           </div>
                         </div>
@@ -423,10 +423,10 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                             variant="outline"
                             className={`h-auto min-h-5 text-[10px] font-black px-2 py-0.5 whitespace-nowrap ${
                               r.profitMargin >= 50
-                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
                                 : r.profitMargin > 0
-                                ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
-                                : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                                ? 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30'
+                                : 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30'
                             }`}
                           >
                             {r.profitMargin}%
@@ -434,10 +434,10 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                           <Badge
                             className={`h-auto min-h-5 text-[10px] font-extrabold uppercase px-2 py-0.5 border-none shadow-none whitespace-nowrap ${
                               isFullyPaid
-                                ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
+                                ? 'bg-[var(--ok-soft)] text-[var(--ok)]'
                                 : isPartial
-                                ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
-                                : 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300'
+                                ? 'bg-[var(--warn-soft)] text-[var(--warn)]'
+                                : 'bg-[var(--bad-soft)] text-[var(--bad)]'
                             }`}
                           >
                             {r.paymentStatus}
@@ -446,89 +446,89 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                       </div>
 
                       <div className="min-w-0">
-                        <div className="font-extrabold text-slate-900 dark:text-white break-words">
+                        <div className="font-extrabold text-[var(--ink)] break-words">
                           {r.customerName}
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 break-words">
+                        <div className="text-[11px] text-[var(--ink-2)] break-words">
                           {deviceFullName} · {r.category}
                         </div>
                       </div>
 
                       {/* Complete 6-metric 2-column financial summary */}
-                      <div className="grid grid-cols-2 gap-x-3 gap-y-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 font-mono text-[11px] min-w-0">
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-2 p-2.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] font-mono text-[11px] min-w-0">
                         <div className="min-w-0">
-                          <span className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400 block">
+                          <span className="text-[10px] font-sans font-semibold text-[var(--ink-2)] block">
                             Quoted Bill
                           </span>
-                          <span className="font-bold text-slate-800 dark:text-slate-200 tabular-nums whitespace-nowrap">
+                          <span className="font-bold text-[var(--ink)] tabular-nums whitespace-nowrap">
                             {formatNPR(r.estimatedCost)}
                           </span>
                         </div>
                         <div className="text-right min-w-0">
-                          <span className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400 block">
+                          <span className="text-[10px] font-sans font-semibold text-[var(--ink-2)] block">
                             Collected
                           </span>
-                          <span className="font-black text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap">
+                          <span className="font-black text-[var(--ok)] tabular-nums whitespace-nowrap">
                             {formatNPR(r.totalPaid)}
                           </span>
                           {r.advancePaid > 0 && r.advancePaid < r.totalPaid && (
-                            <span className="text-[9px] text-slate-400 dark:text-slate-500 font-normal block tabular-nums whitespace-nowrap">
+                            <span className="text-[9px] text-[var(--ink-3)] font-normal block tabular-nums whitespace-nowrap">
                               Adv: {formatNPR(r.advancePaid)}
                             </span>
                           )}
                         </div>
                         <div className="min-w-0">
-                          <span className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400 block">
+                          <span className="text-[10px] font-sans font-semibold text-[var(--ink-2)] block">
                             Balance Due
                           </span>
                           <span
                             className={`tabular-nums whitespace-nowrap ${
                               r.balanceDue > 0
-                                ? 'text-amber-600 dark:text-amber-400 font-bold'
-                                : 'text-slate-500 dark:text-slate-400 font-medium'
+                                ? 'text-[var(--warn)] font-bold'
+                                : 'text-[var(--ink-2)] font-medium'
                             }`}
                           >
                             {formatNPR(r.balanceDue)}
                           </span>
                         </div>
                         <div className="text-right min-w-0">
-                          <span className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400 block">
+                          <span className="text-[10px] font-sans font-semibold text-[var(--ink-2)] block">
                             Parts Cost
                           </span>
-                          <span className="font-semibold text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap">
+                          <span className="font-semibold text-[var(--ink-2)] tabular-nums whitespace-nowrap">
                             {formatNPR(r.partsCost)}
                           </span>
                           {r.damageCost > 0 && (
-                            <span className="text-[9px] text-rose-500 dark:text-rose-400 font-semibold block tabular-nums whitespace-nowrap">
+                            <span className="text-[9px] text-[var(--bad)] font-semibold block tabular-nums whitespace-nowrap">
                               +Dmg: {formatNPR(r.damageCost)}
                             </span>
                           )}
                         </div>
-                        <div className="pt-1.5 border-t border-slate-200/70 dark:border-slate-700/70 min-w-0">
-                          <span className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400 block">
+                        <div className="pt-1.5 border-t border-[var(--line)] min-w-0">
+                          <span className="text-[10px] font-sans font-semibold text-[var(--ink-2)] block">
                             Gross Profit
                           </span>
                           <span
                             className={`tabular-nums whitespace-nowrap ${
                               isProfitable
-                                ? 'font-black text-emerald-700 dark:text-emerald-400'
-                                : 'font-black text-rose-600 dark:text-rose-400'
+                                ? 'font-black text-[var(--ok)]'
+                                : 'font-black text-[var(--bad)]'
                             }`}
                           >
                             {formatNPR(r.grossProfit)}
                           </span>
                         </div>
-                        <div className="pt-1.5 border-t border-slate-200/70 dark:border-slate-700/70 text-right min-w-0">
-                          <span className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400 block">
+                        <div className="pt-1.5 border-t border-[var(--line)] text-right min-w-0">
+                          <span className="text-[10px] font-sans font-semibold text-[var(--ink-2)] block">
                             Margin
                           </span>
                           <span
                             className={`font-black tabular-nums whitespace-nowrap ${
                               r.profitMargin >= 50
-                                ? 'text-emerald-700 dark:text-emerald-400'
+                                ? 'text-[var(--ok)]'
                                 : r.profitMargin > 0
-                                ? 'text-blue-700 dark:text-blue-400'
-                                : 'text-rose-600 dark:text-rose-400'
+                                ? 'text-[var(--info)]'
+                                : 'text-[var(--bad)]'
                             }`}
                           >
                             {r.profitMargin}%
@@ -547,7 +547,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                             setSelectedRepairForPayment(r);
                             setIsPaymentModalOpen(true);
                           }}
-                          className="h-9 px-2.5 text-[11px] font-bold rounded-lg border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 cursor-pointer"
+                          className="h-9 px-2.5 text-[11px] font-bold rounded-lg border-[var(--ok)]/30 bg-[var(--ok-soft)] text-[var(--ok)] hover:bg-[var(--ok-soft)] cursor-pointer"
                         >
                           <CreditCard className="w-3.5 h-3.5 mr-1 shrink-0" />
                           Record Payment
@@ -559,7 +559,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                         variant="outline"
                         onClick={() => navigate(`/dashboard/repairs/${r.id}`)}
                         aria-label={`Open repair #${r.repairNumber}`}
-                        className="h-9 px-2.5 text-[11px] font-bold rounded-lg border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+                        className="h-9 px-2.5 text-[11px] font-bold rounded-lg border-[var(--line)] text-[var(--ink-2)] cursor-pointer"
                       >
                         <ExternalLink className="w-3.5 h-3.5 mr-1 shrink-0" />
                         View Ticket
@@ -586,7 +586,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                     <col className="w-[10.5%]" />
                   </colgroup>
                   <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[9.5px] xl:text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-[var(--line)] bg-[var(--raised)] text-[9.5px] xl:text-[10px] font-black uppercase tracking-wide text-[var(--ink-2)]">
                       <th className={`${edgePad} py-3 leading-tight`}>Job / Date</th>
                       <th className={`${edgePad} py-3 leading-tight`}>Customer &amp; Device</th>
                       <th className={`${numPad} py-3 text-right leading-tight`}>Quoted Bill</th>
@@ -599,7 +599,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                       <th className={`${edgePad} py-3 text-right leading-tight whitespace-nowrap`}>Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-[11px] xl:text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <tbody className="divide-y divide-[var(--line)] text-[11px] xl:text-xs font-medium text-[var(--ink-2)]">
                     {repairs.map((r) => {
                       const isFullyPaid = r.paymentStatus === 'PAID';
                       const isPartial = r.paymentStatus === 'PARTIAL';
@@ -607,15 +607,15 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                       const deviceFullName = formatDeviceName(r.deviceBrand, r.deviceModel).fullName;
 
                       return (
-                        <tr key={r.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                        <tr key={r.id} className="hover:bg-[var(--raised)] transition-colors">
                           {/* 1. Job ID & Date */}
                           <td className={`${edgePad} py-3 align-middle min-w-0`}>
                             <Tooltip content={r.repairNumber} side="top">
-                              <div className="font-mono font-black text-slate-900 dark:text-white leading-tight truncate">
+                              <div className="font-mono font-black text-[var(--ink)] leading-tight truncate">
                                 {r.repairNumber}
                               </div>
                             </Tooltip>
-                            <div className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold leading-tight mt-0.5 truncate">
+                            <div className="text-[10px] text-[var(--ink-3)] font-semibold leading-tight mt-0.5 truncate">
                               {r.nepalDate}
                             </div>
                           </td>
@@ -623,36 +623,36 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                           {/* 2. Customer & Device */}
                           <td className={`${edgePad} py-3 align-middle min-w-0`}>
                             <Tooltip content={r.customerName} side="top">
-                              <div className="font-extrabold text-slate-900 dark:text-white truncate leading-snug">
+                              <div className="font-extrabold text-[var(--ink)] truncate leading-snug">
                                 {r.customerName}
                               </div>
                             </Tooltip>
                             <Tooltip content={deviceFullName} side="top">
-                              <div className="text-[10.5px] xl:text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate leading-snug">
+                              <div className="text-[10.5px] xl:text-[11px] text-[var(--ink-2)] font-medium truncate leading-snug">
                                 {deviceFullName}
                               </div>
                             </Tooltip>
                             <Tooltip content={r.category} side="top">
-                              <div className="text-[9.5px] xl:text-[10px] text-slate-400 dark:text-slate-500 truncate leading-tight">
+                              <div className="text-[9.5px] xl:text-[10px] text-[var(--ink-3)] truncate leading-tight">
                                 {r.category}
                               </div>
                             </Tooltip>
                           </td>
 
                           {/* 3. Quoted Bill */}
-                          <td className={`${numPad} py-3 align-middle text-right font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap tabular-nums`}>
+                          <td className={`${numPad} py-3 align-middle text-right font-mono font-bold text-[var(--ink)] whitespace-nowrap tabular-nums`}>
                             <Tooltip content={formatNPR(r.estimatedCost)} side="top">
                               <span>{formatNPR(r.estimatedCost)}</span>
                             </Tooltip>
                           </td>
 
                           {/* 4. Collected / Total Paid */}
-                          <td className={`${numPad} py-3 align-middle text-right font-mono font-black text-emerald-700 dark:text-emerald-400 whitespace-nowrap tabular-nums`}>
+                          <td className={`${numPad} py-3 align-middle text-right font-mono font-black text-[var(--ok)] whitespace-nowrap tabular-nums`}>
                             <Tooltip content={formatNPR(r.totalPaid)} side="top">
                               <div>
                                 <div>{formatNPR(r.totalPaid)}</div>
                                 {r.advancePaid > 0 && r.advancePaid < r.totalPaid && (
-                                  <div className="text-[9px] text-slate-400 dark:text-slate-500 font-normal leading-tight">
+                                  <div className="text-[9px] text-[var(--ink-3)] font-normal leading-tight">
                                     Adv: {formatNPR(r.advancePaid)}
                                   </div>
                                 )}
@@ -664,20 +664,20 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                           <td className={`${numPad} py-3 align-middle text-right font-mono font-bold whitespace-nowrap tabular-nums`}>
                             <Tooltip content={formatNPR(r.balanceDue)} side="top">
                               {r.balanceDue > 0 ? (
-                                <span className="text-amber-600 dark:text-amber-400">{formatNPR(r.balanceDue)}</span>
+                                <span className="text-[var(--warn)]">{formatNPR(r.balanceDue)}</span>
                               ) : (
-                                <span className="text-slate-400 dark:text-slate-500 font-medium">{formatNPR(0)}</span>
+                                <span className="text-[var(--ink-3)] font-medium">{formatNPR(0)}</span>
                               )}
                             </Tooltip>
                           </td>
 
                           {/* 6. Parts Cost */}
-                          <td className={`${numPad} py-3 align-middle text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap tabular-nums`}>
+                          <td className={`${numPad} py-3 align-middle text-right font-mono text-[var(--ink-2)] whitespace-nowrap tabular-nums`}>
                             <Tooltip content={formatNPR(r.partsCost)} side="top">
                               <div>
                                 <div>{formatNPR(r.partsCost)}</div>
                                 {r.damageCost > 0 && (
-                                  <div className="text-[9px] text-rose-500 dark:text-rose-400 font-semibold leading-tight">
+                                  <div className="text-[9px] text-[var(--bad)] font-semibold leading-tight">
                                     +Dmg: {formatNPR(r.damageCost)}
                                   </div>
                                 )}
@@ -688,7 +688,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                           {/* 7. Gross Profit */}
                           <td className={`${numPad} py-3 align-middle text-right font-mono font-black whitespace-nowrap tabular-nums`}>
                             <Tooltip content={formatNPR(r.grossProfit)} side="top">
-                              <span className={isProfitable ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+                              <span className={isProfitable ? 'text-[var(--ok)]' : 'text-[var(--bad)]'}>
                                 {formatNPR(r.grossProfit)}
                               </span>
                             </Tooltip>
@@ -700,10 +700,10 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                               variant="outline"
                               className={`h-auto min-h-5 text-[9.5px] xl:text-[10px] font-black px-1.5 xl:px-2 py-0.5 tabular-nums whitespace-nowrap ${
                                 r.profitMargin >= 50
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                  ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
                                   : r.profitMargin > 0
-                                  ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
-                                  : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                                  ? 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30'
+                                  : 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30'
                               }`}
                             >
                               {r.profitMargin}%
@@ -715,10 +715,10 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                             <Badge
                               className={`h-auto min-h-5 text-[9.5px] xl:text-[10px] font-extrabold uppercase px-1.5 xl:px-2 py-0.5 border-none shadow-none whitespace-nowrap ${
                                 isFullyPaid
-                                  ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
+                                  ? 'bg-[var(--ok-soft)] text-[var(--ok)]'
                                   : isPartial
-                                  ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
-                                  : 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300'
+                                  ? 'bg-[var(--warn-soft)] text-[var(--warn)]'
+                                  : 'bg-[var(--bad-soft)] text-[var(--bad)]'
                               }`}
                             >
                               {r.paymentStatus}
@@ -741,7 +741,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                                           setIsPaymentModalOpen(true);
                                         }}
                                         aria-label={`Record payment for #${r.repairNumber}`}
-                                        className="h-7 px-1.5 xl:px-2 text-[10px] xl:text-[11px] font-bold rounded-lg border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 cursor-pointer shrink-0 gap-0.5 xl:gap-1"
+                                        className="h-7 px-1.5 xl:px-2 text-[10px] xl:text-[11px] font-bold rounded-lg border-[var(--ok)]/30 bg-[var(--ok-soft)] text-[var(--ok)] hover:bg-[var(--ok-soft)] cursor-pointer shrink-0 gap-0.5 xl:gap-1"
                                       >
                                         <CreditCard className="w-3 h-3 shrink-0" />
                                         <span>Pay</span>
@@ -762,7 +762,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
                                       variant="ghost"
                                       onClick={() => navigate(`/dashboard/repairs/${r.id}`)}
                                       aria-label={`View repair #${r.repairNumber}`}
-                                      className="h-7 w-7 p-0 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer shrink-0"
+                                      className="h-7 w-7 p-0 rounded-lg text-[var(--ink-2)] hover:bg-[var(--raised)] hover:text-[var(--ink)] cursor-pointer shrink-0"
                                     >
                                       <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                                     </Button>
@@ -785,12 +785,12 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
 
         {/* Pagination & Filter Statistics Footer */}
         {!isInitialLoading && sliceSummary && totalCount > 0 && (
-          <div className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">Filtered Slice Summary:</span>
+          <div className="px-4 py-2.5 border-t border-[var(--line)] bg-[var(--raised)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-2)] font-medium">
+            <span className="font-semibold text-[var(--ink-2)]">Filtered Slice Summary:</span>
             <span className="inline-flex flex-wrap items-center gap-3">
-              <span>Revenue: <strong className="text-slate-900 dark:text-white font-mono tabular-nums">{formatNPR(sliceSummary.totalFilteredRevenue || 0)}</strong></span>
-              <span>Profit: <strong className="text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">{formatNPR(sliceSummary.totalFilteredProfit || 0)}</strong></span>
-              <span>Due: <strong className="text-amber-600 dark:text-amber-400 font-mono tabular-nums">{formatNPR(sliceSummary.totalFilteredReceivables || 0)}</strong></span>
+              <span>Revenue: <strong className="text-[var(--ink)] font-mono tabular-nums">{formatNPR(sliceSummary.totalFilteredRevenue || 0)}</strong></span>
+              <span>Profit: <strong className="text-[var(--ok)] font-mono tabular-nums">{formatNPR(sliceSummary.totalFilteredProfit || 0)}</strong></span>
+              <span>Due: <strong className="text-[var(--warn)] font-mono tabular-nums">{formatNPR(sliceSummary.totalFilteredReceivables || 0)}</strong></span>
             </span>
           </div>
         )}
@@ -804,7 +804,7 @@ export const RepairProfitabilityTable: React.FC<RepairProfitabilityTableProps> =
             itemsLabel="tickets"
             disabled={loading}
             hideNavigationOnSinglePage
-            className="rounded-none border-x-0 border-b-0 border-t border-slate-100 dark:border-slate-800 shadow-none"
+            className="rounded-none border-x-0 border-b-0 border-t border-[var(--line)] shadow-none"
           />
         )}
       </CardContent>

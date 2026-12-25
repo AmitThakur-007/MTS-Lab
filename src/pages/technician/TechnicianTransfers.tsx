@@ -397,7 +397,7 @@ export default function TechnicianTransfers() {
                 className={cn(
                   "px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer",
                   activeTab === 'INCOMING'
-                    ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shadow-2xs border border-[var(--accent-border)]"
+                    ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] shadow-2xs border border-[var(--accent-border)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 )}
               >
@@ -417,7 +417,7 @@ export default function TechnicianTransfers() {
                 className={cn(
                   "px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer",
                   activeTab === 'OUTGOING'
-                    ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shadow-2xs border border-[var(--accent-border)]"
+                    ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] shadow-2xs border border-[var(--accent-border)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 )}
               >
@@ -434,7 +434,7 @@ export default function TechnicianTransfers() {
                 className={cn(
                   "px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer",
                   activeTab === 'HISTORY'
-                    ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shadow-2xs border border-[var(--accent-border)]"
+                    ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] shadow-2xs border border-[var(--accent-border)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 )}
               >
@@ -556,7 +556,7 @@ export default function TechnicianTransfers() {
 
                     {transfer.responseNote && (
                       <div className="p-2.5 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-xs min-w-0">
-                        <span className="font-bold text-[var(--accent-primary)] dark:text-[var(--accent-light)] uppercase text-[10px] block mb-0.5">Response Note</span>
+                        <span className="font-bold text-[var(--accent-primary)] uppercase text-[10px] block mb-0.5">Response Note</span>
                         <p className="text-[var(--text-secondary)] break-words leading-relaxed">{transfer.responseNote}</p>
                       </div>
                     )}

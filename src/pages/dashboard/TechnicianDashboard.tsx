@@ -122,19 +122,19 @@ export const TECHNICIAN_ALLOWED_STATUSES = [
 ];
 
 export const statusStyles: Record<string, { label: string; badge: string; bgSoft: string; border: string }> = {
-  PENDING: { label: 'Pending', badge: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700', bgSoft: 'bg-slate-50 dark:bg-slate-900', border: 'border-slate-200 dark:border-slate-800' },
-  RECEIVED: { label: 'Received', badge: 'bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800', bgSoft: 'bg-amber-50 dark:bg-amber-950/30', border: 'border-amber-200 dark:border-amber-800' },
-  DIAGNOSING: { label: 'Diagnosing', badge: 'bg-blue-100 dark:bg-blue-950/70 text-blue-900 dark:text-blue-200 border-blue-300 dark:border-blue-800', bgSoft: 'bg-blue-50 dark:bg-blue-950/30', border: 'border-blue-200 dark:border-blue-800' },
-  IN_PROCESS: { label: 'In Progress', badge: 'bg-indigo-100 dark:bg-indigo-950/70 text-indigo-900 dark:text-indigo-200 border-indigo-300 dark:border-indigo-800', bgSoft: 'bg-indigo-50 dark:bg-indigo-950/30', border: 'border-indigo-200 dark:border-indigo-800' },
-  WAITING_FOR_PARTS: { label: 'Waiting for Parts', badge: 'bg-purple-100 dark:bg-purple-950/70 text-purple-900 dark:text-purple-200 border-purple-300 dark:border-purple-800', bgSoft: 'bg-purple-50 dark:bg-purple-950/30', border: 'border-purple-200 dark:border-purple-800' },
-  TESTING: { label: 'Testing QA', badge: 'bg-orange-100 dark:bg-orange-950/70 text-orange-900 dark:text-orange-200 border-orange-300 dark:border-orange-800', bgSoft: 'bg-orange-50 dark:bg-orange-950/30', border: 'border-orange-200 dark:border-orange-800' },
-  REPAIRED: { label: 'Repaired', badge: 'bg-teal-100 dark:bg-teal-950/70 text-teal-900 dark:text-teal-200 border-teal-300 dark:border-teal-800', bgSoft: 'bg-teal-50 dark:bg-teal-950/30', border: 'border-teal-200 dark:border-teal-800' },
-  READY_FOR_PICKUP: { label: 'Ready for Pickup', badge: 'bg-emerald-600 dark:bg-emerald-700 text-white border-transparent', bgSoft: 'bg-emerald-50 dark:bg-emerald-950/30', border: 'border-emerald-200 dark:border-emerald-800' },
-  DELIVERED: { label: 'Delivered', badge: 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700', bgSoft: 'bg-slate-50 dark:bg-slate-900', border: 'border-slate-200 dark:border-slate-800' },
-  RE_PROBLEM: { label: 'Re-Problem (Warranty)', badge: 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-800 font-bold', bgSoft: 'bg-rose-50 dark:bg-rose-950/30', border: 'border-rose-300 dark:border-rose-800' },
-  REPROBLEM: { label: 'Re-Problem (Warranty)', badge: 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-800 font-bold', bgSoft: 'bg-rose-50 dark:bg-rose-950/30', border: 'border-rose-300 dark:border-rose-800' },
-  REPROBLEM_FIXED: { label: 'Warranty Fixed', badge: 'bg-teal-100 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 border-teal-300 dark:border-teal-800', bgSoft: 'bg-teal-50 dark:bg-teal-950/30', border: 'border-teal-200 dark:border-teal-800' },
-  CANNOT_REPAIR: { label: 'Cannot Repair', badge: 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-800', bgSoft: 'bg-rose-50 dark:bg-rose-950/30', border: 'border-rose-200 dark:border-rose-800' }
+  PENDING: { label: 'Pending', badge: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line-strong)]', bgSoft: 'bg-[var(--raised)]', border: 'border-[var(--line)]' },
+  RECEIVED: { label: 'Received', badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', bgSoft: 'bg-[var(--warn-soft)]', border: 'border-[var(--warn)]/30' },
+  DIAGNOSING: { label: 'Diagnosing', badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30', bgSoft: 'bg-[var(--info-soft)]', border: 'border-[var(--info)]/30' },
+  IN_PROCESS: { label: 'In Progress', badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', bgSoft: 'bg-[var(--brand-soft)]', border: 'border-[var(--brand)]/30' },
+  WAITING_FOR_PARTS: { label: 'Waiting for Parts', badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', bgSoft: 'bg-[var(--brand-soft)]', border: 'border-[var(--brand)]/30' },
+  TESTING: { label: 'Testing QA', badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', bgSoft: 'bg-[var(--warn-soft)]', border: 'border-[var(--warn)]/30' },
+  REPAIRED: { label: 'Repaired', badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', bgSoft: 'bg-[var(--ok-soft)]', border: 'border-[var(--ok)]/30' },
+  READY_FOR_PICKUP: { label: 'Ready for Pickup', badge: 'bg-emerald-600 text-white border-transparent', bgSoft: 'bg-[var(--ok-soft)]', border: 'border-[var(--ok)]/30' },
+  DELIVERED: { label: 'Delivered', badge: 'bg-[var(--line)] text-[var(--ink)] border-[var(--line-strong)]', bgSoft: 'bg-[var(--raised)]', border: 'border-[var(--line)]' },
+  RE_PROBLEM: { label: 'Re-Problem (Warranty)', badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 font-bold', bgSoft: 'bg-[var(--bad-soft)]', border: 'border-[var(--bad)]/30' },
+  REPROBLEM: { label: 'Re-Problem (Warranty)', badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 font-bold', bgSoft: 'bg-[var(--bad-soft)]', border: 'border-[var(--bad)]/30' },
+  REPROBLEM_FIXED: { label: 'Warranty Fixed', badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', bgSoft: 'bg-[var(--ok-soft)]', border: 'border-[var(--ok)]/30' },
+  CANNOT_REPAIR: { label: 'Cannot Repair', badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30', bgSoft: 'bg-[var(--bad-soft)]', border: 'border-[var(--bad)]/30' }
 };
 
 export function getPriorityMeta(repair: any) {
@@ -970,24 +970,24 @@ export default function TechnicianDashboard() {
     <div className="space-y-6 pb-24 max-w-7xl mx-auto px-2 sm:px-4">
 
       {/* 1. Header with Technician Branding, Nepal Clock, and Actions */}
-      <div className="mts-surface-card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white dark:bg-slate-900 p-5 sm:p-7 md:p-8 rounded-[28px] sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm transition-colors">
+      <div className="mts-surface-card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-[var(--surface)] p-5 sm:p-7 md:p-8 rounded-[28px] sm:rounded-3xl border border-[var(--line)] shadow-sm transition-colors">
         <div className="space-y-1.5 max-w-2xl min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
+            <h1 className="text-2xl sm:text-3xl font-black text-[var(--ink)] tracking-tight flex items-center gap-2.5">
               <Wrench className="h-7 w-7 text-[var(--accent-primary)] shrink-0" />
               <span>Technician Workspace</span>
             </h1>
-            <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 font-bold text-[11px] px-2.5 py-0.5 rounded-full flex items-center gap-1.5 shrink-0">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <Badge variant="outline" className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 font-bold text-[11px] px-2.5 py-0.5 rounded-full flex items-center gap-1.5 shrink-0">
+              <span className="w-2 h-2 rounded-full bg-[var(--ok)] animate-pulse" />
               Bench Active
             </Badge>
           </div>
-          <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm font-medium leading-relaxed break-words">
-            Welcome back, <span className="font-bold text-slate-800 dark:text-slate-200">{user?.name}</span>. Diagnostic bench, repair queue, and performance analytics.
+          <p className="text-[var(--ink-2)] text-xs sm:text-sm font-medium leading-relaxed break-words">
+            Welcome back, <span className="font-bold text-[var(--ink)]">{user?.name}</span>. Diagnostic bench, repair queue, and performance analytics.
           </p>
-          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
+          <div className="flex items-center gap-2 text-[11px] text-[var(--ink-2)] pt-0.5">
             <Calendar className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" />
-            <span className="font-semibold text-slate-700 dark:text-slate-300">Nepal Standard Time (NPT, UTC+5:45):</span>
+            <span className="font-semibold text-[var(--ink-2)]">Nepal Standard Time (NPT, UTC+5:45):</span>
             <span className="font-bold text-[var(--accent-primary)]">{nepalCalendar.formattedTodayNpt}</span>
           </div>
         </div>
@@ -997,10 +997,10 @@ export default function TechnicianDashboard() {
             type="button"
             variant="outline"
             onClick={() => setIsNotificationCenterOpen(true)}
-            className="mts-btn-secondary flex-1 sm:flex-initial rounded-2xl border-slate-200 dark:border-slate-700 h-10 sm:h-11 px-3.5 sm:px-4 relative flex items-center justify-center gap-2 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 shadow-xs cursor-pointer"
+            className="mts-btn-secondary flex-1 sm:flex-initial rounded-2xl border-[var(--line)] h-10 sm:h-11 px-3.5 sm:px-4 relative flex items-center justify-center gap-2 bg-[var(--surface)] hover:bg-[var(--raised)] text-[var(--ink)] shadow-xs cursor-pointer"
           >
-            <Bell className="h-4 w-4 text-slate-700 dark:text-slate-300" />
-            <span className="font-bold text-xs text-slate-800 dark:text-slate-200">Alerts</span>
+            <Bell className="h-4 w-4 text-[var(--ink-2)]" />
+            <span className="font-bold text-xs text-[var(--ink)]">Alerts</span>
             {unreadNotificationCount > 0 && (
               <span className="min-w-[18px] h-[18px] px-1 bg-rose-500 text-white rounded-full flex items-center justify-center text-[10px] font-black shadow-xs">
                 {unreadNotificationCount}
@@ -1019,21 +1019,21 @@ export default function TechnicianDashboard() {
             size="sm"
             label="Refresh"
             variant="outline"
-            className="mts-btn-secondary h-10 sm:h-11 rounded-2xl border-slate-200 dark:border-slate-700 font-bold text-xs shrink-0 text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700"
+            className="mts-btn-secondary h-10 sm:h-11 rounded-2xl border-[var(--line)] font-bold text-xs shrink-0 text-[var(--ink)] bg-[var(--surface)] hover:bg-[var(--raised)]"
           />
         </div>
       </div>
 
       {/* 2. Top-Level Workspace Section Switcher */}
-      <div className="mts-surface-secondary flex items-center gap-2 p-1.5 bg-slate-200/60 dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto no-scrollbar">
+      <div className="mts-surface-secondary flex items-center gap-2 p-1.5 bg-[var(--line)] rounded-2xl border border-[var(--line)] overflow-x-auto no-scrollbar">
         <button
           type="button"
           onClick={() => setMainSection('OVERVIEW')}
           className={cn(
             "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer",
             mainSection === 'OVERVIEW'
-              ? "mts-surface-card bg-white dark:bg-slate-800 text-[var(--accent-primary)] shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              ? "mts-surface-card bg-[var(--surface)] text-[var(--accent-primary)] shadow-sm"
+              : "text-[var(--ink-2)] hover:text-[var(--ink)]"
           )}
         >
           <LayoutDashboard className="h-4 w-4 shrink-0" />
@@ -1046,15 +1046,15 @@ export default function TechnicianDashboard() {
           className={cn(
             "flex-1 min-w-[140px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer relative",
             mainSection === 'REPAIRS'
-              ? "mts-surface-card bg-white dark:bg-slate-800 text-[var(--accent-primary)] shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              ? "mts-surface-card bg-[var(--surface)] text-[var(--accent-primary)] shadow-sm"
+              : "text-[var(--ink-2)] hover:text-[var(--ink)]"
           )}
         >
           <Wrench className="h-4 w-4 shrink-0" />
           <span>Repairs Bench</span>
           <span className={cn(
             "text-[10px] px-2 py-0.5 rounded-full font-mono font-bold",
-            mainSection === 'REPAIRS' ? "bg-[var(--accent-subtle)] text-[var(--accent-primary)]" : "bg-slate-300/60 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+            mainSection === 'REPAIRS' ? "bg-[var(--accent-subtle)] text-[var(--accent-primary)]" : "bg-[var(--line-strong)] text-[var(--ink-2)]"
           )}>
             {stats.activeCount}
           </span>
@@ -1066,15 +1066,15 @@ export default function TechnicianDashboard() {
           className={cn(
             "flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer relative",
             mainSection === 'COMPLETED'
-              ? "mts-surface-card bg-white dark:bg-slate-800 text-[var(--accent-primary)] shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              ? "mts-surface-card bg-[var(--surface)] text-[var(--accent-primary)] shadow-sm"
+              : "text-[var(--ink-2)] hover:text-[var(--ink)]"
           )}
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>My Completed Work</span>
           <span className={cn(
             "text-[10px] px-2 py-0.5 rounded-full font-mono font-bold",
-            mainSection === 'COMPLETED' ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300" : "bg-slate-300/60 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+            mainSection === 'COMPLETED' ? "bg-[var(--ok-soft)] text-[var(--ok)]" : "bg-[var(--line-strong)] text-[var(--ink-2)]"
           )}>
             {serverStats?.userAssigned?.completedTotal ?? stats.repairedCount}
           </span>
@@ -1086,14 +1086,14 @@ export default function TechnicianDashboard() {
           className={cn(
             "flex-1 min-w-[130px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer relative",
             mainSection === 'TRANSFERS'
-              ? "mts-surface-card bg-white dark:bg-slate-800 text-[var(--accent-primary)] shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              ? "mts-surface-card bg-[var(--surface)] text-[var(--accent-primary)] shadow-sm"
+              : "text-[var(--ink-2)] hover:text-[var(--ink)]"
           )}
         >
           <ArrowRightLeft className="h-4 w-4 shrink-0" />
           <span>Transfers</span>
           {transferRequests.pendingIncomingCount > 0 && (
-            <span className="min-w-[18px] h-[18px] px-1 bg-amber-500 text-slate-950 rounded-full flex items-center justify-center text-[10px] font-black">
+            <span className="min-w-[18px] h-[18px] px-1 bg-[var(--warn)] text-[var(--ink)] rounded-full flex items-center justify-center text-[10px] font-black">
               {transferRequests.pendingIncomingCount}
             </span>
           )}
@@ -1109,74 +1109,74 @@ export default function TechnicianDashboard() {
           {/* A. 9-Card Executive Dashboard Statistics */}
           <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 min-w-0">
             {/* Total Assigned */}
-            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-indigo-50/50 dark:bg-indigo-950/30 border-indigo-200/80 dark:border-indigo-800/50">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-[var(--brand-soft)] border-[var(--brand)]/30">
               <div className="flex items-center justify-between">
-                <div className="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-indigo-500 text-white flex items-center justify-center shadow-xs">
+                <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
                   <Wrench className="h-4 w-4" />
                 </div>
-                <Badge variant="outline" className="text-[10px] font-bold bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-700">
+                <Badge variant="outline" className="text-[10px] font-bold bg-[var(--surface)] text-[var(--brand)] border-[var(--brand)]/30">
                   Total Assigned
                 </Badge>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
+                <div className="text-2xl sm:text-3xl font-black text-[var(--ink)] tabular-nums">
                   {serverStats?.userAssigned?.assignedTotal ?? stats.assignedTotal}
                 </div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Workorders</div>
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">Total Workorders</div>
               </div>
             </div>
 
             {/* In-Progress Bench */}
-            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-blue-50/50 dark:bg-blue-950/30 border-blue-200/80 dark:border-blue-800/50">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-[var(--info-soft)] border-[var(--info)]/30">
               <div className="flex items-center justify-between">
-                <div className="w-9 h-9 rounded-xl bg-blue-600 dark:bg-blue-500 text-white flex items-center justify-center shadow-xs">
+                <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
                   <Cpu className="h-4 w-4" />
                 </div>
-                <Badge variant="outline" className="text-[10px] font-bold bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-700">
+                <Badge variant="outline" className="text-[10px] font-bold bg-[var(--surface)] text-[var(--info)] border-[var(--info)]/30">
                   Bench Active
                 </Badge>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
+                <div className="text-2xl sm:text-3xl font-black text-[var(--ink)] tabular-nums">
                   {stats.inProgressCount + stats.testingCount}
                 </div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">In Progress / QA</div>
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">In Progress / QA</div>
               </div>
             </div>
 
             {/* Pending Unstarted */}
-            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-[var(--raised)] border-[var(--line)]">
               <div className="flex items-center justify-between">
-                <div className="w-9 h-9 rounded-xl bg-slate-700 dark:bg-slate-600 text-white flex items-center justify-center shadow-xs">
+                <div className="w-9 h-9 rounded-xl bg-[var(--ink-3)] text-white flex items-center justify-center shadow-xs">
                   <Clock className="h-4 w-4" />
                 </div>
-                <Badge variant="outline" className="text-[10px] font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700">
+                <Badge variant="outline" className="text-[10px] font-bold bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)]">
                   Unstarted
                 </Badge>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
+                <div className="text-2xl sm:text-3xl font-black text-[var(--ink)] tabular-nums">
                   {stats.pendingCount}
                 </div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pending Intake</div>
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">Pending Intake</div>
               </div>
             </div>
 
             {/* Priority Tasks */}
-            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-rose-50/50 dark:bg-rose-950/30 border-rose-200/80 dark:border-rose-800/50">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-[var(--bad-soft)] border-[var(--bad)]/30">
               <div className="flex items-center justify-between">
-                <div className="w-9 h-9 rounded-xl bg-rose-600 dark:bg-rose-500 text-white flex items-center justify-center shadow-xs">
+                <div className="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shadow-xs">
                   <Flame className="h-4 w-4" />
                 </div>
-                <span className="text-[10px] font-extrabold text-rose-700 dark:text-rose-300 bg-white dark:bg-slate-800 px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-700">
+                <span className="text-[10px] font-extrabold text-[var(--bad)] bg-[var(--surface)] px-2 py-0.5 rounded-full border border-[var(--bad)]/30">
                   {stats.urgentCount} Urgent
                 </span>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
+                <div className="text-2xl sm:text-3xl font-black text-[var(--ink)] tabular-nums">
                   {stats.priorityTotal}
                 </div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Priority Queue</div>
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">Priority Queue</div>
               </div>
             </div>
 
@@ -1184,21 +1184,21 @@ export default function TechnicianDashboard() {
             <div className={cn(
               "mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm transition-all",
               stats.overdueCount > 0
-                ? "bg-amber-500/15 dark:bg-amber-950/40 border-amber-400 dark:border-amber-700 ring-2 ring-amber-500/20"
-                : "bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700"
+                ? "bg-amber-500/15 border-[var(--warn)]/50 ring-2 ring-[var(--warn)]/30"
+                : "bg-[var(--raised)] border-[var(--line)]"
             )}>
               <div className="flex items-center justify-between">
                 <div className={cn(
                   "w-9 h-9 rounded-xl flex items-center justify-center shadow-xs text-white",
-                  stats.overdueCount > 0 ? "bg-amber-600 dark:bg-amber-500" : "bg-slate-600 dark:bg-slate-700"
+                  stats.overdueCount > 0 ? "bg-[var(--warn)]" : "bg-[var(--ink-3)]"
                 )}>
                   <AlertTriangle className="h-4 w-4" />
                 </div>
                 <Badge variant="outline" className={cn(
                   "text-[10px] font-bold border",
                   stats.overdueCount > 0
-                    ? "bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 animate-pulse"
-                    : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
+                    ? "bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30 animate-pulse"
+                    : "bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)]"
                 )}>
                   Target Due
                 </Badge>
@@ -1206,102 +1206,102 @@ export default function TechnicianDashboard() {
               <div>
                 <div className={cn(
                   "text-2xl sm:text-3xl font-black tabular-nums",
-                  stats.overdueCount > 0 ? "text-amber-700 dark:text-amber-400" : "text-slate-900 dark:text-white"
+                  stats.overdueCount > 0 ? "text-[var(--warn)]" : "text-[var(--ink)]"
                 )}>
                   {stats.overdueCount}
                 </div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Overdue Bench</div>
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">Overdue Bench</div>
               </div>
             </div>
 
             {/* Completed Today */}
-            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-200/80 dark:border-emerald-800/50">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-[var(--ok-soft)] border-[var(--ok)]/30">
               <div className="flex items-center justify-between">
-                <div className="w-9 h-9 rounded-xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-xs">
+                <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
                   <Calendar className="h-4 w-4" />
                 </div>
-                <Badge variant="outline" className="text-[10px] font-bold bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700">
+                <Badge variant="outline" className="text-[10px] font-bold bg-[var(--surface)] text-[var(--ok)] border-[var(--ok)]/30">
                   Today (NPT)
                 </Badge>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
+                <div className="text-2xl sm:text-3xl font-black text-[var(--ink)] tabular-nums">
                   {serverStats?.userAssigned?.completedToday ?? 0}
                 </div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Repaired Today</div>
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">Repaired Today</div>
               </div>
             </div>
 
             {/* Completed This Week */}
-            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-teal-50/50 dark:bg-teal-950/30 border-teal-200/80 dark:border-teal-800/50">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-[var(--ok-soft)] border-[var(--ok)]/30">
               <div className="flex items-center justify-between">
-                <div className="w-9 h-9 rounded-xl bg-teal-600 dark:bg-teal-500 text-white flex items-center justify-center shadow-xs">
+                <div className="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-xs">
                   <CalendarDays className="h-4 w-4" />
                 </div>
-                <Badge variant="outline" className="text-[10px] font-bold bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-700">
+                <Badge variant="outline" className="text-[10px] font-bold bg-[var(--surface)] text-[var(--ok)] border-[var(--ok)]/30">
                   This Week
                 </Badge>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
+                <div className="text-2xl sm:text-3xl font-black text-[var(--ink)] tabular-nums">
                   {serverStats?.userAssigned?.completedThisWeek ?? 0}
                 </div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Done This Week</div>
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">Done This Week</div>
               </div>
             </div>
 
             {/* Completed This Month */}
-            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-cyan-50/50 dark:bg-cyan-950/30 border-cyan-200/80 dark:border-cyan-800/50">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-[var(--info-soft)] border-[var(--info)]/30">
               <div className="flex items-center justify-between">
-                <div className="w-9 h-9 rounded-xl bg-cyan-600 dark:bg-cyan-500 text-white flex items-center justify-center shadow-xs">
+                <div className="w-9 h-9 rounded-xl bg-cyan-600 text-white flex items-center justify-center shadow-xs">
                   <Layers className="h-4 w-4" />
                 </div>
-                <Badge variant="outline" className="text-[10px] font-bold bg-white dark:bg-slate-800 text-cyan-700 dark:text-cyan-300 border-cyan-200 dark:border-cyan-700">
+                <Badge variant="outline" className="text-[10px] font-bold bg-[var(--surface)] text-[var(--info)] border-[var(--info)]/30">
                   This Month
                 </Badge>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
+                <div className="text-2xl sm:text-3xl font-black text-[var(--ink)] tabular-nums">
                   {serverStats?.userAssigned?.completedThisMonth ?? 0}
                 </div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Done This Month</div>
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">Done This Month</div>
               </div>
             </div>
 
             {/* Total Completed Jobs */}
-            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-emerald-500/10 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 col-span-2 sm:col-span-1">
+            <div className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-sm bg-emerald-500/10 border-[var(--ok)]/30 col-span-2 sm:col-span-1">
               <div className="flex items-center justify-between">
                 <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
                   <CheckCheck className="h-4 w-4" />
                 </div>
-                <Badge variant="outline" className="text-[10px] font-bold bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700">
+                <Badge variant="outline" className="text-[10px] font-bold bg-[var(--surface)] text-[var(--ok)] border-[var(--ok)]/30">
                   Lifetime
                 </Badge>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
+                <div className="text-2xl sm:text-3xl font-black text-[var(--ink)] tabular-nums">
                   {serverStats?.userAssigned?.completedTotal ?? stats.repairedCount}
                 </div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Completed Work</div>
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">Completed Work</div>
               </div>
             </div>
           </div>
 
           {/* B. Integrated Attendance Overview Card */}
-          <Card className="mts-surface-card rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-            <CardHeader className="p-5 sm:p-6 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-row items-center justify-between gap-3 space-y-0">
+          <Card className="mts-surface-card rounded-3xl border border-[var(--line)] bg-[var(--surface)] shadow-sm overflow-hidden">
+            <CardHeader className="p-5 sm:p-6 pb-3 border-b border-[var(--line)] flex flex-row items-center justify-between gap-3 space-y-0">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-800 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+                <div className="w-10 h-10 rounded-2xl bg-[var(--brand-soft)] border border-[var(--brand)]/30 flex items-center justify-center text-[var(--brand)] shrink-0">
                   <UserCheck className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+                  <h3 className="text-base sm:text-lg font-black text-[var(--ink)] tracking-tight flex items-center gap-2">
                     <span>Attendance Status</span>
-                    <Badge variant="outline" className="text-[10px] bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 font-bold">
+                    <Badge variant="outline" className="text-[10px] bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30 font-bold">
                       {format(new Date(), 'MMMM yyyy')}
                     </Badge>
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
+                  <p className="text-xs text-[var(--ink-2)] font-medium truncate">
                     Daily check-in and monthly duty record for {user?.name}
                   </p>
                 </div>
@@ -1311,18 +1311,18 @@ export default function TechnicianDashboard() {
                 size="sm"
                 variant="outline"
                 onClick={() => navigate('/dashboard/attendance')}
-                className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-xs h-9 cursor-pointer gap-1.5"
+                className="mts-btn-secondary rounded-xl border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)] font-bold text-xs h-9 cursor-pointer gap-1.5"
               >
                 <span>Attendance Hub</span>
-                <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                <ChevronRight className="h-3.5 w-3.5 text-[var(--ink-3)]" />
               </Button>
             </CardHeader>
 
             <CardContent className="p-5 sm:p-6 pt-4 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                 {/* Today's Presence Status */}
-                <div className="mts-surface-secondary p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col justify-between gap-2">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-400">
+                <div className="mts-surface-secondary p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] flex flex-col justify-between gap-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
                     Today's Status ({nepalCalendar.todayNpt})
                   </span>
                   <div className="flex items-center gap-2">
@@ -1343,56 +1343,56 @@ export default function TechnicianDashboard() {
                         Absent
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 font-bold text-xs px-2.5 py-1 rounded-xl">
+                      <Badge variant="outline" className="bg-[var(--line)] text-[var(--ink-2)] border-[var(--line-strong)] font-bold text-xs px-2.5 py-1 rounded-xl">
                         Not Yet Marked
                       </Badge>
                     )}
                   </div>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                  <span className="text-[11px] text-[var(--ink-2)] font-medium">
                     {attendanceOverview.todayRecord?.notes || 'Management daily verification'}
                   </span>
                 </div>
 
                 {/* Check-in / Check-out */}
-                <div className="mts-surface-secondary p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col justify-between gap-2">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-400">
+                <div className="mts-surface-secondary p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] flex flex-col justify-between gap-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
                     Punch In / Out (NPT)
                   </span>
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-500 dark:text-slate-400 font-medium">Check-In:</span>
-                      <strong className="text-slate-900 dark:text-white font-mono">
+                      <span className="text-[var(--ink-2)] font-medium">Check-In:</span>
+                      <strong className="text-[var(--ink)] font-mono">
                         {attendanceOverview.todayRecord?.checkInTime || '—'}
                       </strong>
                     </div>
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-500 dark:text-slate-400 font-medium">Check-Out:</span>
-                      <strong className="text-slate-900 dark:text-white font-mono">
+                      <span className="text-[var(--ink-2)] font-medium">Check-Out:</span>
+                      <strong className="text-[var(--ink)] font-mono">
                         {attendanceOverview.todayRecord?.checkOutTime || '—'}
                       </strong>
                     </div>
                   </div>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                  <span className="text-[11px] text-[var(--ink-2)] font-medium">
                     Standard shift: 10:00 AM - 07:00 PM
                   </span>
                 </div>
 
                 {/* Days Present this Month */}
-                <div className="mts-surface-secondary p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col justify-between gap-2">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-400">
+                <div className="mts-surface-secondary p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] flex flex-col justify-between gap-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
                     Present Days (Month)
                   </span>
-                  <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                    {attendanceOverview.stats?.presentCount ?? 0} <span className="text-xs text-slate-400 font-normal">days</span>
+                  <div className="text-2xl font-black text-[var(--ok)]">
+                    {attendanceOverview.stats?.presentCount ?? 0} <span className="text-xs text-[var(--ink-3)] font-normal">days</span>
                   </div>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                    Absent: <b className="text-slate-700 dark:text-slate-300">{attendanceOverview.stats?.absentCount ?? 0}</b> days
+                  <span className="text-[11px] text-[var(--ink-2)] font-medium">
+                    Absent: <b className="text-[var(--ink-2)]">{attendanceOverview.stats?.absentCount ?? 0}</b> days
                   </span>
                 </div>
 
                 {/* Monthly Attendance Rate Score */}
-                <div className="mts-surface-secondary p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col justify-between gap-2">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-400">
+                <div className="mts-surface-secondary p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] flex flex-col justify-between gap-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
                     Attendance Rate
                   </span>
                   <div className="text-2xl font-black text-[var(--accent-primary)]">
@@ -1400,7 +1400,7 @@ export default function TechnicianDashboard() {
                       ? `${attendanceOverview.stats.attendanceRate}%`
                       : '100%'}
                   </div>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                  <span className="text-[11px] text-[var(--ink-2)] font-medium">
                     Lab operational presence
                   </span>
                 </div>
@@ -1409,20 +1409,20 @@ export default function TechnicianDashboard() {
           </Card>
 
           {/* C. Priority & Urgent Work Section */}
-          <Card className="mts-surface-card rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-            <CardHeader className="p-5 sm:p-6 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-row items-center justify-between gap-3 space-y-0">
+          <Card className="mts-surface-card rounded-3xl border border-[var(--line)] bg-[var(--surface)] shadow-sm overflow-hidden">
+            <CardHeader className="p-5 sm:p-6 pb-3 border-b border-[var(--line)] flex flex-row items-center justify-between gap-3 space-y-0">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-100 dark:border-rose-800 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+                <div className="w-10 h-10 rounded-2xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 flex items-center justify-center text-[var(--bad)] shrink-0">
                   <Flame className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+                  <h3 className="text-base sm:text-lg font-black text-[var(--ink)] tracking-tight flex items-center gap-2">
                     <span>Priority & Urgent Work</span>
                     <Badge className="bg-rose-600 text-white font-extrabold text-[10px] px-2 py-0.5 rounded-full">
                       {priorityOverviewList.length} Flagged
                     </Badge>
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
+                  <p className="text-xs text-[var(--ink-2)] font-medium truncate">
                     High-importance customer repairs requiring immediate technical focus
                   </p>
                 </div>
@@ -1435,7 +1435,7 @@ export default function TechnicianDashboard() {
                   setMainSection('REPAIRS');
                   setActiveTab('PRIORITY');
                 }}
-                className="rounded-xl border-slate-200 dark:border-slate-700 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold text-xs h-9 cursor-pointer"
+                className="rounded-xl border-[var(--line)] text-[var(--bad)] hover:bg-[var(--bad-soft)] font-bold text-xs h-9 cursor-pointer"
               >
                 <span>View Full Queue</span>
                 <ChevronRight className="h-3.5 w-3.5 ml-1" />
@@ -1444,10 +1444,10 @@ export default function TechnicianDashboard() {
 
             <CardContent className="p-5 sm:p-6 pt-4">
               {priorityOverviewList.length === 0 ? (
-                <div className="py-8 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/50 dark:bg-slate-800/20 space-y-2">
-                  <CheckCircle2 className="h-8 w-8 mx-auto text-emerald-500 dark:text-emerald-400" />
-                  <p className="text-sm font-bold text-slate-800 dark:text-slate-200">No urgent priority repairs pending</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+                <div className="py-8 text-center border border-dashed border-[var(--line)] rounded-2xl bg-[var(--raised)] space-y-2">
+                  <CheckCircle2 className="h-8 w-8 mx-auto text-[var(--ok)]" />
+                  <p className="text-sm font-bold text-[var(--ink)]">No urgent priority repairs pending</p>
+                  <p className="text-xs text-[var(--ink-2)] max-w-sm mx-auto">
                     All flagged priority repairs on your bench are completed or up to schedule.
                   </p>
                 </div>
@@ -1458,20 +1458,20 @@ export default function TechnicianDashboard() {
                     const PriorityIcon = priorityMeta.icon;
                     const statusInfo = statusStyles[repair.status] || {
                       label: repair.status.replace(/_/g, ' '),
-                      badge: 'bg-slate-100 text-slate-800 border-slate-300'
+                      badge: 'bg-[var(--raised)] text-[var(--ink)] border-[var(--line-strong)]'
                     };
 
                     return (
                       <div
                         key={repair.id}
                         className={cn(
-                          "mts-surface-card rounded-2xl border p-4 bg-white dark:bg-slate-900 flex flex-col justify-between gap-3 shadow-xs hover:shadow-md transition-all",
+                          "mts-surface-card rounded-2xl border p-4 bg-[var(--surface)] flex flex-col justify-between gap-3 shadow-xs hover:shadow-md transition-all",
                           priorityMeta.cardBorder
                         )}
                       >
                         <div className="space-y-2">
                           <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className="font-mono font-black text-xs bg-slate-950 text-white px-2 py-0.5 rounded-lg">
+                            <span className="font-mono font-black text-xs bg-[var(--brand-fill)] text-[var(--on-brand)] px-2 py-0.5 rounded-lg">
                               #{repair.repairNumber}
                             </span>
                             <Badge className={cn("text-[10px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1", priorityMeta.badgeClass)}>
@@ -1481,28 +1481,28 @@ export default function TechnicianDashboard() {
                           </div>
 
                           <div className="flex items-center gap-2">
-                            <Smartphone className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                            <h4 className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                            <Smartphone className="h-4 w-4 text-[var(--brand)] shrink-0" />
+                            <h4 className="font-bold text-sm text-[var(--ink)] truncate">
                               {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                             </h4>
                           </div>
 
-                          <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl border border-slate-100 dark:border-slate-700/60">
+                          <p className="text-xs text-[var(--ink-2)] line-clamp-2 bg-[var(--raised)] p-2.5 rounded-xl border border-[var(--line)]">
                             {repair.problemDescription || 'Diagnosis required'}
                           </p>
                         </div>
 
-                        <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                          <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="space-y-2 pt-2 border-t border-[var(--line)]">
+                          <div className="flex items-center justify-between text-[11px] text-[var(--ink-2)]">
                             <span>Status:</span>
                             <Badge className={cn("text-[9px] font-bold px-2 py-0.5 rounded-md", statusInfo.badge)}>
                               {statusInfo.label}
                             </Badge>
                           </div>
 
-                          <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                          <div className="flex items-center justify-between text-[11px] text-[var(--ink-2)]">
                             <span>Due Date:</span>
-                            <strong className="text-slate-700 dark:text-slate-300 font-mono">
+                            <strong className="text-[var(--ink-2)] font-mono">
                               {repair.expectedCompletionDate ? format(new Date(repair.expectedCompletionDate), 'dd MMM yyyy') : 'Unscheduled'}
                             </strong>
                           </div>
@@ -1520,7 +1520,7 @@ export default function TechnicianDashboard() {
                                 size="sm"
                                 variant="outline"
                                 onClick={() => handleOpenNotesModal(repair)}
-                                className="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 h-8 px-2.5 cursor-pointer"
+                                className="rounded-xl border-[var(--line)] text-[var(--ink-2)] h-8 px-2.5 cursor-pointer"
                               >
                                 <MessageSquare className="h-3 w-3" />
                               </Button>
@@ -1530,7 +1530,7 @@ export default function TechnicianDashboard() {
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
-                                className="rounded-xl text-slate-400 hover:text-slate-800 dark:hover:text-white h-8 px-2 cursor-pointer"
+                                className="rounded-xl text-[var(--ink-3)] hover:text-[var(--ink)] h-8 px-2 cursor-pointer"
                               >
                                 <Eye className="h-3.5 w-3.5" />
                               </Button>
@@ -1546,20 +1546,20 @@ export default function TechnicianDashboard() {
           </Card>
 
           {/* D. My Completed Work Section Preview */}
-          <Card className="mts-surface-card rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-            <CardHeader className="p-5 sm:p-6 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0">
+          <Card className="mts-surface-card rounded-3xl border border-[var(--line)] bg-[var(--surface)] shadow-sm overflow-hidden">
+            <CardHeader className="p-5 sm:p-6 pb-3 border-b border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-100 dark:border-teal-800 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0">
+                <div className="w-10 h-10 rounded-2xl bg-[var(--ok-soft)] border border-[var(--ok)]/30 flex items-center justify-center text-[var(--ok)] shrink-0">
                   <CheckCircle2 className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+                  <h3 className="text-base sm:text-lg font-black text-[var(--ink)] tracking-tight flex items-center gap-2">
                     <span>My Completed Work</span>
-                    <Badge variant="outline" className="text-[10px] bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800 font-bold">
+                    <Badge variant="outline" className="text-[10px] bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 font-bold">
                       {completedWorkTotal} Finished Jobs
                     </Badge>
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
+                  <p className="text-xs text-[var(--ink-2)] font-medium truncate">
                     Repairs completed and validated by {user?.name}
                   </p>
                 </div>
@@ -1582,7 +1582,7 @@ export default function TechnicianDashboard() {
                       "px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer",
                       completedPreset === p.key
                         ? "bg-teal-600 text-white shadow-xs"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                        : "bg-[var(--raised)] text-[var(--ink-2)] hover:bg-[var(--line)]"
                     )}
                   >
                     {p.label}
@@ -1595,17 +1595,17 @@ export default function TechnicianDashboard() {
               {completedWorkLoading ? (
                 <TechnicianTableSkeleton />
               ) : completedWorkList.length === 0 ? (
-                <div className="py-10 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/50 dark:bg-slate-800/20 space-y-2">
-                  <Package className="h-8 w-8 mx-auto text-slate-400" />
-                  <p className="text-sm font-bold text-slate-800 dark:text-slate-200">No completed jobs found for this timeframe</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                <div className="py-10 text-center border border-dashed border-[var(--line)] rounded-2xl bg-[var(--raised)] space-y-2">
+                  <Package className="h-8 w-8 mx-auto text-[var(--ink-3)]" />
+                  <p className="text-sm font-bold text-[var(--ink)]">No completed jobs found for this timeframe</p>
+                  <p className="text-xs text-[var(--ink-2)]">
                     Repairs marked as Repaired will appear here with precise completion logs.
                   </p>
                 </div>
               ) : (
-                <div className="mts-table-scroll rounded-2xl border border-slate-200/80 dark:border-slate-800">
-                  <table className={cn("w-full text-left text-xs text-slate-700 dark:text-slate-300", isCollapsed ? "min-w-[800px] lg:min-w-0" : "min-w-[860px] xl:min-w-0")}>
-                    <thead className="mts-table-header-row bg-slate-50 dark:bg-slate-800/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200/80 dark:border-slate-700">
+                <div className="mts-table-scroll rounded-2xl border border-[var(--line)]">
+                  <table className={cn("w-full text-left text-xs text-[var(--ink-2)]", isCollapsed ? "min-w-[800px] lg:min-w-0" : "min-w-[860px] xl:min-w-0")}>
+                    <thead className="mts-table-header-row bg-[var(--raised)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] border-b border-[var(--line)]">
                       <tr>
                         <th className="py-3 px-4">Repair #</th>
                         <th className="py-3 px-4">Device Model</th>
@@ -1618,25 +1618,25 @@ export default function TechnicianDashboard() {
                     </thead>
                     <tbody className="divide-y divide-[var(--border-subtle)] bg-transparent">
                       {completedWorkList.slice(0, 8).map((item) => (
-                        <tr key={item.id} className="mts-table-body-row hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-white">
+                        <tr key={item.id} className="mts-table-body-row hover:bg-[var(--raised)] transition-colors">
+                          <td className="py-3.5 px-4 font-mono font-bold text-[var(--ink)]">
                             #{item.repairNumber}
                           </td>
-                          <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200">
+                          <td className="py-3.5 px-4 font-bold text-[var(--ink)]">
                             {formatDeviceName(item.deviceBrand, item.deviceModel).fullName}
                           </td>
-                          <td className="py-3.5 px-4 font-medium text-slate-700 dark:text-slate-300">
+                          <td className="py-3.5 px-4 font-medium text-[var(--ink-2)]">
                             {item.customerName || 'Customer'}
                           </td>
-                          <td className="py-3.5 px-4 max-w-xs text-slate-600 dark:text-slate-400">
+                          <td className="py-3.5 px-4 max-w-xs text-[var(--ink-2)]">
                             <Tooltip content={item.problemDescription} disabled={!item.problemDescription} side="top" maxWidth="320px">
                               <span className="block truncate">{item.problemDescription || 'Repaired'}</span>
                             </Tooltip>
                           </td>
-                          <td className="py-3.5 px-4 font-mono font-semibold text-teal-700 dark:text-teal-400">
+                          <td className="py-3.5 px-4 font-mono font-semibold text-[var(--ok)]">
                             {item.completedAt ? format(new Date(item.completedAt), 'dd MMM yyyy, hh:mm a') : '—'}
                           </td>
-                          <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 truncate max-w-[150px]">
+                          <td className="py-3.5 px-4 text-[var(--ink-2)] truncate max-w-[150px]">
                             {item.partsUsed || '—'}
                           </td>
                           <td className="py-3.5 px-4 text-right">
@@ -1644,7 +1644,7 @@ export default function TechnicianDashboard() {
                               size="sm"
                               variant="ghost"
                               onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
-                              className="h-8 px-2.5 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 font-bold text-xs cursor-pointer"
+                              className="h-8 px-2.5 rounded-lg text-[var(--brand)] hover:bg-[var(--brand-soft)] font-bold text-xs cursor-pointer"
                             >
                               <Eye className="h-3.5 w-3.5 mr-1" /> Details
                             </Button>
@@ -1667,15 +1667,15 @@ export default function TechnicianDashboard() {
         <div className="space-y-6">
 
           {/* Date Filter & Preset Bar */}
-          <div className="mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3 transition-colors">
+          <div className="mts-surface-card bg-[var(--surface)] p-4 sm:p-5 rounded-3xl border border-[var(--line)] shadow-sm space-y-3 transition-colors">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-[var(--accent-subtle)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                   <Filter className="h-4 w-4" />
                 </div>
                 <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 block">Date Range Filter</span>
-                  <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink-3)] block">Date Range Filter</span>
+                  <span className="text-xs font-extrabold text-[var(--ink)]">
                     {datePreset === 'ALL' && 'Assigned Work (All Active Bench Queue)'}
                     {datePreset === 'TODAY' && `Today (${nepalCalendar.todayNpt})`}
                     {datePreset === 'YESTERDAY' && `Yesterday (${nepalCalendar.yesterdayNpt})`}
@@ -1712,7 +1712,7 @@ export default function TechnicianDashboard() {
                         "px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer",
                         isSelected
                           ? "mts-btn-primary shadow-sm ring-2 ring-[var(--focus-ring)]"
-                          : "mts-surface-secondary bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700"
+                          : "mts-surface-secondary bg-[var(--raised)] hover:bg-[var(--raised)] text-[var(--ink-2)] border border-[var(--line)]"
                       )}
                     >
                       <preset.icon className="h-3.5 w-3.5" />
@@ -1729,25 +1729,25 @@ export default function TechnicianDashboard() {
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
-                className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+                className="pt-3 border-t border-[var(--line)] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
               >
                 <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                   <div className="flex-1 space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400">From Date (YYYY-MM-DD)</Label>
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">From Date (YYYY-MM-DD)</Label>
                     <Input
                       type="date"
                       value={customStartDate}
                       onChange={e => setCustomStartDate(e.target.value)}
-                      className="mts-input-surface h-9 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                      className="mts-input-surface h-9 rounded-xl border-[var(--line)] text-xs font-semibold bg-[var(--raised)] text-[var(--ink)]"
                     />
                   </div>
                   <div className="flex-1 space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400">To Date (YYYY-MM-DD)</Label>
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">To Date (YYYY-MM-DD)</Label>
                     <Input
                       type="date"
                       value={customEndDate}
                       onChange={e => setCustomEndDate(e.target.value)}
-                      className="mts-input-surface h-9 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                      className="mts-input-surface h-9 rounded-xl border-[var(--line)] text-xs font-semibold bg-[var(--raised)] text-[var(--ink)]"
                     />
                   </div>
                 </div>
@@ -1778,7 +1778,7 @@ export default function TechnicianDashboard() {
                       setCustomEndDate('');
                       setIsCustomExpanded(false);
                     }}
-                    className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs h-9 px-3 cursor-pointer"
+                    className="mts-btn-secondary rounded-xl border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)] font-bold text-xs h-9 px-3 cursor-pointer"
                   >
                     Clear
                   </Button>
@@ -1788,7 +1788,7 @@ export default function TechnicianDashboard() {
           </div>
 
           {/* Filter Tabs, Multi-Criteria Toolbar, and Search */}
-          <div className="mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4 transition-colors">
+          <div className="mts-surface-card bg-[var(--surface)] p-4 sm:p-5 rounded-3xl border border-[var(--line)] shadow-sm space-y-4 transition-colors">
             {/* Status Queue Tabs */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full no-scrollbar">
@@ -1810,14 +1810,14 @@ export default function TechnicianDashboard() {
                       className={cn(
                         "px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 cursor-pointer",
                         isSelected
-                          ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-sm"
-                          : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300"
+                          ? "bg-[var(--ink)] text-[var(--surface)] shadow-sm"
+                          : "bg-[var(--raised)] hover:bg-[var(--line)] text-[var(--ink-2)]"
                       )}
                     >
                       <span>{tab.label}</span>
                       <span className={cn(
                         "text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold",
-                        isSelected ? "bg-white/20 dark:bg-slate-900/20 text-white dark:text-slate-900" : "bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200"
+                        isSelected ? "bg-white/20 text-white" : "bg-[var(--line)] text-[var(--ink)]"
                       )}>
                         {tab.count}
                       </span>
@@ -1828,7 +1828,7 @@ export default function TechnicianDashboard() {
 
               {/* View Mode & Reset Controls */}
               <div className="flex items-center gap-2 shrink-0">
-                <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                <div className="flex items-center bg-[var(--raised)] p-0.5 rounded-xl border border-[var(--line)]">
                   <Tooltip content="Card Grid View" side="top">
                     <button
                       type="button"
@@ -1836,8 +1836,8 @@ export default function TechnicianDashboard() {
                       className={cn(
                         "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
                         viewMode === 'CARDS'
-                          ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs"
-                          : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                          ? "bg-[var(--surface)] text-[var(--brand)] shadow-xs"
+                          : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                       )}
                       aria-label="Card Grid View"
                     >
@@ -1851,8 +1851,8 @@ export default function TechnicianDashboard() {
                       className={cn(
                         "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
                         viewMode === 'TABLE'
-                          ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs"
-                          : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                          ? "bg-[var(--surface)] text-[var(--brand)] shadow-xs"
+                          : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                       )}
                       aria-label="Compact Table View"
                     >
@@ -1865,7 +1865,7 @@ export default function TechnicianDashboard() {
                   size="sm"
                   variant="outline"
                   onClick={handleResetFilters}
-                  className="rounded-xl border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold h-9"
+                  className="rounded-xl border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)] text-xs font-bold h-9"
                 >
                   <RotateCcw className="h-3.5 w-3.5 mr-1" /> Reset
                 </Button>
@@ -1876,18 +1876,18 @@ export default function TechnicianDashboard() {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5 pt-1">
               {/* Search Bar */}
               <div className="relative md:col-span-2">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)]" />
                 <Input
                   placeholder="Search by Repair #, Customer, Phone, Model, IMEI, Fault..."
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  className="mts-input-surface pl-10 pr-9 h-10 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-medium focus:bg-white dark:focus:bg-slate-800"
+                  className="mts-input-surface pl-10 pr-9 h-10 rounded-2xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs sm:text-sm font-medium focus:bg-[var(--surface)]"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ink-3)] hover:text-[var(--ink-2)]"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -1897,10 +1897,10 @@ export default function TechnicianDashboard() {
               {/* Priority Filter */}
               <div>
                 <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-                  <SelectTrigger className="mts-input-surface h-10 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold">
+                  <SelectTrigger className="mts-input-surface h-10 rounded-2xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-bold">
                     <SelectValue placeholder="Priority: All" />
                   </SelectTrigger>
-                  <SelectContent className="mts-modal-surface rounded-2xl dark:bg-slate-900 dark:border-slate-800">
+                  <SelectContent className="mts-modal-surface rounded-2xl">
                     <SelectItem value="ALL" className="text-xs font-bold">Priority: All</SelectItem>
                     <SelectItem value="URGENT" className="text-xs font-bold text-[var(--bad)]">Urgent Only</SelectItem>
                     <SelectItem value="HIGH" className="text-xs font-bold text-[var(--warn)]">High Only</SelectItem>
@@ -1913,10 +1913,10 @@ export default function TechnicianDashboard() {
               {/* Sort Order */}
               <div>
                 <Select value={sortBy} onValueChange={(val: any) => setSortBy(val)}>
-                  <SelectTrigger className="mts-input-surface h-10 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold">
+                  <SelectTrigger className="mts-input-surface h-10 rounded-2xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-bold">
                     <SelectValue placeholder="Sort Order" />
                   </SelectTrigger>
-                  <SelectContent className="mts-modal-surface rounded-2xl dark:bg-slate-900 dark:border-slate-800">
+                  <SelectContent className="mts-modal-surface rounded-2xl">
                     <SelectItem value="newest" className="text-xs font-bold">Newest First</SelectItem>
                     <SelectItem value="oldest" className="text-xs font-bold">Oldest First</SelectItem>
                     <SelectItem value="dueDate" className="text-xs font-bold">By Due Date</SelectItem>
@@ -1928,25 +1928,25 @@ export default function TechnicianDashboard() {
             </div>
 
             {/* Overdue Quick Filter Checkbox */}
-            <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-400">
+            <div className="flex items-center justify-between text-xs pt-1 border-t border-[var(--line)] text-[var(--ink-2)]">
               <label className="flex items-center gap-2 cursor-pointer font-medium select-none">
                 <input
                   type="checkbox"
                   checked={onlyOverdueFilter}
                   onChange={e => setOnlyOverdueFilter(e.target.checked)}
-                  className="rounded-md border-slate-300 text-indigo-600 focus:ring-indigo-500 h-4 w-4"
+                  className="rounded-md border-[var(--line-strong)] text-[var(--brand)] focus:ring-[var(--brand)]/30 h-4 w-4"
                 />
-                <span className={onlyOverdueFilter ? "font-bold text-amber-600 dark:text-amber-400" : ""}>
+                <span className={onlyOverdueFilter ? "font-bold text-[var(--warn)]" : ""}>
                   Show only overdue repairs past expected delivery
                 </span>
                 {stats.overdueCount > 0 && (
-                  <Badge variant="outline" className="text-[10px] bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-300">
+                  <Badge variant="outline" className="text-[10px] bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30">
                     {stats.overdueCount} Overdue
                   </Badge>
                 )}
               </label>
 
-              <span className="font-semibold text-slate-500 dark:text-slate-400">
+              <span className="font-semibold text-[var(--ink-2)]">
                 Showing {paginatedRepairs.length} of {totalFilteredCount} matching jobs
               </span>
             </div>
@@ -1954,12 +1954,12 @@ export default function TechnicianDashboard() {
 
           {/* Repairs List: Cards vs Table View */}
           {filteredRepairs.length === 0 ? (
-            <div className="mts-surface-card bg-white dark:bg-slate-900 rounded-3xl p-12 text-center border border-dashed border-slate-300 dark:border-slate-800 space-y-3 transition-colors">
-              <div className="w-12 h-12 rounded-2xl bg-slate-50 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+            <div className="mts-surface-card bg-[var(--surface)] rounded-3xl p-12 text-center border border-dashed border-[var(--line-strong)] space-y-3 transition-colors">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--raised)] text-[var(--ink-3)] flex items-center justify-center mx-auto">
                 <Package className="h-6 w-6" />
               </div>
-              <h3 className="font-bold text-slate-800 dark:text-slate-200 text-base">No repairs matching this criteria</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+              <h3 className="font-bold text-[var(--ink)] text-base">No repairs matching this criteria</h3>
+              <p className="text-xs text-[var(--ink-2)] max-w-sm mx-auto">
                 {activeTab === 'REPAIRED'
                   ? 'No completed repairs found for the selected filters.'
                   : 'All caught up! There are no active repair jobs waiting in this view.'}
@@ -1968,7 +1968,7 @@ export default function TechnicianDashboard() {
                 size="sm"
                 variant="outline"
                 onClick={handleResetFilters}
-                className="rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold"
+                className="rounded-xl border-[var(--line)] text-xs font-bold"
               >
                 Reset All Filters
               </Button>
@@ -1980,9 +1980,9 @@ export default function TechnicianDashboard() {
                   {paginatedRepairs.map((repair) => {
                     const statusInfo = statusStyles[repair.status] || {
                       label: repair.status.replace(/_/g, ' '),
-                      badge: 'bg-slate-100 text-slate-800 border-slate-300',
-                      bgSoft: 'bg-slate-50',
-                      border: 'border-slate-200'
+                      badge: 'bg-[var(--raised)] text-[var(--ink)] border-[var(--line-strong)]',
+                      bgSoft: 'bg-[var(--raised)]',
+                      border: 'border-[var(--line)]'
                     };
 
                     const priorityMeta = getPriorityMeta(repair);
@@ -2006,16 +2006,16 @@ export default function TechnicianDashboard() {
                         transition={{ duration: 0.2 }}
                       >
                         <Card className={cn(
-                          "mts-surface-card rounded-3xl border transition-all hover:shadow-xl overflow-hidden flex flex-col justify-between bg-white dark:bg-slate-900 min-w-0",
+                          "mts-surface-card rounded-3xl border transition-all hover:shadow-xl overflow-hidden flex flex-col justify-between bg-[var(--surface)] min-w-0",
                           priorityMeta.cardBorder
                         )}>
                           <CardHeader className={cn("p-4 sm:p-5 pb-3 space-y-2.5", priorityMeta.headerBg)}>
                             <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
                               <div className="flex flex-wrap items-center gap-2 min-w-0">
-                                <span className="font-mono font-black text-xs bg-slate-950 text-white px-2.5 py-1 rounded-xl shadow-xs shrink-0">
+                                <span className="font-mono font-black text-xs bg-[var(--brand-fill)] text-[var(--on-brand)] px-2.5 py-1 rounded-xl shadow-xs shrink-0">
                                   #{repair.repairNumber}
                                 </span>
-                                <Badge variant="outline" className="text-[10px] font-bold px-2.5 py-1 rounded-md border-slate-200 dark:border-slate-700 bg-white/60 dark:bg-slate-800/60 shrink-0">
+                                <Badge variant="outline" className="text-[10px] font-bold px-2.5 py-1 rounded-md border-[var(--line)] bg-[var(--surface)] shrink-0">
                                   {detectDeviceCategory(repair)}
                                 </Badge>
                                 <Badge className={cn("text-[10px] uppercase px-2.5 py-1 rounded-full flex items-center gap-1 shrink-0", priorityMeta.badgeClass)}>
@@ -2023,7 +2023,7 @@ export default function TechnicianDashboard() {
                                   <span>{priorityMeta.label}</span>
                                 </Badge>
                                 {repair.isCourierIn && (
-                                  <Badge variant="outline" className="text-[9px] bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 flex items-center gap-1 font-bold px-2 py-0.5 shrink-0">
+                                  <Badge variant="outline" className="text-[9px] bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30 flex items-center gap-1 font-bold px-2 py-0.5 shrink-0">
                                     <Truck className="h-2.5 w-2.5" />
                                     Courier
                                   </Badge>
@@ -2044,21 +2044,21 @@ export default function TechnicianDashboard() {
 
                             <div className="space-y-1 min-w-0">
                               <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0">
-                                  <Smartphone className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                                <div className="w-8 h-8 rounded-xl bg-[var(--raised)] text-[var(--ink-2)] flex items-center justify-center shrink-0">
+                                  <Smartphone className="h-4 w-4 text-[var(--brand)]" />
                                 </div>
-                                <h3 className="font-black text-slate-900 dark:text-white text-base sm:text-lg leading-tight truncate">
+                                <h3 className="font-black text-[var(--ink)] text-base sm:text-lg leading-tight truncate">
                                   {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                                 </h3>
                               </div>
 
                               {/* Customer Fault Issue Description */}
-                              <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-200/70 dark:border-slate-700/60 space-y-1 mt-2">
-                                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-400 block">
+                              <div className="bg-[var(--raised)] p-3 rounded-2xl border border-[var(--line)] space-y-1 mt-2">
+                                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] block">
                                   Customer Fault / Problem:
                                 </span>
                                 <p className={cn(
-                                  "text-xs text-slate-700 dark:text-slate-200 font-medium leading-relaxed break-words",
+                                  "text-xs text-[var(--ink-2)] font-medium leading-relaxed break-words",
                                   !isDescExpanded && isLongDesc && "line-clamp-2"
                                 )}>
                                   {desc}
@@ -2068,7 +2068,7 @@ export default function TechnicianDashboard() {
                                   <button
                                     type="button"
                                     onClick={() => toggleDescription(repair.id)}
-                                    className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 pt-1 cursor-pointer"
+                                    className="text-[11px] font-bold text-[var(--brand)] hover:underline flex items-center gap-1 pt-1 cursor-pointer"
                                   >
                                     {isDescExpanded ? <><span>View Less</span> <ChevronUp className="h-3 w-3" /></> : <><span>View More</span> <ChevronDown className="h-3 w-3" /></>}
                                   </button>
@@ -2079,35 +2079,35 @@ export default function TechnicianDashboard() {
 
                           <CardContent className="p-4 sm:p-5 pt-0 space-y-3.5">
                             {/* Assigned Timeline Banner */}
-                            <div className="bg-slate-50/80 dark:bg-slate-800/40 p-3 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-1.5">
+                            <div className="bg-[var(--raised)] p-3 rounded-2xl border border-[var(--line)] space-y-1.5">
                               <div className="flex items-center justify-between text-xs gap-2">
-                                <span className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5 shrink-0">
-                                  <Clock className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                                  <span className="font-bold text-slate-700 dark:text-slate-300">Assigned:</span>
+                                <span className="text-[var(--ink-2)] font-medium flex items-center gap-1.5 shrink-0">
+                                  <Clock className="h-3.5 w-3.5 text-[var(--brand)] shrink-0" />
+                                  <span className="font-bold text-[var(--ink-2)]">Assigned:</span>
                                 </span>
-                                <span className="font-bold text-indigo-700 dark:text-indigo-300 text-[11px] sm:text-xs truncate font-mono">
+                                <span className="font-bold text-[var(--brand)] text-[11px] sm:text-xs truncate font-mono">
                                   {formatTimeAgo(repair.assignedAt || repair.createdAt, tickerTime)}
                                 </span>
                               </div>
                             </div>
 
                             {/* Customer, Intake, Due date strip */}
-                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs bg-slate-50/50 dark:bg-slate-800/30 p-3 rounded-2xl border border-slate-100 dark:border-slate-800">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs bg-[var(--raised)] p-3 rounded-2xl border border-[var(--line)]">
                               <div className="min-w-0">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block truncate">Customer</span>
-                                <span className="font-bold text-slate-800 dark:text-slate-200 truncate block">{repair.customerName || 'Customer'}</span>
+                                <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase tracking-wider block truncate">Customer</span>
+                                <span className="font-bold text-[var(--ink)] truncate block">{repair.customerName || 'Customer'}</span>
                               </div>
                               <div className="min-w-0">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block truncate">Intake Date</span>
-                                <span className="font-semibold text-slate-700 dark:text-slate-300 block truncate font-mono">
+                                <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase tracking-wider block truncate">Intake Date</span>
+                                <span className="font-semibold text-[var(--ink-2)] block truncate font-mono">
                                   {repair.createdAt ? format(new Date(repair.createdAt), 'dd MMM yyyy') : 'N/A'}
                                 </span>
                               </div>
                               <div className="col-span-2 sm:col-span-1 min-w-0">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block truncate">Target Due</span>
+                                <span className="text-[10px] font-bold text-[var(--ink-3)] uppercase tracking-wider block truncate">Target Due</span>
                                 <span className={cn(
                                   "font-bold block truncate font-mono",
-                                  isOverdue ? "text-rose-600 dark:text-rose-400" : repair.expectedCompletionDate ? "text-indigo-600 dark:text-indigo-400" : "text-slate-400 font-normal"
+                                  isOverdue ? "text-[var(--bad)]" : repair.expectedCompletionDate ? "text-[var(--brand)]" : "text-[var(--ink-3)] font-normal"
                                 )}>
                                   {repair.expectedCompletionDate ? format(new Date(repair.expectedCompletionDate), 'dd MMM yyyy') : 'Not scheduled'}
                                 </span>
@@ -2115,7 +2115,7 @@ export default function TechnicianDashboard() {
                             </div>
 
                             {/* Action Buttons */}
-                            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--line)]">
                               {repair.status !== 'DELIVERED' && (
                                 <Button
                                   size="sm"
@@ -2131,9 +2131,9 @@ export default function TechnicianDashboard() {
                                 size="sm"
                                 variant="outline"
                                 onClick={() => handleOpenNotesModal(repair)}
-                                className="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs h-9 px-3 cursor-pointer shrink-0"
+                                className="rounded-xl border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)] font-bold text-xs h-9 px-3 cursor-pointer shrink-0"
                               >
-                                <MessageSquare className="h-3.5 w-3.5 mr-1 text-slate-500" />
+                                <MessageSquare className="h-3.5 w-3.5 mr-1 text-[var(--ink-2)]" />
                                 Notes
                               </Button>
 
@@ -2142,9 +2142,9 @@ export default function TechnicianDashboard() {
                                   size="sm"
                                   variant="outline"
                                   onClick={() => handleOpenTransferModal(repair)}
-                                  className="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 hover:text-amber-800 dark:hover:text-amber-300 font-bold text-xs h-9 px-3 cursor-pointer shrink-0"
+                                  className="rounded-xl border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--warn-soft)] hover:text-[var(--warn)] font-bold text-xs h-9 px-3 cursor-pointer shrink-0"
                                 >
-                                  <ArrowRightLeft className="h-3.5 w-3.5 mr-1 text-amber-600" />
+                                  <ArrowRightLeft className="h-3.5 w-3.5 mr-1 text-[var(--warn)]" />
                                   Transfer
                                 </Button>
                               )}
@@ -2154,7 +2154,7 @@ export default function TechnicianDashboard() {
                                   size="sm"
                                   variant="ghost"
                                   onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
-                                  className="rounded-xl text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 h-9 px-2.5 cursor-pointer shrink-0"
+                                  className="rounded-xl text-[var(--ink-3)] hover:text-[var(--ink)] hover:bg-[var(--raised)] h-9 px-2.5 cursor-pointer shrink-0"
                                   aria-label="View Full Ticket"
                                 >
                                   <Eye className="h-4 w-4" />
@@ -2182,10 +2182,10 @@ export default function TechnicianDashboard() {
             </div>
           ) : (
             /* Table View */
-            <div className="mts-surface-card bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm min-w-0">
+            <div className="mts-surface-card bg-[var(--surface)] rounded-3xl border border-[var(--line)] overflow-hidden shadow-sm min-w-0">
               <div className="mts-table-scroll">
-                <table className={cn("w-full text-left text-xs text-slate-700 dark:text-slate-300", isCollapsed ? "min-w-[800px] lg:min-w-0" : "min-w-[860px] xl:min-w-0")}>
-                  <thead className="mts-table-header-row bg-slate-50 dark:bg-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                <table className={cn("w-full text-left text-xs text-[var(--ink-2)]", isCollapsed ? "min-w-[800px] lg:min-w-0" : "min-w-[860px] xl:min-w-0")}>
+                  <thead className="mts-table-header-row bg-[var(--raised)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] border-b border-[var(--line)]">
                     <tr>
                       <th className="py-3 px-4">Repair #</th>
                       <th className="py-3 px-4">Device</th>
@@ -2202,25 +2202,25 @@ export default function TechnicianDashboard() {
                       const priorityMeta = getPriorityMeta(repair);
                       const statusInfo = statusStyles[repair.status] || {
                         label: repair.status.replace(/_/g, ' '),
-                        badge: 'bg-slate-100 text-slate-800 border-slate-300'
+                        badge: 'bg-[var(--raised)] text-[var(--ink)] border-[var(--line-strong)]'
                       };
 
                       return (
-                        <tr key={repair.id} className="mts-table-body-row hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-white">
+                        <tr key={repair.id} className="mts-table-body-row hover:bg-[var(--raised)] transition-colors">
+                          <td className="py-3.5 px-4 font-mono font-bold text-[var(--ink)]">
                             #{repair.repairNumber}
                           </td>
-                          <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200 max-w-[180px]">
+                          <td className="py-3.5 px-4 font-bold text-[var(--ink)] max-w-[180px]">
                             <Tooltip content={formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName} side="top">
                               <span className="block truncate">{formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}</span>
                             </Tooltip>
                           </td>
-                          <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300 max-w-[160px]">
+                          <td className="py-3.5 px-4 text-[var(--ink-2)] max-w-[160px]">
                             <Tooltip content={repair.customerName || 'Customer'} side="top">
                               <span className="block truncate">{repair.customerName || 'Customer'}</span>
                             </Tooltip>
                           </td>
-                          <td className="py-3.5 px-4 max-w-xs text-slate-600 dark:text-slate-400">
+                          <td className="py-3.5 px-4 max-w-xs text-[var(--ink-2)]">
                             <Tooltip content={repair.problemDescription} disabled={!repair.problemDescription} side="top" maxWidth="320px">
                               <span className="block truncate">{repair.problemDescription || 'Inspection'}</span>
                             </Tooltip>
@@ -2235,7 +2235,7 @@ export default function TechnicianDashboard() {
                               {statusInfo.label}
                             </Badge>
                           </td>
-                          <td className="py-3.5 px-4 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                          <td className="py-3.5 px-4 font-mono text-[var(--ink-2)] whitespace-nowrap">
                             {repair.expectedCompletionDate ? format(new Date(repair.expectedCompletionDate), 'dd MMM yyyy') : '—'}
                           </td>
                           <td className="py-3.5 px-4 text-right">
@@ -2251,7 +2251,7 @@ export default function TechnicianDashboard() {
                                 size="sm"
                                 variant="outline"
                                 onClick={() => handleOpenNotesModal(repair)}
-                                className="h-8 px-2 rounded-lg border-slate-200 dark:border-slate-700"
+                                className="h-8 px-2 rounded-lg border-[var(--line)]"
                               >
                                 <MessageSquare className="h-3.5 w-3.5" />
                               </Button>
@@ -2273,7 +2273,7 @@ export default function TechnicianDashboard() {
               </div>
 
               {/* Pagination */}
-              <div className="p-4 border-t border-slate-100 dark:border-slate-800">
+              <div className="p-4 border-t border-[var(--line)]">
                 <Pagination
                   currentPage={safeCurrentPage}
                   totalItems={totalFilteredCount}
@@ -2293,20 +2293,20 @@ export default function TechnicianDashboard() {
       {/* ========================================================================= */}
       {mainSection === 'COMPLETED' && (
         <div className="space-y-6">
-          <Card className="mts-surface-card rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-            <CardHeader className="p-5 sm:p-6 pb-4 border-b border-slate-100 dark:border-slate-800/80 flex flex-col md:flex-row md:items-center justify-between gap-4 space-y-0">
+          <Card className="mts-surface-card rounded-3xl border border-[var(--line)] bg-[var(--surface)] shadow-sm overflow-hidden">
+            <CardHeader className="p-5 sm:p-6 pb-4 border-b border-[var(--line)] flex flex-col md:flex-row md:items-center justify-between gap-4 space-y-0">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-100 dark:border-teal-800 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0">
+                <div className="w-11 h-11 rounded-2xl bg-[var(--ok-soft)] border border-[var(--ok)]/30 flex items-center justify-center text-[var(--ok)] shrink-0">
                   <CheckCircle2 className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+                  <h3 className="text-xl font-black text-[var(--ink)] tracking-tight flex items-center gap-2">
                     <span>Technician Completed Work Archive</span>
                     <Badge className="bg-teal-600 text-white font-extrabold text-xs px-2.5 py-0.5 rounded-full">
                       {completedWorkTotal} Total
                     </Badge>
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                  <p className="text-xs text-[var(--ink-2)] font-medium">
                     Verified repairs completed by {user?.name}. Calculated using exact completion timestamps from the lab audit log.
                   </p>
                 </div>
@@ -2333,7 +2333,7 @@ export default function TechnicianDashboard() {
                       "px-3 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer",
                       completedPreset === p.key
                         ? "bg-teal-600 text-white shadow-xs"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700"
+                        : "bg-[var(--raised)] text-[var(--ink-2)] hover:bg-[var(--line)] border border-[var(--line)]"
                     )}
                   >
                     {p.label}
@@ -2345,23 +2345,23 @@ export default function TechnicianDashboard() {
             <CardContent className="p-5 sm:p-6 space-y-4">
               {/* Custom Date Inputs if CUSTOM selected */}
               {completedPreset === 'CUSTOM' && (
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-center gap-3">
+                <div className="p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] flex flex-col sm:flex-row items-center gap-3">
                   <div className="flex-1 space-y-1 w-full sm:w-auto">
-                    <Label className="text-xs font-bold text-slate-500 dark:text-slate-400">Start Date</Label>
+                    <Label className="text-xs font-bold text-[var(--ink-2)]">Start Date</Label>
                     <Input
                       type="date"
                       value={completedCustomStart}
                       onChange={e => setCompletedCustomStart(e.target.value)}
-                      className="h-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold"
+                      className="h-9 rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] text-xs font-bold"
                     />
                   </div>
                   <div className="flex-1 space-y-1 w-full sm:w-auto">
-                    <Label className="text-xs font-bold text-slate-500 dark:text-slate-400">End Date</Label>
+                    <Label className="text-xs font-bold text-[var(--ink-2)]">End Date</Label>
                     <Input
                       type="date"
                       value={completedCustomEnd}
                       onChange={e => setCompletedCustomEnd(e.target.value)}
-                      className="h-9 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold"
+                      className="h-9 rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] text-xs font-bold"
                     />
                   </div>
                   <Button
@@ -2378,7 +2378,7 @@ export default function TechnicianDashboard() {
 
               {/* Search in Completed Work */}
               <div className="relative">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)]" />
                 <Input
                   placeholder="Filter completed work by Repair #, Customer, Device, Problem Description..."
                   value={completedSearch}
@@ -2386,7 +2386,7 @@ export default function TechnicianDashboard() {
                     setCompletedSearch(e.target.value);
                     setCompletedPage(1);
                   }}
-                  className="pl-10 h-10 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium"
+                  className="pl-10 h-10 rounded-2xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-medium"
                 />
               </div>
 
@@ -2394,18 +2394,18 @@ export default function TechnicianDashboard() {
               {completedWorkLoading ? (
                 <TechnicianTableSkeleton />
               ) : completedWorkList.length === 0 ? (
-                <div className="py-12 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-3xl bg-slate-50/50 dark:bg-slate-800/20 space-y-2">
-                  <CheckCircle2 className="h-10 w-10 mx-auto text-slate-300 dark:text-slate-600" />
-                  <h4 className="font-bold text-slate-800 dark:text-slate-200 text-base">No completed repairs found</h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+                <div className="py-12 text-center border border-dashed border-[var(--line)] rounded-3xl bg-[var(--raised)] space-y-2">
+                  <CheckCircle2 className="h-10 w-10 mx-auto text-[var(--ink-3)]" />
+                  <h4 className="font-bold text-[var(--ink)] text-base">No completed repairs found</h4>
+                  <p className="text-xs text-[var(--ink-2)] max-w-sm mx-auto">
                     Try selecting a wider date preset or clearing your search filter.
                   </p>
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="mts-table-scroll rounded-2xl border border-slate-200/80 dark:border-slate-800">
-                    <table className={cn("w-full text-left text-xs text-slate-700 dark:text-slate-300", isCollapsed ? "min-w-[800px] lg:min-w-0" : "min-w-[860px] xl:min-w-0")}>
-                      <thead className="mts-table-header-row bg-slate-50 dark:bg-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200/80 dark:border-slate-700">
+                  <div className="mts-table-scroll rounded-2xl border border-[var(--line)]">
+                    <table className={cn("w-full text-left text-xs text-[var(--ink-2)]", isCollapsed ? "min-w-[800px] lg:min-w-0" : "min-w-[860px] xl:min-w-0")}>
+                      <thead className="mts-table-header-row bg-[var(--raised)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] border-b border-[var(--line)]">
                         <tr>
                           <th className="py-3 px-4">Repair #</th>
                           <th className="py-3 px-4">Device Model</th>
@@ -2420,33 +2420,33 @@ export default function TechnicianDashboard() {
                       </thead>
                       <tbody className="divide-y divide-[var(--border-subtle)] bg-transparent">
                         {completedWorkList.map((item) => (
-                          <tr key={item.id} className="mts-table-body-row hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                            <td className="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-white">
+                          <tr key={item.id} className="mts-table-body-row hover:bg-[var(--raised)] transition-colors">
+                            <td className="py-3.5 px-4 font-mono font-bold text-[var(--ink)]">
                               #{item.repairNumber}
                             </td>
-                            <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200">
+                            <td className="py-3.5 px-4 font-bold text-[var(--ink)]">
                               {formatDeviceName(item.deviceBrand, item.deviceModel).fullName}
                             </td>
-                            <td className="py-3.5 px-4 font-medium text-slate-700 dark:text-slate-300">
+                            <td className="py-3.5 px-4 font-medium text-[var(--ink-2)]">
                               {item.customerName || 'Customer'}
                             </td>
-                            <td className="py-3.5 px-4 max-w-xs text-slate-600 dark:text-slate-400">
+                            <td className="py-3.5 px-4 max-w-xs text-[var(--ink-2)]">
                               <Tooltip content={item.problemDescription} disabled={!item.problemDescription} side="top" maxWidth="320px">
                                 <span className="block truncate">{item.problemDescription || 'Repaired'}</span>
                               </Tooltip>
                             </td>
                             <td className="py-3.5 px-4">
-                              <Badge className="bg-teal-100 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 border-teal-300 dark:border-teal-800 text-[10px] font-bold">
+                              <Badge className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 text-[10px] font-bold">
                                 {item.status.replace(/_/g, ' ')}
                               </Badge>
                             </td>
-                            <td className="py-3.5 px-4 font-mono font-semibold text-teal-700 dark:text-teal-400">
+                            <td className="py-3.5 px-4 font-mono font-semibold text-[var(--ok)]">
                               {item.completedAt ? format(new Date(item.completedAt), 'dd MMM yyyy, hh:mm a') : '—'}
                             </td>
-                            <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 truncate max-w-[140px]">
+                            <td className="py-3.5 px-4 text-[var(--ink-2)] truncate max-w-[140px]">
                               {item.partsUsed || '—'}
                             </td>
-                            <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 truncate max-w-[140px]">
+                            <td className="py-3.5 px-4 text-[var(--ink-2)] truncate max-w-[140px]">
                               {item.remarks || '—'}
                             </td>
                             <td className="py-3.5 px-4 text-right">
@@ -2454,7 +2454,7 @@ export default function TechnicianDashboard() {
                                 size="sm"
                                 variant="outline"
                                 onClick={() => navigate(`/dashboard/repairs/${item.id}`)}
-                                className="h-8 px-2.5 rounded-lg border-slate-200 dark:border-slate-700 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 font-bold text-xs cursor-pointer"
+                                className="h-8 px-2.5 rounded-lg border-[var(--line)] text-[var(--brand)] hover:bg-[var(--brand-soft)] font-bold text-xs cursor-pointer"
                               >
                                 <Eye className="h-3.5 w-3.5 mr-1" /> View Ticket
                               </Button>
@@ -2486,22 +2486,22 @@ export default function TechnicianDashboard() {
       {/* ========================================================================= */}
       {mainSection === 'TRANSFERS' && (
         <div className="space-y-6">
-          <Card className="mts-surface-card rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-            <CardHeader className="p-5 sm:p-6 pb-4 border-b border-slate-100 dark:border-slate-800/80">
+          <Card className="mts-surface-card rounded-3xl border border-[var(--line)] bg-[var(--surface)] shadow-sm overflow-hidden">
+            <CardHeader className="p-5 sm:p-6 pb-4 border-b border-[var(--line)]">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+                <div className="w-10 h-10 rounded-2xl bg-[var(--warn-soft)] border border-[var(--warn)]/30 flex items-center justify-center text-[var(--warn)] shrink-0">
                   <ArrowRightLeft className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+                  <h3 className="text-xl font-black text-[var(--ink)] tracking-tight flex items-center gap-2">
                     <span>Job Transfer Requests</span>
                     {transferRequests.pendingIncomingCount > 0 && (
-                      <Badge className="bg-amber-500 text-slate-950 font-black text-xs px-2.5 py-0.5 rounded-full">
+                      <Badge className="bg-[var(--warn)] text-[var(--ink)] font-black text-xs px-2.5 py-0.5 rounded-full">
                         {transferRequests.pendingIncomingCount} Action Required
                       </Badge>
                     )}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                  <p className="text-xs text-[var(--ink-2)] font-medium">
                     Handover requests between technicians for micro-soldering, board rework, or scheduling assistance
                   </p>
                 </div>
@@ -2511,7 +2511,7 @@ export default function TechnicianDashboard() {
             <CardContent className="p-5 sm:p-6 space-y-6">
               {/* Incoming Requests */}
               <div className="space-y-3">
-                <h4 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                <h4 className="font-extrabold text-sm text-[var(--ink)] flex items-center gap-2">
                   <span>Incoming Transfers Awaiting Your Decision</span>
                   <Badge variant="outline" className="text-[10px] font-bold">
                     {transferRequests.incoming.length}
@@ -2519,7 +2519,7 @@ export default function TechnicianDashboard() {
                 </h4>
 
                 {transferRequests.incoming.length === 0 ? (
-                  <div className="py-8 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/50 dark:bg-slate-800/20 text-slate-400 text-xs">
+                  <div className="py-8 text-center border border-dashed border-[var(--line)] rounded-2xl bg-[var(--raised)] text-[var(--ink-3)] text-xs">
                     No incoming transfer requests.
                   </div>
                 ) : (
@@ -2530,37 +2530,37 @@ export default function TechnicianDashboard() {
                       return (
                         <div
                           key={transfer.id}
-                          className="mts-surface-secondary bg-white dark:bg-slate-800/90 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between gap-3"
+                          className="mts-surface-secondary bg-[var(--surface)] rounded-2xl p-4 border border-[var(--line)] shadow-sm flex flex-col justify-between gap-3"
                         >
                           <div className="space-y-2">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono font-bold text-xs bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-2.5 py-0.5 rounded-md">
+                              <span className="font-mono font-bold text-xs bg-[var(--ink)] text-[var(--surface)] px-2.5 py-0.5 rounded-md">
                                 #{transfer.repairNumber}
                               </span>
                               <Badge className={cn(
                                 "text-[10px] font-bold px-2 py-0.5 rounded-full",
                                 isPending
-                                  ? "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200 border-amber-300"
+                                  ? "bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30"
                                   : transfer.status === 'ACCEPTED'
-                                    ? "bg-emerald-100 text-emerald-800"
-                                    : "bg-rose-100 text-rose-800"
+                                    ? "bg-[var(--ok-soft)] text-[var(--ok)]"
+                                    : "bg-[var(--bad-soft)] text-[var(--bad)]"
                               )}>
                                 {transfer.status}
                               </Badge>
                             </div>
 
-                            <div className="text-xs text-slate-600 dark:text-slate-300">
-                              <span className="font-semibold text-slate-400">Transferred from:</span>{' '}
-                              <strong className="text-slate-900 dark:text-white">{transfer.senderTechnicianName || 'Technician'}</strong>
+                            <div className="text-xs text-[var(--ink-2)]">
+                              <span className="font-semibold text-[var(--ink-3)]">Transferred from:</span>{' '}
+                              <strong className="text-[var(--ink)]">{transfer.senderTechnicianName || 'Technician'}</strong>
                             </div>
 
-                            <p className="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/60 p-2.5 rounded-xl border border-slate-100 dark:border-slate-700">
-                              <b className="text-slate-900 dark:text-white">Reason:</b> {transfer.reason}
+                            <p className="text-xs text-[var(--ink-2)] bg-[var(--raised)] p-2.5 rounded-xl border border-[var(--line)]">
+                              <b className="text-[var(--ink)]">Reason:</b> {transfer.reason}
                             </p>
                           </div>
 
                           {isPending && (
-                            <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+                            <div className="flex items-center gap-2 pt-2 border-t border-[var(--line)]">
                               <Button
                                 size="sm"
                                 disabled={respondingTransferId === transfer.id}
@@ -2575,7 +2575,7 @@ export default function TechnicianDashboard() {
                                 variant="outline"
                                 disabled={respondingTransferId === transfer.id}
                                 onClick={() => handleRespondTransfer(transfer.id, 'REJECT')}
-                                className="flex-1 rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-700 font-bold text-xs h-9 cursor-pointer"
+                                className="flex-1 rounded-xl border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--bad-soft)] hover:text-[var(--bad)] font-bold text-xs h-9 cursor-pointer"
                               >
                                 <X className="h-3.5 w-3.5 mr-1" />
                                 Decline
@@ -2600,8 +2600,8 @@ export default function TechnicianDashboard() {
               </div>
 
               {/* Outgoing Requests */}
-              <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                <h4 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+              <div className="space-y-3 pt-4 border-t border-[var(--line)]">
+                <h4 className="font-extrabold text-sm text-[var(--ink)] flex items-center gap-2">
                   <span>Your Outgoing Transfer Requests</span>
                   <Badge variant="outline" className="text-[10px] font-bold">
                     {transferRequests.outgoing.length}
@@ -2609,7 +2609,7 @@ export default function TechnicianDashboard() {
                 </h4>
 
                 {transferRequests.outgoing.length === 0 ? (
-                  <div className="py-6 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/50 dark:bg-slate-800/20 text-slate-400 text-xs">
+                  <div className="py-6 text-center border border-dashed border-[var(--line)] rounded-2xl bg-[var(--raised)] text-[var(--ink-3)] text-xs">
                     No outgoing transfer requests logged.
                   </div>
                 ) : (
@@ -2618,21 +2618,21 @@ export default function TechnicianDashboard() {
                     {paginatedOutgoingTransfers.map((transfer) => (
                       <div
                         key={transfer.id}
-                        className="mts-surface-secondary bg-white dark:bg-slate-800/90 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm space-y-2"
+                        className="mts-surface-secondary bg-[var(--surface)] rounded-2xl p-4 border border-[var(--line)] shadow-sm space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono font-bold text-xs bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-2.5 py-0.5 rounded-md">
+                          <span className="font-mono font-bold text-xs bg-[var(--ink)] text-[var(--surface)] px-2.5 py-0.5 rounded-md">
                             #{transfer.repairNumber}
                           </span>
                           <Badge className="text-[10px] font-bold">
                             {transfer.status}
                           </Badge>
                         </div>
-                        <div className="text-xs text-slate-600 dark:text-slate-300">
-                          <span className="text-slate-400">Target Specialist:</span>{' '}
-                          <strong className="text-slate-900 dark:text-white">{transfer.targetTechnicianName || 'Specialist'}</strong>
+                        <div className="text-xs text-[var(--ink-2)]">
+                          <span className="text-[var(--ink-3)]">Target Specialist:</span>{' '}
+                          <strong className="text-[var(--ink)]">{transfer.targetTechnicianName || 'Specialist'}</strong>
                         </div>
-                        <p className="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/60 p-2.5 rounded-xl border border-slate-100 dark:border-slate-700">
+                        <p className="text-xs text-[var(--ink-2)] bg-[var(--raised)] p-2.5 rounded-xl border border-[var(--line)]">
                           {transfer.reason}
                         </p>
                       </div>
@@ -2661,29 +2661,29 @@ export default function TechnicianDashboard() {
 
       {/* A. Update Repair Progress Modal */}
       <Dialog open={isUpdateModalOpen} onOpenChange={setIsUpdateModalOpen}>
-        <DialogContent className="mts-modal-surface max-w-md w-full max-h-[90vh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
+        <DialogContent className="mts-modal-surface max-w-md w-full max-h-[90vh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-[var(--line)] shadow-2xl bg-[var(--surface)] text-[var(--ink)] space-y-4">
           <DialogHeader>
-            <DialogTitle className="text-xl font-extrabold text-slate-900 dark:text-white">
+            <DialogTitle className="text-xl font-extrabold text-[var(--ink)]">
               Update Repair #{selectedRepair?.repairNumber}
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Log technical progress, spare parts used, target due date, and updated status.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 pt-2">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Repair Status</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Repair Status</Label>
               <Select value={updateForm.status} onValueChange={(val) => setUpdateForm(prev => ({ ...prev, status: val }))}>
-                <SelectTrigger className="mts-input-surface h-11 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold">
+                <SelectTrigger className="mts-input-surface h-11 rounded-2xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-bold">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="mts-modal-surface rounded-2xl dark:bg-slate-900 dark:border-slate-800">
+                <SelectContent className="mts-modal-surface rounded-2xl">
                   {TECHNICIAN_ALLOWED_STATUSES.map(s => (
                     <SelectItem key={s.value} value={s.value} className="text-xs font-bold py-2">
                       <div className="flex flex-col">
                         <span>{s.label}</span>
-                        <span className="text-[10px] text-slate-400 font-normal">{s.desc}</span>
+                        <span className="text-[10px] text-[var(--ink-3)] font-normal">{s.desc}</span>
                       </div>
                     </SelectItem>
                   ))}
@@ -2693,53 +2693,53 @@ export default function TechnicianDashboard() {
 
             {/* Repaired Callout Note */}
             {updateForm.status === 'REPAIRED' && (
-              <div className="bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 rounded-2xl p-3.5 text-xs text-teal-900 dark:text-teal-200 space-y-1">
-                <div className="font-bold flex items-center gap-1.5 text-teal-800 dark:text-teal-300">
-                  <CheckCircle2 className="h-4 w-4 text-teal-600 dark:text-teal-400 shrink-0" />
+              <div className="bg-[var(--ok-soft)] border border-[var(--ok)]/30 rounded-2xl p-3.5 text-xs text-[var(--ok)] space-y-1">
+                <div className="font-bold flex items-center gap-1.5 text-[var(--ok)]">
+                  <CheckCircle2 className="h-4 w-4 text-[var(--ok)] shrink-0" />
                   <span>Technical Work Complete</span>
                 </div>
-                <p className="text-[11px] text-teal-700 dark:text-teal-300 leading-relaxed">
+                <p className="text-[11px] text-[var(--ok)] leading-relaxed">
                   Marking as <strong>Repaired</strong> completes bench diagnostic work. This job will move to your Completed list and hand over to Reception / Management for delivery notification.
                 </p>
               </div>
             )}
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Estimated Target Due Date</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Estimated Target Due Date</Label>
               <Input
                 type="date"
                 value={updateForm.expectedCompletionDate}
                 onChange={e => setUpdateForm(prev => ({ ...prev, expectedCompletionDate: e.target.value }))}
-                className="mts-input-surface h-11 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium"
+                className="mts-input-surface h-11 rounded-2xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-medium"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Spare Parts Used</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Spare Parts Used</Label>
               <Input
                 placeholder="e.g. OLED Display Panel, Battery 4000mAh, PMIC chip"
                 value={updateForm.partsUsed}
                 onChange={e => setUpdateForm(prev => ({ ...prev, partsUsed: e.target.value }))}
-                className="mts-input-surface h-11 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium"
+                className="mts-input-surface h-11 rounded-2xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-medium"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Technical Progress Remarks</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Technical Progress Remarks</Label>
               <Textarea
                 placeholder="Notes on component replacements, soldering, current consumption, testing results..."
                 value={updateForm.note}
                 onChange={e => setUpdateForm(prev => ({ ...prev, note: e.target.value }))}
-                className="mts-input-surface min-h-[90px] rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium p-3"
+                className="mts-input-surface min-h-[90px] rounded-2xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-medium p-3"
               />
             </div>
           </div>
 
-          <DialogFooter className="flex flex-row items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <DialogFooter className="flex flex-row items-center gap-2 pt-3 border-t border-[var(--line)]">
             <Button
               variant="outline"
               onClick={() => setIsUpdateModalOpen(false)}
-              className="mts-btn-secondary flex-1 rounded-2xl h-11 text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+              className="mts-btn-secondary flex-1 rounded-2xl h-11 text-xs font-bold border-[var(--line)] text-[var(--ink-2)]"
             >
               Cancel
             </Button>
@@ -2756,24 +2756,24 @@ export default function TechnicianDashboard() {
 
       {/* B. Transfer Modal */}
       <Dialog open={isTransferModalOpen} onOpenChange={setIsTransferModalOpen}>
-        <DialogContent className="mts-modal-surface max-w-md w-full rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
+        <DialogContent className="mts-modal-surface max-w-md w-full rounded-3xl p-5 sm:p-6 border border-[var(--line)] shadow-2xl bg-[var(--surface)] text-[var(--ink)] space-y-4">
           <DialogHeader>
-            <DialogTitle className="text-xl font-extrabold text-slate-900 dark:text-white">
+            <DialogTitle className="text-xl font-extrabold text-[var(--ink)]">
               Transfer Repair Case
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Request handover of job #{selectedRepair?.repairNumber} to another technician.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 pt-2">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Target Specialist</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Target Specialist</Label>
               <Select value={transferForm.targetTechnicianId} onValueChange={(val) => setTransferForm(prev => ({ ...prev, targetTechnicianId: val }))}>
-                <SelectTrigger className="h-11 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold">
+                <SelectTrigger className="h-11 rounded-2xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-bold">
                   <SelectValue placeholder="Select Technician" />
                 </SelectTrigger>
-                <SelectContent className="rounded-2xl dark:bg-slate-900 dark:border-slate-800">
+                <SelectContent className="rounded-2xl">
                   {technicians.map(t => (
                     <SelectItem key={t.id} value={t.id} className="text-xs font-bold py-2">
                       {t.name} ({t.role.replace(/_/g, ' ')})
@@ -2784,28 +2784,28 @@ export default function TechnicianDashboard() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Reason for Transfer</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Reason for Transfer</Label>
               <Textarea
                 placeholder="Reason for transferring (e.g. specialized micro-soldering or thermal imaging required)..."
                 value={transferForm.reason}
                 onChange={e => setTransferForm(prev => ({ ...prev, reason: e.target.value }))}
-                className="min-h-[100px] rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium p-3"
+                className="min-h-[100px] rounded-2xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-medium p-3"
               />
             </div>
           </div>
 
-          <DialogFooter className="flex flex-row items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <DialogFooter className="flex flex-row items-center gap-2 pt-3 border-t border-[var(--line)]">
             <Button
               variant="outline"
               onClick={() => setIsTransferModalOpen(false)}
-              className="flex-1 rounded-2xl h-11 text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+              className="flex-1 rounded-2xl h-11 text-xs font-bold border-[var(--line)] text-[var(--ink-2)]"
             >
               Cancel
             </Button>
             <Button
               disabled={submittingTransfer}
               onClick={submitTransferRequest}
-              className="flex-1 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black h-11 text-xs cursor-pointer"
+              className="flex-1 rounded-2xl bg-[var(--warn)] hover:bg-[var(--warn)] text-[var(--ink)] font-black h-11 text-xs cursor-pointer"
             >
               {submittingTransfer ? <Loader2 className="h-4 w-4 animate-spin" /> : "Dispatch Transfer"}
             </Button>
@@ -2815,42 +2815,42 @@ export default function TechnicianDashboard() {
 
       {/* C. Notes Modal */}
       <Dialog open={isNotesModalOpen} onOpenChange={setIsNotesModalOpen}>
-        <DialogContent className="mts-modal-surface max-w-lg w-full max-h-[90vh] flex flex-col rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
+        <DialogContent className="mts-modal-surface max-w-lg w-full max-h-[90vh] flex flex-col rounded-3xl p-5 sm:p-6 border border-[var(--line)] shadow-2xl bg-[var(--surface)] text-[var(--ink)] space-y-4">
           <DialogHeader>
-            <DialogTitle className="text-xl font-extrabold text-slate-900 dark:text-white">
+            <DialogTitle className="text-xl font-extrabold text-[var(--ink)]">
               Diagnostic Notes — #{selectedRepair?.repairNumber}
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Internal workbench notes, test findings, and technical remarks.
             </DialogDescription>
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto max-h-[300px] space-y-2.5 pr-1">
             {loadingNotes ? (
-              <div className="py-8 text-center text-xs text-slate-400">Loading diagnostic notes...</div>
+              <div className="py-8 text-center text-xs text-[var(--ink-3)]">Loading diagnostic notes...</div>
             ) : repairNotes.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400 bg-slate-50 dark:bg-slate-800/60 rounded-2xl">
+              <div className="py-8 text-center text-xs text-[var(--ink-3)] bg-[var(--raised)] rounded-2xl">
                 No diagnostic notes logged yet.
               </div>
             ) : (
               repairNotes.map((note: any) => (
-                <div key={note.id} className="mts-surface-secondary bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-100 dark:border-slate-700 space-y-1">
+                <div key={note.id} className="mts-surface-secondary bg-[var(--raised)] p-3 rounded-2xl border border-[var(--line)] space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{note.technician?.name || note.authorName || 'Staff'}</span>
-                    <span className="text-[10px] text-slate-400">{formatTimeAgo(note.createdAt, tickerTime)}</span>
+                    <span className="font-bold text-[var(--ink)]">{note.technician?.name || note.authorName || 'Staff'}</span>
+                    <span className="text-[10px] text-[var(--ink-3)]">{formatTimeAgo(note.createdAt, tickerTime)}</span>
                   </div>
-                  <p className="text-xs text-slate-700 dark:text-slate-300 font-medium whitespace-pre-wrap">{note.note}</p>
+                  <p className="text-xs text-[var(--ink-2)] font-medium whitespace-pre-wrap">{note.note}</p>
                 </div>
               ))
             )}
           </div>
 
-          <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="space-y-2 pt-2 border-t border-[var(--line)]">
             <Textarea
               placeholder="Type internal diagnostic or repair note..."
               value={newNoteContent}
               onChange={e => setNewNoteContent(e.target.value)}
-              className="mts-input-surface min-h-[80px] rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium p-3"
+              className="mts-input-surface min-h-[80px] rounded-2xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-medium p-3"
             />
             <Button
               disabled={submittingNote || !newNoteContent.trim()}
@@ -2865,12 +2865,12 @@ export default function TechnicianDashboard() {
 
       {/* D. Notification Center Modal */}
       <Dialog open={isNotificationCenterOpen} onOpenChange={setIsNotificationCenterOpen}>
-        <DialogContent className="mts-modal-surface max-w-lg w-full max-h-[85vh] flex flex-col rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white space-y-4">
+        <DialogContent className="mts-modal-surface max-w-lg w-full max-h-[85vh] flex flex-col rounded-3xl p-5 sm:p-6 border border-[var(--line)] shadow-2xl bg-[var(--surface)] text-[var(--ink)] space-y-4">
           <DialogHeader>
             <div className="flex items-center justify-between">
-              <DialogTitle className="text-xl font-extrabold text-slate-900 dark:text-white">Alerts & Priority Feed</DialogTitle>
+              <DialogTitle className="text-xl font-extrabold text-[var(--ink)]">Alerts & Priority Feed</DialogTitle>
               {unreadNotificationCount > 0 && (
-                <Button size="sm" variant="ghost" onClick={handleMarkAllNotificationsRead} className="rounded-xl text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+                <Button size="sm" variant="ghost" onClick={handleMarkAllNotificationsRead} className="rounded-xl text-[11px] font-bold text-[var(--brand)]">
                   Mark all read
                 </Button>
               )}
@@ -2879,7 +2879,7 @@ export default function TechnicianDashboard() {
 
           <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 max-h-[420px]">
             {notifications.length === 0 ? (
-              <div className="py-12 text-center text-xs text-slate-400 bg-slate-50 dark:bg-slate-800/60 rounded-2xl">
+              <div className="py-12 text-center text-xs text-[var(--ink-3)] bg-[var(--raised)] rounded-2xl">
                 No notifications recorded.
               </div>
             ) : (
@@ -2898,22 +2898,22 @@ export default function TechnicianDashboard() {
                     className={cn(
                       "p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-3",
                       notif.isRead
-                        ? "bg-white dark:bg-slate-800/60 border-slate-100 dark:border-slate-700 opacity-80"
-                        : "bg-indigo-50/40 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800 shadow-xs"
+                        ? "bg-[var(--surface)] border-[var(--line)] opacity-80"
+                        : "bg-[var(--brand-soft)] border-[var(--brand)]/30 shadow-xs"
                     )}
                   >
                     <div className={cn(
                       "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5",
-                      isUrgent ? "bg-rose-600 text-white" : "bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300"
+                      isUrgent ? "bg-rose-600 text-white" : "bg-[var(--brand-soft)] text-[var(--brand)]"
                     )}>
                       <Bell className="h-4 w-4" />
                     </div>
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <h4 className="text-xs font-black truncate text-slate-900 dark:text-white">{notif.title}</h4>
-                        <span className="text-[10px] text-slate-400 shrink-0 font-mono">{formatTimeAgo(notif.createdAt, tickerTime)}</span>
+                        <h4 className="text-xs font-black truncate text-[var(--ink)]">{notif.title}</h4>
+                        <span className="text-[10px] text-[var(--ink-3)] shrink-0 font-mono">{formatTimeAgo(notif.createdAt, tickerTime)}</span>
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 font-medium break-words">{notif.message}</p>
+                      <p className="text-xs text-[var(--ink-2)] font-medium break-words">{notif.message}</p>
                     </div>
                   </div>
                 );
@@ -2934,11 +2934,11 @@ export default function TechnicianDashboard() {
             />
           )}
 
-          <DialogFooter className="pt-2 border-t border-slate-100 dark:border-slate-800">
+          <DialogFooter className="pt-2 border-t border-[var(--line)]">
             <Button
               variant="outline"
               onClick={() => setIsNotificationCenterOpen(false)}
-              className="w-full rounded-2xl h-10 text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+              className="w-full rounded-2xl h-10 text-xs font-bold border-[var(--line)] text-[var(--ink-2)]"
             >
               Close
             </Button>

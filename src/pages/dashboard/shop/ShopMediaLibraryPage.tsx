@@ -349,7 +349,7 @@ export default function ShopMediaLibraryPage() {
                         className="h-8 w-8 rounded-lg cursor-pointer"
                       >
                         {copiedId === asset.id ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          <Check className="w-3.5 h-3.5 text-[var(--ok)]" />
                         ) : (
                           <Copy className="w-3.5 h-3.5" />
                         )}
@@ -377,7 +377,7 @@ export default function ShopMediaLibraryPage() {
                           size="icon"
                           onClick={() => setDeleteTarget(asset)}
                           aria-label="Delete media asset"
-                          className="h-8 w-8 rounded-lg cursor-pointer text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                          className="h-8 w-8 rounded-lg cursor-pointer text-[var(--bad)] hover:bg-[var(--bad-soft)]"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>

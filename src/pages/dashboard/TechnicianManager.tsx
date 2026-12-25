@@ -356,13 +356,13 @@ export default function TechnicianManager() {
       key: 'overview',
       label: 'Technician Overview',
       icon: Users,
-      iconClass: 'text-indigo-600 dark:text-indigo-400',
+      iconClass: 'text-[var(--brand)]',
     },
     {
       key: 'transfers',
       label: 'Transfer Requests',
       icon: ArrowLeftRight,
-      iconClass: 'text-blue-600 dark:text-blue-400',
+      iconClass: 'text-[var(--info)]',
       count: pendingTransfersCount,
       badgeTone: 'destructive',
     },
@@ -370,13 +370,13 @@ export default function TechnicianManager() {
       key: 'workload',
       label: 'Technician Workload',
       icon: Gauge,
-      iconClass: 'text-emerald-600 dark:text-emerald-400',
+      iconClass: 'text-[var(--ok)]',
     },
     {
       key: 'assignments',
       label: 'Repair Assignments',
       icon: Wrench,
-      iconClass: 'text-violet-600 dark:text-violet-400',
+      iconClass: 'text-[var(--brand)]',
       count: unassignedRepairsCount,
       badgeTone: 'amber',
     },
@@ -384,7 +384,7 @@ export default function TechnicianManager() {
       key: 'priority',
       label: 'Priority Management',
       icon: Flame,
-      iconClass: 'text-red-600 dark:text-red-400',
+      iconClass: 'text-[var(--bad)]',
       count: urgentRepairsCount,
       badgeTone: 'destructive',
     },
@@ -434,7 +434,7 @@ export default function TechnicianManager() {
 
       {/* Error Alert if any */}
       {error && (
-        <div className="p-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/80 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-sm flex flex-wrap items-center justify-between gap-3">
+        <div className="p-4 rounded-xl border border-[var(--bad)]/30 bg-[var(--bad-soft)] text-[var(--bad)] text-sm flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" />
             <span className="break-words">{error}</span>
@@ -450,7 +450,7 @@ export default function TechnicianManager() {
         <Select value={currentTab} onValueChange={(val) => setActiveTab(val as ManagerTabKey)}>
           <SelectTrigger
             aria-label="Select Technician Manager section"
-            className="mts-input-surface w-full h-11 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 px-3.5 text-sm font-semibold text-slate-900 dark:text-white shadow-xs"
+            className="mts-input-surface w-full h-11 rounded-xl bg-[var(--surface)] border-[var(--line)] px-3.5 text-sm font-semibold text-[var(--ink)] shadow-xs"
           >
             <span className="flex items-center gap-2 min-w-0 flex-1 text-left">
               <activeTabMeta.icon className={`w-4 h-4 shrink-0 ${activeTabMeta.iconClass}`} />
@@ -460,7 +460,7 @@ export default function TechnicianManager() {
                   variant={activeTabMeta.badgeTone === 'amber' ? 'outline' : 'destructive'}
                   className={`ml-1 text-[11px] px-1.5 py-0 shrink-0 tabular-nums ${
                     activeTabMeta.badgeTone === 'amber'
-                      ? 'border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10'
+                      ? 'border-[var(--warn)]/50 text-[var(--warn)] bg-amber-500/10'
                       : ''
                   }`}
                 >
@@ -469,7 +469,7 @@ export default function TechnicianManager() {
               )}
             </span>
           </SelectTrigger>
-          <SelectContent className="mts-modal-surface rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+          <SelectContent className="mts-modal-surface rounded-xl bg-[var(--surface)] border-[var(--line)]">
             {managerTabs.map((tab) => {
               const TabIcon = tab.icon;
               return (
@@ -484,7 +484,7 @@ export default function TechnicianManager() {
                         variant={tab.badgeTone === 'amber' ? 'outline' : 'destructive'}
                         className={`text-[11px] px-1.5 py-0 shrink-0 ${
                           tab.badgeTone === 'amber'
-                            ? 'border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10'
+                            ? 'border-[var(--warn)]/50 text-[var(--warn)] bg-amber-500/10'
                             : ''
                         }`}
                       >
@@ -500,7 +500,7 @@ export default function TechnicianManager() {
       </div>
 
       {/* Tablet & Desktop Navigation Tabs (>= 640px) — Natural Multi-Line Wrap, Zero Clipping */}
-      <nav aria-label="Technician Manager sections" className="mts-surface-secondary hidden sm:flex flex-wrap items-center gap-2 p-1.5 bg-slate-100/80 dark:bg-slate-800/70 rounded-2xl border border-slate-200/80 dark:border-slate-800 w-full min-w-0">
+      <nav aria-label="Technician Manager sections" className="mts-surface-secondary hidden sm:flex flex-wrap items-center gap-2 p-1.5 bg-[var(--raised)] rounded-2xl border border-[var(--line)] w-full min-w-0">
         {managerTabs.map((tab) => {
           const TabIcon = tab.icon;
           const isActive = currentTab === tab.key;
@@ -512,8 +512,8 @@ export default function TechnicianManager() {
               aria-current={isActive ? 'page' : undefined}
               className={`flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm rounded-xl transition-all cursor-pointer min-h-[40px] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
                 isActive
-                  ? 'mts-surface-card bg-white dark:bg-slate-900 text-slate-950 dark:text-white shadow-sm font-semibold border border-[var(--accent-border)]'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-800/90 font-medium border border-transparent'
+                  ? 'mts-surface-card bg-[var(--surface)] text-[var(--ink)] shadow-sm font-semibold border border-[var(--accent-border)]'
+                  : 'text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)] font-medium border border-transparent'
               }`}
             >
               <TabIcon className={`w-4 h-4 shrink-0 ${tab.iconClass}`} />
@@ -523,7 +523,7 @@ export default function TechnicianManager() {
                   variant={tab.badgeTone === 'amber' ? 'outline' : 'destructive'}
                   className={`ml-0.5 text-[11px] px-1.5 py-0.5 leading-none shrink-0 tabular-nums ${
                     tab.badgeTone === 'amber'
-                      ? 'border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 font-bold'
+                      ? 'border-[var(--warn)]/50 text-[var(--warn)] bg-amber-500/10 font-bold'
                       : 'font-bold'
                   }`}
                 >

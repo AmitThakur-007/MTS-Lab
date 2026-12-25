@@ -348,17 +348,17 @@ export default function RepairPricesExportModal({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !isExporting && onOpenChange(next)}>
-      <DialogContent className="mts-modal-surface w-[95vw] sm:max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-2xl max-h-[90dvh] flex flex-col gap-0 overflow-hidden">
-        <DialogHeader className="pb-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
+      <DialogContent className="mts-modal-surface w-[95vw] sm:max-w-2xl bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 sm:p-7 shadow-2xl max-h-[90dvh] flex flex-col gap-0 overflow-hidden">
+        <DialogHeader className="pb-4 border-b border-[var(--line)] shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-800/60 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--ok)]/30 flex items-center justify-center shrink-0">
               <Download className="w-5 h-5" />
             </div>
             <div>
-              <DialogTitle className="text-lg sm:text-xl font-black text-slate-950 dark:text-white tracking-tight">
+              <DialogTitle className="text-lg sm:text-xl font-black text-[var(--ink)] tracking-tight">
                 Export Services & Repair Prices
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+              <DialogDescription className="text-xs text-[var(--ink-2)] font-medium mt-0.5">
                 Download structured Excel or CSV files that can also be edited and re-imported safely.
               </DialogDescription>
             </div>
@@ -368,7 +368,7 @@ export default function RepairPricesExportModal({
         <div className="flex-1 overflow-y-auto py-5 space-y-5 pr-1">
           {/* Format Selection */}
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <label className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">
               1. Export File Format
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -377,27 +377,27 @@ export default function RepairPricesExportModal({
                 onClick={() => setFormat('xlsx')}
                 className={`flex items-start gap-3 p-3.5 rounded-2xl border text-left transition-all ${
                   format === 'xlsx'
-                    ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500 dark:border-emerald-500 ring-1 ring-emerald-500/30'
-                    : 'bg-slate-50/60 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                    ? 'bg-[var(--ok-soft)] border-[var(--ok)]/50 ring-1 ring-[var(--ok)]/30'
+                    : 'bg-[var(--raised)] border-[var(--line)] hover:border-[var(--line-strong)]'
                 }`}
               >
                 <FileSpreadsheet
                   className={`w-5 h-5 mt-0.5 shrink-0 ${
                     format === 'xlsx'
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-slate-500 dark:text-slate-400'
+                      ? 'text-[var(--ok)]'
+                      : 'text-[var(--ink-2)]'
                   }`}
                 />
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-slate-900 dark:text-white">
+                    <span className="font-bold text-sm text-[var(--ink)]">
                       Excel (.xlsx)
                     </span>
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--ok-soft)] text-[var(--ok)]">
                       Recommended
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-[var(--ink-2)] mt-0.5">
                     Formatted workbook with sized columns and NPR values ready for bulk editing.
                   </p>
                 </div>
@@ -408,22 +408,22 @@ export default function RepairPricesExportModal({
                 onClick={() => setFormat('csv')}
                 className={`flex items-start gap-3 p-3.5 rounded-2xl border text-left transition-all ${
                   format === 'csv'
-                    ? 'bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-500 dark:border-indigo-500 ring-1 ring-indigo-500/30'
-                    : 'bg-slate-50/60 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                    ? 'bg-[var(--brand-soft)] border-[var(--brand)]/50 ring-1 ring-[var(--brand)]/30'
+                    : 'bg-[var(--raised)] border-[var(--line)] hover:border-[var(--line-strong)]'
                 }`}
               >
                 <FileText
                   className={`w-5 h-5 mt-0.5 shrink-0 ${
                     format === 'csv'
-                      ? 'text-indigo-600 dark:text-indigo-400'
-                      : 'text-slate-500 dark:text-slate-400'
+                      ? 'text-[var(--brand)]'
+                      : 'text-[var(--ink-2)]'
                   }`}
                 />
                 <div className="min-w-0">
-                  <span className="font-bold text-sm text-slate-900 dark:text-white block">
+                  <span className="font-bold text-sm text-[var(--ink)] block">
                     CSV (.csv)
                   </span>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-[var(--ink-2)] mt-0.5">
                     UTF-8 BOM comma-separated file compatible with Excel, Sheets, and ERP tools.
                   </p>
                 </div>
@@ -433,7 +433,7 @@ export default function RepairPricesExportModal({
 
           {/* Scope Selection */}
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <label className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">
               2. Export Scope
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -484,16 +484,16 @@ export default function RepairPricesExportModal({
                   }}
                   className={`p-3 rounded-xl border text-left transition-all ${
                     scope === opt.id
-                      ? 'bg-slate-900 dark:bg-indigo-600/20 border-slate-900 dark:border-indigo-400 text-white dark:text-white'
-                      : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      ? 'bg-[var(--brand-fill)] border-[var(--line-strong)] text-[var(--on-brand)]'
+                      : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--raised)]'
                   }`}
                 >
                   <div className="font-bold text-xs">{opt.title}</div>
                   <div
                     className={`text-[11px] mt-0.5 line-clamp-1 ${
                       scope === opt.id
-                        ? 'text-slate-300 dark:text-indigo-200'
-                        : 'text-slate-500 dark:text-slate-400'
+                        ? 'text-[var(--ink-3)]'
+                        : 'text-[var(--ink-2)]'
                     }`}
                   >
                     {opt.desc}
@@ -507,8 +507,8 @@ export default function RepairPricesExportModal({
                   onClick={() => setScope('selected')}
                   className={`p-3 rounded-xl border text-left transition-all sm:col-span-2 ${
                     scope === 'selected'
-                      ? 'bg-slate-900 dark:bg-indigo-600/20 border-slate-900 dark:border-indigo-400 text-white'
-                      : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      ? 'bg-[var(--brand-fill)] border-[var(--line-strong)] text-[var(--on-brand)]'
+                      : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--raised)]'
                   }`}
                 >
                   <div className="font-bold text-xs">
@@ -517,8 +517,8 @@ export default function RepairPricesExportModal({
                   <div
                     className={`text-[11px] mt-0.5 ${
                       scope === 'selected'
-                        ? 'text-slate-300 dark:text-indigo-200'
-                        : 'text-slate-500 dark:text-slate-400'
+                        ? 'text-[var(--ink-3)]'
+                        : 'text-[var(--ink-2)]'
                     }`}
                   >
                     Export only the rows currently checked in the list view.
@@ -530,9 +530,9 @@ export default function RepairPricesExportModal({
 
           {/* Multi-select Picker when scope is brands / models / categories */}
           {(scope === 'brands' || scope === 'models' || scope === 'categories') && (
-            <div className="mts-surface-secondary p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
+            <div className="mts-surface-secondary p-3.5 rounded-2xl border border-[var(--line)] bg-[var(--raised)] space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                <span className="text-xs font-bold text-[var(--ink-2)]">
                   {scope === 'brands' &&
                     `Select Brands (${selectedBrands.size} selected)`}
                   {scope === 'models' &&
@@ -545,7 +545,7 @@ export default function RepairPricesExportModal({
                     value={optionSearch}
                     onChange={(e) => setOptionSearch(e.target.value)}
                     placeholder="Filter list..."
-                    className="mts-input-surface h-8 w-44 text-xs rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
+                    className="mts-input-surface h-8 w-44 text-xs rounded-lg bg-[var(--surface)] border-[var(--line)]"
                   />
                   <button
                     type="button"
@@ -554,7 +554,7 @@ export default function RepairPricesExportModal({
                       if (scope === 'models') setSelectedModels(new Set());
                       if (scope === 'categories') setSelectedCategories(new Set());
                     }}
-                    className="text-[11px] font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white px-2 py-1"
+                    className="text-[11px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] px-2 py-1"
                   >
                     Clear
                   </button>
@@ -570,8 +570,8 @@ export default function RepairPricesExportModal({
                         key={brand}
                         className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
                           checked
-                            ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-700 text-indigo-950 dark:text-indigo-200'
-                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                            ? 'bg-[var(--brand-soft)] border-[var(--brand)]/30 text-[var(--brand)]'
+                            : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ink-2)]'
                         }`}
                       >
                         <input
@@ -593,8 +593,8 @@ export default function RepairPricesExportModal({
                         key={m.key}
                         className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
                           checked
-                            ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-700 text-indigo-950 dark:text-indigo-200'
-                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                            ? 'bg-[var(--brand-soft)] border-[var(--brand)]/30 text-[var(--brand)]'
+                            : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ink-2)]'
                         }`}
                       >
                         <input
@@ -604,7 +604,7 @@ export default function RepairPricesExportModal({
                           className="w-3.5 h-3.5 rounded cursor-pointer"
                         />
                         <span className="truncate">
-                          <span className="text-slate-400 dark:text-slate-500 font-medium">
+                          <span className="text-[var(--ink-3)] font-medium">
                             {m.brand} ·{' '}
                           </span>
                           {m.model}
@@ -621,8 +621,8 @@ export default function RepairPricesExportModal({
                         key={cat}
                         className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
                           checked
-                            ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-700 text-indigo-950 dark:text-indigo-200'
-                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                            ? 'bg-[var(--brand-soft)] border-[var(--brand)]/30 text-[var(--brand)]'
+                            : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ink-2)]'
                         }`}
                       >
                         <input
@@ -641,7 +641,7 @@ export default function RepairPricesExportModal({
 
           {/* Status Filter */}
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5">
               <Filter className="w-3.5 h-3.5" />
               <span>3. Service Status Inclusion</span>
             </label>
@@ -657,8 +657,8 @@ export default function RepairPricesExportModal({
                   onClick={() => setExportStatus(st.value)}
                   className={`h-9 px-3 rounded-xl border text-xs font-bold transition-colors ${
                     exportStatus === st.value
-                      ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
-                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                      ? 'bg-[var(--ink)] text-[var(--surface)] border-[var(--line-strong)]'
+                      : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:bg-[var(--raised)]'
                   }`}
                 >
                   {st.label}
@@ -668,34 +668,34 @@ export default function RepairPricesExportModal({
           </div>
 
           {/* Summary Strip */}
-          <div className="mts-surface-secondary flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
-            <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <div className="mts-surface-secondary flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-2xl bg-[var(--raised)] border border-[var(--line)]">
+            <div className="flex items-center gap-2 text-xs text-[var(--ink-2)]">
+              <CheckCircle2 className="w-4 h-4 text-[var(--ok)] shrink-0" />
               <span>
                 Includes Service ID, Brand, Model, Variant, Category, Service Name, Price (NPR),
                 Price Type, Status & Turnaround.
               </span>
             </div>
-            <div className="text-xs font-black text-slate-900 dark:text-white shrink-0 tabular-nums">
+            <div className="text-xs font-black text-[var(--ink)] shrink-0 tabular-nums">
               {matchingCount} {matchingCount === 1 ? 'record' : 'records'} ready
             </div>
           </div>
 
           {errorMsg && (
-            <div className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-semibold">
+            <div className="flex items-start gap-2 p-3 rounded-xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 text-xs text-[var(--bad)] font-semibold">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
           )}
         </div>
 
-        <DialogFooter className="pt-4 border-t border-slate-100 dark:border-slate-800 flex-col-reverse sm:flex-row gap-2 shrink-0">
+        <DialogFooter className="pt-4 border-t border-[var(--line)] flex-col-reverse sm:flex-row gap-2 shrink-0">
           <Button
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
             disabled={isExporting}
-            className="mts-btn-secondary rounded-xl h-10 px-4 text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+            className="mts-btn-secondary rounded-xl h-10 px-4 text-xs font-bold border-[var(--line)] text-[var(--ink-2)]"
           >
             <X className="w-3.5 h-3.5 mr-1.5" />
             Cancel
@@ -705,7 +705,7 @@ export default function RepairPricesExportModal({
             variant="outline"
             onClick={handleQueueExport}
             disabled={isExporting}
-            className="rounded-xl h-10 px-4 text-xs font-bold border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
+            className="rounded-xl h-10 px-4 text-xs font-bold border-[var(--brand)]/30 text-[var(--brand)] hover:bg-[var(--brand-soft)]"
           >
             Queue in Background
           </Button>

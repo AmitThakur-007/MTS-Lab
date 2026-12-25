@@ -619,55 +619,55 @@ export default function RepairRecordDetail({
       value: 'NORMAL',
       label: 'Normal',
       badge: 'Standard Queue',
-      activeBorder: 'border-slate-900 dark:border-slate-100 ring-2 ring-slate-900/10 dark:ring-slate-100/10 shadow-sm',
-      activeBg: 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950',
-      badgeActive: 'bg-slate-800 dark:bg-slate-200 text-slate-200 dark:text-slate-900',
-      badgeInactive: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400',
-      dotColor: 'bg-slate-400',
+      activeBorder: 'border-[var(--line-strong)] ring-2 ring-slate-900/10 shadow-sm',
+      activeBg: 'bg-[var(--ink)] text-[var(--surface)]',
+      badgeActive: 'bg-[var(--surface)]/15 text-[var(--surface)]',
+      badgeInactive: 'bg-[var(--raised)] text-[var(--ink-2)]',
+      dotColor: 'bg-[var(--ink-3)]',
     },
     {
       value: 'MEDIUM',
       label: 'Medium',
       badge: 'Elevated',
-      activeBorder: 'border-amber-400 ring-2 ring-amber-400/20 shadow-sm',
-      activeBg: 'bg-amber-400 text-slate-950',
-      badgeActive: 'bg-amber-500 text-slate-950 font-black',
-      badgeInactive: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300',
-      dotColor: 'bg-amber-500',
+      activeBorder: 'border-[var(--warn)]/50 ring-2 ring-[var(--warn)]/30 shadow-sm',
+      activeBg: 'bg-[var(--warn-soft)] text-[var(--warn)]',
+      badgeActive: 'bg-[var(--warn)] text-[var(--surface)] font-black',
+      badgeInactive: 'bg-[var(--warn-soft)] text-[var(--warn)]',
+      dotColor: 'bg-[var(--warn)]',
     },
     {
       value: 'HIGH',
       label: 'High',
       badge: 'Priority Rush',
-      activeBorder: 'border-orange-500 ring-2 ring-orange-500/20 shadow-sm',
+      activeBorder: 'border-[var(--warn)]/50 ring-2 ring-[var(--warn)]/30 shadow-sm',
       activeBg: 'bg-orange-500 text-white',
       badgeActive: 'bg-orange-600 text-white',
-      badgeInactive: 'bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300',
-      dotColor: 'bg-orange-500',
+      badgeInactive: 'bg-[var(--warn-soft)] text-[var(--warn)]',
+      dotColor: 'bg-[var(--warn)]',
     },
     {
       value: 'URGENT',
       label: 'Urgent / Expedite',
       badge: 'Immediate Action',
-      activeBorder: 'border-rose-600 ring-2 ring-rose-600/20 shadow-sm',
+      activeBorder: 'border-rose-600 ring-2 ring-[var(--bad)]/30 shadow-sm',
       activeBg: 'bg-rose-600 text-white',
       badgeActive: 'bg-rose-700 text-white',
-      badgeInactive: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300',
-      dotColor: 'bg-rose-600',
+      badgeInactive: 'bg-[var(--bad-soft)] text-[var(--bad)]',
+      dotColor: 'bg-[var(--bad)]',
     },
   ];
 
   return (
     <div
       ref={containerRef}
-      className="space-y-6 sm:space-y-8 pb-24 sm:pb-32 max-w-7xl 2xl:max-w-[1440px] min-[1920px]:max-w-[1600px] mx-auto px-0 sm:px-1 w-full min-w-0 overflow-x-clip text-slate-900 dark:text-slate-100 transition-all duration-200 @container"
+      className="space-y-6 sm:space-y-8 pb-24 sm:pb-32 max-w-7xl 2xl:max-w-[1440px] min-[1920px]:max-w-[1600px] mx-auto px-0 sm:px-1 w-full min-w-0 overflow-x-clip text-[var(--ink)] transition-all duration-200 @container"
     >
       {/* ========================================================================= */}
       {/* TOP HEADER TOOLBAR                                                        */}
       {/* ========================================================================= */}
       <div
         className={cn(
-          "mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm w-full min-w-0 transition-all",
+          "mts-surface-card bg-[var(--surface)] p-4 sm:p-6 rounded-3xl border border-[var(--line)] shadow-sm w-full min-w-0 transition-all",
           containerWidth >= 1180 && isCollapsed
             ? "flex flex-row justify-between items-center gap-4"
             : "flex flex-col gap-4"
@@ -684,10 +684,10 @@ export default function RepairRecordDetail({
                   navigate('/dashboard/repairs');
                 }
               }}
-              className="mts-btn-secondary rounded-2xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 min-h-[44px] min-w-[44px] h-11 w-11 sm:min-h-0 sm:min-w-0 sm:h-10 sm:w-10 p-0 flex items-center justify-center shrink-0 cursor-pointer mt-0.5 sm:mt-0"
+              className="mts-btn-secondary rounded-2xl border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--raised)] min-h-[44px] min-w-[44px] h-11 w-11 sm:min-h-0 sm:min-w-0 sm:h-10 sm:w-10 p-0 flex items-center justify-center shrink-0 cursor-pointer mt-0.5 sm:mt-0"
               aria-label="Back to repairs"
             >
-              <ChevronLeft className="h-5 w-5 text-slate-700 dark:text-slate-300 shrink-0" />
+              <ChevronLeft className="h-5 w-5 text-[var(--ink-2)] shrink-0" />
             </Button>
           </Tooltip>
 
@@ -695,7 +695,7 @@ export default function RepairRecordDetail({
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <Badge
                 variant="secondary"
-                className="font-mono text-xs font-black uppercase tracking-tight bg-slate-900 dark:bg-slate-800 text-white dark:text-slate-100 px-2.5 py-1 rounded-xl shadow-xs shrink-0"
+                className="font-mono text-xs font-black uppercase tracking-tight bg-[var(--brand-fill)] text-[var(--on-brand)] px-2.5 py-1 rounded-xl shadow-xs shrink-0"
               >
                 JOB #{repair.repairNumber}
               </Badge>
@@ -706,7 +706,7 @@ export default function RepairRecordDetail({
                   repair.status === 'COMPLETED' || repair.status === 'REPAIRED' || repair.status === 'DELIVERED'
                     ? 'bg-emerald-600 text-white'
                     : repair.status === 'CANCELLED'
-                    ? 'bg-slate-700 text-white'
+                    ? 'bg-[var(--ink-3)] text-white'
                     : repair.status === 'RE_PROBLEM'
                     ? 'bg-rose-600 text-white'
                     : repair.status === 'DISPATCHED_VIA_COURIER'
@@ -728,25 +728,25 @@ export default function RepairRecordDetail({
                 </Badge>
               )}
               {repair.priority === 'MEDIUM' && (
-                <Badge className="bg-amber-400 text-slate-950 font-bold flex items-center gap-1 shadow-xs text-xs shrink-0">
+                <Badge className="bg-amber-400 text-[var(--ink)] font-bold flex items-center gap-1 shadow-xs text-xs shrink-0">
                   <Clock className="h-3 w-3 shrink-0" /> MEDIUM
                 </Badge>
               )}
               {(!repair.priority || repair.priority === 'NORMAL') && (
-                <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold border-slate-300 dark:border-slate-700 text-xs shrink-0">
+                <Badge variant="outline" className="bg-[var(--raised)] text-[var(--ink-2)] font-bold border-[var(--line-strong)] text-xs shrink-0">
                   NORMAL
                 </Badge>
               )}
 
               {isCourierDispatched && (
-                <Badge className="bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-bold flex items-center gap-1 text-xs shrink-0">
-                  <Truck className="h-3 w-3 text-blue-600 dark:text-blue-400 shrink-0" /> Courier Dispatched
+                <Badge className="bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)]/30 font-bold flex items-center gap-1 text-xs shrink-0">
+                  <Truck className="h-3 w-3 text-[var(--info)] shrink-0" /> Courier Dispatched
                 </Badge>
               )}
             </div>
 
             {/* Complete Device Title with Full Display Name */}
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 break-words leading-tight">
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-[var(--ink)] break-words leading-tight">
               {device.fullName}
             </h1>
           </div>
@@ -758,7 +758,7 @@ export default function RepairRecordDetail({
             "flex flex-wrap items-center gap-2 min-w-0 max-w-full",
             containerWidth >= 1180 && isCollapsed
               ? "justify-end shrink-0 pt-0 border-t-0"
-              : "w-full justify-start pt-3 border-t border-slate-100 dark:border-slate-800"
+              : "w-full justify-start pt-3 border-t border-[var(--line)]"
           )}
         >
           {canManageRepairs && (
@@ -768,11 +768,11 @@ export default function RepairRecordDetail({
               className={cn(
                 "rounded-2xl font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer transition-all flex items-center gap-1.5 min-w-0",
                 isCourierDispatched
-                  ? "border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-extrabold"
-                  : "border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200"
+                  ? "border-[var(--info)]/30 bg-[var(--info-soft)] hover:bg-[var(--info-soft)] text-[var(--info)] font-extrabold"
+                  : "border-[var(--line-strong)] bg-[var(--raised)] hover:bg-[var(--raised)] text-[var(--ink)]"
               )}
             >
-              <Truck className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
+              <Truck className="h-4 w-4 text-[var(--info)] shrink-0" />
               <span>{isCourierDispatched ? 'Update Courier' : 'Dispatch Courier'}</span>
             </Button>
           )}
@@ -781,9 +781,9 @@ export default function RepairRecordDetail({
             <Button
               variant="outline"
               onClick={() => setIsEditModalOpen(true)}
-              className="rounded-2xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 min-w-0"
+              className="rounded-2xl border-[var(--line-strong)] bg-[var(--surface)] hover:bg-[var(--raised)] text-[var(--ink)] font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 min-w-0"
             >
-              <Edit3 className="h-4 w-4 text-slate-700 dark:text-slate-300 shrink-0" />
+              <Edit3 className="h-4 w-4 text-[var(--ink-2)] shrink-0" />
               <span>Edit</span>
             </Button>
           )}
@@ -795,12 +795,12 @@ export default function RepairRecordDetail({
               className={cn(
                 "rounded-2xl font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-all min-w-0",
                 repair.smsSummary?.status === 'SENT'
-                  ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300'
-                  : 'border-teal-300 dark:border-teal-700 bg-teal-50/80 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-300'
+                  ? 'border-[var(--ok)]/30 bg-[var(--ok-soft)] hover:bg-[var(--ok-soft)] text-[var(--ok)]'
+                  : 'border-[var(--ok)]/30 bg-[var(--ok-soft)] hover:bg-[var(--ok-soft)] text-[var(--ok)]'
               )}
               aria-label="Send SMS to Customer"
             >
-              <MessageSquare className={cn("h-4 w-4 shrink-0", repair.smsSummary?.status === 'SENT' ? 'text-emerald-600 dark:text-emerald-400' : 'text-teal-600 dark:text-teal-400')} />
+              <MessageSquare className={cn("h-4 w-4 shrink-0", repair.smsSummary?.status === 'SENT' ? 'text-[var(--ok)]' : 'text-[var(--ok)]')} />
               <span>{repair.smsSummary?.status === 'SENT' ? 'Send SMS Again' : 'Send SMS'}</span>
             </Button>
           )}
@@ -808,9 +808,9 @@ export default function RepairRecordDetail({
           <Button
             variant="outline"
             onClick={() => setIsSlipModalOpen(true)}
-            className="rounded-2xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 min-w-0"
+            className="rounded-2xl border-[var(--line-strong)] bg-[var(--surface)] hover:bg-[var(--raised)] text-[var(--ink)] font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 min-w-0"
           >
-            <Printer className="h-4 w-4 text-slate-700 dark:text-slate-300 shrink-0" />
+            <Printer className="h-4 w-4 text-[var(--ink-2)] shrink-0" />
             <span>Slip</span>
           </Button>
 
@@ -818,9 +818,9 @@ export default function RepairRecordDetail({
             <Button
               variant="outline"
               onClick={() => setIsPaymentModalOpen(true)}
-              className="rounded-2xl border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-all min-w-0"
+              className="rounded-2xl border-[var(--ok)]/30 bg-[var(--ok-soft)] hover:bg-[var(--ok-soft)] text-[var(--ok)] font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-all min-w-0"
             >
-              <Banknote className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <Banknote className="h-4 w-4 text-[var(--ok)] shrink-0" />
               <span>Record Payment</span>
             </Button>
           )}
@@ -829,9 +829,9 @@ export default function RepairRecordDetail({
             <Button
               variant="outline"
               onClick={() => setIsCancelDialogOpen(true)}
-              className="rounded-2xl border-rose-200 dark:border-rose-800 bg-rose-50/60 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-all min-w-0"
+              className="rounded-2xl border-[var(--bad)]/30 bg-[var(--bad-soft)] hover:bg-[var(--bad-soft)] text-[var(--bad)] font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-all min-w-0"
             >
-              <Ban className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
+              <Ban className="h-4 w-4 text-[var(--bad)] shrink-0" />
               <span>Cancel Device</span>
             </Button>
           )}
@@ -840,9 +840,9 @@ export default function RepairRecordDetail({
             <Button
               variant="outline"
               onClick={() => setIsRestoreDialogOpen(true)}
-              className="rounded-2xl border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-all min-w-0"
+              className="rounded-2xl border-[var(--brand)]/30 bg-[var(--brand-soft)] hover:bg-[var(--brand-soft)] text-[var(--brand)] font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-all min-w-0"
             >
-              <RotateCcw className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <RotateCcw className="h-4 w-4 text-[var(--brand)] shrink-0" />
               <span>Re-Open Repair</span>
             </Button>
           )}
@@ -854,7 +854,7 @@ export default function RepairRecordDetail({
               size="sm"
               label="Refresh"
               variant="outline"
-              className="rounded-2xl min-h-[44px] sm:min-h-0 h-11 sm:h-10 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs shrink-0 min-w-0"
+              className="rounded-2xl min-h-[44px] sm:min-h-0 h-11 sm:h-10 border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--raised)] text-[var(--ink)] font-bold text-xs shrink-0 min-w-0"
             />
           )}
         </div>
@@ -868,24 +868,24 @@ export default function RepairRecordDetail({
         {/* ======================================================================= */}
         {/* SECTION 1: DEVICE SPECIFICATIONS                                        */}
         {/* ======================================================================= */}
-        <Card className="mts-surface-card rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
+        <Card className="mts-surface-card rounded-[32px] border-[var(--line)] shadow-sm overflow-hidden bg-[var(--surface)] flex flex-col justify-between min-w-0 max-w-full">
           <div className="min-w-0">
-            <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
+            <CardHeader className="mts-surface-secondary bg-[var(--raised)] p-4 sm:p-5 lg:p-6 border-b border-[var(--line)]">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-10 h-10 bg-indigo-50 dark:bg-indigo-950/60 rounded-2xl flex items-center justify-center text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/50 shrink-0">
+                  <div className="w-10 h-10 bg-[var(--brand-soft)] rounded-2xl flex items-center justify-center text-[var(--brand)] border border-[var(--brand)]/30 shrink-0">
                     <Smartphone className="h-5 w-5 shrink-0" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <CardTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
+                    <CardTitle className="text-base sm:text-lg font-bold text-[var(--ink)] truncate">
                       Device Specifications
                     </CardTitle>
-                    <CardDescription className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    <CardDescription className="text-xs text-[var(--ink-2)] truncate">
                       Hardware details & serial
                     </CardDescription>
                   </div>
                 </div>
-                <Badge variant="outline" className="bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800 font-mono text-[10px] font-bold shrink-0 truncate max-w-[120px]">
+                <Badge variant="outline" className="bg-[var(--surface)] text-[var(--brand)] border-[var(--brand)]/30 font-mono text-[10px] font-bold shrink-0 truncate max-w-[120px]">
                   {device.brand}
                 </Badge>
               </div>
@@ -893,30 +893,30 @@ export default function RepairRecordDetail({
 
             <CardContent className="p-4 sm:p-5 lg:p-6 space-y-4 min-w-0">
               {/* Formatted Device Hero Box */}
-              <div className="bg-indigo-50/60 dark:bg-indigo-950/30 p-3.5 sm:p-4 rounded-2xl border border-indigo-100 dark:border-indigo-900/40 space-y-1 min-w-0">
-                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block truncate">
+              <div className="bg-[var(--brand-soft)] p-3.5 sm:p-4 rounded-2xl border border-[var(--brand)]/30 space-y-1 min-w-0">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[var(--brand)] block truncate">
                   Identified Device Model
                 </span>
-                <p className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 break-words leading-snug">
+                <p className="text-base sm:text-lg font-extrabold text-[var(--ink)] break-words leading-snug">
                   {device.fullName}
                 </p>
               </div>
 
               {/* Specs Breakdown */}
               <div className="space-y-2.5 sm:space-y-3 text-xs min-w-0">
-                <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Manufacturer</span>
-                  <span className="font-extrabold text-slate-900 dark:text-slate-100 truncate text-right">{device.brand}</span>
+                <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">Manufacturer</span>
+                  <span className="font-extrabold text-[var(--ink)] truncate text-right">{device.brand}</span>
                 </div>
-                <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Model</span>
-                  <span className="font-extrabold text-slate-900 dark:text-slate-100 truncate text-right">{device.model}</span>
+                <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">Model</span>
+                  <span className="font-extrabold text-[var(--ink)] truncate text-right">{device.model}</span>
                 </div>
-                <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">IMEI / Serial</span>
+                <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">IMEI / Serial</span>
                   <div className="flex items-center gap-1.5 min-w-0 justify-end">
                     <Tooltip content={device.imei} side="top">
-                      <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 truncate max-w-[130px] sm:max-w-[200px]">
+                      <span className="font-mono font-bold text-[var(--brand)] truncate max-w-[130px] sm:max-w-[200px]">
                         {device.imei}
                       </span>
                     </Tooltip>
@@ -925,7 +925,7 @@ export default function RepairRecordDetail({
                         <button
                           type="button"
                           onClick={() => copyToClipboard(device.imei, 'IMEI')}
-                          className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 transition-colors shrink-0 cursor-pointer"
+                          className="text-[var(--ink-3)] hover:text-[var(--ink-2)] p-0.5 transition-colors shrink-0 cursor-pointer"
                           aria-label="Copy IMEI"
                         >
                           <Copy className="h-3 w-3 shrink-0" />
@@ -934,20 +934,20 @@ export default function RepairRecordDetail({
                     )}
                   </div>
                 </div>
-                <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Device Color</span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200 truncate text-right">{device.color}</span>
+                <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">Device Color</span>
+                  <span className="font-medium text-[var(--ink)] truncate text-right">{device.color}</span>
                 </div>
-                <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Intake Condition</span>
-                  <Badge variant="outline" className="text-[10px] font-bold border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 shrink-0 truncate max-w-[160px]">
-                    <ShieldCheck className="h-3 w-3 mr-1 text-emerald-500 shrink-0" /> <span className="truncate">{device.condition}</span>
+                <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">Intake Condition</span>
+                  <Badge variant="outline" className="text-[10px] font-bold border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] shrink-0 truncate max-w-[160px]">
+                    <ShieldCheck className="h-3 w-3 mr-1 text-[var(--ok)] shrink-0" /> <span className="truncate">{device.condition}</span>
                   </Badge>
                 </div>
                 <div className="flex justify-between items-center py-1 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Accessories</span>
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">Accessories</span>
                   <Tooltip content={device.accessories} side="top" maxWidth={240}>
-                    <span className="font-medium text-slate-800 dark:text-slate-200 max-w-[60%] truncate text-right">
+                    <span className="font-medium text-[var(--ink)] max-w-[60%] truncate text-right">
                       {device.accessories}
                     </span>
                   </Tooltip>
@@ -960,24 +960,24 @@ export default function RepairRecordDetail({
         {/* ======================================================================= */}
         {/* SECTION 2: CUSTOMER INFORMATION                                         */}
         {/* ======================================================================= */}
-        <Card className="mts-surface-card rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
+        <Card className="mts-surface-card rounded-[32px] border-[var(--line)] shadow-sm overflow-hidden bg-[var(--surface)] flex flex-col justify-between min-w-0 max-w-full">
           <div className="min-w-0">
-            <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
+            <CardHeader className="mts-surface-secondary bg-[var(--raised)] p-4 sm:p-5 lg:p-6 border-b border-[var(--line)]">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-10 h-10 bg-blue-50 dark:bg-blue-950/60 rounded-2xl flex items-center justify-center text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/50 shrink-0">
+                  <div className="w-10 h-10 bg-[var(--info-soft)] rounded-2xl flex items-center justify-center text-[var(--info)] border border-[var(--info)]/30 shrink-0">
                     <User className="h-5 w-5 shrink-0" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <CardTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
+                    <CardTitle className="text-base sm:text-lg font-bold text-[var(--ink)] truncate">
                       Customer Information
                     </CardTitle>
-                    <CardDescription className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    <CardDescription className="text-xs text-[var(--ink-2)] truncate">
                       Contact & channel details
                     </CardDescription>
                   </div>
                 </div>
-                <span className="font-mono text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-900/60 shrink-0 truncate max-w-[120px]">
+                <span className="font-mono text-[10px] font-bold text-[var(--info)] bg-[var(--info-soft)] px-2 py-0.5 rounded-full border border-[var(--info)]/30 shrink-0 truncate max-w-[120px]">
                   {repair.customer?.customerId || repair.customerId || 'CUS-INTAKE'}
                 </span>
               </div>
@@ -986,25 +986,25 @@ export default function RepairRecordDetail({
             <CardContent className="p-4 sm:p-5 lg:p-6 space-y-4 min-w-0">
               {/* Customer Primary Details */}
               <div className="space-y-2.5 sm:space-y-3 text-xs min-w-0">
-                <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Client Name</span>
+                <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">Client Name</span>
                   <Tooltip content={repair.customerName || repair.customer_name || 'Customer'} side="top" maxWidth={240}>
-                    <span className="font-extrabold text-slate-900 dark:text-slate-100 text-sm truncate max-w-[65%] text-right">
+                    <span className="font-extrabold text-[var(--ink)] text-sm truncate max-w-[65%] text-right">
                       {repair.customerName || repair.customer_name || 'Customer'}
                     </span>
                   </Tooltip>
                 </div>
-                <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Phone Number</span>
+                <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">Phone Number</span>
                   <div className="flex items-center gap-1.5 min-w-0 justify-end">
-                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100 truncate max-w-[140px] sm:max-w-none text-right">
+                    <span className="font-mono font-bold text-[var(--ink)] truncate max-w-[140px] sm:max-w-none text-right">
                       {repair.customerPhone || repair.customer_phone || 'N/A'}
                     </span>
                     {(repair.customerPhone || repair.customer_phone) && (
                       <Tooltip content="Copy Phone" side="top">
                         <button
                           onClick={() => copyToClipboard(repair.customerPhone || repair.customer_phone, 'Phone')}
-                          className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 transition-colors shrink-0 cursor-pointer"
+                          className="text-[var(--ink-3)] hover:text-[var(--ink-2)] p-0.5 transition-colors shrink-0 cursor-pointer"
                           aria-label="Copy Phone"
                         >
                           <Copy className="h-3 w-3 shrink-0" />
@@ -1014,20 +1014,20 @@ export default function RepairRecordDetail({
                   </div>
                 </div>
                 {repair.customerEmail && (
-                  <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                    <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Email</span>
+                  <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                    <span className="text-[var(--ink-2)] font-semibold shrink-0">Email</span>
                     <Tooltip content={repair.customerEmail} side="top" maxWidth={260}>
-                      <span className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[60%] text-right">
+                      <span className="font-medium text-[var(--ink)] truncate max-w-[60%] text-right">
                         {repair.customerEmail}
                       </span>
                     </Tooltip>
                   </div>
                 )}
                 {repair.customerAddress && (
-                  <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                    <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Address</span>
+                  <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                    <span className="text-[var(--ink-2)] font-semibold shrink-0">Address</span>
                     <Tooltip content={repair.customerAddress} side="top" maxWidth={260}>
-                      <span className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[60%] text-right">
+                      <span className="font-medium text-[var(--ink)] truncate max-w-[60%] text-right">
                         {repair.customerAddress}
                       </span>
                     </Tooltip>
@@ -1040,39 +1040,39 @@ export default function RepairRecordDetail({
                 <div className="grid grid-cols-2 gap-2 pt-1 min-w-0 w-full">
                   <a
                     href={`tel:${repair.customerPhone || repair.customer_phone}`}
-                    className="flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 h-11 sm:h-9 px-2 rounded-xl font-bold text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors min-w-0"
+                    className="flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 h-11 sm:h-9 px-2 rounded-xl font-bold text-xs border border-[var(--line)] bg-[var(--raised)] hover:bg-[var(--raised)] text-[var(--ink)] transition-colors min-w-0"
                   >
-                    <Phone className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <Phone className="h-3.5 w-3.5 text-[var(--ok)] shrink-0" />
                     <span className="truncate">Call Client</span>
                   </a>
                   <a
                     href={`https://wa.me/${String(repair.customerPhone || repair.customer_phone).replace(/\D/g, '')}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 h-11 sm:h-9 px-2 rounded-xl font-bold text-xs border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-teal-800 dark:text-teal-300 transition-colors min-w-0"
+                    className="flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 h-11 sm:h-9 px-2 rounded-xl font-bold text-xs border border-[var(--ok)]/30 bg-[var(--ok-soft)] hover:bg-[var(--ok-soft)] text-[var(--ok)] transition-colors min-w-0"
                   >
-                    <MessageSquare className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                    <MessageSquare className="h-3.5 w-3.5 text-[var(--ok)] shrink-0" />
                     <span className="truncate">WhatsApp</span>
                   </a>
                 </div>
               )}
 
               {/* Dual Channel Notification Snapshot */}
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 space-y-2 min-w-0">
-                <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-300 gap-1 min-w-0">
+              <div className="p-3 rounded-2xl bg-[var(--raised)] border border-[var(--line)] space-y-2 min-w-0">
+                <div className="flex items-center justify-between text-[11px] font-bold text-[var(--ink-2)] gap-1 min-w-0">
                   <span className="flex items-center gap-1 shrink-0">
-                    <MessageSquare className="h-3 w-3 text-teal-600 shrink-0" />
+                    <MessageSquare className="h-3 w-3 text-[var(--ok)] shrink-0" />
                     <span>Notifications:</span>
                   </span>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate text-right">
+                  <span className="text-[10px] text-[var(--ink-2)] truncate text-right">
                     {repair.smsSummary?.count ? `${repair.smsSummary.count} messages sent` : 'No messages sent'}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap min-w-0">
-                  <Badge variant="outline" className="text-[10px] px-2 py-0.5 rounded-lg border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 truncate">
+                  <Badge variant="outline" className="text-[10px] px-2 py-0.5 rounded-lg border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] truncate">
                     SMS: {repair.smsSummary?.smsStatus || 'NONE'}
                   </Badge>
-                  <Badge variant="outline" className="text-[10px] px-2 py-0.5 rounded-lg border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 truncate">
+                  <Badge variant="outline" className="text-[10px] px-2 py-0.5 rounded-lg border-[var(--ok)]/30 bg-[var(--ok-soft)] text-[var(--ok)] truncate">
                     WA: {repair.smsSummary?.whatsappStatus || 'NONE'}
                   </Badge>
                 </div>
@@ -1084,24 +1084,24 @@ export default function RepairRecordDetail({
         {/* ======================================================================= */}
         {/* SECTION 3: REPAIR INFORMATION                                           */}
         {/* ======================================================================= */}
-        <Card className="mts-surface-card rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
+        <Card className="mts-surface-card rounded-[32px] border-[var(--line)] shadow-sm overflow-hidden bg-[var(--surface)] flex flex-col justify-between min-w-0 max-w-full">
           <div className="min-w-0">
-            <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
+            <CardHeader className="mts-surface-secondary bg-[var(--raised)] p-4 sm:p-5 lg:p-6 border-b border-[var(--line)]">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-10 h-10 bg-amber-50 dark:bg-amber-950/60 rounded-2xl flex items-center justify-center text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 shrink-0">
+                  <div className="w-10 h-10 bg-[var(--warn-soft)] rounded-2xl flex items-center justify-center text-[var(--warn)] border border-[var(--warn)]/30 shrink-0">
                     <Wrench className="h-5 w-5 shrink-0" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <CardTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
+                    <CardTitle className="text-base sm:text-lg font-bold text-[var(--ink)] truncate">
                       Repair Information
                     </CardTitle>
-                    <CardDescription className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    <CardDescription className="text-xs text-[var(--ink-2)] truncate">
                       Ticket status & timeline
                     </CardDescription>
                   </div>
                 </div>
-                <Badge variant="outline" className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono text-[10px] font-bold border-slate-200 dark:border-slate-700 shrink-0 truncate max-w-[120px]">
+                <Badge variant="outline" className="bg-[var(--surface)] text-[var(--ink)] font-mono text-[10px] font-bold border-[var(--line)] shrink-0 truncate max-w-[120px]">
                   #{repair.repairNumber}
                 </Badge>
               </div>
@@ -1109,44 +1109,44 @@ export default function RepairRecordDetail({
 
             <CardContent className="p-4 sm:p-5 lg:p-6 space-y-4 min-w-0">
               <div className="space-y-2.5 sm:space-y-3 text-xs min-w-0">
-                <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Intake Method</span>
-                  <Badge variant="outline" className="text-[10px] font-bold border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 shrink-0 truncate">
+                <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">Intake Method</span>
+                  <Badge variant="outline" className="text-[10px] font-bold border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] shrink-0 truncate">
                     {repair.isCourierIn || repair.receivingMethod === 'COURIER' ? 'Courier Intake' : 'Walk-in Intake'}
                   </Badge>
                 </div>
-                <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Received Date</span>
-                  <span className="font-bold text-slate-900 dark:text-slate-100 truncate text-right">
+                <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">Received Date</span>
+                  <span className="font-bold text-[var(--ink)] truncate text-right">
                     {timeline.receivedAtFormatted}
                   </span>
                 </div>
-                <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Time Elapsed</span>
-                  <span className="font-bold text-sky-600 dark:text-sky-400 truncate text-right">
+                <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">Time Elapsed</span>
+                  <span className="font-bold text-[var(--info)] truncate text-right">
                     {timeline.timeSinceReceived} ago
                   </span>
                 </div>
-                <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Target Completion</span>
-                  <span className="font-bold text-slate-900 dark:text-slate-100 truncate text-right">
+                <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">Target Completion</span>
+                  <span className="font-bold text-[var(--ink)] truncate text-right">
                     {repair.expectedCompletionDate
                       ? format(new Date(repair.expectedCompletionDate), 'dd MMM yyyy')
                       : 'Pending estimate'}
                   </span>
                 </div>
                 <div className="flex justify-between items-center py-1 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Queue Priority</span>
-                  <Badge className={cn('text-[10px] font-bold shrink-0 truncate', repair.priority === 'URGENT' ? 'bg-rose-600 text-white' : repair.priority === 'HIGH' ? 'bg-orange-500 text-white' : repair.priority === 'MEDIUM' ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 dark:bg-slate-700 text-white dark:text-slate-100')}>
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">Queue Priority</span>
+                  <Badge className={cn('text-[10px] font-bold shrink-0 truncate', repair.priority === 'URGENT' ? 'bg-rose-600 text-white' : repair.priority === 'HIGH' ? 'bg-orange-500 text-white' : repair.priority === 'MEDIUM' ? 'bg-amber-400 text-[var(--ink)]' : 'bg-[var(--brand-fill)] text-[var(--on-brand)]')}>
                     {repair.priority || 'NORMAL'}
                   </Badge>
                 </div>
               </div>
 
               {/* Status Pill */}
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 min-w-0">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0">Current Status</span>
-                <span className="font-extrabold text-xs text-indigo-600 dark:text-indigo-400 uppercase tracking-wide truncate text-right">
+              <div className="p-3 rounded-2xl bg-[var(--raised)] border border-[var(--line)] flex items-center justify-between gap-2 min-w-0">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] shrink-0">Current Status</span>
+                <span className="font-extrabold text-xs text-[var(--brand)] uppercase tracking-wide truncate text-right">
                   {repair.status?.replace(/_/g, ' ')}
                 </span>
               </div>
@@ -1157,19 +1157,19 @@ export default function RepairRecordDetail({
         {/* ======================================================================= */}
         {/* SECTION 4: FINANCIAL DETAILS                                            */}
         {/* ======================================================================= */}
-        <Card className="mts-surface-card rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
+        <Card className="mts-surface-card rounded-[32px] border-[var(--line)] shadow-sm overflow-hidden bg-[var(--surface)] flex flex-col justify-between min-w-0 max-w-full">
           <div className="min-w-0">
-            <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
+            <CardHeader className="mts-surface-secondary bg-[var(--raised)] p-4 sm:p-5 lg:p-6 border-b border-[var(--line)]">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-10 h-10 bg-emerald-50 dark:bg-emerald-950/60 rounded-2xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 shrink-0">
+                  <div className="w-10 h-10 bg-[var(--ok-soft)] rounded-2xl flex items-center justify-center text-[var(--ok)] border border-[var(--ok)]/30 shrink-0">
                     <Banknote className="h-5 w-5 shrink-0" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <CardTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
+                    <CardTitle className="text-base sm:text-lg font-bold text-[var(--ink)] truncate">
                       Financial Details
                     </CardTitle>
-                    <CardDescription className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    <CardDescription className="text-xs text-[var(--ink-2)] truncate">
                       Costs, advance & balance
                     </CardDescription>
                   </div>
@@ -1180,7 +1180,7 @@ export default function RepairRecordDetail({
                     paymentStatus === 'PAID'
                       ? 'bg-emerald-600 text-white'
                       : paymentStatus === 'PARTIAL'
-                      ? 'bg-amber-400 text-slate-950'
+                      ? 'bg-amber-400 text-[var(--ink)]'
                       : 'bg-rose-600 text-white'
                   )}
                 >
@@ -1191,27 +1191,27 @@ export default function RepairRecordDetail({
 
             <CardContent className="p-4 sm:p-5 lg:p-6 space-y-4 min-w-0">
               <div className="space-y-2.5 sm:space-y-3 text-xs min-w-0">
-                <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Estimated Cost</span>
-                  <span className="font-extrabold font-mono text-slate-900 dark:text-slate-100 text-sm truncate text-right">
+                <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">Estimated Cost</span>
+                  <span className="font-extrabold font-mono text-[var(--ink)] text-sm truncate text-right">
                     {estimatedCost !== null ? formatNPR(estimatedCost) : 'Unspecified'}
                   </span>
                 </div>
-                <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Advance Received</span>
-                  <span className="font-bold font-mono text-emerald-600 dark:text-emerald-400 truncate text-right">
+                <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">Advance Received</span>
+                  <span className="font-bold font-mono text-[var(--ok)] truncate text-right">
                     {formatNPR(advancePaid)}
                   </span>
                 </div>
-                <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800 gap-2 min-w-0">
-                  <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Total Paid Amount</span>
-                  <span className="font-bold font-mono text-emerald-600 dark:text-emerald-400 truncate text-right">
+                <div className="flex justify-between items-center py-1.5 border-b border-[var(--line)] gap-2 min-w-0">
+                  <span className="text-[var(--ink-2)] font-semibold shrink-0">Total Paid Amount</span>
+                  <span className="font-bold font-mono text-[var(--ok)] truncate text-right">
                     {formatNPR(totalPaid)}
                   </span>
                 </div>
-                <div className="flex justify-between items-center py-1.5 bg-rose-50/50 dark:bg-rose-950/20 px-3 rounded-xl border border-rose-100 dark:border-rose-900/30 gap-2 min-w-0">
-                  <span className="font-extrabold text-slate-900 dark:text-slate-100 truncate">Remaining Balance</span>
-                  <span className="font-black font-mono text-rose-600 dark:text-rose-400 text-base shrink-0">
+                <div className="flex justify-between items-center py-1.5 bg-[var(--bad-soft)] px-3 rounded-xl border border-[var(--bad)]/30 gap-2 min-w-0">
+                  <span className="font-extrabold text-[var(--ink)] truncate">Remaining Balance</span>
+                  <span className="font-black font-mono text-[var(--bad)] text-base shrink-0">
                     {balanceDue !== null ? formatNPR(balanceDue) : '—'}
                   </span>
                 </div>
@@ -1235,7 +1235,7 @@ export default function RepairRecordDetail({
                     setAdjustmentStep('EDIT');
                     setIsAdjustmentModalOpen(true);
                   }}
-                  className="w-full min-h-[44px] sm:min-h-0 h-11 sm:h-9 rounded-2xl border-rose-200 dark:border-rose-800/70 bg-rose-50/60 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-bold text-xs cursor-pointer flex items-center justify-center gap-1.5 min-w-0 transition-all"
+                  className="w-full min-h-[44px] sm:min-h-0 h-11 sm:h-9 rounded-2xl border-[var(--bad)]/30 bg-[var(--bad-soft)] hover:bg-[var(--bad-soft)] text-[var(--bad)] font-bold text-xs cursor-pointer flex items-center justify-center gap-1.5 min-w-0 transition-all"
                 >
                   <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">Adjust Payment (Admin)</span>
@@ -1248,19 +1248,19 @@ export default function RepairRecordDetail({
         {/* ======================================================================= */}
         {/* SECTION 5: TECHNICIAN DETAILS                                           */}
         {/* ======================================================================= */}
-        <Card className="mts-surface-card rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
+        <Card className="mts-surface-card rounded-[32px] border-[var(--line)] shadow-sm overflow-hidden bg-[var(--surface)] flex flex-col justify-between min-w-0 max-w-full">
           <div className="min-w-0">
-            <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
+            <CardHeader className="mts-surface-secondary bg-[var(--raised)] p-4 sm:p-5 lg:p-6 border-b border-[var(--line)]">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-10 h-10 bg-purple-50 dark:bg-purple-950/60 rounded-2xl flex items-center justify-center text-purple-600 dark:text-purple-400 border border-purple-100 dark:border-purple-900/50 shrink-0">
+                  <div className="w-10 h-10 bg-[var(--brand-soft)] rounded-2xl flex items-center justify-center text-[var(--brand)] border border-[var(--brand)]/30 shrink-0">
                     <Zap className="h-5 w-5 shrink-0" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <CardTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
+                    <CardTitle className="text-base sm:text-lg font-bold text-[var(--ink)] truncate">
                       Technician Details
                     </CardTitle>
-                    <CardDescription className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    <CardDescription className="text-xs text-[var(--ink-2)] truncate">
                       Assigned workbench specialist
                     </CardDescription>
                   </div>
@@ -1270,8 +1270,8 @@ export default function RepairRecordDetail({
                   className={cn(
                     'text-[10px] font-bold shrink-0 truncate max-w-[120px]',
                     isAssigned
-                      ? 'bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800'
-                      : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30'
+                      : 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30'
                   )}
                 >
                   {isAssigned ? 'ASSIGNED' : 'UNASSIGNED'}
@@ -1281,20 +1281,20 @@ export default function RepairRecordDetail({
 
             <CardContent className="p-4 sm:p-5 lg:p-6 space-y-4 min-w-0">
               {repair.technician ? (
-                <div className="flex items-center gap-3 p-3 sm:p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-800 min-w-0">
+                <div className="flex items-center gap-3 p-3 sm:p-3.5 bg-[var(--raised)] rounded-2xl border border-[var(--line)] min-w-0">
                   <div className="w-10 h-10 bg-purple-600 text-white rounded-xl flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
                     {repair.technician.name?.charAt(0) || 'T'}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-bold text-slate-900 dark:text-slate-100 text-xs truncate">
+                    <p className="font-bold text-[var(--ink)] text-xs truncate">
                       {repair.technician.name}
                     </p>
-                    <p className="text-[10px] font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider truncate">
+                    <p className="text-[10px] font-semibold text-[var(--brand)] uppercase tracking-wider truncate">
                       {repair.technician.role?.replace(/_/g, ' ') || 'SPECIALIST'}
                     </p>
                     {repair.technician.email && (
                       <Tooltip content={repair.technician.email} side="top" maxWidth={260}>
-                        <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
+                        <p className="text-[10px] text-[var(--ink-3)] truncate">
                           {repair.technician.email}
                         </p>
                       </Tooltip>
@@ -1302,8 +1302,8 @@ export default function RepairRecordDetail({
                   </div>
                 </div>
               ) : (
-                <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-900/40 text-amber-900 dark:text-amber-200 text-xs flex items-center gap-2 min-w-0">
-                  <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+                <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--warn-soft)] border border-[var(--warn)]/30 text-[var(--warn)] text-xs flex items-center gap-2 min-w-0">
+                  <AlertCircle className="h-4 w-4 text-[var(--warn)] shrink-0" />
                   <span className="leading-snug">Ticket currently in queue awaiting technician assignment.</span>
                 </div>
               )}
@@ -1311,7 +1311,7 @@ export default function RepairRecordDetail({
               {/* Assignment Selector for Admins & Managers */}
               {canManageRepairs && (
                 <div className="space-y-1.5 pt-1 min-w-0">
-                  <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block truncate">
+                  <Label className="text-[11px] font-bold text-[var(--ink-2)] uppercase tracking-wider block truncate">
                     Assign / Re-Assign Specialist
                   </Label>
                   <Select
@@ -1319,10 +1319,10 @@ export default function RepairRecordDetail({
                     onValueChange={handleAssignmentChange}
                     disabled={updating}
                   >
-                    <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-slate-100 w-full min-w-0">
+                    <SelectTrigger className="h-10 rounded-xl border-[var(--line)] bg-[var(--surface)] text-xs font-semibold text-[var(--ink)] w-full min-w-0">
                       <SelectValue placeholder="Choose specialist..." className="truncate" />
                     </SelectTrigger>
-                    <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                    <SelectContent className="rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]">
                       {technicians.map((t) => (
                         <SelectItem key={t.id} value={t.id} className="text-xs font-bold py-2">
                           {t.name} ({t.role?.replace(/_/g, ' ') || 'STAFF'})
@@ -1339,24 +1339,24 @@ export default function RepairRecordDetail({
         {/* ======================================================================= */}
         {/* SECTION 6: ISSUE DIAGNOSTICS & REMARKS                                  */}
         {/* ======================================================================= */}
-        <Card className="mts-surface-card rounded-[32px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 flex flex-col justify-between min-w-0 max-w-full">
+        <Card className="mts-surface-card rounded-[32px] border-[var(--line)] shadow-sm overflow-hidden bg-[var(--surface)] flex flex-col justify-between min-w-0 max-w-full">
           <div className="min-w-0">
-            <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 lg:p-6 border-b border-slate-100 dark:border-slate-800">
+            <CardHeader className="mts-surface-secondary bg-[var(--raised)] p-4 sm:p-5 lg:p-6 border-b border-[var(--line)]">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-10 h-10 bg-rose-50 dark:bg-rose-950/60 rounded-2xl flex items-center justify-center text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-900/50 shrink-0">
+                  <div className="w-10 h-10 bg-[var(--bad-soft)] rounded-2xl flex items-center justify-center text-[var(--bad)] border border-[var(--bad)]/30 shrink-0">
                     <FileText className="h-5 w-5 shrink-0" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <CardTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
+                    <CardTitle className="text-base sm:text-lg font-bold text-[var(--ink)] truncate">
                       Issue Diagnostics
                     </CardTitle>
-                    <CardDescription className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    <CardDescription className="text-xs text-[var(--ink-2)] truncate">
                       Reported issues & diagnosis
                     </CardDescription>
                   </div>
                 </div>
-                <Badge variant="outline" className="text-[10px] font-bold border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 shrink-0 truncate max-w-[120px]">
+                <Badge variant="outline" className="text-[10px] font-bold border-[var(--bad)]/30 bg-[var(--bad-soft)] text-[var(--bad)] shrink-0 truncate max-w-[120px]">
                   Fault Intake
                 </Badge>
               </div>
@@ -1364,20 +1364,20 @@ export default function RepairRecordDetail({
 
             <CardContent className="p-4 sm:p-5 lg:p-6 space-y-3.5 min-w-0">
               <div className="space-y-1.5 min-w-0">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block truncate">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] block truncate">
                   Customer Reported Issue
                 </span>
-                <p className="text-xs sm:text-sm font-medium leading-relaxed bg-slate-50 dark:bg-slate-800/40 p-3.5 rounded-2xl border border-slate-200/60 dark:border-slate-800 text-slate-800 dark:text-slate-200 break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
+                <p className="text-xs sm:text-sm font-medium leading-relaxed bg-[var(--raised)] p-3.5 rounded-2xl border border-[var(--line)] text-[var(--ink)] break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
                   "{repair.problemDescription || repair.problem_description || 'No diagnostic notes provided on intake.'}"
                 </p>
               </div>
 
               {repair.remarks && (
                 <div className="space-y-1 min-w-0">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block truncate">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] block truncate">
                     Technical Remarks
                   </span>
-                  <p className="text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/30 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  <p className="text-xs font-medium text-[var(--ink-2)] bg-[var(--raised)] p-2.5 rounded-xl border border-[var(--line)] break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
                     {repair.remarks}
                   </p>
                 </div>
@@ -1385,10 +1385,10 @@ export default function RepairRecordDetail({
 
               {repair.partsUsed && (
                 <div className="space-y-1 min-w-0">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block truncate">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] block truncate">
                     Spare Parts Utilized
                   </span>
-                  <Badge variant="outline" className="text-xs font-mono font-bold bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 max-w-full break-words inline-block">
+                  <Badge variant="outline" className="text-xs font-mono font-bold bg-[var(--surface)] border-[var(--line)] text-[var(--ink)] max-w-full break-words inline-block">
                     {repair.partsUsed}
                   </Badge>
                 </div>
@@ -1401,18 +1401,18 @@ export default function RepairRecordDetail({
       {/* ========================================================================= */}
       {/* OPERATIONS WORKFLOW: PRIORITY & STATUS FLOW                                */}
       {/* ========================================================================= */}
-      <Card className="mts-surface-card rounded-[32px] sm:rounded-[40px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 w-full min-w-0">
-        <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/50 p-5 sm:p-6 lg:p-8 border-b border-slate-100 dark:border-slate-800">
+      <Card className="mts-surface-card rounded-[32px] sm:rounded-[40px] border-[var(--line)] shadow-sm overflow-hidden bg-[var(--surface)] w-full min-w-0">
+        <CardHeader className="mts-surface-secondary bg-[var(--raised)] p-5 sm:p-6 lg:p-8 border-b border-[var(--line)]">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 min-w-0">
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="w-11 h-11 bg-indigo-600 text-white rounded-2xl flex items-center justify-center shadow-xs shrink-0">
                 <Wrench className="h-5 w-5 shrink-0" />
               </div>
               <div className="min-w-0">
-                <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 truncate">
+                <CardTitle className="text-lg sm:text-xl font-bold text-[var(--ink)] truncate">
                   Operations & Workflow Management
                 </CardTitle>
-                <CardDescription className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                <CardDescription className="text-xs text-[var(--ink-2)] truncate">
                   Manage queue priority, workshop progression, and repair status
                 </CardDescription>
               </div>
@@ -1425,17 +1425,17 @@ export default function RepairRecordDetail({
           <div className="space-y-3 min-w-0">
             <div className="flex items-center justify-between flex-wrap gap-2 min-w-0">
               <div className="space-y-0.5 min-w-0">
-                <h3 className="text-xs font-black uppercase tracking-widest text-slate-600 dark:text-slate-400 truncate">
+                <h3 className="text-xs font-black uppercase tracking-widest text-[var(--ink-2)] truncate">
                   Repair Queue Priority
                 </h3>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
+                <p className="text-[11px] text-[var(--ink-3)] font-medium">
                   Select triage priority to reorder queue position for workbench technicians
                 </p>
               </div>
 
-              <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-xl text-[11px] font-bold text-slate-700 dark:text-slate-300 shrink-0">
-                <span className="text-slate-400 dark:text-slate-500">Current:</span>
-                <span className="font-extrabold text-slate-900 dark:text-slate-100">
+              <div className="flex items-center gap-1.5 bg-[var(--raised)] px-2.5 py-1 rounded-xl text-[11px] font-bold text-[var(--ink-2)] shrink-0">
+                <span className="text-[var(--ink-3)]">Current:</span>
+                <span className="font-extrabold text-[var(--ink)]">
                   {repair.priority || 'NORMAL'}
                 </span>
               </div>
@@ -1457,7 +1457,7 @@ export default function RepairRecordDetail({
                       'relative w-full rounded-2xl p-3 text-left transition-all duration-150 flex flex-col justify-between gap-2 border cursor-pointer select-none min-w-0',
                       isCurrent
                         ? cn(p.activeBg, p.activeBorder)
-                        : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border-slate-200/90 dark:border-slate-800 text-slate-800 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700'
+                        : 'bg-[var(--surface)] hover:bg-[var(--raised)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--line-strong)]'
                     )}
                   >
                     <div className="flex items-center justify-between w-full min-w-0 gap-1">
@@ -1465,7 +1465,7 @@ export default function RepairRecordDetail({
                         <span
                           className={cn(
                             'h-2 w-2 rounded-full shrink-0',
-                            isCurrent ? (p.value === 'MEDIUM' ? 'bg-slate-950' : 'bg-white') : p.dotColor
+                            isCurrent ? 'bg-current' : p.dotColor
                           )}
                         />
                         <span
@@ -1473,9 +1473,11 @@ export default function RepairRecordDetail({
                             'text-xs font-extrabold tracking-tight truncate',
                             isCurrent
                               ? p.value === 'MEDIUM'
-                                ? 'text-slate-950'
-                                : 'text-white'
-                              : 'text-slate-900 dark:text-slate-100'
+                                ? 'text-[var(--warn)]'
+                                : p.value === 'NORMAL'
+                                  ? 'text-[var(--surface)]'
+                                  : 'text-white'
+                              : 'text-[var(--ink)]'
                           )}
                         >
                           {p.label}
@@ -1486,7 +1488,7 @@ export default function RepairRecordDetail({
                         <div
                           className={cn(
                             'h-4 w-4 rounded-full flex items-center justify-center shrink-0',
-                            p.value === 'MEDIUM' ? 'bg-slate-950 text-white' : 'bg-white text-slate-900'
+                            p.value === 'MEDIUM' ? 'bg-[var(--brand-fill)] text-[var(--on-brand)]' : 'bg-[var(--surface)] text-[var(--ink)]'
                           )}
                         >
                           <Check className="h-2.5 w-2.5 stroke-[3] shrink-0" />
@@ -1511,8 +1513,8 @@ export default function RepairRecordDetail({
           </div>
 
           {/* Status Flow Buttons */}
-          <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800 min-w-0">
-            <h3 className="text-xs font-black uppercase tracking-widest text-slate-600 dark:text-slate-400 truncate">
+          <div className="space-y-3 pt-4 border-t border-[var(--line)] min-w-0">
+            <h3 className="text-xs font-black uppercase tracking-widest text-[var(--ink-2)] truncate">
               Update Repair Stage
             </h3>
             <div className="flex flex-wrap gap-2 min-w-0 max-w-full">
@@ -1542,19 +1544,19 @@ export default function RepairRecordDetail({
                       'rounded-2xl font-bold min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-3.5 text-xs transition-all cursor-pointer shrink-0 min-w-0 disabled:cursor-not-allowed',
                       isCurrentStatus
                         ? s === 'RE_PROBLEM'
-                          ? 'bg-rose-600 text-white shadow-sm ring-2 ring-rose-500/25'
+                          ? 'bg-rose-600 text-white shadow-sm ring-2 ring-[var(--bad)]/30'
                           : s === 'CANCELLED'
-                          ? 'bg-slate-800 dark:bg-slate-700 text-white shadow-sm ring-2 ring-slate-500/25'
+                          ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] shadow-sm ring-2 ring-slate-500/25'
                           : s === 'DISPATCHED_VIA_COURIER'
-                          ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/25'
-                          : 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-500/25'
+                          ? 'bg-blue-600 text-white shadow-sm ring-2 ring-[var(--brand)]/30'
+                          : 'bg-indigo-600 text-white shadow-sm ring-2 ring-[var(--brand)]/30'
                         : s === 'RE_PROBLEM'
-                        ? 'border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                        ? 'border-[var(--bad)]/30 text-[var(--bad)] hover:bg-[var(--bad-soft)]'
                         : s === 'CANCELLED'
-                        ? 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        ? 'border-[var(--line-strong)] text-[var(--ink-2)] hover:bg-[var(--raised)]'
                         : s === 'DISPATCHED_VIA_COURIER'
-                        ? 'border-blue-200 dark:border-blue-900/60 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40'
-                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                        ? 'border-[var(--info)]/30 text-[var(--info)] hover:bg-[var(--info-soft)]'
+                        : 'border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--raised)] text-[var(--ink-2)]'
                     )}
                   >
                     <span>
@@ -1576,15 +1578,15 @@ export default function RepairRecordDetail({
       {/* COURIER LOGISTICS (IF ACTIVE)                                             */}
       {/* ========================================================================= */}
       {hasCourierActivity && (
-        <Card className="rounded-[32px] sm:rounded-[40px] border-blue-200/80 dark:border-blue-900/60 shadow-sm overflow-hidden bg-white dark:bg-slate-900 w-full min-w-0">
-          <CardHeader className="bg-blue-50/60 dark:bg-blue-950/40 p-5 sm:p-6 lg:p-8 border-b border-blue-100 dark:border-blue-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
+        <Card className="rounded-[32px] sm:rounded-[40px] border-[var(--info)]/30 shadow-sm overflow-hidden bg-[var(--surface)] w-full min-w-0">
+          <CardHeader className="bg-[var(--info-soft)] p-5 sm:p-6 lg:p-8 border-b border-[var(--info)]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="w-11 h-11 bg-blue-600 text-white rounded-2xl flex items-center justify-center shadow-xs shrink-0">
                 <Truck className="h-6 w-6 shrink-0" />
               </div>
               <div className="min-w-0">
-                <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 truncate">Courier Logistics Details</CardTitle>
-                <CardDescription className="text-xs text-blue-700 dark:text-blue-300 font-medium truncate">
+                <CardTitle className="text-lg sm:text-xl font-bold text-[var(--ink)] truncate">Courier Logistics Details</CardTitle>
+                <CardDescription className="text-xs text-[var(--info)] font-medium truncate">
                   Active parcel consignment & shipment tracking data
                 </CardDescription>
               </div>
@@ -1593,7 +1595,7 @@ export default function RepairRecordDetail({
             <Button
               variant="outline"
               onClick={() => setIsCourierDispatchDialogOpen(true)}
-              className="rounded-2xl border-blue-300 dark:border-blue-800 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-4 shadow-xs shrink-0 flex items-center gap-1.5 min-w-0"
+              className="rounded-2xl border-[var(--info)]/30 bg-[var(--surface)] hover:bg-[var(--info-soft)] text-[var(--info)] font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 px-4 shadow-xs shrink-0 flex items-center gap-1.5 min-w-0"
             >
               <Truck className="h-4 w-4 shrink-0" />
               <span>Update Courier Info</span>
@@ -1609,17 +1611,17 @@ export default function RepairRecordDetail({
                 ? "grid-cols-1 sm:grid-cols-2"
                 : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
             )}>
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1 min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 truncate">Return Courier Partner</p>
-                <p className="text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">
+              <div className="p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] space-y-1 min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] truncate">Return Courier Partner</p>
+                <p className="text-sm font-extrabold text-[var(--ink)] truncate">
                   {repair.returnCourierCompany || repair.courierCompany || 'Not Specified'}
                 </p>
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1 flex items-start justify-between gap-2 min-w-0">
+              <div className="p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] space-y-1 flex items-start justify-between gap-2 min-w-0">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 truncate">Tracking / AWB #</p>
-                  <p className="text-sm font-mono font-black text-blue-600 dark:text-blue-400 truncate">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] truncate">Tracking / AWB #</p>
+                  <p className="text-sm font-mono font-black text-[var(--info)] truncate">
                     {repair.returnCourierTrackingNumber || repair.courierTrackingNumber || 'Pending'}
                   </p>
                 </div>
@@ -1632,7 +1634,7 @@ export default function RepairRecordDetail({
                           'Tracking Number'
                         )
                       }
-                      className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 transition-colors shrink-0 cursor-pointer"
+                      className="text-[var(--ink-3)] hover:text-[var(--ink-2)] p-1 transition-colors shrink-0 cursor-pointer"
                       aria-label="Copy Tracking Number"
                     >
                       <Copy className="h-3.5 w-3.5 shrink-0" />
@@ -1641,31 +1643,31 @@ export default function RepairRecordDetail({
                 )}
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1 min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 truncate">Logistics Status</p>
+              <div className="p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] space-y-1 min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] truncate">Logistics Status</p>
                 <Badge className="bg-blue-600 text-white text-[11px] font-bold shrink-0 truncate">
                   {repair.courierOutStatus || repair.courierStatus || (isCourierDispatched ? 'DISPATCHED' : 'IN_LAB')}
                 </Badge>
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1 min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 truncate">Destination District</p>
-                <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+              <div className="p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] space-y-1 min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] truncate">Destination District</p>
+                <p className="text-sm font-bold text-[var(--ink)] truncate">
                   {repair.destinationDistrict || repair.originDistrict || 'Kathmandu'}
                 </p>
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1 min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 truncate">Receiver Contact</p>
-                <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+              <div className="p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] space-y-1 min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] truncate">Receiver Contact</p>
+                <p className="text-sm font-bold text-[var(--ink)] truncate">
                   {repair.receiverName || repair.customerName || 'Customer'}
                   {repair.receiverPhone ? ` (${repair.receiverPhone})` : ''}
                 </p>
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1 min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 truncate">Dispatched Date</p>
-                <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+              <div className="p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] space-y-1 min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] truncate">Dispatched Date</p>
+                <p className="text-sm font-bold text-[var(--ink)] truncate">
                   {repair.returnCourierDispatchDate
                     ? format(new Date(repair.returnCourierDispatchDate), 'dd MMM yyyy')
                     : repair.returnCourierDispatchedAt
@@ -1676,17 +1678,17 @@ export default function RepairRecordDetail({
             </div>
 
             {(repair.destinationAddress || repair.returnCourierNotes) && (
-              <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-800 space-y-2 text-xs">
+              <div className="p-4 rounded-2xl bg-[var(--raised)] border border-[var(--line)] space-y-2 text-xs">
                 {repair.destinationAddress && (
                   <div>
-                    <span className="font-bold text-slate-500 dark:text-slate-400">Delivery Address: </span>
-                    <span className="text-slate-800 dark:text-slate-200 font-medium">{repair.destinationAddress}</span>
+                    <span className="font-bold text-[var(--ink-2)]">Delivery Address: </span>
+                    <span className="text-[var(--ink)] font-medium">{repair.destinationAddress}</span>
                   </div>
                 )}
                 {repair.returnCourierNotes && (
                   <div>
-                    <span className="font-bold text-slate-500 dark:text-slate-400">Logistics Notes: </span>
-                    <span className="text-slate-800 dark:text-slate-200 font-medium italic">"{repair.returnCourierNotes}"</span>
+                    <span className="font-bold text-[var(--ink-2)]">Logistics Notes: </span>
+                    <span className="text-[var(--ink)] font-medium italic">"{repair.returnCourierNotes}"</span>
                   </div>
                 )}
               </div>
@@ -1698,18 +1700,18 @@ export default function RepairRecordDetail({
       {/* ========================================================================= */}
       {/* COMMUNICATION & TECHNICAL NOTES                                           */}
       {/* ========================================================================= */}
-      <Card className="mts-surface-card rounded-[28px] sm:rounded-[36px] border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 w-full min-w-0">
-        <CardHeader className="mts-surface-secondary bg-slate-50/70 dark:bg-slate-800/50 p-4 sm:p-6 lg:p-7 border-b border-slate-100 dark:border-slate-800">
+      <Card className="mts-surface-card rounded-[28px] sm:rounded-[36px] border-[var(--line)] shadow-sm overflow-hidden bg-[var(--surface)] w-full min-w-0">
+        <CardHeader className="mts-surface-secondary bg-[var(--raised)] p-4 sm:p-6 lg:p-7 border-b border-[var(--line)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 rounded-2xl flex items-center justify-center border border-blue-100 dark:border-blue-900/60 shrink-0">
+              <div className="w-10 h-10 bg-[var(--info-soft)] text-[var(--info)] rounded-2xl flex items-center justify-center border border-[var(--info)]/30 shrink-0">
                 <MessageSquare className="h-5 w-5 shrink-0" />
               </div>
               <div className="min-w-0">
-                <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 truncate">
+                <CardTitle className="text-lg sm:text-xl font-bold text-[var(--ink)] truncate">
                   Communication & Technical Notes
                 </CardTitle>
-                <CardDescription className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                <CardDescription className="text-xs text-[var(--ink-2)] truncate">
                   Staff collaboration notes, diagnostics trail, and customer notification logs
                 </CardDescription>
               </div>
@@ -1719,7 +1721,7 @@ export default function RepairRecordDetail({
               <div
                 role="tablist"
                 aria-label="Filter communication and technical notes"
-                className="inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 p-0.5"
+                className="inline-flex items-center rounded-xl bg-[var(--raised)] border border-[var(--line)] p-0.5"
               >
                 {[
                   { id: 'ALL' as const, label: 'All', count: notes.length + smsHistory.length },
@@ -1739,8 +1741,8 @@ export default function RepairRecordDetail({
                       className={cn(
                         'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap min-h-[34px]',
                         active
-                          ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                          ? 'bg-[var(--surface)] text-[var(--ink)] shadow-2xs'
+                          : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                       )}
                     >
                       {tab.label} ({tab.count})
@@ -1796,16 +1798,16 @@ export default function RepairRecordDetail({
 
               if (timelineItems.length === 0) {
                 return (
-                  <div className="p-6 sm:p-8 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/40 space-y-2">
-                    <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 flex items-center justify-center mx-auto">
+                  <div className="p-6 sm:p-8 text-center rounded-2xl border border-dashed border-[var(--line)] bg-[var(--raised)] space-y-2">
+                    <div className="w-10 h-10 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--ink-3)] flex items-center justify-center mx-auto">
                       <MessageSquare className="h-4 w-4" />
                     </div>
-                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <p className="text-xs font-semibold text-[var(--ink-2)]">
                       {commsFilter === 'ALERTS'
                         ? 'No SMS or WhatsApp alerts logged for this ticket yet.'
                         : 'No communication or technical notes recorded yet.'}
                     </p>
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                    <p className="text-[11px] text-[var(--ink-3)]">
                       Post internal workshop updates or diagnostic steps below for team visibility.
                     </p>
                   </div>
@@ -1825,17 +1827,17 @@ export default function RepairRecordDetail({
                           className={cn(
                             'p-3.5 sm:p-4 rounded-2xl border text-xs space-y-2 min-w-0 transition-colors',
                             isConfirmed
-                              ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200/80 dark:border-emerald-900/60'
+                              ? 'bg-[var(--ok-soft)] border-[var(--ok)]/30'
                               : isFailed
-                              ? 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200/80 dark:border-rose-900/60'
-                              : 'bg-teal-50/60 dark:bg-teal-950/25 border-teal-200/80 dark:border-teal-900/60'
+                              ? 'bg-[var(--bad-soft)] border-[var(--bad)]/30'
+                              : 'bg-[var(--ok-soft)] border-[var(--ok)]/30'
                           )}
                         >
                           <div className="flex items-center justify-between gap-2 flex-wrap min-w-0">
                             <div className="flex items-center gap-2 min-w-0 flex-wrap">
                               <Badge
                                 variant="outline"
-                                className="text-[10px] font-bold uppercase px-2 py-0.5 border-teal-300 dark:border-teal-800 bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shrink-0"
+                                className="text-[10px] font-bold uppercase px-2 py-0.5 border-[var(--ok)]/30 bg-[var(--surface)] text-[var(--ok)] shrink-0"
                               >
                                 {item.channel}
                               </Badge>
@@ -1844,23 +1846,23 @@ export default function RepairRecordDetail({
                                 className={cn(
                                   'text-[10px] font-bold uppercase px-2 py-0.5 shrink-0',
                                   isConfirmed
-                                    ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-100/70 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                                    ? 'border-[var(--ok)]/30 bg-[var(--ok-soft)] text-[var(--ok)]'
                                     : isFailed
-                                    ? 'border-rose-300 dark:border-rose-800 bg-rose-100/70 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300'
-                                    : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                                    ? 'border-[var(--bad)]/30 bg-[var(--bad-soft)] text-[var(--bad)]'
+                                    : 'border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink-2)]'
                                 )}
                               >
                                 {String(item.status).replace(/_/g, ' ')}
                               </Badge>
-                              <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 truncate">
+                              <span className="text-[11px] font-semibold text-[var(--ink-2)] truncate">
                                 by {item.authorName}
                               </span>
                             </div>
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium tabular-nums shrink-0">
+                            <span className="text-[11px] text-[var(--ink-2)] font-medium tabular-nums shrink-0">
                               {item.createdAt ? format(new Date(item.createdAt), 'dd MMM yyyy, hh:mm a') : ''}
                             </span>
                           </div>
-                          <p className="text-xs sm:text-[13px] font-medium leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                          <p className="text-xs sm:text-[13px] font-medium leading-relaxed text-[var(--ink)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                             {item.body}
                           </p>
                         </div>
@@ -1871,31 +1873,31 @@ export default function RepairRecordDetail({
                     return (
                       <div
                         key={`note-${item.id}`}
-                        className="p-3.5 sm:p-4 rounded-2xl text-xs space-y-2 border bg-slate-50/90 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/80 text-slate-900 dark:text-slate-100 min-w-0 transition-colors"
+                        className="p-3.5 sm:p-4 rounded-2xl text-xs space-y-2 border bg-[var(--raised)] border-[var(--line)] text-[var(--ink)] min-w-0 transition-colors"
                       >
                         <div className="flex items-center justify-between gap-2 flex-wrap min-w-0">
                           <div className="flex items-center gap-2 min-w-0 flex-wrap">
                             <span
                               aria-hidden="true"
-                              className="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70 flex items-center justify-center text-[11px] font-bold shrink-0"
+                              className="w-7 h-7 rounded-full bg-[var(--brand-soft)] text-[var(--brand)] border border-[var(--brand)]/30 flex items-center justify-center text-[11px] font-bold shrink-0"
                             >
                               {initial}
                             </span>
-                            <span className="font-extrabold text-xs text-slate-900 dark:text-slate-100 truncate">
+                            <span className="font-extrabold text-xs text-[var(--ink)] truncate">
                               {item.authorName}
                             </span>
                             <Badge
                               variant="outline"
-                              className="text-[10px] px-1.5 py-0 rounded-md font-bold uppercase border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 shrink-0"
+                              className="text-[10px] px-1.5 py-0 rounded-md font-bold uppercase border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] shrink-0"
                             >
                               {String(item.authorRole).replace(/_/g, ' ')}
                             </Badge>
                           </div>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium tabular-nums shrink-0">
+                          <span className="text-[11px] text-[var(--ink-2)] font-medium tabular-nums shrink-0">
                             {item.createdAt ? format(new Date(item.createdAt), 'dd MMM yyyy, hh:mm a') : ''}
                           </span>
                         </div>
-                        <p className="text-xs sm:text-[13px] font-medium leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words [overflow-wrap:anywhere] sm:pl-9">
+                        <p className="text-xs sm:text-[13px] font-medium leading-relaxed text-[var(--ink)] whitespace-pre-wrap break-words [overflow-wrap:anywhere] sm:pl-9">
                           {item.body}
                         </p>
                       </div>
@@ -1906,15 +1908,15 @@ export default function RepairRecordDetail({
             })()
           )}
 
-          <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800 min-w-0">
+          <div className="space-y-3 pt-4 border-t border-[var(--line)] min-w-0">
             <div className="flex items-center justify-between gap-2">
               <Label
                 htmlFor="repair-communication-note"
-                className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400"
+                className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]"
               >
                 Add Internal Diagnostic / Handover Note
               </Label>
-              <span className="hidden sm:inline text-[11px] text-slate-400 dark:text-slate-500">
+              <span className="hidden sm:inline text-[11px] text-[var(--ink-3)]">
                 Press Ctrl + Enter to post
               </span>
             </div>
@@ -1929,20 +1931,20 @@ export default function RepairRecordDetail({
                   handleAddNote();
                 }
               }}
-              className="rounded-2xl border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium min-h-[84px] bg-slate-50/80 dark:bg-slate-950/70 focus:bg-white dark:focus:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-indigo-500/40 dark:focus-visible:ring-indigo-400/40 transition-colors"
+              className="rounded-2xl border-[var(--line)] text-xs sm:text-sm font-medium min-h-[84px] bg-[var(--raised)] focus:bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/30 transition-colors"
             />
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-3 min-w-0">
                 {newNote.trim() && (
                   <>
-                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 select-none">
+                    <span className="text-[11px] font-semibold text-[var(--ok)] flex items-center gap-1.5 select-none">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                       <span>Draft saved locally</span>
                     </span>
                     <button
                       type="button"
                       onClick={() => setNewNote('')}
-                      className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer underline-offset-2 hover:underline"
+                      className="text-[11px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer underline-offset-2 hover:underline"
                     >
                       Clear
                     </button>
@@ -1953,7 +1955,7 @@ export default function RepairRecordDetail({
                 size="sm"
                 disabled={submittingNote || !newNote.trim()}
                 onClick={handleAddNote}
-                className="rounded-xl min-h-[44px] sm:min-h-[38px] h-11 sm:h-10 px-5 bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-xs shadow-xs cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed ml-auto"
+                className="rounded-xl min-h-[44px] sm:min-h-[38px] h-11 sm:h-10 px-5 bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-600 text-white font-bold text-xs shadow-xs cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed ml-auto"
               >
                 {submittingNote ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1973,35 +1975,35 @@ export default function RepairRecordDetail({
 
       {/* Record Payment Modal */}
       <Dialog open={isPaymentModalOpen} onOpenChange={setIsPaymentModalOpen}>
-        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-[var(--line)] shadow-2xl bg-[var(--surface)] text-[var(--ink)] space-y-4">
           <DialogHeader>
-            <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900/60 rounded-2xl flex items-center justify-center mb-1">
-              <Banknote className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+            <div className="w-12 h-12 bg-[var(--ok-soft)] border border-[var(--ok)]/30 rounded-2xl flex items-center justify-center mb-1">
+              <Banknote className="h-6 w-6 text-[var(--ok)]" />
             </div>
-            <DialogTitle className="text-xl font-bold text-slate-900 dark:text-slate-100">
+            <DialogTitle className="text-xl font-bold text-[var(--ink)]">
               Record Customer Payment
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Job #{repair.repairNumber} — Total Estimate: {estimatedCost !== null ? formatNPR(estimatedCost) : 'Unspecified'}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
-            <div className="mts-surface-secondary p-3.5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200/60 dark:border-slate-800 flex justify-between items-center text-xs">
+            <div className="mts-surface-secondary p-3.5 bg-[var(--raised)] rounded-2xl border border-[var(--line)] flex justify-between items-center text-xs">
               <div>
-                <span className="text-slate-500 dark:text-slate-400 block text-[10px] font-bold uppercase tracking-wider">Already Paid</span>
-                <span className="font-bold font-mono text-emerald-600 dark:text-emerald-400 text-sm">{formatNPR(totalPaid)}</span>
+                <span className="text-[var(--ink-2)] block text-[10px] font-bold uppercase tracking-wider">Already Paid</span>
+                <span className="font-bold font-mono text-[var(--ok)] text-sm">{formatNPR(totalPaid)}</span>
               </div>
               <div className="text-right">
-                <span className="text-slate-500 dark:text-slate-400 block text-[10px] font-bold uppercase tracking-wider">Remaining Due</span>
-                <span className="font-black font-mono text-rose-600 dark:text-rose-400 text-sm">
+                <span className="text-[var(--ink-2)] block text-[10px] font-bold uppercase tracking-wider">Remaining Due</span>
+                <span className="font-black font-mono text-[var(--bad)] text-sm">
                   {balanceDue !== null ? formatNPR(balanceDue) : '—'}
                 </span>
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              <Label className="text-xs font-bold text-[var(--ink-2)]">
                 Payment Amount (NPR)
               </Label>
               <Input
@@ -2009,7 +2011,7 @@ export default function RepairRecordDetail({
                 placeholder="Enter amount..."
                 value={paymentAmount}
                 onChange={(e) => setPaymentAmount(e.target.value)}
-                className="mts-input-surface h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-sm font-mono font-bold"
+                className="mts-input-surface h-11 rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] text-sm font-mono font-bold"
               />
               {balanceDue !== null && balanceDue > 0 && (
                 <div className="flex gap-2 pt-1">
@@ -2018,7 +2020,7 @@ export default function RepairRecordDetail({
                     variant="outline"
                     size="sm"
                     onClick={() => setPaymentAmount(String(balanceDue))}
-                    className="h-7 text-[10px] font-bold rounded-lg border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300"
+                    className="h-7 text-[10px] font-bold rounded-lg border-[var(--ok)]/30 text-[var(--ok)]"
                   >
                     Pay Full Balance ({formatNPR(balanceDue)})
                   </Button>
@@ -2027,14 +2029,14 @@ export default function RepairRecordDetail({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              <Label className="text-xs font-bold text-[var(--ink-2)]">
                 Payment Method / Note (Optional)
               </Label>
               <Input
                 placeholder="e.g. eSewa, Fonepay, Cash, Bank Transfer..."
                 value={paymentNote}
                 onChange={(e) => setPaymentNote(e.target.value)}
-                className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs"
+                className="mts-input-surface h-10 rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] text-xs"
               />
             </div>
           </div>
@@ -2045,7 +2047,7 @@ export default function RepairRecordDetail({
               variant="outline"
               onClick={() => setIsPaymentModalOpen(false)}
               disabled={recordingPayment}
-              className="mts-btn-secondary h-10 rounded-xl font-bold text-xs border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+              className="mts-btn-secondary h-10 rounded-xl font-bold text-xs border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
             >
               Cancel
             </Button>
@@ -2069,15 +2071,15 @@ export default function RepairRecordDetail({
       {/* Admin-Only Payment Adjustment Modal (SUPER_ADMIN / ADMIN) */}
       {canAdjustPayments && (
         <Dialog open={isAdjustmentModalOpen} onOpenChange={(open) => !submittingAdjustment && setIsAdjustmentModalOpen(open)}>
-          <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
+          <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-[var(--line)] shadow-2xl bg-[var(--surface)] text-[var(--ink)] space-y-4">
             <DialogHeader>
-              <div className="w-12 h-12 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 rounded-2xl flex items-center justify-center mb-1">
-                <RotateCcw className="h-6 w-6 text-rose-600 dark:text-rose-400" />
+              <div className="w-12 h-12 bg-[var(--bad-soft)] border border-[var(--bad)]/30 rounded-2xl flex items-center justify-center mb-1">
+                <RotateCcw className="h-6 w-6 text-[var(--bad)]" />
               </div>
-              <DialogTitle className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              <DialogTitle className="text-xl font-bold text-[var(--ink)]">
                 {adjustmentStep === 'CONFIRM' ? 'Confirm Payment Adjustment' : 'Adjust Payment Total'}
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+              <DialogDescription className="text-xs text-[var(--ink-2)]">
                 Job #{repair.repairNumber} — Appends a new signed ledger row. Existing payment records are never edited or deleted.
               </DialogDescription>
             </DialogHeader>
@@ -2091,30 +2093,30 @@ export default function RepairRecordDetail({
               if (adjustmentStep === 'CONFIRM' && validDelta !== null) {
                 return (
                   <div className="space-y-4">
-                    <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 space-y-2 text-xs">
+                    <div className="p-4 rounded-2xl bg-[var(--warn-soft)] border border-[var(--warn)]/30 space-y-2 text-xs">
                       <div className="flex justify-between gap-2">
-                        <span className="text-slate-600 dark:text-slate-300 font-semibold">Current Total Paid</span>
-                        <span className="font-mono font-bold text-slate-900 dark:text-white">{formatNPR(totalPaid)}</span>
+                        <span className="text-[var(--ink-2)] font-semibold">Current Total Paid</span>
+                        <span className="font-mono font-bold text-[var(--ink)]">{formatNPR(totalPaid)}</span>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <span className="text-slate-600 dark:text-slate-300 font-semibold">Adjustment Delta</span>
-                        <span className={cn('font-mono font-black', validDelta < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400')}>
+                        <span className="text-[var(--ink-2)] font-semibold">Adjustment Delta</span>
+                        <span className={cn('font-mono font-black', validDelta < 0 ? 'text-[var(--bad)]' : 'text-[var(--ok)]')}>
                           {validDelta > 0 ? `+${formatNPR(validDelta)}` : formatNPR(validDelta)}
                         </span>
                       </div>
                       <Separator className="my-1" />
                       <div className="flex justify-between gap-2 text-sm">
-                        <span className="font-extrabold text-slate-900 dark:text-white">New Total Paid</span>
-                        <span className="font-mono font-black text-slate-900 dark:text-white">{formatNPR(projectedTotal)}</span>
+                        <span className="font-extrabold text-[var(--ink)]">New Total Paid</span>
+                        <span className="font-mono font-black text-[var(--ink)]">{formatNPR(projectedTotal)}</span>
                       </div>
-                      <div className="pt-2 border-t border-amber-200/70 dark:border-amber-800/50 space-y-1">
+                      <div className="pt-2 border-t border-[var(--warn)]/30 space-y-1">
                         <div>
-                          <span className="text-slate-500 dark:text-slate-400 font-semibold">Method: </span>
-                          <span className="font-bold text-slate-800 dark:text-slate-200">{adjustmentMethod}</span>
+                          <span className="text-[var(--ink-2)] font-semibold">Method: </span>
+                          <span className="font-bold text-[var(--ink)]">{adjustmentMethod}</span>
                         </div>
                         <div className="break-words">
-                          <span className="text-slate-500 dark:text-slate-400 font-semibold">Reason: </span>
-                          <span className="font-medium text-slate-800 dark:text-slate-200">{adjustmentReason.trim()}</span>
+                          <span className="text-[var(--ink-2)] font-semibold">Reason: </span>
+                          <span className="font-medium text-[var(--ink)]">{adjustmentReason.trim()}</span>
                         </div>
                       </div>
                     </div>
@@ -2149,21 +2151,21 @@ export default function RepairRecordDetail({
 
               return (
                 <div className="space-y-4">
-                  <div className="mts-surface-secondary p-3.5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200/60 dark:border-slate-800 flex justify-between items-center text-xs">
+                  <div className="mts-surface-secondary p-3.5 bg-[var(--raised)] rounded-2xl border border-[var(--line)] flex justify-between items-center text-xs">
                     <div>
-                      <span className="text-slate-500 dark:text-slate-400 block text-[10px] font-bold uppercase tracking-wider">Current Paid</span>
-                      <span className="font-bold font-mono text-emerald-600 dark:text-emerald-400 text-sm">{formatNPR(totalPaid)}</span>
+                      <span className="text-[var(--ink-2)] block text-[10px] font-bold uppercase tracking-wider">Current Paid</span>
+                      <span className="font-bold font-mono text-[var(--ok)] text-sm">{formatNPR(totalPaid)}</span>
                     </div>
                     <div className="text-right">
-                      <span className="text-slate-500 dark:text-slate-400 block text-[10px] font-bold uppercase tracking-wider">New Total</span>
-                      <span className={cn('font-black font-mono text-sm', wouldGoNegative ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white')}>
+                      <span className="text-[var(--ink-2)] block text-[10px] font-bold uppercase tracking-wider">New Total</span>
+                      <span className={cn('font-black font-mono text-sm', wouldGoNegative ? 'text-[var(--bad)]' : 'text-[var(--ink)]')}>
                         {formatNPR(projectedTotal)}
                       </span>
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-xs font-bold text-[var(--ink-2)]">
                       Adjustment Amount (NPR)
                     </Label>
                     <Input
@@ -2172,21 +2174,21 @@ export default function RepairRecordDetail({
                       placeholder="e.g. -500 to reduce, 500 to add"
                       value={adjustmentAmount}
                       onChange={(e) => setAdjustmentAmount(e.target.value)}
-                      className="mts-input-surface h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-sm font-mono font-bold"
+                      className="mts-input-surface h-11 rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] text-sm font-mono font-bold"
                     />
                     {wouldGoNegative && (
-                      <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                      <p className="text-[11px] font-semibold text-[var(--bad)]">
                         Total paid cannot go below zero.
                       </p>
                     )}
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-xs font-bold text-[var(--ink-2)]">
                       Method
                     </Label>
                     <Select value={adjustmentMethod} onValueChange={setAdjustmentMethod}>
-                      <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-bold">
+                      <SelectTrigger className="mts-input-surface h-10 rounded-xl border-[var(--line)] bg-[var(--surface)] text-xs font-bold">
                         <SelectValue placeholder="Select method" />
                       </SelectTrigger>
                       <SelectContent>
@@ -2201,7 +2203,7 @@ export default function RepairRecordDetail({
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    <Label className="text-xs font-bold text-[var(--ink-2)]">
                       Reason (Required)
                     </Label>
                     <Textarea
@@ -2209,7 +2211,7 @@ export default function RepairRecordDetail({
                       maxLength={500}
                       value={adjustmentReason}
                       onChange={(e) => setAdjustmentReason(e.target.value)}
-                      className="mts-input-surface min-h-[80px] rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs"
+                      className="mts-input-surface min-h-[80px] rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] text-xs"
                     />
                   </div>
 
@@ -2240,10 +2242,10 @@ export default function RepairRecordDetail({
 
       {/* Reopen Warranty Modal */}
       <Dialog open={isReopenDialogOpen} onOpenChange={setIsReopenDialogOpen}>
-        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-[var(--line)] shadow-2xl bg-[var(--surface)] text-[var(--ink)] space-y-4">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold text-slate-900 dark:text-slate-100">Reopen Warranty Claim</DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogTitle className="text-xl font-bold text-[var(--ink)]">Reopen Warranty Claim</DialogTitle>
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Mark this repair as Re-Problem and provide details of customer claim.
             </DialogDescription>
           </DialogHeader>
@@ -2251,13 +2253,13 @@ export default function RepairRecordDetail({
             placeholder="Specify reason for reopening under warranty..."
             value={reopenRemark}
             onChange={(e) => setReopenRemark(e.target.value)}
-            className="mts-input-surface rounded-2xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs"
+            className="mts-input-surface rounded-2xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)] text-xs"
           />
           <DialogFooter className="gap-2">
             <Button
               variant="outline"
               onClick={() => setIsReopenDialogOpen(false)}
-              className="mts-btn-secondary rounded-xl font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+              className="mts-btn-secondary rounded-xl font-bold text-xs min-h-[44px] sm:min-h-0 h-11 sm:h-10 border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
             >
               Cancel
             </Button>
@@ -2274,23 +2276,23 @@ export default function RepairRecordDetail({
 
       {/* Cancel Repair Confirmation Dialog */}
       <Dialog open={isCancelDialogOpen} onOpenChange={setIsCancelDialogOpen}>
-        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-lg max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-lg max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-8 border border-[var(--line)] shadow-2xl bg-[var(--surface)] text-[var(--ink)] space-y-4">
           <DialogHeader>
-            <div className="w-12 h-12 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 rounded-2xl flex items-center justify-center mb-2">
-              <Ban className="h-6 w-6 text-rose-600 dark:text-rose-400" />
+            <div className="w-12 h-12 bg-[var(--bad-soft)] border border-[var(--bad)]/30 rounded-2xl flex items-center justify-center mb-2">
+              <Ban className="h-6 w-6 text-[var(--bad)]" />
             </div>
-            <DialogTitle className="text-xl font-black text-slate-900 dark:text-slate-100">
+            <DialogTitle className="text-xl font-black text-[var(--ink)]">
               Cancel Repair Service?
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Job #{repair.repairNumber} — {device.fullName} ({repair.customerName || 'Customer'})
             </DialogDescription>
           </DialogHeader>
 
-          <div className="p-3.5 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 rounded-2xl text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="p-3.5 bg-[var(--warn-soft)] border border-[var(--warn)]/30 rounded-2xl text-xs text-[var(--warn)] flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-[var(--warn)] shrink-0 mt-0.5" />
             <div className="space-y-1 leading-relaxed">
-              <p className="font-bold text-amber-950 dark:text-amber-100">Active Queue Removal</p>
+              <p className="font-bold text-[var(--warn)]">Active Queue Removal</p>
               <p>
                 Marking this ticket as <strong>CANCELLED</strong> removes it from active bench queues and technician workloads. All diagnostic logs and history remain safely archived.
               </p>
@@ -2299,12 +2301,12 @@ export default function RepairRecordDetail({
 
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Reason for Cancellation</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Reason for Cancellation</Label>
               <Select value={cancelReasonPreset} onValueChange={setCancelReasonPreset}>
-                <SelectTrigger className="mts-input-surface h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold">
+                <SelectTrigger className="mts-input-surface h-11 rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] text-xs font-semibold">
                   <SelectValue placeholder="Select reason" />
                 </SelectTrigger>
-                <SelectContent className="mts-modal-surface rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                <SelectContent className="mts-modal-surface rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]">
                   <SelectItem value="Customer cancelled / withdrew repair">Customer cancelled / withdrew repair</SelectItem>
                   <SelectItem value="Customer did not approve estimate / quote">Customer did not approve estimate / quote</SelectItem>
                   <SelectItem value="Device collected unrepaired">Device collected unrepaired</SelectItem>
@@ -2317,13 +2319,13 @@ export default function RepairRecordDetail({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Additional Remarks & Explanation (Optional)</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Additional Remarks & Explanation (Optional)</Label>
               <Textarea
                 rows={3}
                 placeholder="Specific customer feedback, parts context, or cancellation details..."
                 value={cancelRemarks}
                 onChange={(e) => setCancelRemarks(e.target.value)}
-                className="mts-input-surface rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-medium"
+                className="mts-input-surface rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] text-xs font-medium"
               />
             </div>
           </div>
@@ -2334,7 +2336,7 @@ export default function RepairRecordDetail({
               variant="outline"
               onClick={() => setIsCancelDialogOpen(false)}
               disabled={cancelling}
-              className="mts-btn-secondary h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold"
+              className="mts-btn-secondary h-10 rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--raised)] text-xs font-bold"
             >
               Back
             </Button>
@@ -2362,25 +2364,25 @@ export default function RepairRecordDetail({
 
       {/* Restore Cancelled Repair Dialog */}
       <Dialog open={isRestoreDialogOpen} onOpenChange={setIsRestoreDialogOpen}>
-        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 space-y-4">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 border border-[var(--line)] shadow-2xl bg-[var(--surface)] text-[var(--ink)] space-y-4">
           <DialogHeader>
-            <div className="w-10 h-10 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-900/60 rounded-xl flex items-center justify-center mb-1">
-              <RotateCcw className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+            <div className="w-10 h-10 bg-[var(--brand-soft)] border border-[var(--brand)]/30 rounded-xl flex items-center justify-center mb-1">
+              <RotateCcw className="h-5 w-5 text-[var(--brand)]" />
             </div>
-            <DialogTitle className="text-xl font-bold text-slate-900 dark:text-slate-100">Re-Open Cancelled Repair</DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogTitle className="text-xl font-bold text-[var(--ink)]">Re-Open Cancelled Repair</DialogTitle>
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Restore this repair ticket to the active workflow.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Restore to Target Status</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Restore to Target Status</Label>
               <Select value={restoreTargetStatus} onValueChange={setRestoreTargetStatus}>
-                <SelectTrigger className="h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-semibold">
+                <SelectTrigger className="h-11 rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] text-xs font-semibold">
                   <SelectValue placeholder="Target status" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                <SelectContent className="rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]">
                   <SelectItem value="PENDING">PENDING</SelectItem>
                   <SelectItem value="RECEIVED">RECEIVED</SelectItem>
                   <SelectItem value="DIAGNOSING">DIAGNOSING</SelectItem>
@@ -2390,13 +2392,13 @@ export default function RepairRecordDetail({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Reason / Notes for Reopening</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Reason / Notes for Reopening</Label>
               <Textarea
                 rows={2}
                 placeholder="Why is this repair being reopened?..."
                 value={restoreNote}
                 onChange={(e) => setRestoreNote(e.target.value)}
-                className="rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-medium"
+                className="rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] text-xs font-medium"
               />
             </div>
           </div>
@@ -2407,7 +2409,7 @@ export default function RepairRecordDetail({
               variant="outline"
               onClick={() => setIsRestoreDialogOpen(false)}
               disabled={restoring}
-              className="h-10 rounded-xl font-bold text-xs border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+              className="h-10 rounded-xl font-bold text-xs border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
             >
               Cancel
             </Button>

@@ -77,7 +77,7 @@ function getBannerScheduleBadge(banner: ShopBannerRecord): BannerScheduleBadge {
     return {
       key: 'INACTIVE',
       label: 'Inactive',
-      tone: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+      tone: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
     };
   }
   const now = Date.now();
@@ -87,7 +87,7 @@ function getBannerScheduleBadge(banner: ShopBannerRecord): BannerScheduleBadge {
       return {
         key: 'SCHEDULED',
         label: 'Scheduled',
-        tone: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+        tone: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30',
       };
     }
   }
@@ -97,14 +97,14 @@ function getBannerScheduleBadge(banner: ShopBannerRecord): BannerScheduleBadge {
       return {
         key: 'EXPIRED',
         label: 'Expired',
-        tone: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
+        tone: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30',
       };
     }
   }
   return {
     key: 'LIVE',
     label: 'Active Live',
-    tone: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+    tone: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30',
   };
 }
 
@@ -438,7 +438,7 @@ export default function ShopBannersPage() {
               size="sm"
               disabled={publishingAll}
               onClick={handlePublishAllPending}
-              className="rounded-xl h-9 text-xs font-bold gap-1.5 border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 cursor-pointer"
+              className="rounded-xl h-9 text-xs font-bold gap-1.5 border-[var(--brand)]/50 bg-indigo-500/10 text-[var(--brand)] cursor-pointer"
             >
               {publishingAll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
               <span>Publish Pending ({pendingDraftsCount})</span>
@@ -467,7 +467,7 @@ export default function ShopBannersPage() {
       <div className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-4 sm:p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
           <div className="flex items-start gap-2.5">
-            <div className="p-2 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 shrink-0">
+            <div className="p-2 rounded-xl bg-cyan-500/10 text-[var(--info)] shrink-0">
               <LayoutGrid className="w-4 h-4" />
             </div>
             <div>
@@ -489,7 +489,7 @@ export default function ShopBannersPage() {
                 className={cn(
                   'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer',
                   heroAutoplayEnabled
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40'
+                    ? 'bg-emerald-500/15 text-[var(--ok)] border-[var(--ok)]/50'
                     : 'bg-[var(--surface-primary)] text-[var(--text-muted)] border-[var(--border-default)]'
                 )}
               >
@@ -609,7 +609,7 @@ export default function ShopBannersPage() {
                   className={cn(
                     'rounded-xl border bg-[var(--surface-secondary)] p-2.5 flex flex-col justify-between gap-2 transition-all',
                     draggedBannerId === slotBanner.id
-                      ? 'border-cyan-500 opacity-60 ring-2 ring-cyan-500/30'
+                      ? 'border-[var(--info)]/50 opacity-60 ring-2 ring-[var(--brand)]/30'
                       : 'border-[var(--border-default)]'
                   )}
                 >
@@ -621,13 +621,13 @@ export default function ShopBannersPage() {
                         className="w-full h-full object-cover opacity-85"
                       />
                       <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-950/80 text-[9px] font-bold text-white">
-                        {capabilities.canManageBanners && <GripVertical className="w-2.5 h-2.5 text-slate-300" />}
+                        {capabilities.canManageBanners && <GripVertical className="w-2.5 h-2.5 text-[var(--ink-3)]" />}
                         #{idx + 1} · {meta?.slotLabel || slotBanner.placement}
                       </span>
                       <Badge
                         variant="outline"
                         className={cn(
-                          'absolute bottom-1.5 right-1.5 text-[9px] font-bold px-1.5 py-0 bg-white/95 dark:bg-slate-950/90',
+                          'absolute bottom-1.5 right-1.5 text-[9px] font-bold px-1.5 py-0 bg-[var(--surface)]/95',
                           sched.tone
                         )}
                       >
@@ -639,7 +639,7 @@ export default function ShopBannersPage() {
                         {slotBanner.title}
                       </p>
                       {isDraftPending && (
-                        <Badge className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/40 text-[9px] px-1.5 py-0 shrink-0">
+                        <Badge className="bg-indigo-500/15 text-[var(--brand)] border border-[var(--brand)]/50 text-[9px] px-1.5 py-0 shrink-0">
                           Draft
                         </Badge>
                       )}
@@ -698,7 +698,7 @@ export default function ShopBannersPage() {
                             aria-label={`Publish ${slotBanner.title}`}
                             disabled={publishingId === slotBanner.id}
                             onClick={() => handlePublishSingle(slotBanner)}
-                            className="h-7 w-7 rounded-lg text-indigo-600 cursor-pointer"
+                            className="h-7 w-7 rounded-lg text-[var(--brand)] cursor-pointer"
                           >
                             {publishingId === slotBanner.id ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -717,7 +717,7 @@ export default function ShopBannersPage() {
                           onClick={() => handleToggleStatus(slotBanner)}
                           className={cn(
                             'h-7 w-7 rounded-lg cursor-pointer',
-                            slotBanner.status === 'ACTIVE' ? 'text-emerald-600' : 'text-[var(--text-muted)]'
+                            slotBanner.status === 'ACTIVE' ? 'text-[var(--ok)]' : 'text-[var(--text-muted)]'
                           )}
                         >
                           <Power className="w-3.5 h-3.5" />
@@ -736,7 +736,7 @@ export default function ShopBannersPage() {
               >
                 <div className="space-y-1.5">
                   <div className="relative h-20 rounded-lg overflow-hidden bg-[var(--raised)] border border-[var(--line)] flex items-center justify-center">
-                    <Layers className="w-5 h-5 text-slate-400" />
+                    <Layers className="w-5 h-5 text-[var(--ink-3)]" />
                     <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-950/80 text-[9px] font-bold text-white">
                       {meta.slotLabel}
                     </span>
@@ -866,7 +866,7 @@ export default function ShopBannersPage() {
                           Draft Pending
                         </Badge>
                       )}
-                      <Badge variant="outline" className={cn('text-[10px] font-bold rounded-md px-2 py-0.5 bg-white/95 dark:bg-slate-950/90', sched.tone)}>
+                      <Badge variant="outline" className={cn('text-[10px] font-bold rounded-md px-2 py-0.5 bg-[var(--surface)]/95', sched.tone)}>
                         {sched.label}
                       </Badge>
                     </div>
@@ -940,7 +940,7 @@ export default function ShopBannersPage() {
                               size="sm"
                               disabled={publishingId === banner.id}
                               onClick={() => handlePublishSingle(banner)}
-                              className="h-8 px-2.5 rounded-xl text-xs font-bold text-indigo-600 cursor-pointer"
+                              className="h-8 px-2.5 rounded-xl text-xs font-bold text-[var(--brand)] cursor-pointer"
                             >
                               Publish
                             </Button>
@@ -961,7 +961,7 @@ export default function ShopBannersPage() {
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8 rounded-xl text-rose-500 hover:text-rose-600 cursor-pointer"
+                            className="h-8 w-8 rounded-xl text-[var(--bad)] hover:text-[var(--bad)] cursor-pointer"
                             aria-label={`Delete ${banner.title}`}
                             onClick={() => setDeleteTarget(banner)}
                           >
@@ -1031,7 +1031,7 @@ export default function ShopBannersPage() {
                               {sched.label}
                             </Badge>
                             {isDraftPending && (
-                              <Badge className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/40 text-[9px] px-1.5 py-0 whitespace-nowrap">
+                              <Badge className="bg-indigo-500/15 text-[var(--brand)] border border-[var(--brand)]/50 text-[9px] px-1.5 py-0 whitespace-nowrap">
                                 Draft Pending
                               </Badge>
                             )}
@@ -1063,7 +1063,7 @@ export default function ShopBannersPage() {
                                       variant="ghost"
                                       size="icon"
                                       aria-label={`Publish ${banner.title}`}
-                                      className="h-8 w-8 shrink-0 rounded-lg text-indigo-600 cursor-pointer"
+                                      className="h-8 w-8 shrink-0 rounded-lg text-[var(--brand)] cursor-pointer"
                                       onClick={() => handlePublishSingle(banner)}
                                     >
                                       <Send className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -1091,7 +1091,7 @@ export default function ShopBannersPage() {
                                     variant="ghost"
                                     size="icon"
                                     aria-label={`Delete ${banner.title}`}
-                                    className="h-8 w-8 shrink-0 rounded-lg text-rose-500 hover:text-rose-600 cursor-pointer"
+                                    className="h-8 w-8 shrink-0 rounded-lg text-[var(--bad)] hover:text-[var(--bad)] cursor-pointer"
                                     onClick={() => setDeleteTarget(banner)}
                                   >
                                     <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -1161,7 +1161,7 @@ export default function ShopBannersPage() {
                               {banner.tabletImageUrl && (
                                 <span
                                   title="Dedicated tablet image configured"
-                                  className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 shrink-0"
+                                  className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-[var(--brand-soft)] text-[var(--brand)] border border-[var(--brand)]/30 shrink-0"
                                 >
                                   <Tablet className="w-3 h-3" strokeWidth={1.75} />
                                 </span>
@@ -1169,7 +1169,7 @@ export default function ShopBannersPage() {
                               {banner.mobileImageUrl && (
                                 <span
                                   title="Dedicated mobile image configured"
-                                  className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-cyan-50 dark:bg-cyan-950/50 text-cyan-600 dark:text-cyan-400 border border-cyan-200 dark:border-cyan-800 shrink-0"
+                                  className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)]/30 shrink-0"
                                 >
                                   <Smartphone className="w-3 h-3" strokeWidth={1.75} />
                                 </span>
@@ -1238,7 +1238,7 @@ export default function ShopBannersPage() {
                               {sched.label}
                             </Badge>
                             {isDraftPending && (
-                              <Badge className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/40 text-[9px] px-1.5 py-0 whitespace-nowrap">
+                              <Badge className="bg-indigo-500/15 text-[var(--brand)] border border-[var(--brand)]/50 text-[9px] px-1.5 py-0 whitespace-nowrap">
                                 Draft Pending
                               </Badge>
                             )}
@@ -1271,7 +1271,7 @@ export default function ShopBannersPage() {
                                       size="icon"
                                       aria-label={`Publish ${banner.title}`}
                                       disabled={publishingId === banner.id}
-                                      className="h-8 w-8 shrink-0 rounded-lg text-indigo-600 cursor-pointer"
+                                      className="h-8 w-8 shrink-0 rounded-lg text-[var(--brand)] cursor-pointer"
                                       onClick={() => handlePublishSingle(banner)}
                                     >
                                       {publishingId === banner.id ? (
@@ -1290,7 +1290,7 @@ export default function ShopBannersPage() {
                                     aria-label={banner.status === 'ACTIVE' ? `Deactivate ${banner.title}` : `Activate ${banner.title}`}
                                     className={cn(
                                       'h-8 w-8 shrink-0 rounded-lg cursor-pointer',
-                                      banner.status === 'ACTIVE' ? 'text-emerald-600' : 'text-[var(--text-muted)]'
+                                      banner.status === 'ACTIVE' ? 'text-[var(--ok)]' : 'text-[var(--text-muted)]'
                                     )}
                                     onClick={() => handleToggleStatus(banner)}
                                   >
@@ -1318,7 +1318,7 @@ export default function ShopBannersPage() {
                                     variant="ghost"
                                     size="icon"
                                     aria-label={`Delete ${banner.title}`}
-                                    className="h-8 w-8 shrink-0 rounded-lg text-rose-500 hover:text-rose-600 cursor-pointer"
+                                    className="h-8 w-8 shrink-0 rounded-lg text-[var(--bad)] hover:text-[var(--bad)] cursor-pointer"
                                     onClick={() => setDeleteTarget(banner)}
                                   >
                                     <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -1376,7 +1376,7 @@ export default function ShopBannersPage() {
                         </>
                       ) : (
                         <>
-                          <Sun className="w-3.5 h-3.5 text-amber-500" />
+                          <Sun className="w-3.5 h-3.5 text-[var(--warn)]" />
                           <span>Light</span>
                         </>
                       )}
@@ -1413,7 +1413,7 @@ export default function ShopBannersPage() {
               <div
                 className={cn(
                   'p-5 transition-colors',
-                  previewTheme === 'dark' ? 'bg-slate-950 text-white' : 'bg-zinc-100 text-zinc-900'
+                  previewTheme === 'dark' ? 'bg-[var(--brand-fill)] text-[var(--on-brand)]' : 'bg-[var(--raised)] text-[var(--ink)]'
                 )}
               >
                 <ShopBannerLivePreviewCard

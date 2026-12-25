@@ -159,45 +159,45 @@ type DeviceTypeOption = (typeof DEVICE_TYPE_OPTIONS)[number];
 function getCategoryVisuals(categoryName: string) {
   const norm = (categoryName || '').toLowerCase();
   if (norm.includes('display') || norm.includes('screen') || norm.includes('oled') || norm.includes('amoled') || norm.includes('lcd')) {
-    return { icon: Smartphone, bgClass: 'bg-sky-50 dark:bg-sky-950/60', textClass: 'text-sky-700 dark:text-sky-300', borderClass: 'border-sky-200 dark:border-sky-800/70' };
+    return { icon: Smartphone, bgClass: 'bg-[var(--info-soft)]', textClass: 'text-[var(--info)]', borderClass: 'border-[var(--info)]/30' };
   }
   if (norm.includes('front glass') || norm.includes('glass') || norm.includes('oca')) {
-    return { icon: Smartphone, bgClass: 'bg-teal-50 dark:bg-teal-950/60', textClass: 'text-teal-700 dark:text-teal-300', borderClass: 'border-teal-200 dark:border-teal-800/70' };
+    return { icon: Smartphone, bgClass: 'bg-[var(--ok-soft)]', textClass: 'text-[var(--ok)]', borderClass: 'border-[var(--ok)]/30' };
   }
   if (norm.includes('battery') || norm.includes('drain') || norm.includes('power')) {
-    return { icon: Battery, bgClass: 'bg-emerald-50 dark:bg-emerald-950/60', textClass: 'text-emerald-700 dark:text-emerald-300', borderClass: 'border-emerald-200 dark:border-emerald-800/70' };
+    return { icon: Battery, bgClass: 'bg-[var(--ok-soft)]', textClass: 'text-[var(--ok)]', borderClass: 'border-[var(--ok)]/30' };
   }
   if (norm.includes('charging') || norm.includes('port') || norm.includes('pin') || norm.includes('type-c')) {
-    return { icon: Zap, bgClass: 'bg-indigo-50 dark:bg-indigo-950/60', textClass: 'text-indigo-700 dark:text-indigo-300', borderClass: 'border-indigo-200 dark:border-indigo-800/70' };
+    return { icon: Zap, bgClass: 'bg-[var(--brand-soft)]', textClass: 'text-[var(--brand)]', borderClass: 'border-[var(--brand)]/30' };
   }
   if (norm.includes('camera') || norm.includes('lens')) {
-    return { icon: Camera, bgClass: 'bg-purple-50 dark:bg-purple-950/60', textClass: 'text-purple-700 dark:text-purple-300', borderClass: 'border-purple-200 dark:border-purple-800/70' };
+    return { icon: Camera, bgClass: 'bg-[var(--brand-soft)]', textClass: 'text-[var(--brand)]', borderClass: 'border-[var(--brand)]/30' };
   }
   if (norm.includes('speaker') || norm.includes('audio') || norm.includes('sound')) {
-    return { icon: Volume2, bgClass: 'bg-rose-50 dark:bg-rose-950/60', textClass: 'text-rose-700 dark:text-rose-300', borderClass: 'border-rose-200 dark:border-rose-800/70' };
+    return { icon: Volume2, bgClass: 'bg-[var(--bad-soft)]', textClass: 'text-[var(--bad)]', borderClass: 'border-[var(--bad)]/30' };
   }
   if (norm.includes('micro') || norm.includes('mic') || norm.includes('voice')) {
-    return { icon: Mic, bgClass: 'bg-cyan-50 dark:bg-cyan-950/60', textClass: 'text-cyan-700 dark:text-cyan-300', borderClass: 'border-cyan-200 dark:border-cyan-800/70' };
+    return { icon: Mic, bgClass: 'bg-[var(--info-soft)]', textClass: 'text-[var(--info)]', borderClass: 'border-[var(--info)]/30' };
   }
   if (norm.includes('motherboard') || norm.includes('ic') || norm.includes('cpu') || norm.includes('short')) {
-    return { icon: Cpu, bgClass: 'bg-violet-50 dark:bg-violet-950/60', textClass: 'text-violet-700 dark:text-violet-300', borderClass: 'border-violet-200 dark:border-violet-800/70' };
+    return { icon: Cpu, bgClass: 'bg-[var(--brand-soft)]', textClass: 'text-[var(--brand)]', borderClass: 'border-[var(--brand)]/30' };
   }
   if (norm.includes('lining') || norm.includes('laser')) {
-    return { icon: ScanLine, bgClass: 'bg-orange-50 dark:bg-orange-950/60', textClass: 'text-orange-700 dark:text-orange-300', borderClass: 'border-orange-200 dark:border-orange-800/70' };
+    return { icon: ScanLine, bgClass: 'bg-[var(--warn-soft)]', textClass: 'text-[var(--warn)]', borderClass: 'border-[var(--warn)]/30' };
   }
   if (norm.includes('flex')) {
-    return { icon: Cable, bgClass: 'bg-amber-50 dark:bg-amber-950/60', textClass: 'text-amber-700 dark:text-amber-300', borderClass: 'border-amber-200 dark:border-amber-800/70' };
+    return { icon: Cable, bgClass: 'bg-[var(--warn-soft)]', textClass: 'text-[var(--warn)]', borderClass: 'border-[var(--warn)]/30' };
   }
   if (norm.includes('green') || norm.includes('white screen') || norm.includes('wsod')) {
-    return { icon: Tv, bgClass: 'bg-emerald-50 dark:bg-emerald-950/60', textClass: 'text-emerald-700 dark:text-emerald-300', borderClass: 'border-emerald-200 dark:border-emerald-800/70' };
+    return { icon: Tv, bgClass: 'bg-[var(--ok-soft)]', textClass: 'text-[var(--ok)]', borderClass: 'border-[var(--ok)]/30' };
   }
   if (norm.includes('water') || norm.includes('liquid')) {
-    return { icon: Droplets, bgClass: 'bg-blue-50 dark:bg-blue-950/60', textClass: 'text-blue-700 dark:text-blue-300', borderClass: 'border-blue-200 dark:border-blue-800/70' };
+    return { icon: Droplets, bgClass: 'bg-[var(--info-soft)]', textClass: 'text-[var(--info)]', borderClass: 'border-[var(--info)]/30' };
   }
   if (norm.includes('back') || norm.includes('panel') || norm.includes('housing')) {
-    return { icon: Layers, bgClass: 'bg-slate-100 dark:bg-slate-800', textClass: 'text-slate-700 dark:text-slate-300', borderClass: 'border-slate-200 dark:border-slate-700' };
+    return { icon: Layers, bgClass: 'bg-[var(--raised)]', textClass: 'text-[var(--ink-2)]', borderClass: 'border-[var(--line)]' };
   }
-  return { icon: Folder, bgClass: 'bg-amber-50 dark:bg-amber-950/60', textClass: 'text-amber-700 dark:text-amber-300', borderClass: 'border-amber-200 dark:border-amber-800/70' };
+  return { icon: Folder, bgClass: 'bg-[var(--warn-soft)]', textClass: 'text-[var(--warn)]', borderClass: 'border-[var(--warn)]/30' };
 }
 
 export default function RepairPrices() {
@@ -1190,20 +1190,20 @@ export default function RepairPrices() {
   // Non-Admin Permission Restriction View
   if (!isAdmin) {
     return (
-      <div className="max-w-2xl mx-auto py-16 text-center space-y-6 bg-white dark:bg-slate-900 p-10 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div className="w-16 h-16 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 rounded-2xl flex items-center justify-center mx-auto">
+      <div className="max-w-2xl mx-auto py-16 text-center space-y-6 bg-[var(--surface)] p-10 rounded-3xl border border-[var(--line)] shadow-sm">
+        <div className="w-16 h-16 bg-[var(--bad-soft)] text-[var(--bad)] rounded-2xl flex items-center justify-center mx-auto">
           <ShieldAlert className="w-8 h-8" />
         </div>
         <div className="space-y-2">
-          <h2 className="text-2xl font-black text-slate-900 dark:text-white">Access Restricted (403 Forbidden)</h2>
-          <p className="text-slate-600 dark:text-slate-300 text-sm font-medium leading-relaxed max-w-md mx-auto">
+          <h2 className="text-2xl font-black text-[var(--ink)]">Access Restricted (403 Forbidden)</h2>
+          <p className="text-[var(--ink-2)] text-sm font-medium leading-relaxed max-w-md mx-auto">
             Only <strong>SUPER_ADMIN</strong>, <strong>ADMIN</strong>, and <strong>RECEPTIONIST</strong> roles are authorized to manage device repair services, descriptions, and prices.
           </p>
         </div>
         <div className="pt-2">
           <Link 
             to="/dashboard" 
-            className="inline-flex items-center justify-center rounded-xl bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold h-11 px-5 text-sm"
+            className="inline-flex items-center justify-center rounded-xl bg-[var(--ink)] hover:bg-[var(--ink)] text-[var(--surface)] font-bold h-11 px-5 text-sm"
           >
             Return to Dashboard Overview
           </Link>
@@ -1228,17 +1228,17 @@ export default function RepairPrices() {
       {/* ========================================================= */}
       {/* 1. TOP HEADER & MAIN CONTROLS                             */}
       {/* ========================================================= */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 sm:p-7 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[var(--surface)] p-5 sm:p-7 rounded-3xl border border-[var(--line)] shadow-xs">
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-black text-[var(--ink)] tracking-tight">
               Services & Repair Prices
             </h1>
-            <Badge variant="outline" className="font-extrabold text-xs bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
+            <Badge variant="outline" className="font-extrabold text-xs bg-[var(--raised)] border-[var(--line)] text-[var(--ink-2)]">
               Hierarchical Manager
             </Badge>
           </div>
-          <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm font-medium">
+          <p className="text-[var(--ink-2)] text-xs sm:text-sm font-medium">
             Manage device brands, models, repair categories, and prices in a dynamic file-manager structure.
           </p>
         </div>
@@ -1254,7 +1254,7 @@ export default function RepairPrices() {
           <Link
             to="/services"
             target="_blank"
-            className="inline-flex items-center justify-center rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold h-10 sm:h-11 px-3.5 text-xs gap-1.5 shadow-2xs transition-colors"
+            className="inline-flex items-center justify-center rounded-2xl border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--raised)] text-[var(--ink-2)] font-bold h-10 sm:h-11 px-3.5 text-xs gap-1.5 shadow-2xs transition-colors"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             <span>Public Finder</span>
@@ -1263,27 +1263,27 @@ export default function RepairPrices() {
           <Button
             onClick={() => setIsImportModalOpen(true)}
             variant="outline"
-            className="rounded-2xl border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-800 dark:text-slate-200 font-bold h-10 sm:h-11 px-3.5 sm:px-4 text-xs gap-1.5"
+            className="rounded-2xl border-[var(--line)] hover:bg-[var(--brand-soft)] text-[var(--ink)] font-bold h-10 sm:h-11 px-3.5 sm:px-4 text-xs gap-1.5"
           >
-            <Upload className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <Upload className="w-4 h-4 text-[var(--brand)]" />
             <span>Import Data</span>
           </Button>
 
           <Button
             onClick={() => setIsExportModalOpen(true)}
             variant="outline"
-            className="rounded-2xl border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-800 dark:text-slate-200 font-bold h-10 sm:h-11 px-3.5 sm:px-4 text-xs gap-1.5"
+            className="rounded-2xl border-[var(--line)] hover:bg-[var(--ok-soft)] text-[var(--ink)] font-bold h-10 sm:h-11 px-3.5 sm:px-4 text-xs gap-1.5"
           >
-            <Download className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <Download className="w-4 h-4 text-[var(--ok)]" />
             <span>Export Data</span>
           </Button>
 
           <Button
             onClick={openCreateFolderModal}
             variant="outline"
-            className="rounded-2xl border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold h-10 sm:h-11 px-3.5 sm:px-4 text-xs gap-1.5"
+            className="rounded-2xl border-[var(--line)] hover:bg-[var(--raised)] text-[var(--ink)] font-bold h-10 sm:h-11 px-3.5 sm:px-4 text-xs gap-1.5"
           >
-            <FolderPlus className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <FolderPlus className="w-4 h-4 text-[var(--warn)]" />
             <span>
               {currentLevelDepth === 0 ? '+ New Brand' : currentLevelDepth === 1 ? '+ New Model' : '+ New Category'}
             </span>
@@ -1291,7 +1291,7 @@ export default function RepairPrices() {
 
           <Button
             onClick={openCreateServiceModal}
-            className="rounded-2xl bg-slate-950 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold h-10 sm:h-11 px-4 shadow-sm text-xs gap-1.5 active:scale-[0.98] transition-all"
+            className="rounded-2xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-bold h-10 sm:h-11 px-4 shadow-sm text-xs gap-1.5 active:scale-[0.98] transition-all"
           >
             <Plus className="w-4 h-4" />
             <span>+ New Service</span>
@@ -1303,43 +1303,43 @@ export default function RepairPrices() {
       {/* 2. STATS STRIP                                            */}
       {/* ========================================================= */}
       <div className="grid grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-5 gap-3 min-w-0">
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Services</span>
-          <div className="text-xl sm:text-2xl font-black text-slate-950 dark:text-white mt-0.5">{metrics.total}</div>
+        <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--line)] shadow-2xs">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-3)]">Total Services</span>
+          <div className="text-xl sm:text-2xl font-black text-[var(--ink)] mt-0.5">{metrics.total}</div>
         </div>
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Active (Public)</span>
-          <div className="text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-0.5">{metrics.active}</div>
+        <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--line)] shadow-2xs">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ok)]">Active (Public)</span>
+          <div className="text-xl sm:text-2xl font-black text-[var(--ok)] mt-0.5">{metrics.active}</div>
         </div>
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Inactive</span>
-          <div className="text-xl sm:text-2xl font-black text-slate-600 dark:text-slate-300 mt-0.5">{metrics.inactive}</div>
+        <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--line)] shadow-2xs">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-3)]">Inactive</span>
+          <div className="text-xl sm:text-2xl font-black text-[var(--ink-2)] mt-0.5">{metrics.inactive}</div>
         </div>
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Phone Brands</span>
-          <div className="text-xl sm:text-2xl font-black text-indigo-700 dark:text-indigo-400 mt-0.5">{metrics.uniqueBrands}</div>
+        <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--line)] shadow-2xs">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--brand)]">Phone Brands</span>
+          <div className="text-xl sm:text-2xl font-black text-[var(--brand)] mt-0.5">{metrics.uniqueBrands}</div>
         </div>
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs min-[380px]:col-span-2 lg:col-span-1 min-w-0">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">Distinct Models</span>
-          <div className="text-xl sm:text-2xl font-black text-purple-700 dark:text-purple-400 mt-0.5">{metrics.uniqueModels}</div>
+        <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--line)] shadow-2xs min-[380px]:col-span-2 lg:col-span-1 min-w-0">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--brand)]">Distinct Models</span>
+          <div className="text-xl sm:text-2xl font-black text-[var(--brand)] mt-0.5">{metrics.uniqueModels}</div>
         </div>
       </div>
 
       {/* ========================================================= */}
       {/* 3. BREADCRUMBS & EXPLORER NAVIGATION BAR                  */}
       {/* ========================================================= */}
-      <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--line)] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         
         {/* Clickable Breadcrumbs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto py-1 scrollbar-none text-xs font-bold text-slate-600 dark:text-slate-300">
+        <div className="flex items-center gap-1.5 overflow-x-auto py-1 scrollbar-none text-xs font-bold text-[var(--ink-2)]">
           
           {/* Root Button */}
           <button
             onClick={() => handleNavigateBreadcrumb(-1)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
               currentPath.length === 0 && !globalSearch
-                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-extrabold shadow-2xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+                ? 'bg-[var(--ink)] text-[var(--surface)] font-extrabold shadow-2xs'
+                : 'bg-[var(--raised)] text-[var(--ink-2)] hover:bg-[var(--line)]'
             }`}
           >
             <FolderTree className="w-3.5 h-3.5" />
@@ -1350,18 +1350,18 @@ export default function RepairPrices() {
             const isLast = idx === currentPath.length - 1 && !globalSearch;
             return (
               <React.Fragment key={idx}>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <ChevronRight className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0" />
                 <button
                   onClick={() => handleNavigateBreadcrumb(idx)}
                   className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl transition-all whitespace-nowrap ${
                     isLast
-                      ? 'bg-slate-950 dark:bg-white text-white dark:text-slate-900 font-extrabold shadow-2xs'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      ? 'bg-[var(--ink)] text-[var(--surface)] font-extrabold shadow-2xs'
+                      : 'bg-[var(--raised)] text-[var(--ink-2)] hover:bg-[var(--line)]'
                   }`}
                 >
-                  {idx === 0 && <Smartphone className="w-3 h-3 text-slate-400" />}
-                  {idx === 1 && <Tag className="w-3 h-3 text-slate-400" />}
-                  {idx >= 2 && <Layers className="w-3 h-3 text-slate-400" />}
+                  {idx === 0 && <Smartphone className="w-3 h-3 text-[var(--ink-3)]" />}
+                  {idx === 1 && <Tag className="w-3 h-3 text-[var(--ink-3)]" />}
+                  {idx >= 2 && <Layers className="w-3 h-3 text-[var(--ink-3)]" />}
                   <span>{segment}</span>
                 </button>
               </React.Fragment>
@@ -1370,7 +1370,7 @@ export default function RepairPrices() {
 
           {globalSearch && (
             <>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <ChevronRight className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0" />
               <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500 text-white font-black">
                 <Search className="w-3 h-3" />
                 <span>Search: "{globalSearch}"</span>
@@ -1386,20 +1386,20 @@ export default function RepairPrices() {
               variant="outline"
               size="sm"
               onClick={handleNavigateUp}
-              className="h-9 px-3 rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs gap-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="h-9 px-3 rounded-xl border-[var(--line)] text-[var(--ink-2)] font-bold text-xs gap-1 hover:bg-[var(--raised)]"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
               <span>Back</span>
             </Button>
           )}
 
-          <div className="flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200/60 dark:border-slate-700">
+          <div className="flex items-center rounded-xl bg-[var(--raised)] p-0.5 border border-[var(--line)]">
             <Tooltip content="Folder Grid View" side="top">
               <button
                 onClick={() => setViewMode('grid')}
                 aria-label="Folder Grid View"
                 className={`p-1.5 rounded-lg transition-all ${
-                  viewMode === 'grid' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  viewMode === 'grid' ? 'bg-[var(--surface)] text-[var(--ink)] shadow-2xs font-bold' : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                 }`}
               >
                 <LayoutGrid className="w-4 h-4" />
@@ -1410,7 +1410,7 @@ export default function RepairPrices() {
                 onClick={() => setViewMode('list')}
                 aria-label="Compact Table View"
                 className={`p-1.5 rounded-lg transition-all ${
-                  viewMode === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  viewMode === 'list' ? 'bg-[var(--surface)] text-[var(--ink)] shadow-2xs font-bold' : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                 }`}
               >
                 <ListIcon className="w-4 h-4" />
@@ -1424,22 +1424,22 @@ export default function RepairPrices() {
       {/* ========================================================= */}
       {/* 4. SEARCH & FILTER BAR                                    */}
       {/* ========================================================= */}
-      <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col md:flex-row gap-3 items-center justify-between">
+      <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--line)] shadow-xs flex flex-col md:flex-row gap-3 items-center justify-between">
         
         {/* Global Search Input */}
         <div className="relative w-full md:w-96">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-3)]" />
           <Input
             ref={searchInputRef}
             placeholder="Search brand, model, service, or category..."
             value={globalSearch}
             onChange={(e) => setGlobalSearch(e.target.value)}
-            className="pl-10 h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium"
+            className="pl-10 h-11 rounded-xl border-[var(--line)] bg-[var(--raised)] focus:bg-[var(--surface)] text-[var(--ink)] text-xs font-medium"
           />
           {globalSearch && (
             <button
               onClick={() => setGlobalSearch('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[var(--ink-3)] hover:text-[var(--ink-2)]"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -1452,7 +1452,7 @@ export default function RepairPrices() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as any)}
-            className="h-10 px-3 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none"
+            className="h-10 px-3 text-xs font-bold rounded-xl border border-[var(--line)] bg-[var(--raised)] text-[var(--ink-2)] focus:outline-none"
           >
             <option value="ALL">All Status</option>
             <option value="ACTIVE">Active Only</option>
@@ -1462,7 +1462,7 @@ export default function RepairPrices() {
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as any)}
-            className="h-10 px-3 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none"
+            className="h-10 px-3 text-xs font-bold rounded-xl border border-[var(--line)] bg-[var(--raised)] text-[var(--ink-2)] focus:outline-none"
           >
             <option value="name">Sort by Name</option>
             <option value="priceAsc">Price: Low to High</option>
@@ -1474,7 +1474,7 @@ export default function RepairPrices() {
             variant="outline"
             size="sm"
             onClick={handleSelectAll}
-            className="h-10 px-3 rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs gap-1.5"
+            className="h-10 px-3 rounded-xl border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)] font-bold text-xs gap-1.5"
           >
             <CheckSquare className="w-3.5 h-3.5" />
             <span>Select All</span>
@@ -1485,7 +1485,7 @@ export default function RepairPrices() {
               variant="ghost"
               size="sm"
               onClick={handleClearSelection}
-              className="h-10 px-3 rounded-xl text-slate-500 dark:text-slate-400 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="h-10 px-3 rounded-xl text-[var(--ink-2)] font-bold text-xs hover:bg-[var(--raised)]"
             >
               Clear
             </Button>
@@ -1512,7 +1512,7 @@ export default function RepairPrices() {
               size="sm"
               variant="secondary"
               onClick={openMoveModalForSelection}
-              className="h-9 px-3.5 rounded-xl font-bold text-xs bg-slate-800 dark:bg-slate-800 text-white hover:bg-slate-700 border border-slate-700 gap-1.5"
+              className="h-9 px-3.5 rounded-xl font-bold text-xs bg-[var(--brand-fill)] text-[var(--on-brand)] hover:bg-[var(--ink-3)] border border-[var(--line-strong)] gap-1.5"
             >
               <Move className="w-3.5 h-3.5" />
               <span>Move Selected</span>
@@ -1549,7 +1549,7 @@ export default function RepairPrices() {
               size="sm"
               variant="ghost"
               onClick={handleClearSelection}
-              className="h-9 px-2.5 rounded-xl text-slate-300 hover:text-white font-bold text-xs"
+              className="h-9 px-2.5 rounded-xl text-[var(--ink-3)] hover:text-white font-bold text-xs"
             >
               <X className="w-4 h-4" />
             </Button>
@@ -1561,17 +1561,17 @@ export default function RepairPrices() {
       {/* 6. FOLDER EXPLORER CONTENT SECTION                        */}
       {/* ========================================================= */}
       {loadError && records.length === 0 && customFolders.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 p-10 sm:p-14 rounded-3xl border border-rose-200/80 dark:border-rose-900/60 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+        <div className="bg-[var(--surface)] p-10 sm:p-14 rounded-3xl border border-[var(--bad)]/30 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--bad-soft)] text-[var(--bad)] flex items-center justify-center mx-auto">
             <AlertCircle className="w-6 h-6" />
           </div>
           <div className="space-y-1 max-w-md mx-auto">
-            <h3 className="font-black text-slate-950 dark:text-white text-lg">Failed to Load Repair Catalog</h3>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium">{loadError}</p>
+            <h3 className="font-black text-[var(--ink)] text-lg">Failed to Load Repair Catalog</h3>
+            <p className="text-xs sm:text-sm text-[var(--ink-2)] font-medium">{loadError}</p>
           </div>
           <Button
             onClick={() => fetchData()}
-            className="rounded-2xl bg-slate-950 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold h-10 px-5 text-xs gap-1.5"
+            className="rounded-2xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-bold h-10 px-5 text-xs gap-1.5"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Retry Loading</span>
@@ -1581,7 +1581,7 @@ export default function RepairPrices() {
         <div className="space-y-6">
 
           {loadError && (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-200 text-xs font-bold">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 text-[var(--bad)] text-xs font-bold">
               <div className="flex items-center gap-2 min-w-0">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span className="truncate">Sync warning: {loadError}</span>
@@ -1590,7 +1590,7 @@ export default function RepairPrices() {
                 size="sm"
                 variant="outline"
                 onClick={() => fetchData({ silent: true })}
-                className="h-8 px-3 rounded-xl border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-bold"
+                className="h-8 px-3 rounded-xl border-[var(--bad)]/30 text-[var(--bad)] hover:bg-[var(--bad-soft)] text-xs font-bold"
               >
                 Retry
               </Button>
@@ -1599,19 +1599,19 @@ export default function RepairPrices() {
 
           {/* EMPTY DIRECTORY STATE (AT ROOT/BRAND/MODEL WHEN NO FOLDERS OR SERVICES EXIST) */}
           {currentLevelFolders.length === 0 && !shouldShowServicesSection && !globalSearch.trim() && (
-            <div className="bg-white dark:bg-slate-900 p-10 sm:p-14 rounded-3xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
+            <div className="bg-[var(--surface)] p-10 sm:p-14 rounded-3xl border border-[var(--line)] text-center space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--warn-soft)] text-[var(--warn)] flex items-center justify-center mx-auto">
                 <FolderOpen className="w-6 h-6" />
               </div>
               <div className="space-y-1 max-w-md mx-auto">
-                <h3 className="font-black text-slate-950 dark:text-white text-base sm:text-lg">
+                <h3 className="font-black text-[var(--ink)] text-base sm:text-lg">
                   {currentLevelDepth === 0
                     ? 'No brand folders in catalog yet'
                     : currentLevelDepth === 1
                     ? `No models found inside "${currentBrand}"`
                     : 'This folder is empty'}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                <p className="text-xs text-[var(--ink-2)] font-medium">
                   Create a new folder or add a repair service to start organizing this directory.
                 </p>
               </div>
@@ -1619,14 +1619,14 @@ export default function RepairPrices() {
                 <Button
                   onClick={openCreateFolderModal}
                   variant="outline"
-                  className="rounded-2xl border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-bold h-10 px-4 text-xs gap-1.5"
+                  className="rounded-2xl border-[var(--line)] text-[var(--ink)] font-bold h-10 px-4 text-xs gap-1.5"
                 >
-                  <FolderPlus className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <FolderPlus className="w-4 h-4 text-[var(--warn)]" />
                   <span>{currentLevelDepth === 0 ? '+ New Brand' : currentLevelDepth === 1 ? '+ New Model' : '+ New Category'}</span>
                 </Button>
                 <Button
                   onClick={openCreateServiceModal}
-                  className="rounded-2xl bg-slate-950 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold h-10 px-4 text-xs gap-1.5"
+                  className="rounded-2xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-bold h-10 px-4 text-xs gap-1.5"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Add Repair Service</span>
@@ -1639,10 +1639,10 @@ export default function RepairPrices() {
           {currentLevelFolders.length > 0 && !globalSearch.trim() && (
             <div className="space-y-3">
               <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink-2)]">
                   {currentLevelDepth === 0 ? 'Phone Brands' : currentLevelDepth === 1 ? 'Device Models' : 'Repair Categories'}
                 </span>
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-bold text-[var(--ink-2)]">
                   {currentLevelFolders.length} {currentLevelFolders.length === 1 ? 'folder' : 'folders'}
                 </span>
               </div>
@@ -1658,7 +1658,7 @@ export default function RepairPrices() {
                       <div
                         key={folder.name}
                         className={`flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all ${
-                          isSelected ? 'bg-indigo-50/70 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-700 shadow-xs' : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-xs'
+                          isSelected ? 'bg-[var(--brand-soft)] border-[var(--brand)]/30 shadow-xs' : 'bg-[var(--surface)] border-[var(--line)] hover:border-[var(--line-strong)] hover:shadow-xs'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -1667,7 +1667,7 @@ export default function RepairPrices() {
                             aria-label={`Select folder ${folder.name}`}
                             checked={isSelected}
                             onChange={() => toggleSelectFolder(folder.name)}
-                            className="w-4 h-4 rounded text-slate-950 cursor-pointer shrink-0"
+                            className="w-4 h-4 rounded text-[var(--ink)] cursor-pointer shrink-0"
                           />
                           <div 
                             onClick={() => handleOpenFolder(folder.name)}
@@ -1677,8 +1677,8 @@ export default function RepairPrices() {
                               <IconComponent className="w-4 h-4" />
                             </div>
                             <div className="min-w-0">
-                              <h4 className="font-extrabold text-slate-900 dark:text-white text-sm truncate">{folder.name}</h4>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
+                              <h4 className="font-extrabold text-[var(--ink)] text-sm truncate">{folder.name}</h4>
+                              <p className="text-[11px] text-[var(--ink-2)] font-medium truncate">
                                 {folder.level === 'brand' && `${folder.modelCount || 0} Models • ${folder.serviceCount || 0} Services`}
                                 {folder.level === 'model' && `${folder.categoryCount || 0} Categories • ${folder.serviceCount || 0} Services`}
                                 {folder.level === 'category' && `${folder.serviceCount || 0} Repair Services`}
@@ -1694,7 +1694,7 @@ export default function RepairPrices() {
                               size="sm"
                               aria-label={`Rename ${folder.name}`}
                               onClick={() => openRenameFolderModal(folder)}
-                              className="h-8 px-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs"
+                              className="h-8 px-2 rounded-lg text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--raised)] font-bold text-xs"
                             >
                               <FileEdit className="w-3.5 h-3.5" />
                             </Button>
@@ -1705,7 +1705,7 @@ export default function RepairPrices() {
                               size="sm"
                               aria-label={`Delete ${folder.name}`}
                               onClick={() => openDeleteFolderModal(folder)}
-                              className="h-8 px-2 rounded-lg text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold text-xs"
+                              className="h-8 px-2 rounded-lg text-[var(--bad)] hover:text-[var(--bad)] hover:bg-[var(--bad-soft)] font-bold text-xs"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </Button>
@@ -1713,7 +1713,7 @@ export default function RepairPrices() {
                           <Button
                             size="sm"
                             onClick={() => handleOpenFolder(folder.name)}
-                            className="h-8 px-3 rounded-xl bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs gap-1 ml-1"
+                            className="h-8 px-3 rounded-xl bg-[var(--ink)] hover:bg-[var(--ink)] text-[var(--surface)] font-bold text-xs gap-1 ml-1"
                           >
                             <span className="hidden min-[380px]:inline">Open</span>
                             <ChevronRight className="w-3 h-3" />
@@ -1729,8 +1729,8 @@ export default function RepairPrices() {
                       key={folder.name}
                       className={`group relative p-5 rounded-3xl border transition-all cursor-pointer select-none flex flex-col justify-between min-h-[140px] ${
                         isSelected 
-                          ? 'bg-indigo-50/80 dark:bg-indigo-950/40 border-indigo-400 dark:border-indigo-600 shadow-md ring-2 ring-indigo-200 dark:ring-indigo-900' 
-                          : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md hover:-translate-y-0.5'
+                          ? 'bg-[var(--brand-soft)] border-[var(--brand)]/50 shadow-md ring-2 ring-[var(--brand)]/30' 
+                          : 'bg-[var(--surface)] border-[var(--line)] hover:border-[var(--line-strong)] hover:shadow-md hover:-translate-y-0.5'
                       }`}
                       onClick={(e) => {
                         if ((e.target as HTMLElement).closest('.stop-folder-nav')) return;
@@ -1749,17 +1749,17 @@ export default function RepairPrices() {
                             aria-label={`Select folder ${folder.name}`}
                             checked={isSelected}
                             onChange={() => toggleSelectFolder(folder.name)}
-                            className="w-4 h-4 rounded text-slate-950 cursor-pointer"
+                            className="w-4 h-4 rounded text-[var(--ink)] cursor-pointer"
                           />
                         </div>
                       </div>
 
                       {/* Middle: Folder Title */}
                       <div className="py-2 min-w-0">
-                        <h4 className="font-extrabold text-slate-950 dark:text-white text-base group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-1">
+                        <h4 className="font-extrabold text-[var(--ink)] text-base group-hover:text-[var(--brand)] transition-colors line-clamp-1">
                           {folder.name}
                         </h4>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium pt-0.5 truncate">
+                        <p className="text-xs text-[var(--ink-2)] font-medium pt-0.5 truncate">
                           {folder.level === 'brand' && `${folder.modelCount || 0} Models • ${folder.serviceCount || 0} Services`}
                           {folder.level === 'model' && `${folder.categoryCount || 0} Categories • ${folder.serviceCount || 0} Services`}
                           {folder.level === 'category' && `${folder.serviceCount || 0} Services Listed`}
@@ -1767,8 +1767,8 @@ export default function RepairPrices() {
                       </div>
 
                       {/* Bottom Row: Actions (always visible on touch devices, hover/focus-reveal on sm+) */}
-                      <div className="pt-2 border-t border-slate-100/80 dark:border-slate-800 flex items-center justify-between text-xs stop-folder-nav">
-                        <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                      <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between text-xs stop-folder-nav">
+                        <span className="text-[11px] font-bold text-[var(--ok)]">
                           {folder.activeCount ? `${folder.activeCount} Active` : '0 Active'}
                         </span>
 
@@ -1778,7 +1778,7 @@ export default function RepairPrices() {
                               type="button"
                               aria-label={`Rename ${folder.name}`}
                               onClick={() => openRenameFolderModal(folder)}
-                              className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                              className="p-1.5 text-[var(--ink-2)] hover:text-[var(--ink)] rounded-lg hover:bg-[var(--raised)]"
                             >
                               <FileEdit className="w-3.5 h-3.5" />
                             </button>
@@ -1788,7 +1788,7 @@ export default function RepairPrices() {
                               type="button"
                               aria-label={`Delete ${folder.name}`}
                               onClick={() => openDeleteFolderModal(folder)}
-                              className="p-1.5 text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                              className="p-1.5 text-[var(--bad)] hover:text-[var(--bad)] rounded-lg hover:bg-[var(--bad-soft)]"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1815,24 +1815,24 @@ export default function RepairPrices() {
           {shouldShowServicesSection && (
             <div className="space-y-3">
               <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink-2)]">
                   {globalSearch.trim() ? `Search Results (${currentLevelServices.length})` : 'Services & Repair Prices'}
                 </span>
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-bold text-[var(--ink-2)]">
                   {currentLevelServices.length} {currentLevelServices.length === 1 ? 'service rate' : 'service rates'}
                 </span>
               </div>
 
               {currentLevelServices.length === 0 ? (
-                <div className="bg-white dark:bg-slate-900 p-10 sm:p-12 rounded-3xl border border-slate-200 dark:border-slate-800 text-center space-y-3">
-                  <Tag className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
+                <div className="bg-[var(--surface)] p-10 sm:p-12 rounded-3xl border border-[var(--line)] text-center space-y-3">
+                  <Tag className="w-10 h-10 text-[var(--ink-3)] mx-auto" />
                   <div className="space-y-1 max-w-md mx-auto">
-                    <p className="font-bold text-slate-800 dark:text-slate-200 text-base">
+                    <p className="font-bold text-[var(--ink)] text-base">
                       {globalSearch.trim() || statusFilter !== 'ALL'
                         ? 'No matching repair services found'
                         : 'No services found in this location'}
                     </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-[var(--ink-2)]">
                       {globalSearch.trim() || statusFilter !== 'ALL'
                         ? 'Try adjusting your search keywords or resetting the active status filter.'
                         : 'Click "+ New Service" below to add a repair price for this device.'}
@@ -1846,29 +1846,29 @@ export default function RepairPrices() {
                           setGlobalSearch('');
                           setStatusFilter('ALL');
                         }}
-                        className="rounded-2xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold h-10 px-4 text-xs"
+                        className="rounded-2xl border-[var(--line)] text-[var(--ink-2)] font-bold h-10 px-4 text-xs"
                       >
                         Clear Search & Filters
                       </Button>
                     )}
-                    <Button onClick={openCreateServiceModal} className="rounded-2xl bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold h-10 px-5 text-xs">
+                    <Button onClick={openCreateServiceModal} className="rounded-2xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-bold h-10 px-5 text-xs">
                       <Plus className="w-4 h-4 mr-1" />
                       Add Service
                     </Button>
                   </div>
                 </div>
               ) : (
-                <div className="min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+                <div className="min-w-0 bg-[var(--surface)] rounded-3xl border border-[var(--line)] shadow-xs overflow-hidden">
 
                   {/* Mobile Card View (< md) — Zero horizontal scroll */}
-                  <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+                  <div className="md:hidden divide-y divide-[var(--line)]">
                     {paginatedServices.data.map((item) => {
                       const isSelected = selectedServiceIds.has(item.id);
                       return (
                         <div
                           key={item.id}
                           className={`p-4 space-y-3 transition-colors ${
-                            isSelected ? 'bg-indigo-50/60 dark:bg-indigo-950/40' : ''
+                            isSelected ? 'bg-[var(--brand-soft)]' : ''
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2.5">
@@ -1878,18 +1878,18 @@ export default function RepairPrices() {
                                 aria-label={`Select ${item.serviceName || item.problem}`}
                                 checked={isSelected}
                                 onChange={() => toggleSelectService(item.id)}
-                                className="w-4 h-4 mt-0.5 rounded text-slate-950 cursor-pointer shrink-0"
+                                className="w-4 h-4 mt-0.5 rounded text-[var(--ink)] cursor-pointer shrink-0"
                               />
                               <div className="min-w-0">
-                                <div className="font-black text-slate-950 dark:text-white text-sm truncate">
+                                <div className="font-black text-[var(--ink)] text-sm truncate">
                                   {item.brand} {item.model}
                                 </div>
                                 <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                                  <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-bold">
+                                  <span className="inline-block px-2 py-0.5 rounded-md bg-[var(--raised)] text-[var(--ink-2)] text-[11px] font-bold">
                                     {item.category}
                                   </span>
                                   {item.variant && (
-                                    <span className="bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded text-[11px] font-bold">
+                                    <span className="bg-[var(--brand-soft)] text-[var(--brand)] px-2 py-0.5 rounded text-[11px] font-bold">
                                       {item.variant}
                                     </span>
                                   )}
@@ -1902,18 +1902,18 @@ export default function RepairPrices() {
                               onClick={() => handleToggleServiceStatus(item)}
                               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold shrink-0 cursor-pointer transition-all ${
                                 item.status === 'ACTIVE'
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
+                                  ? 'bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--ok)]/30'
+                                  : 'bg-[var(--raised)] text-[var(--ink-2)] border border-[var(--line)]'
                               }`}
                             >
                               {item.status === 'ACTIVE' ? (
                                 <>
-                                  <Eye className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                                  <Eye className="w-3 h-3 text-[var(--ok)]" />
                                   <span>Active</span>
                                 </>
                               ) : (
                                 <>
-                                  <EyeOff className="w-3 h-3 text-slate-400" />
+                                  <EyeOff className="w-3 h-3 text-[var(--ink-3)]" />
                                   <span>Inactive</span>
                                 </>
                               )}
@@ -1921,37 +1921,37 @@ export default function RepairPrices() {
                           </div>
 
                           <div className="pl-6 space-y-1">
-                            <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                            <div className="font-bold text-[var(--ink)] text-sm">
                               {item.serviceName || item.problem}
                             </div>
                             {(item.description || item.notes) && (
-                              <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                              <p className="text-xs text-[var(--ink-2)] line-clamp-2 leading-relaxed">
                                 {item.description || item.notes}
                               </p>
                             )}
                             {item.estimatedTime && (
-                              <div className="text-[11px] text-slate-400 font-bold">
+                              <div className="text-[11px] text-[var(--ink-3)] font-bold">
                                 ⏱ {item.estimatedTime}
                               </div>
                             )}
                           </div>
 
-                          <div className="pl-6 pt-2 border-t border-slate-100/80 dark:border-slate-800 flex items-center justify-between gap-2">
+                          <div className="pl-6 pt-2 border-t border-[var(--line)] flex items-center justify-between gap-2">
                             <div>
-                              <div className="font-black text-slate-950 dark:text-white text-sm">
+                              <div className="font-black text-[var(--ink)] text-sm">
                                 {item.priceType === 'ON_INSPECTION' ? (
-                                  <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800 px-2 py-0.5 rounded">
+                                  <span className="text-xs font-bold text-[var(--warn)] bg-[var(--warn-soft)] border border-[var(--warn)]/30 px-2 py-0.5 rounded">
                                     On Inspection
                                   </span>
                                 ) : item.priceType === 'CONTACT_FOR_PRICE' ? (
-                                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
+                                  <span className="text-xs font-bold text-[var(--ink-2)] bg-[var(--raised)] px-2 py-0.5 rounded">
                                     Quote on Request
                                   </span>
                                 ) : (
                                   <span>NPR {item.price.toLocaleString()}</span>
                                 )}
                               </div>
-                              <div className="text-[10px] font-bold text-slate-400 uppercase mt-0.5">
+                              <div className="text-[10px] font-bold text-[var(--ink-3)] uppercase mt-0.5">
                                 {item.priceType.replace(/_/g, ' ')}
                               </div>
                             </div>
@@ -1961,7 +1961,7 @@ export default function RepairPrices() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => openEditServiceModal(item)}
-                                className="h-8 px-2.5 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs"
+                                className="h-8 px-2.5 rounded-xl text-[var(--ink-2)] hover:bg-[var(--raised)] font-bold text-xs"
                               >
                                 <Edit3 className="w-3.5 h-3.5 mr-1" />
                                 Edit
@@ -1972,7 +1972,7 @@ export default function RepairPrices() {
                                   size="icon"
                                   aria-label={`Delete ${item.serviceName || item.problem}`}
                                   onClick={() => setServiceToDelete(item)}
-                                  className="h-8 w-8 rounded-xl text-rose-500 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                  className="h-8 w-8 rounded-xl text-[var(--bad)] hover:bg-[var(--bad-soft)]"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </Button>
@@ -1986,8 +1986,8 @@ export default function RepairPrices() {
 
                   {/* Table View (Desktop & Tablet md+) */}
                   <div className="hidden md:block mts-table-scroll">
-                    <table className={`w-full text-left text-sm text-slate-700 dark:text-slate-300 ${isCollapsed ? 'min-w-[760px] lg:min-w-0' : 'min-w-[820px] xl:min-w-0'}`}>
-                      <thead className="bg-slate-50 dark:bg-slate-800/80 text-[11px] uppercase font-bold text-slate-400 border-b border-slate-200 dark:border-slate-700 tracking-wider">
+                    <table className={`w-full text-left text-sm text-[var(--ink-2)] ${isCollapsed ? 'min-w-[760px] lg:min-w-0' : 'min-w-[820px] xl:min-w-0'}`}>
+                      <thead className="bg-[var(--raised)] text-[11px] uppercase font-bold text-[var(--ink-3)] border-b border-[var(--line)] tracking-wider">
                         <tr>
                           <th className="px-4 py-3.5 w-10 text-center">
                             <input
@@ -2010,7 +2010,7 @@ export default function RepairPrices() {
                                   });
                                 }
                               }}
-                              className="w-4 h-4 rounded text-slate-950 cursor-pointer"
+                              className="w-4 h-4 rounded text-[var(--ink)] cursor-pointer"
                             />
                           </th>
                           <th className="px-4 py-3.5">Device & Hierarchy</th>
@@ -2021,13 +2021,13 @@ export default function RepairPrices() {
                           <th className="px-4 py-3.5 text-right">Action</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
+                      <tbody className="divide-y divide-[var(--line)] font-medium">
                         {paginatedServices.data.map((item) => {
                           const isSelected = selectedServiceIds.has(item.id);
                           return (
                             <tr 
                               key={item.id} 
-                              className={`transition-colors ${isSelected ? 'bg-indigo-50/60 dark:bg-indigo-950/40' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/50'}`}
+                              className={`transition-colors ${isSelected ? 'bg-[var(--brand-soft)]' : 'hover:bg-[var(--raised)]'}`}
                             >
                               {/* Checkbox */}
                               <td className="px-4 py-4 align-top text-center">
@@ -2035,23 +2035,23 @@ export default function RepairPrices() {
                                   type="checkbox"
                                   checked={isSelected}
                                   onChange={() => toggleSelectService(item.id)}
-                                  className="w-4 h-4 rounded text-slate-950 cursor-pointer"
+                                  className="w-4 h-4 rounded text-[var(--ink)] cursor-pointer"
                                 />
                               </td>
 
                               {/* Device & Hierarchy */}
                               <td className="px-4 py-4 align-top">
-                                <div className="font-black text-slate-950 dark:text-white text-sm">
+                                <div className="font-black text-[var(--ink)] text-sm">
                                   {item.brand} {item.model}
                                 </div>
-                                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--ink-2)] mt-1">
                                   {item.variant && (
-                                    <span className="bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded font-bold">
+                                    <span className="bg-[var(--brand-soft)] text-[var(--brand)] px-2 py-0.5 rounded font-bold">
                                       {item.variant}
                                     </span>
                                   )}
                                   {globalSearch && (
-                                    <span className="text-slate-400 flex items-center gap-1">
+                                    <span className="text-[var(--ink-3)] flex items-center gap-1">
                                       <CornerDownRight className="w-3 h-3" />
                                       {item.category}
                                     </span>
@@ -2061,16 +2061,16 @@ export default function RepairPrices() {
 
                               {/* Service Name & Description */}
                               <td className="px-4 py-4 align-top max-w-xs sm:max-w-sm">
-                                <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">{item.serviceName || item.problem}</div>
+                                <div className="font-bold text-[var(--ink)] text-sm">{item.serviceName || item.problem}</div>
                                 {(item.description || item.notes) ? (
-                                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-1 leading-relaxed">
+                                  <p className="text-xs text-[var(--ink-2)] line-clamp-2 mt-1 leading-relaxed">
                                     {item.description || item.notes}
                                   </p>
                                 ) : (
-                                  <span className="text-xs text-slate-300 dark:text-slate-600 italic">No description</span>
+                                  <span className="text-xs text-[var(--ink-3)] italic">No description</span>
                                 )}
                                 {item.estimatedTime && (
-                                  <div className="text-[10px] text-slate-400 font-bold mt-1">
+                                  <div className="text-[10px] text-[var(--ink-3)] font-bold mt-1">
                                     ⏱ {item.estimatedTime}
                                   </div>
                                 )}
@@ -2078,27 +2078,27 @@ export default function RepairPrices() {
 
                               {/* Category */}
                               <td className="px-4 py-4 align-top">
-                                <span className="inline-block px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold">
+                                <span className="inline-block px-2.5 py-1 rounded-lg bg-[var(--raised)] text-[var(--ink)] text-xs font-bold">
                                   {item.category}
                                 </span>
                               </td>
 
                               {/* Price */}
                               <td className="px-4 py-4 align-top whitespace-nowrap">
-                                <div className="font-black text-slate-950 dark:text-white text-sm sm:text-base">
+                                <div className="font-black text-[var(--ink)] text-sm sm:text-base">
                                   {item.priceType === 'ON_INSPECTION' ? (
-                                    <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800 px-2 py-0.5 rounded">
+                                    <span className="text-xs font-bold text-[var(--warn)] bg-[var(--warn-soft)] border border-[var(--warn)]/30 px-2 py-0.5 rounded">
                                       On Inspection
                                     </span>
                                   ) : item.priceType === 'CONTACT_FOR_PRICE' ? (
-                                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
+                                    <span className="text-xs font-bold text-[var(--ink-2)] bg-[var(--raised)] px-2 py-0.5 rounded">
                                       Quote on Request
                                     </span>
                                   ) : (
                                     <span>NPR {item.price.toLocaleString()}</span>
                                   )}
                                 </div>
-                                <div className="text-[10px] font-bold text-slate-400 uppercase mt-0.5">
+                                <div className="text-[10px] font-bold text-[var(--ink-3)] uppercase mt-0.5">
                                   {item.priceType.replace(/_/g, ' ')}
                                 </div>
                               </td>
@@ -2109,18 +2109,18 @@ export default function RepairPrices() {
                                   onClick={() => handleToggleServiceStatus(item)}
                                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold cursor-pointer transition-all ${
                                     item.status === 'ACTIVE'
-                                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-950/60'
-                                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
+                                      ? 'bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--ok)]/30 hover:bg-[var(--ok-soft)]'
+                                      : 'bg-[var(--raised)] text-[var(--ink-2)] border border-[var(--line)] hover:bg-[var(--line)]'
                                   }`}
                                 >
                                   {item.status === 'ACTIVE' ? (
                                     <>
-                                      <Eye className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                                      <Eye className="w-3 h-3 text-[var(--ok)]" />
                                       <span>Active</span>
                                     </>
                                   ) : (
                                     <>
-                                      <EyeOff className="w-3 h-3 text-slate-400" />
+                                      <EyeOff className="w-3 h-3 text-[var(--ink-3)]" />
                                       <span>Inactive</span>
                                     </>
                                   )}
@@ -2134,7 +2134,7 @@ export default function RepairPrices() {
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => openEditServiceModal(item)}
-                                    className="h-8 px-2.5 rounded-xl text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs"
+                                    className="h-8 px-2.5 rounded-xl text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--raised)] font-bold text-xs"
                                   >
                                     <Edit3 className="w-3.5 h-3.5 mr-1" />
                                     Edit
@@ -2145,7 +2145,7 @@ export default function RepairPrices() {
                                       size="icon"
                                       onClick={() => setServiceToDelete(item)}
                                       aria-label={`Delete ${item.serviceName || item.problem}`}
-                                      className="h-8 w-8 rounded-xl text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                      className="h-8 w-8 rounded-xl text-[var(--bad)] hover:text-[var(--bad)] hover:bg-[var(--bad-soft)]"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
                                     </Button>
@@ -2161,7 +2161,7 @@ export default function RepairPrices() {
                   </div>
 
                   {currentLevelServices.length > 0 && (
-                    <div className="p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800">
+                    <div className="p-3 sm:p-4 border-t border-[var(--line)]">
                       <Pagination
                         currentPage={paginatedServices.meta.page}
                         totalItems={currentLevelServices.length}
@@ -2186,12 +2186,12 @@ export default function RepairPrices() {
       {/* 7. CREATE / EDIT SERVICE MODAL FORM                       */}
       {/* ========================================================= */}
       <Dialog open={isServiceModalOpen} onOpenChange={setIsServiceModalOpen}>
-        <DialogContent className="w-[95vw] sm:w-[90vw] md:max-w-3xl lg:max-w-4xl bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800">
-          <DialogHeader className="pb-2 border-b border-slate-100 dark:border-slate-800">
-            <DialogTitle className="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white tracking-tight">
+        <DialogContent className="w-[95vw] sm:w-[90vw] md:max-w-3xl lg:max-w-4xl bg-[var(--surface)] rounded-3xl p-6 sm:p-8 max-h-[92vh] overflow-y-auto shadow-2xl border border-[var(--line)]">
+          <DialogHeader className="pb-2 border-b border-[var(--line)]">
+            <DialogTitle className="text-2xl sm:text-3xl font-black text-[var(--ink)] tracking-tight">
               {editingService ? 'Edit Repair Service' : 'Add Repair Service'}
             </DialogTitle>
-            <DialogDescription className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm font-medium">
+            <DialogDescription className="text-[var(--ink-2)] text-xs sm:text-sm font-medium">
               {editingService 
                 ? 'Update repair service details, rate, and customer visibility.' 
                 : 'Add a new repair price item under current folder hierarchy.'}
@@ -2204,38 +2204,38 @@ export default function RepairPrices() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Brand <span className="text-rose-500">*</span></label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Brand <span className="text-[var(--bad)]">*</span></label>
                 <input
                   list="brand-suggestions"
                   value={serviceFormData.brand}
                   onChange={(e) => setServiceFormData({ ...serviceFormData, brand: e.target.value })}
                   placeholder="e.g. Samsung, Apple"
-                  className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-base md:text-xs font-semibold focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] placeholder:text-[var(--ink-3)] text-base md:text-xs font-semibold focus:bg-[var(--surface)] focus:outline-none"
                 />
                 <datalist id="brand-suggestions">
                   {brandAutocompleteOptions.map(b => <option key={b} value={b} />)}
                 </datalist>
-                {serviceFormErrors.brand && <p className="text-[11px] text-rose-600 font-medium">{serviceFormErrors.brand}</p>}
+                {serviceFormErrors.brand && <p className="text-[11px] text-[var(--bad)] font-medium">{serviceFormErrors.brand}</p>}
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Model <span className="text-rose-500">*</span></label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Model <span className="text-[var(--bad)]">*</span></label>
                 <Input
                   value={serviceFormData.model}
                   onChange={(e) => setServiceFormData({ ...serviceFormData, model: e.target.value })}
                   placeholder="e.g. Galaxy S23 Ultra, iPhone 14"
-                  className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold focus:bg-white dark:focus:bg-slate-900"
+                  className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs font-semibold focus:bg-[var(--surface)]"
                 />
-                {serviceFormErrors.model && <p className="text-[11px] text-rose-600 font-medium">{serviceFormErrors.model}</p>}
+                {serviceFormErrors.model && <p className="text-[11px] text-[var(--bad)] font-medium">{serviceFormErrors.model}</p>}
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Variant (Optional)</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Variant (Optional)</label>
                 <Input
                   value={serviceFormData.variant}
                   onChange={(e) => setServiceFormData({ ...serviceFormData, variant: e.target.value })}
                   placeholder="e.g. 5G, Snapdragon"
-                  className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold focus:bg-white dark:focus:bg-slate-900"
+                  className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs font-semibold focus:bg-[var(--surface)]"
                 />
               </div>
 
@@ -2245,39 +2245,39 @@ export default function RepairPrices() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Category <span className="text-rose-500">*</span></label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Category <span className="text-[var(--bad)]">*</span></label>
                 <input
                   list="category-suggestions"
                   value={serviceFormData.category}
                   onChange={(e) => setServiceFormData({ ...serviceFormData, category: e.target.value })}
                   placeholder="e.g. Display, Battery"
-                  className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-base md:text-xs font-semibold focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] placeholder:text-[var(--ink-3)] text-base md:text-xs font-semibold focus:bg-[var(--surface)] focus:outline-none"
                 />
                 <datalist id="category-suggestions">
                   {DEFAULT_POPULAR_CATEGORIES.map(c => <option key={c} value={c} />)}
                 </datalist>
-                {serviceFormErrors.category && <p className="text-[11px] text-rose-600 font-medium">{serviceFormErrors.category}</p>}
+                {serviceFormErrors.category && <p className="text-[11px] text-[var(--bad)] font-medium">{serviceFormErrors.category}</p>}
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Service Name <span className="text-rose-500">*</span></label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Service Name <span className="text-[var(--bad)]">*</span></label>
                 <Input
                   ref={serviceInputRef}
                   value={serviceFormData.serviceName}
                   onChange={(e) => setServiceFormData({ ...serviceFormData, serviceName: e.target.value })}
                   placeholder="e.g. Display Replacement, Glass Change"
-                  className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold focus:bg-white dark:focus:bg-slate-900"
+                  className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs font-semibold focus:bg-[var(--surface)]"
                 />
-                {serviceFormErrors.serviceName && <p className="text-[11px] text-rose-600 font-medium">{serviceFormErrors.serviceName}</p>}
+                {serviceFormErrors.serviceName && <p className="text-[11px] text-[var(--bad)] font-medium">{serviceFormErrors.serviceName}</p>}
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Estimated Turnaround</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Estimated Turnaround</label>
                 <Input
                   value={serviceFormData.estimatedTime}
                   onChange={(e) => setServiceFormData({ ...serviceFormData, estimatedTime: e.target.value })}
                   placeholder="e.g. 1-2 Hours, Same Day"
-                  className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold focus:bg-white dark:focus:bg-slate-900"
+                  className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs font-semibold focus:bg-[var(--surface)]"
                 />
               </div>
 
@@ -2287,7 +2287,7 @@ export default function RepairPrices() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Price (NPR)</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Price (NPR)</label>
                 <Input
                   type="number"
                   min="0"
@@ -2295,17 +2295,17 @@ export default function RepairPrices() {
                   value={serviceFormData.price}
                   onChange={(e) => setServiceFormData({ ...serviceFormData, price: e.target.value })}
                   placeholder="e.g. 7000"
-                  className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold focus:bg-white dark:focus:bg-slate-900"
+                  className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs font-semibold focus:bg-[var(--surface)]"
                 />
-                {serviceFormErrors.price && <p className="text-[11px] text-rose-600 font-medium">{serviceFormErrors.price}</p>}
+                {serviceFormErrors.price && <p className="text-[11px] text-[var(--bad)] font-medium">{serviceFormErrors.price}</p>}
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Price Type</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Price Type</label>
                 <select
                   value={serviceFormData.priceType}
                   onChange={(e) => setServiceFormData({ ...serviceFormData, priceType: e.target.value as any })}
-                  className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:outline-none"
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-semibold focus:outline-none"
                 >
                   <option value="FIXED">Fixed Price</option>
                   <option value="STARTING_FROM">Starting From</option>
@@ -2315,16 +2315,16 @@ export default function RepairPrices() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Original Price (Optional Strikethrough)</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Original Price (Optional Strikethrough)</label>
                 <Input
                   type="number"
                   min="0"
                   value={serviceFormData.originalPrice}
                   onChange={(e) => setServiceFormData({ ...serviceFormData, originalPrice: e.target.value })}
                   placeholder="e.g. 8500 (shows ~~8500~~)"
-                  className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold focus:bg-white dark:focus:bg-slate-900"
+                  className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs font-semibold focus:bg-[var(--surface)]"
                 />
-                {serviceFormErrors.originalPrice && <p className="text-[11px] text-rose-600 font-medium">{serviceFormErrors.originalPrice}</p>}
+                {serviceFormErrors.originalPrice && <p className="text-[11px] text-[var(--bad)] font-medium">{serviceFormErrors.originalPrice}</p>}
               </div>
 
             </div>
@@ -2332,11 +2332,11 @@ export default function RepairPrices() {
             {/* ROW 3.5: DEVICE TYPE & RATINGS */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Hardware Device Form</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Hardware Device Form</label>
                 <select
                   value={serviceFormData.deviceType}
                   onChange={(e) => setServiceFormData({ ...serviceFormData, deviceType: e.target.value as DeviceTypeOption })}
-                  className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:outline-none"
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-semibold focus:outline-none"
                 >
                   {DEVICE_TYPE_OPTIONS.map((dt) => (
                     <option key={dt} value={dt}>{dt}</option>
@@ -2345,7 +2345,7 @@ export default function RepairPrices() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Customer Rating (Optional)</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Customer Rating (Optional)</label>
                 <Input
                   type="number"
                   step="0.1"
@@ -2354,48 +2354,48 @@ export default function RepairPrices() {
                   value={serviceFormData.rating}
                   onChange={(e) => setServiceFormData({ ...serviceFormData, rating: e.target.value })}
                   placeholder="e.g. 4.9"
-                  className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold focus:bg-white dark:focus:bg-slate-900"
+                  className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs font-semibold focus:bg-[var(--surface)]"
                 />
-                {serviceFormErrors.rating && <p className="text-[11px] text-rose-600 font-medium">{serviceFormErrors.rating}</p>}
+                {serviceFormErrors.rating && <p className="text-[11px] text-[var(--bad)] font-medium">{serviceFormErrors.rating}</p>}
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Review Count (Optional)</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Review Count (Optional)</label>
                 <Input
                   type="number"
                   min="0"
                   value={serviceFormData.ratingCount}
                   onChange={(e) => setServiceFormData({ ...serviceFormData, ratingCount: e.target.value })}
                   placeholder="e.g. 24"
-                  className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold focus:bg-white dark:focus:bg-slate-900"
+                  className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs font-semibold focus:bg-[var(--surface)]"
                 />
-                {serviceFormErrors.ratingCount && <p className="text-[11px] text-rose-600 font-medium">{serviceFormErrors.ratingCount}</p>}
+                {serviceFormErrors.ratingCount && <p className="text-[11px] text-[var(--bad)] font-medium">{serviceFormErrors.ratingCount}</p>}
               </div>
             </div>
 
             {/* ROW 4: REPAIR DESCRIPTION */}
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Description / Technical Notes</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Description / Technical Notes</label>
               <textarea
                 rows={3}
                 value={serviceFormData.description}
                 onChange={(e) => setServiceFormData({ ...serviceFormData, description: e.target.value })}
                 placeholder="High-grade replacement panel retaining touch calibration and True Tone."
-                className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs font-medium focus:bg-white dark:focus:bg-slate-900 focus:outline-none resize-y min-h-[75px]"
+                className="w-full p-3 rounded-xl border border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] placeholder:text-[var(--ink-3)] text-xs font-medium focus:bg-[var(--surface)] focus:outline-none resize-y min-h-[75px]"
               />
             </div>
 
             {/* ROW 5: VISIBILITY STATUS */}
-            <div className="flex items-center justify-between p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/80 dark:border-slate-700">
+            <div className="flex items-center justify-between p-3.5 bg-[var(--raised)] rounded-2xl border border-[var(--line)]">
               <div>
-                <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100 block">Visibility Status</span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Active services appear immediately on the public price finder.</span>
+                <span className="text-xs font-extrabold text-[var(--ink)] block">Visibility Status</span>
+                <span className="text-[11px] text-[var(--ink-2)] font-medium">Active services appear immediately on the public price finder.</span>
               </div>
               <button
                 type="button"
                 onClick={() => setServiceFormData({ ...serviceFormData, status: serviceFormData.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' })}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all ${
-                  serviceFormData.status === 'ACTIVE' ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                  serviceFormData.status === 'ACTIVE' ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-[var(--line)] text-[var(--ink-2)]'
                 }`}
               >
                 {serviceFormData.status === 'ACTIVE' ? 'Active' : 'Inactive'}
@@ -2403,12 +2403,12 @@ export default function RepairPrices() {
             </div>
 
             {/* FOOTER ACTIONS */}
-            <DialogFooter className="pt-3 flex flex-col sm:flex-row gap-2 justify-between items-center border-t border-slate-100 dark:border-slate-800">
+            <DialogFooter className="pt-3 flex flex-col sm:flex-row gap-2 justify-between items-center border-t border-[var(--line)]">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setIsServiceModalOpen(false)}
-                className="rounded-xl font-bold text-xs h-11 px-5 w-full sm:w-auto border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-xl font-bold text-xs h-11 px-5 w-full sm:w-auto border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
                 disabled={isSubmittingService}
               >
                 Cancel
@@ -2421,7 +2421,7 @@ export default function RepairPrices() {
                     variant="secondary"
                     onClick={() => handleSaveService(true)}
                     disabled={isSubmittingService}
-                    className="rounded-xl font-bold text-xs h-11 px-4 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 flex-1 sm:flex-initial"
+                    className="rounded-xl font-bold text-xs h-11 px-4 bg-[var(--raised)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--line)] flex-1 sm:flex-initial"
                   >
                     Save & Add Another
                   </Button>
@@ -2430,7 +2430,7 @@ export default function RepairPrices() {
                 <Button
                   type="submit"
                   disabled={isSubmittingService}
-                  className="rounded-xl bg-slate-950 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 font-bold text-xs h-11 px-6 flex-1 sm:flex-initial"
+                  className="rounded-xl bg-[var(--ink)] hover:bg-[var(--ink)] text-[var(--surface)] font-bold text-xs h-11 px-6 flex-1 sm:flex-initial"
                 >
                   {isSubmittingService ? 'Saving...' : editingService ? 'Save Changes' : 'Save Service'}
                 </Button>
@@ -2445,27 +2445,27 @@ export default function RepairPrices() {
       {/* 8. CREATE FOLDER MODAL                                    */}
       {/* ========================================================= */}
       <Dialog open={isFolderModalOpen} onOpenChange={setIsFolderModalOpen}>
-        <DialogContent className="sm:max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 shadow-2xl">
+        <DialogContent className="sm:max-w-md bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-6 sm:p-7 shadow-2xl">
           <DialogHeader>
-            <div className="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-1">
+            <div className="w-11 h-11 rounded-2xl bg-[var(--warn-soft)] text-[var(--warn)] flex items-center justify-center mb-1">
               <FolderPlus className="w-5 h-5" />
             </div>
-            <DialogTitle className="text-xl font-black text-slate-950 dark:text-white">
+            <DialogTitle className="text-xl font-black text-[var(--ink)]">
               {currentLevelDepth === 0 ? 'Create New Brand Folder' : currentLevelDepth === 1 ? `New Model in ${currentBrand}` : `New Category in ${currentModel}`}
             </DialogTitle>
-            <DialogDescription className="text-slate-500 dark:text-slate-400 text-xs font-medium">
+            <DialogDescription className="text-[var(--ink-2)] text-xs font-medium">
               Add a new folder to organize repair services hierarchically.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleCreateFolder} className="space-y-4 pt-2">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Folder Name</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Folder Name</label>
               <Input
                 placeholder={currentLevelDepth === 0 ? 'e.g. Sony, Motorola' : currentLevelDepth === 1 ? 'e.g. Galaxy S25 Ultra, Pixel 9' : 'e.g. Premium Display, Laser Glass'}
                 value={newFolderName}
                 onChange={(e) => setNewFolderName(e.target.value)}
-                className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold focus:bg-white dark:focus:bg-slate-900"
+                className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs font-semibold focus:bg-[var(--surface)]"
                 autoFocus
               />
             </div>
@@ -2475,14 +2475,14 @@ export default function RepairPrices() {
                 type="button"
                 variant="outline"
                 onClick={() => setIsFolderModalOpen(false)}
-                className="rounded-xl font-bold text-xs h-10 flex-1 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-xl font-bold text-xs h-10 flex-1 border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
                 disabled={isSubmittingFolder}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="rounded-xl bg-slate-950 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 font-bold text-xs h-10 flex-1"
+                className="rounded-xl bg-[var(--ink)] hover:bg-[var(--ink)] text-[var(--surface)] font-bold text-xs h-10 flex-1"
                 disabled={isSubmittingFolder}
               >
                 {isSubmittingFolder ? 'Creating...' : 'Create Folder'}
@@ -2496,26 +2496,26 @@ export default function RepairPrices() {
       {/* 9. RENAME FOLDER MODAL                                    */}
       {/* ========================================================= */}
       <Dialog open={isRenameModalOpen} onOpenChange={setIsRenameModalOpen}>
-        <DialogContent className="sm:max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 shadow-2xl">
+        <DialogContent className="sm:max-w-md bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-6 sm:p-7 shadow-2xl">
           <DialogHeader>
-            <div className="w-11 h-11 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-1">
+            <div className="w-11 h-11 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center mb-1">
               <FileEdit className="w-5 h-5" />
             </div>
-            <DialogTitle className="text-xl font-black text-slate-950 dark:text-white">
+            <DialogTitle className="text-xl font-black text-[var(--ink)]">
               Rename Folder
             </DialogTitle>
-            <DialogDescription className="text-slate-500 dark:text-slate-400 text-xs font-medium">
+            <DialogDescription className="text-[var(--ink-2)] text-xs font-medium">
               Renaming this folder will automatically update all nested repair records.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleRenameFolder} className="space-y-4 pt-2">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">New Folder Name</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">New Folder Name</label>
               <Input
                 value={renameValue}
                 onChange={(e) => setRenameValue(e.target.value)}
-                className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold focus:bg-white dark:focus:bg-slate-900"
+                className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs font-semibold focus:bg-[var(--surface)]"
                 autoFocus
               />
             </div>
@@ -2525,14 +2525,14 @@ export default function RepairPrices() {
                 type="button"
                 variant="outline"
                 onClick={() => setIsRenameModalOpen(false)}
-                className="rounded-xl font-bold text-xs h-10 flex-1 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-xl font-bold text-xs h-10 flex-1 border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
                 disabled={isRenaming}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="rounded-xl bg-slate-950 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 font-bold text-xs h-10 flex-1"
+                className="rounded-xl bg-[var(--ink)] hover:bg-[var(--ink)] text-[var(--surface)] font-bold text-xs h-10 flex-1"
                 disabled={isRenaming}
               >
                 {isRenaming ? 'Renaming...' : 'Save Name'}
@@ -2546,28 +2546,28 @@ export default function RepairPrices() {
       {/* 10. MOVE ITEMS MODAL                                      */}
       {/* ========================================================= */}
       <Dialog open={isMoveModalOpen} onOpenChange={setIsMoveModalOpen}>
-        <DialogContent className="sm:max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 shadow-2xl">
+        <DialogContent className="sm:max-w-md bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-6 sm:p-7 shadow-2xl">
           <DialogHeader>
-            <div className="w-11 h-11 rounded-2xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-1">
+            <div className="w-11 h-11 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center mb-1">
               <Move className="w-5 h-5" />
             </div>
-            <DialogTitle className="text-xl font-black text-slate-950 dark:text-white">
+            <DialogTitle className="text-xl font-black text-[var(--ink)]">
               Move Items to Destination
             </DialogTitle>
-            <DialogDescription className="text-slate-500 dark:text-slate-400 text-xs font-medium">
+            <DialogDescription className="text-[var(--ink-2)] text-xs font-medium">
               Select destination brand, model, and category.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleExecuteMove} className="space-y-4 pt-2">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Target Brand <span className="text-rose-500">*</span></label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Target Brand <span className="text-[var(--bad)]">*</span></label>
               <input
                 list="target-brand-suggestions"
                 value={moveTargetInfo.brand}
                 onChange={(e) => setMoveTargetInfo({ ...moveTargetInfo, brand: e.target.value })}
                 placeholder="e.g. Samsung"
-                className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-base md:text-xs font-semibold focus:outline-none"
+                className="w-full h-11 px-3 rounded-xl border border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] placeholder:text-[var(--ink-3)] text-base md:text-xs font-semibold focus:outline-none"
               />
               <datalist id="target-brand-suggestions">
                 {brandAutocompleteOptions.map(b => <option key={b} value={b} />)}
@@ -2575,22 +2575,22 @@ export default function RepairPrices() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Target Model</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Target Model</label>
               <Input
                 value={moveTargetInfo.model}
                 onChange={(e) => setMoveTargetInfo({ ...moveTargetInfo, model: e.target.value })}
                 placeholder="e.g. Galaxy S25 Ultra"
-                className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs font-semibold"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Target Category</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Target Category</label>
               <Input
                 value={moveTargetInfo.category}
                 onChange={(e) => setMoveTargetInfo({ ...moveTargetInfo, category: e.target.value })}
                 placeholder="e.g. Display"
-                className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs font-semibold"
               />
             </div>
 
@@ -2599,14 +2599,14 @@ export default function RepairPrices() {
                 type="button"
                 variant="outline"
                 onClick={() => setIsMoveModalOpen(false)}
-                className="rounded-xl font-bold text-xs h-10 flex-1 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-xl font-bold text-xs h-10 flex-1 border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
                 disabled={isMoving}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="rounded-xl bg-slate-950 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 font-bold text-xs h-10 flex-1"
+                className="rounded-xl bg-[var(--ink)] hover:bg-[var(--ink)] text-[var(--surface)] font-bold text-xs h-10 flex-1"
                 disabled={isMoving}
               >
                 {isMoving ? 'Moving...' : 'Confirm Move'}
@@ -2620,28 +2620,28 @@ export default function RepairPrices() {
       {/* 11. DELETE SINGLE SERVICE MODAL                           */}
       {/* ========================================================= */}
       <Dialog open={!!serviceToDelete} onOpenChange={(open) => !open && setServiceToDelete(null)}>
-        <DialogContent className="sm:max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 shadow-2xl">
+        <DialogContent className="sm:max-w-md bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-6 sm:p-7 shadow-2xl">
           <DialogHeader>
-            <div className="w-11 h-11 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-1">
+            <div className="w-11 h-11 rounded-2xl bg-[var(--bad-soft)] text-[var(--bad)] flex items-center justify-center mb-1">
               <Trash2 className="w-5 h-5" />
             </div>
-            <DialogTitle className="text-xl font-black text-slate-950 dark:text-white">
+            <DialogTitle className="text-xl font-black text-[var(--ink)]">
               Delete Repair Service?
             </DialogTitle>
-            <DialogDescription className="text-slate-600 dark:text-slate-400 text-xs pt-1">
+            <DialogDescription className="text-[var(--ink-2)] text-xs pt-1">
               Are you sure you want to delete this repair price entry?
             </DialogDescription>
           </DialogHeader>
 
           {serviceToDelete && (
-            <div className="bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700 my-2 space-y-1">
-              <div className="font-extrabold text-slate-900 dark:text-slate-100 text-sm">
+            <div className="bg-[var(--raised)] p-3.5 rounded-2xl border border-[var(--line)] my-2 space-y-1">
+              <div className="font-extrabold text-[var(--ink)] text-sm">
                 {serviceToDelete.brand} {serviceToDelete.model}
               </div>
-              <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
+              <div className="text-xs font-bold text-[var(--ink-2)]">
                 {serviceToDelete.serviceName || serviceToDelete.problem}
               </div>
-              <div className="text-xs font-extrabold text-slate-900 dark:text-slate-100 pt-0.5">
+              <div className="text-xs font-extrabold text-[var(--ink)] pt-0.5">
                 NPR {serviceToDelete.price.toLocaleString()}
               </div>
             </div>
@@ -2651,7 +2651,7 @@ export default function RepairPrices() {
             <Button
               variant="outline"
               onClick={() => setServiceToDelete(null)}
-              className="rounded-xl font-bold text-xs h-10 flex-1 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="rounded-xl font-bold text-xs h-10 flex-1 border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
               disabled={isDeletingService}
             >
               Cancel
@@ -2671,27 +2671,27 @@ export default function RepairPrices() {
       {/* 12. DELETE FOLDER SAFETY WARNING MODAL (CASCADE ALERT)    */}
       {/* ========================================================= */}
       <Dialog open={!!folderToDelete} onOpenChange={(open) => !open && setFolderToDelete(null)}>
-        <DialogContent className="sm:max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
+        <DialogContent className="sm:max-w-lg bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-6 sm:p-8 shadow-2xl">
           <DialogHeader>
-            <div className="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-1">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--bad-soft)] text-[var(--bad)] flex items-center justify-center mb-1">
               <AlertTriangle className="w-6 h-6" />
             </div>
-            <DialogTitle className="text-xl font-black text-slate-950 dark:text-white">
+            <DialogTitle className="text-xl font-black text-[var(--ink)]">
               Delete Folder: "{folderToDelete?.name}"?
             </DialogTitle>
-            <DialogDescription className="text-slate-600 dark:text-slate-400 text-xs leading-relaxed pt-1">
+            <DialogDescription className="text-[var(--ink-2)] text-xs leading-relaxed pt-1">
               Deleting this folder will permanently remove all nested categories and service rates inside it.
             </DialogDescription>
           </DialogHeader>
 
           {folderToDelete && (
             <div className="space-y-3 my-2">
-              <div className="bg-rose-50 dark:bg-rose-950/50 p-4 rounded-2xl border border-rose-200/80 dark:border-rose-900/50 space-y-1.5">
-                <div className="flex items-center gap-2 text-rose-800 dark:text-rose-300 font-extrabold text-xs">
+              <div className="bg-[var(--bad-soft)] p-4 rounded-2xl border border-[var(--bad)]/30 space-y-1.5">
+                <div className="flex items-center gap-2 text-[var(--bad)] font-extrabold text-xs">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>Impact Summary</span>
                 </div>
-                <p className="text-xs text-rose-700 dark:text-rose-400 font-medium leading-relaxed">
+                <p className="text-xs text-[var(--bad)] font-medium leading-relaxed">
                   This action will permanently delete <strong>{folderDeleteImpact.serviceCount} repair services</strong>
                   {folderDeleteImpact.categoryCount > 0 && ` across ${folderDeleteImpact.categoryCount} categories`}.
                 </p>
@@ -2703,7 +2703,7 @@ export default function RepairPrices() {
             <Button
               variant="outline"
               onClick={() => setFolderToDelete(null)}
-              className="rounded-xl font-bold text-xs h-11 flex-1 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="rounded-xl font-bold text-xs h-11 flex-1 border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
               disabled={isDeletingFolder}
             >
               Cancel
@@ -2723,15 +2723,15 @@ export default function RepairPrices() {
       {/* 13. BULK DELETE CONFIRMATION MODAL                        */}
       {/* ========================================================= */}
       <Dialog open={isBulkDeleteModalOpen} onOpenChange={setIsBulkDeleteModalOpen}>
-        <DialogContent className="sm:max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 shadow-2xl">
+        <DialogContent className="sm:max-w-md bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-6 sm:p-7 shadow-2xl">
           <DialogHeader>
-            <div className="w-11 h-11 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-1">
+            <div className="w-11 h-11 rounded-2xl bg-[var(--bad-soft)] text-[var(--bad)] flex items-center justify-center mb-1">
               <Trash2 className="w-5 h-5" />
             </div>
-            <DialogTitle className="text-xl font-black text-slate-950 dark:text-white">
+            <DialogTitle className="text-xl font-black text-[var(--ink)]">
               Bulk Delete Selected Services?
             </DialogTitle>
-            <DialogDescription className="text-slate-600 dark:text-slate-400 text-xs pt-1">
+            <DialogDescription className="text-[var(--ink-2)] text-xs pt-1">
               Are you sure you want to permanently delete {selectedServiceIds.size} selected repair service records?
             </DialogDescription>
           </DialogHeader>
@@ -2740,7 +2740,7 @@ export default function RepairPrices() {
             <Button
               variant="outline"
               onClick={() => setIsBulkDeleteModalOpen(false)}
-              className="rounded-xl font-bold text-xs h-10 flex-1 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="rounded-xl font-bold text-xs h-10 flex-1 border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
               disabled={isBulkDeleting}
             >
               Cancel

@@ -98,13 +98,13 @@ export const DamageFilters: React.FC<Props> = ({
     <div className="space-y-4" id="damage-filter-controls">
       {/* Component Breakdown Summary Chips */}
       {componentBreakdown && Object.keys(componentBreakdown).length > 0 && (
-        <div className="mts-surface-card bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs space-y-2.5">
+        <div className="mts-surface-card bg-[var(--surface)] p-3.5 sm:p-4 rounded-3xl border border-[var(--line)] shadow-xs space-y-2.5">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <h3 className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-              <Layers className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+            <h3 className="text-xs font-black text-[var(--ink-2)] uppercase tracking-wider flex items-center gap-1.5">
+              <Layers className="h-3.5 w-3.5 text-[var(--ink-3)] shrink-0" />
               <span>Component Breakdown Summary</span>
             </h3>
-            <span className="text-[11px] font-semibold text-slate-400">
+            <span className="text-[11px] font-semibold text-[var(--ink-3)]">
               {(Object.values(componentBreakdown) as number[]).reduce((a, b) => a + b, 0)} total incidents
             </span>
           </div>
@@ -121,14 +121,14 @@ export const DamageFilters: React.FC<Props> = ({
                   className={cn(
                     "px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border shrink-0 flex items-center gap-2 cursor-pointer shadow-2xs",
                     isSelected 
-                      ? "bg-slate-900 text-white border-slate-900 dark:bg-indigo-600 dark:border-indigo-600" 
-                      : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+                      ? "bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--line-strong)]" 
+                      : "bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)] hover:bg-[var(--raised)]"
                   )}
                 >
                   <span className="truncate max-w-[160px]">{compName}</span>
                   <span className={cn(
                     "px-1.5 py-0.5 rounded-md text-[10px] font-black",
-                    isSelected ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                    isSelected ? "bg-[var(--surface)] text-[var(--ink)]" : "bg-[var(--line)] text-[var(--ink-2)]"
                   )}>
                     {count}
                   </span>
@@ -140,11 +140,11 @@ export const DamageFilters: React.FC<Props> = ({
       )}
 
       {/* Main Filter Container */}
-      <div className="mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-5 lg:p-6 rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs space-y-4">
+      <div className="mts-surface-card bg-[var(--surface)] p-4 sm:p-5 lg:p-6 rounded-3xl border border-[var(--line)] shadow-xs space-y-4">
         {/* Quick Period Tabs & View Mode */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-xs font-extrabold text-slate-400 uppercase tracking-wider mr-1 hidden sm:inline">Period:</span>
+            <span className="text-xs font-extrabold text-[var(--ink-3)] uppercase tracking-wider mr-1 hidden sm:inline">Period:</span>
             {[
               { id: 'ALL', label: 'All Records' },
               { id: 'TODAY', label: 'Today' },
@@ -161,8 +161,8 @@ export const DamageFilters: React.FC<Props> = ({
                 className={cn(
                   "rounded-xl text-xs font-bold h-8 sm:h-9 px-2.5 sm:px-3.5 cursor-pointer transition-all",
                   periodTab === tab.id 
-                    ? "bg-slate-900 text-white hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 shadow-xs" 
-                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    ? "bg-[var(--brand-fill)] text-[var(--on-brand)] hover:bg-[var(--brand-fill-hover)] shadow-xs" 
+                    : "text-[var(--ink-2)] hover:bg-[var(--raised)]"
                 )}
               >
                 {tab.label}
@@ -171,19 +171,19 @@ export const DamageFilters: React.FC<Props> = ({
           </div>
 
           <div className="flex flex-wrap items-center justify-between w-full sm:w-auto gap-2.5 sm:gap-3">
-            <div className="text-xs font-bold text-slate-500 dark:text-slate-400">
-              Showing <span className="text-slate-900 dark:text-white font-extrabold">{filteredCount}</span> of {totalRecordsCount} records
+            <div className="text-xs font-bold text-[var(--ink-2)]">
+              Showing <span className="text-[var(--ink)] font-extrabold">{filteredCount}</span> of {totalRecordsCount} records
             </div>
 
             {/* View Mode Toggle (Grid vs Table) */}
-            <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/60 dark:border-slate-700 shrink-0">
+            <div className="flex items-center bg-[var(--raised)] p-0.5 rounded-xl border border-[var(--line)] shrink-0">
               <Tooltip content="Grid View" side="top">
                 <button
                   type="button"
                   onClick={() => setViewMode('grid')}
                   className={cn(
                     "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                    viewMode === 'grid' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                    viewMode === 'grid' ? "bg-[var(--surface)] text-[var(--ink)] shadow-2xs" : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                   )}
                   aria-label="Grid View"
                 >
@@ -196,7 +196,7 @@ export const DamageFilters: React.FC<Props> = ({
                   onClick={() => setViewMode('table')}
                   className={cn(
                     "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                    viewMode === 'table' ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                    viewMode === 'table' ? "bg-[var(--surface)] text-[var(--ink)] shadow-2xs" : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                   )}
                   aria-label="Table View"
                 >
@@ -209,9 +209,9 @@ export const DamageFilters: React.FC<Props> = ({
 
         {/* Custom Range Selectors (when CUSTOM is active) */}
         {periodTab === 'CUSTOM' && (
-          <div className="mts-surface-secondary p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/60 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 animate-in fade-in duration-200">
+          <div className="mts-surface-secondary p-3.5 sm:p-4 bg-[var(--raised)] rounded-2xl border border-[var(--line)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 animate-in fade-in duration-200">
             <div className="space-y-1 min-w-0">
-              <Label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 truncate block">Specific Date</Label>
+              <Label className="text-[11px] font-bold text-[var(--ink-2)] truncate block">Specific Date</Label>
               <Input 
                 type="date"
                 value={customDate}
@@ -222,11 +222,11 @@ export const DamageFilters: React.FC<Props> = ({
                   setStartDate('');
                   setEndDate('');
                 }}
-                className="mts-input-surface h-9 text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-medium dark:text-white"
+                className="mts-input-surface h-9 text-xs rounded-xl bg-[var(--surface)] border-[var(--line)] font-medium"
               />
             </div>
             <div className="space-y-1 min-w-0">
-              <Label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 truncate block">Specific Month</Label>
+              <Label className="text-[11px] font-bold text-[var(--ink-2)] truncate block">Specific Month</Label>
               <Input 
                 type="month"
                 value={customMonth}
@@ -237,11 +237,11 @@ export const DamageFilters: React.FC<Props> = ({
                   setStartDate('');
                   setEndDate('');
                 }}
-                className="mts-input-surface h-9 text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-medium dark:text-white"
+                className="mts-input-surface h-9 text-xs rounded-xl bg-[var(--surface)] border-[var(--line)] font-medium"
               />
             </div>
             <div className="space-y-1 min-w-0">
-              <Label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 truncate block">Start Date</Label>
+              <Label className="text-[11px] font-bold text-[var(--ink-2)] truncate block">Start Date</Label>
               <Input 
                 type="date"
                 value={startDate}
@@ -251,11 +251,11 @@ export const DamageFilters: React.FC<Props> = ({
                   setCustomMonth('');
                   setCustomYear('');
                 }}
-                className="mts-input-surface h-9 text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-medium dark:text-white"
+                className="mts-input-surface h-9 text-xs rounded-xl bg-[var(--surface)] border-[var(--line)] font-medium"
               />
             </div>
             <div className="space-y-1 min-w-0">
-              <Label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 truncate block">End Date</Label>
+              <Label className="text-[11px] font-bold text-[var(--ink-2)] truncate block">End Date</Label>
               <Input 
                 type="date"
                 value={endDate}
@@ -265,7 +265,7 @@ export const DamageFilters: React.FC<Props> = ({
                   setCustomMonth('');
                   setCustomYear('');
                 }}
-                className="mts-input-surface h-9 text-xs rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-medium dark:text-white"
+                className="mts-input-surface h-9 text-xs rounded-xl bg-[var(--surface)] border-[var(--line)] font-medium"
               />
             </div>
           </div>
@@ -275,20 +275,20 @@ export const DamageFilters: React.FC<Props> = ({
         <div className={cn("grid gap-3", isElevated ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" : "grid-cols-1 sm:grid-cols-3")}>
           {/* Search Box */}
           <div className="relative min-w-0">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)] pointer-events-none" />
             <Input
               type="text"
               placeholder={isElevated ? "Search staff, repair #, device, part..." : "Search repair #, device, part..."}
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="mts-input-surface h-10 pl-9 pr-8 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 text-xs font-medium dark:text-white"
+              className="mts-input-surface h-10 pl-9 pr-8 rounded-xl border-[var(--line)] bg-[var(--raised)] focus:bg-[var(--surface)] text-xs font-medium"
             />
             {searchQuery && (
               <Tooltip content="Clear search" side="top">
                 <button 
                   type="button" 
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 rounded-md cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--ink-3)] hover:text-[var(--ink-2)] rounded-md cursor-pointer"
                   aria-label="Clear search"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -301,7 +301,7 @@ export const DamageFilters: React.FC<Props> = ({
           {isElevated && (
             <div className="min-w-0">
               <Select value={selectedStaffFilter} onValueChange={setSelectedStaffFilter}>
-                <SelectTrigger className="mts-input-surface h-10 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-xs font-bold dark:text-white">
+                <SelectTrigger className="mts-input-surface h-10 w-full rounded-xl border-[var(--line)] bg-[var(--raised)] text-xs font-bold">
                   <SelectValue placeholder="All Staff Members" />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl shadow-xl max-h-60">
@@ -309,7 +309,7 @@ export const DamageFilters: React.FC<Props> = ({
                   {staffList.map(s => (
                     <SelectItem key={s.id} value={s.id} className="text-xs">
                       <span className="font-bold">{s.name}</span>
-                      <span className="text-[10px] text-slate-400 ml-1.5">({s.role?.replace(/_/g, ' ')})</span>
+                      <span className="text-[10px] text-[var(--ink-3)] ml-1.5">({s.role?.replace(/_/g, ' ')})</span>
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -320,7 +320,7 @@ export const DamageFilters: React.FC<Props> = ({
           {/* Component Filter */}
           <div className="min-w-0">
             <Select value={selectedComponentFilter} onValueChange={setSelectedComponentFilter}>
-              <SelectTrigger className="mts-input-surface h-10 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-xs font-bold dark:text-white">
+              <SelectTrigger className="mts-input-surface h-10 w-full rounded-xl border-[var(--line)] bg-[var(--raised)] text-xs font-bold">
                 <SelectValue placeholder="All Components" />
               </SelectTrigger>
               <SelectContent className="rounded-2xl shadow-xl max-h-60">
@@ -335,7 +335,7 @@ export const DamageFilters: React.FC<Props> = ({
           {/* Damage Type Filter */}
           <div className="min-w-0">
             <Select value={selectedTypeFilter} onValueChange={setSelectedTypeFilter}>
-              <SelectTrigger className="mts-input-surface h-10 w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-xs font-bold dark:text-white">
+              <SelectTrigger className="mts-input-surface h-10 w-full rounded-xl border-[var(--line)] bg-[var(--raised)] text-xs font-bold">
                 <SelectValue placeholder="All Damage Types" />
               </SelectTrigger>
               <SelectContent className="rounded-2xl shadow-xl max-h-60">
@@ -351,33 +351,33 @@ export const DamageFilters: React.FC<Props> = ({
         {/* Active Filter Pills */}
         {hasActiveFilters && (
           <div className="flex items-center gap-2 flex-wrap pt-1">
-            <span className="text-[11px] font-bold text-slate-400 shrink-0">Active filters:</span>
+            <span className="text-[11px] font-bold text-[var(--ink-3)] shrink-0">Active filters:</span>
             {searchQuery && (
-              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700">
+              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-[var(--raised)] text-[var(--ink)] border-[var(--line)]">
                 <span className="truncate max-w-[120px]">Search: {searchQuery}</span>
                 <X className="h-3 w-3 cursor-pointer shrink-0" onClick={() => setSearchQuery('')} />
               </Badge>
             )}
             {selectedStaffFilter !== 'ALL' && (
-              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700">
+              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-[var(--raised)] text-[var(--ink)] border-[var(--line)]">
                 <span className="truncate max-w-[120px]">Staff: {staffList.find(s => s.id === selectedStaffFilter)?.name || selectedStaffFilter}</span>
                 <X className="h-3 w-3 cursor-pointer shrink-0" onClick={() => setSelectedStaffFilter('ALL')} />
               </Badge>
             )}
             {selectedComponentFilter !== 'ALL' && (
-              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700">
+              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-[var(--raised)] text-[var(--ink)] border-[var(--line)]">
                 <span className="truncate max-w-[120px]">Component: {selectedComponentFilter}</span>
                 <X className="h-3 w-3 cursor-pointer shrink-0" onClick={() => setSelectedComponentFilter('ALL')} />
               </Badge>
             )}
             {selectedTypeFilter !== 'ALL' && (
-              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700">
+              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-[var(--raised)] text-[var(--ink)] border-[var(--line)]">
                 <span className="truncate max-w-[120px]">Type: {DAMAGE_TYPES.find(t => t.value === selectedTypeFilter)?.label || selectedTypeFilter}</span>
                 <X className="h-3 w-3 cursor-pointer shrink-0" onClick={() => setSelectedTypeFilter('ALL')} />
               </Badge>
             )}
             {periodTab !== 'ALL' && (
-              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700">
+              <Badge variant="secondary" className="text-[10px] font-bold gap-1 rounded-lg bg-[var(--raised)] text-[var(--ink)] border-[var(--line)]">
                 <span>Period: {periodTab.replace(/_/g, ' ')}</span>
                 <X className="h-3 w-3 cursor-pointer shrink-0" onClick={() => setPeriodTab('ALL')} />
               </Badge>
@@ -387,7 +387,7 @@ export const DamageFilters: React.FC<Props> = ({
               variant="ghost"
               size="sm"
               onClick={handleResetFilters}
-              className="h-7 text-[10px] font-bold text-rose-600 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-2 rounded-lg cursor-pointer"
+              className="h-7 text-[10px] font-bold text-[var(--bad)] hover:text-[var(--bad)] hover:bg-[var(--bad-soft)] px-2 rounded-lg cursor-pointer"
             >
               Reset all filters
             </Button>

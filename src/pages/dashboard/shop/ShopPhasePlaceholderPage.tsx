@@ -49,7 +49,7 @@ export default function ShopPhasePlaceholderPage({ route }: ShopPhasePlaceholder
               <Badge variant="outline" className="text-[11px] font-bold rounded-lg px-2.5 py-0.5">
                 {route.group}
               </Badge>
-              <Badge className="bg-[var(--accent-subtle)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] border border-[var(--accent-border)] text-[11px] font-bold rounded-lg px-2.5 py-0.5">
+              <Badge className="bg-[var(--accent-subtle)] text-[var(--accent-primary)] border border-[var(--accent-border)] text-[11px] font-bold rounded-lg px-2.5 py-0.5">
                 Scheduled for Phase {route.phase}
               </Badge>
             </div>

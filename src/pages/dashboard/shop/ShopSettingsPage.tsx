@@ -128,9 +128,9 @@ export default function ShopSettingsPage() {
       </div>
 
       {/* Non-Transactional Policy Banner */}
-      <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl border border-[var(--info)]/50 bg-cyan-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 text-xs text-[var(--text-primary)]">
-          <ShieldCheck className="w-4 h-4 text-cyan-500 shrink-0" />
+          <ShieldCheck className="w-4 h-4 text-[var(--info)] shrink-0" />
           <span>
             <strong>Showcase & WhatsApp Enquiry Platform:</strong> Shopping cart, checkout, and online payments are permanently disabled by system architecture.
           </span>
@@ -144,7 +144,7 @@ export default function ShopSettingsPage() {
         <Card className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)]">
           <CardContent className="p-5 space-y-4">
             <h3 className="text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2 pb-2 border-b border-[var(--border-subtle)]">
-              <Store className="w-4 h-4 text-cyan-500" />
+              <Store className="w-4 h-4 text-[var(--info)]" />
               Storefront Identity & Lab Details
             </h3>
 
@@ -296,7 +296,7 @@ export default function ShopSettingsPage() {
                       className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
                     >
                       <span className="flex items-center gap-2 truncate">
-                        <Icon className="w-3.5 h-3.5 text-cyan-500 shrink-0" />
+                        <Icon className="w-3.5 h-3.5 text-[var(--info)] shrink-0" />
                         {link.label}
                       </span>
                       <ArrowRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />

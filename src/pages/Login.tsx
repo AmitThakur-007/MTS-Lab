@@ -415,7 +415,7 @@ export default function Login() {
   return (
     <div
       data-theme-mode={effectiveTheme}
-      className="relative min-h-dvh flex flex-col justify-between bg-[var(--bg)] text-[var(--ink)] transition-colors duration-200 selection:bg-[var(--brand-fill)] selection:text-[var(--on-brand)] font-sans antialiased overflow-x-hidden"
+      className="relative min-h-dvh flex flex-col justify-between bg-background text-foreground transition-colors duration-200 selection:bg-[var(--brand-fill)] selection:text-[var(--on-brand)] font-sans antialiased overflow-x-hidden"
     >
       {/* Subtle Architectural Dot-Matrix Grid & Soft Radial Ambient Glow */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
@@ -841,7 +841,7 @@ export default function Login() {
       </main>
 
       {/* Footer — padded horizontally on mobile to remain clear of floating WhatsApp trigger */}
-      <footer className="relative z-10 w-full py-4 px-20 sm:px-6 text-center text-xs text-[var(--ink-2)] border-t border-[var(--line)] bg-[var(--surface)]/85 backdrop-blur-sm transition-colors">
+      <footer className="relative z-10 w-full py-4 px-20 sm:px-6 text-center text-xs text-[var(--ink-2)] border-t border-border bg-[var(--surface)]/85 backdrop-blur-sm transition-colors">
         &copy; {new Date().getFullYear()} MTS Lab. Mobile Technology Station.
       </footer>
     </div>

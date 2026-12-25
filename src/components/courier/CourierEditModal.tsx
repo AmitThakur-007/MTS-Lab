@@ -186,17 +186,17 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="mts-modal-surface w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-3xl max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-        <DialogHeader className="pb-2 border-b border-slate-100 dark:border-slate-800">
+      <DialogContent className="mts-modal-surface w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-3xl max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 bg-[var(--surface)] border border-[var(--line)] space-y-4">
+        <DialogHeader className="pb-2 border-b border-[var(--line)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-cyan-50 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-800/80 text-cyan-700 dark:text-cyan-300 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[var(--info-soft)] border border-[var(--info)]/30 text-[var(--info)] flex items-center justify-center shrink-0">
               <Edit3 className="w-4 h-4" />
             </div>
             <div>
-              <DialogTitle className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+              <DialogTitle className="text-base sm:text-lg font-black text-[var(--ink)]">
                 Edit Shipment #{shipment.repairNumber}
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+              <DialogDescription className="text-xs text-[var(--ink-2)]">
                 Modify courier partner, AWB tracking, contacts, district, charges, or device details.
               </DialogDescription>
             </div>
@@ -205,18 +205,18 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Device Info */}
-          <div className="mts-surface-secondary p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
-            <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+          <div className="mts-surface-secondary p-3.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] space-y-3">
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)]">
               Device & Ticket Details
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Brand</Label>
+                <Label className="text-[11px] font-bold text-[var(--ink-2)]">Brand</Label>
                 <Select
                   value={form.deviceBrand}
                   onValueChange={(v) => setForm({ ...form, deviceBrand: v })}
                 >
-                  <SelectTrigger className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                  <SelectTrigger className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-semibold">
                     <SelectValue placeholder="Select Brand">{form.deviceBrand || 'Select Brand'}</SelectValue>
                   </SelectTrigger>
                   <SelectContent className="rounded-xl max-h-72 z-[70]">
@@ -229,28 +229,28 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Model *</Label>
+                <Label className="text-[11px] font-bold text-[var(--ink-2)]">Model *</Label>
                 <Input
                   required
                   value={form.deviceModel}
                   onChange={(e) => setForm({ ...form, deviceModel: e.target.value })}
-                  className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                  className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">IMEI / Serial</Label>
+                <Label className="text-[11px] font-bold text-[var(--ink-2)]">IMEI / Serial</Label>
                 <Input
                   value={form.imeiNumber}
                   onChange={(e) => setForm({ ...form, imeiNumber: e.target.value })}
-                  className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
+                  className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-mono"
                 />
               </div>
               <div className="space-y-1 sm:col-span-3">
-                <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Problem Description</Label>
+                <Label className="text-[11px] font-bold text-[var(--ink-2)]">Problem Description</Label>
                 <Input
                   value={form.problemDescription}
                   onChange={(e) => setForm({ ...form, problemDescription: e.target.value })}
-                  className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                  className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                 />
               </div>
             </div>
@@ -259,19 +259,19 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {/* Inbound Fields */}
             {hasInbound && (
-              <div className="mts-surface-secondary p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2.5">
-                <div className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+              <div className="mts-surface-secondary p-3.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] space-y-2.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ok)] flex items-center gap-1.5">
                   <Package className="w-3.5 h-3.5" />
                   <span>Inbound Logistics</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div className="space-y-1 sm:col-span-2">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Courier Partner</Label>
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">Courier Partner</Label>
                     <Input
                       list="edit-in-couriers"
                       value={form.courierCompany}
                       onChange={(e) => setForm({ ...form, courierCompany: e.target.value })}
-                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                      className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                     />
                     <datalist id="edit-in-couriers">
                       {POPULAR_COURIERS.map((c) => (
@@ -280,20 +280,20 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                     </datalist>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Inbound AWB</Label>
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">Inbound AWB</Label>
                     <Input
                       value={form.courierTrackingNumber}
                       onChange={(e) => setForm({ ...form, courierTrackingNumber: e.target.value })}
-                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
+                      className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-mono"
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Inbound Status</Label>
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">Inbound Status</Label>
                     <Select
                       value={form.courierInStatus}
                       onValueChange={(v) => setForm({ ...form, courierInStatus: v })}
                     >
-                      <SelectTrigger className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs">
+                      <SelectTrigger className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl">
@@ -306,54 +306,54 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Sender Name</Label>
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">Sender Name</Label>
                     <Input
                       value={form.senderName}
                       onChange={(e) => setForm({ ...form, senderName: e.target.value })}
-                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                      className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Sender Phone</Label>
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">Sender Phone</Label>
                     <Input
                       value={form.senderPhone}
                       onChange={(e) => setForm({ ...form, senderPhone: e.target.value })}
-                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
+                      className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-mono"
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Origin District</Label>
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">Origin District</Label>
                     <Input
                       value={form.originDistrict}
                       onChange={(e) => setForm({ ...form, originDistrict: e.target.value })}
-                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                      className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Origin Address</Label>
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">Origin Address</Label>
                     <Input
                       value={form.originAddress}
                       onChange={(e) => setForm({ ...form, originAddress: e.target.value })}
-                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                      className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Charge (NPR)</Label>
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">Charge (NPR)</Label>
                     <Input
                       type="number"
                       min="0"
                       value={form.courierInCharge}
                       onChange={(e) => setForm({ ...form, courierInCharge: e.target.value })}
-                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
+                      className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-mono"
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Payment</Label>
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">Payment</Label>
                     <Select
                       value={form.courierInPaymentStatus}
                       onValueChange={(v) => setForm({ ...form, courierInPaymentStatus: v })}
                     >
-                      <SelectTrigger className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs">
+                      <SelectTrigger className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl">
@@ -363,20 +363,20 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                     </Select>
                   </div>
                   <div className="space-y-1 sm:col-span-2">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Received Date</Label>
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">Received Date</Label>
                     <Input
                       type="date"
                       value={form.courierReceivedDate}
                       onChange={(e) => setForm({ ...form, courierReceivedDate: e.target.value })}
-                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                      className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                     />
                   </div>
                   <div className="space-y-1 sm:col-span-2">
-                    <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Inbound Notes</Label>
+                    <Label className="text-[11px] font-bold text-[var(--ink-2)]">Inbound Notes</Label>
                     <Input
                       value={form.courierNotes}
                       onChange={(e) => setForm({ ...form, courierNotes: e.target.value })}
-                      className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                      className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                     />
                   </div>
                 </div>
@@ -384,20 +384,20 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
             )}
 
             {/* Outbound Fields */}
-            <div className={`mts-surface-secondary p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2.5 ${!hasInbound ? 'md:col-span-2' : ''}`}>
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-cyan-400 flex items-center gap-1.5">
+            <div className={`mts-surface-secondary p-3.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] space-y-2.5 ${!hasInbound ? 'md:col-span-2' : ''}`}>
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--info)] flex items-center gap-1.5">
                 <Send className="w-3.5 h-3.5" />
                 <span>{hasOutbound ? 'Outbound Dispatch Logistics' : 'Optional Outbound Dispatch'}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="space-y-1 sm:col-span-2">
-                  <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Return Courier Partner</Label>
+                  <Label className="text-[11px] font-bold text-[var(--ink-2)]">Return Courier Partner</Label>
                   <Input
                     list="edit-out-couriers"
                     placeholder="Select or enter partner"
                     value={form.returnCourierCompany}
                     onChange={(e) => setForm({ ...form, returnCourierCompany: e.target.value })}
-                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                    className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                   />
                   <datalist id="edit-out-couriers">
                     {POPULAR_COURIERS.map((c) => (
@@ -406,21 +406,21 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                   </datalist>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Outbound AWB</Label>
+                  <Label className="text-[11px] font-bold text-[var(--ink-2)]">Outbound AWB</Label>
                   <Input
                     placeholder="AWB Tracking ID"
                     value={form.returnCourierTrackingNumber}
                     onChange={(e) => setForm({ ...form, returnCourierTrackingNumber: e.target.value })}
-                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
+                    className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-mono"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Outbound Status</Label>
+                  <Label className="text-[11px] font-bold text-[var(--ink-2)]">Outbound Status</Label>
                   <Select
                     value={form.courierOutStatus || 'DISPATCHED'}
                     onValueChange={(v) => setForm({ ...form, courierOutStatus: v })}
                   >
-                    <SelectTrigger className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs">
+                    <SelectTrigger className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl">
@@ -433,54 +433,54 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Receiver Name</Label>
+                  <Label className="text-[11px] font-bold text-[var(--ink-2)]">Receiver Name</Label>
                   <Input
                     value={form.receiverName}
                     onChange={(e) => setForm({ ...form, receiverName: e.target.value })}
-                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                    className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Receiver Phone</Label>
+                  <Label className="text-[11px] font-bold text-[var(--ink-2)]">Receiver Phone</Label>
                   <Input
                     value={form.receiverPhone}
                     onChange={(e) => setForm({ ...form, receiverPhone: e.target.value })}
-                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
+                    className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-mono"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Destination District</Label>
+                  <Label className="text-[11px] font-bold text-[var(--ink-2)]">Destination District</Label>
                   <Input
                     value={form.destinationDistrict}
                     onChange={(e) => setForm({ ...form, destinationDistrict: e.target.value })}
-                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                    className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Delivery Address</Label>
+                  <Label className="text-[11px] font-bold text-[var(--ink-2)]">Delivery Address</Label>
                   <Input
                     value={form.destinationAddress}
                     onChange={(e) => setForm({ ...form, destinationAddress: e.target.value })}
-                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                    className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Charge (NPR)</Label>
+                  <Label className="text-[11px] font-bold text-[var(--ink-2)]">Charge (NPR)</Label>
                   <Input
                     type="number"
                     min="0"
                     value={form.courierOutCharge}
                     onChange={(e) => setForm({ ...form, courierOutCharge: e.target.value })}
-                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-mono"
+                    className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs font-mono"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Payment</Label>
+                  <Label className="text-[11px] font-bold text-[var(--ink-2)]">Payment</Label>
                   <Select
                     value={form.courierOutPaymentStatus}
                     onValueChange={(v) => setForm({ ...form, courierOutPaymentStatus: v })}
                   >
-                    <SelectTrigger className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs">
+                    <SelectTrigger className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl">
@@ -490,40 +490,40 @@ export const CourierEditModal: React.FC<CourierEditModalProps> = ({
                   </Select>
                 </div>
                 <div className="space-y-1 sm:col-span-2">
-                  <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Dispatch Date</Label>
+                  <Label className="text-[11px] font-bold text-[var(--ink-2)]">Dispatch Date</Label>
                   <Input
                     type="date"
                     value={form.returnCourierDispatchDate}
                     onChange={(e) => setForm({ ...form, returnCourierDispatchDate: e.target.value })}
-                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                    className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                   />
                 </div>
                 <div className="space-y-1 sm:col-span-2">
-                  <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Dispatch Notes</Label>
+                  <Label className="text-[11px] font-bold text-[var(--ink-2)]">Dispatch Notes</Label>
                   <Input
                     value={form.returnCourierNotes}
                     onChange={(e) => setForm({ ...form, returnCourierNotes: e.target.value })}
-                    className="mts-input-surface h-9 rounded-lg bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
+                    className="mts-input-surface h-9 rounded-lg bg-[var(--surface)] border-[var(--line)] text-xs"
                   />
                 </div>
               </div>
             </div>
           </div>
 
-          <DialogFooter className="pt-2 border-t border-slate-100 dark:border-slate-800 gap-2">
+          <DialogFooter className="pt-2 border-t border-[var(--line)] gap-2">
             <Button
               type="button"
               variant="outline"
               disabled={saving}
               onClick={() => onOpenChange(false)}
-              className="mts-btn-secondary rounded-xl h-9 text-xs font-bold border-slate-200 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+              className="mts-btn-secondary rounded-xl h-9 text-xs font-bold border-[var(--line)] cursor-pointer"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={saving}
-              className="mts-btn-primary rounded-xl h-9 text-xs font-bold bg-slate-950 dark:bg-cyan-500 hover:bg-slate-900 dark:hover:bg-cyan-400 text-white dark:text-slate-950 px-5 gap-1.5 cursor-pointer"
+              className="mts-btn-primary rounded-xl h-9 text-xs font-bold px-5 gap-1.5 cursor-pointer"
             >
               {saving ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

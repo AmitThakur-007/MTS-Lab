@@ -262,8 +262,8 @@ export default function ShopRedirectsPage() {
                     className={cn(
                       'text-[10px] font-bold',
                       rule.isActive
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                        : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                        ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
+                        : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
                     )}
                   >
                     {rule.isActive ? 'Active' : 'Paused'}
@@ -272,7 +272,7 @@ export default function ShopRedirectsPage() {
 
                 <div className="space-y-1 text-xs font-mono">
                   <p className="text-[var(--text-primary)] break-all">{rule.sourcePath}</p>
-                  <p className="text-cyan-600 dark:text-cyan-400 flex items-center gap-1 break-all">
+                  <p className="text-[var(--info)] flex items-center gap-1 break-all">
                     <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                     {rule.targetPath}
                   </p>
@@ -304,7 +304,7 @@ export default function ShopRedirectsPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => setDeleteTarget(rule)}
-                      className="h-8 px-2.5 rounded-xl text-xs font-bold text-rose-600 cursor-pointer"
+                      className="h-8 px-2.5 rounded-xl text-xs font-bold text-[var(--bad)] cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
@@ -341,7 +341,7 @@ export default function ShopRedirectsPage() {
                     <td className="py-3 px-4 font-mono text-[11px] text-[var(--text-primary)] break-all">
                       {rule.sourcePath}
                     </td>
-                    <td className="py-3 px-3 font-mono text-[11px] text-cyan-600 dark:text-cyan-400 break-all">
+                    <td className="py-3 px-3 font-mono text-[11px] text-[var(--info)] break-all">
                       {rule.targetPath}
                     </td>
                     <td className="py-3 px-2">
@@ -360,8 +360,8 @@ export default function ShopRedirectsPage() {
                         className={cn(
                           'text-[10px] font-bold',
                           rule.isActive
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                            : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                            ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
+                            : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
                         )}
                       >
                         {rule.isActive ? 'Active' : 'Paused'}
@@ -404,7 +404,7 @@ export default function ShopRedirectsPage() {
                             size="icon"
                             onClick={() => setDeleteTarget(rule)}
                             aria-label="Delete redirect"
-                            className="h-8 w-8 rounded-xl text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                            className="h-8 w-8 rounded-xl text-[var(--bad)] hover:bg-[var(--bad-soft)] cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>

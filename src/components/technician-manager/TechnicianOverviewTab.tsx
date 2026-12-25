@@ -160,22 +160,22 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
       case 'HEAD_TECHNICIAN':
         return {
           label: 'Head Technician',
-          class: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800',
+          class: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30',
         };
       case 'LEAD_TECHNICIAN':
         return {
           label: 'Lead Technician',
-          class: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
+          class: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30',
         };
       case 'TECHNICAL_ASSISTANT':
         return {
           label: 'Technical Assistant',
-          class: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800',
+          class: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30',
         };
       default:
         return {
           label: 'Technician',
-          class: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+          class: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30',
         };
     }
   };
@@ -202,161 +202,161 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
            ==================================================================== */}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 lg:gap-4 min-w-0">
           {/* Total Technicians */}
-          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-[var(--line)] bg-[var(--surface)]/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
-                <span className="text-[10.5px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-tight break-words min-w-0">
+                <span className="text-[10.5px] sm:text-[11px] font-bold text-[var(--ink-2)] uppercase tracking-wider leading-tight break-words min-w-0">
                   Total Technicians
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
                   <Users className="w-4 h-4 shrink-0" />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
-                <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
+                <span className="text-2xl sm:text-3xl font-black text-[var(--ink)] tracking-tight tabular-nums">
                   {loading ? '...' : (summary?.totalTechnicians || 0)}
                 </span>
-                <span className="text-xs text-slate-400 font-medium">staff</span>
+                <span className="text-xs text-[var(--ink-3)] font-medium">staff</span>
               </div>
             </CardContent>
           </Card>
 
           {/* Available Technicians */}
-          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-[var(--line)] bg-[var(--surface)]/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
-                <span className="text-[10.5px] sm:text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider leading-tight break-words min-w-0">
+                <span className="text-[10.5px] sm:text-[11px] font-bold text-[var(--ok)] uppercase tracking-wider leading-tight break-words min-w-0">
                   Available Now
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[var(--ok-soft)] text-[var(--ok)] flex items-center justify-center shrink-0">
                   <UserCheck className="w-4 h-4 shrink-0" />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
-                <span className="text-2xl sm:text-3xl font-black text-emerald-700 dark:text-emerald-400 tracking-tight tabular-nums">
+                <span className="text-2xl sm:text-3xl font-black text-[var(--ok)] tracking-tight tabular-nums">
                   {loading ? '...' : (summary?.availableTechnicians || 0)}
                 </span>
-                <span className="text-xs text-slate-400 font-medium">ready</span>
+                <span className="text-xs text-[var(--ink-3)] font-medium">ready</span>
               </div>
             </CardContent>
           </Card>
 
           {/* Technicians Currently Working */}
-          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-[var(--line)] bg-[var(--surface)]/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
-                <span className="text-[10.5px] sm:text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider leading-tight break-words min-w-0">
+                <span className="text-[10.5px] sm:text-[11px] font-bold text-[var(--info)] uppercase tracking-wider leading-tight break-words min-w-0">
                   Currently Working
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[var(--info-soft)] text-[var(--info)] flex items-center justify-center shrink-0">
                   <Activity className="w-4 h-4 shrink-0" />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
-                <span className="text-2xl sm:text-3xl font-black text-blue-700 dark:text-blue-400 tracking-tight tabular-nums">
+                <span className="text-2xl sm:text-3xl font-black text-[var(--info)] tracking-tight tabular-nums">
                   {loading ? '...' : (summary?.workingTechnicians || 0)}
                 </span>
-                <span className="text-xs text-slate-400 font-medium">active</span>
+                <span className="text-xs text-[var(--ink-3)] font-medium">active</span>
               </div>
             </CardContent>
           </Card>
 
           {/* Total Assigned Repairs */}
-          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-[var(--line)] bg-[var(--surface)]/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
-                <span className="text-[10.5px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-tight break-words min-w-0">
+                <span className="text-[10.5px] sm:text-[11px] font-bold text-[var(--ink-2)] uppercase tracking-wider leading-tight break-words min-w-0">
                   Assigned Repairs
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
                   <Wrench className="w-4 h-4 shrink-0" />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
-                <span className="text-2xl sm:text-3xl font-black text-purple-700 dark:text-purple-400 tracking-tight tabular-nums">
+                <span className="text-2xl sm:text-3xl font-black text-[var(--brand)] tracking-tight tabular-nums">
                   {loading ? '...' : (summary?.totalAssignedRepairs || 0)}
                 </span>
-                <span className="text-xs text-slate-400 font-medium">devices</span>
+                <span className="text-xs text-[var(--ink-3)] font-medium">devices</span>
               </div>
             </CardContent>
           </Card>
 
           {/* Pending Repairs */}
-          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-[var(--line)] bg-[var(--surface)]/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
-                <span className="text-[10.5px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-tight break-words min-w-0">
+                <span className="text-[10.5px] sm:text-[11px] font-bold text-[var(--ink-2)] uppercase tracking-wider leading-tight break-words min-w-0">
                   Pending Intake
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[var(--raised)] text-[var(--ink-2)] flex items-center justify-center shrink-0">
                   <Clock className="w-4 h-4 shrink-0" />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
-                <span className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-slate-200 tracking-tight tabular-nums">
+                <span className="text-2xl sm:text-3xl font-black text-[var(--ink)] tracking-tight tabular-nums">
                   {loading ? '...' : (summary?.pendingRepairsCount || 0)}
                 </span>
-                <span className="text-xs text-slate-400 font-medium">waiting</span>
+                <span className="text-xs text-[var(--ink-3)] font-medium">waiting</span>
               </div>
             </CardContent>
           </Card>
 
           {/* In Progress Repairs */}
-          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-[var(--line)] bg-[var(--surface)]/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
-                <span className="text-[10.5px] sm:text-[11px] font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider leading-tight break-words min-w-0">
+                <span className="text-[10.5px] sm:text-[11px] font-bold text-[var(--info)] uppercase tracking-wider leading-tight break-words min-w-0">
                   In Progress
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[var(--info-soft)] text-[var(--info)] flex items-center justify-center shrink-0">
                   <Wrench className="w-4 h-4 shrink-0" />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
-                <span className="text-2xl sm:text-3xl font-black text-sky-700 dark:text-sky-300 tracking-tight tabular-nums">
+                <span className="text-2xl sm:text-3xl font-black text-[var(--info)] tracking-tight tabular-nums">
                   {loading ? '...' : (summary?.inProgressRepairsCount || 0)}
                 </span>
-                <span className="text-xs text-slate-400 font-medium">on bench</span>
+                <span className="text-xs text-[var(--ink-3)] font-medium">on bench</span>
               </div>
             </CardContent>
           </Card>
 
           {/* Waiting for Parts */}
-          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-[var(--line)] bg-[var(--surface)]/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
-                <span className="text-[10.5px] sm:text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider leading-tight break-words min-w-0">
+                <span className="text-[10.5px] sm:text-[11px] font-bold text-[var(--warn)] uppercase tracking-wider leading-tight break-words min-w-0">
                   Waiting for Parts
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[var(--warn-soft)] text-[var(--warn)] flex items-center justify-center shrink-0">
                   <Package className="w-4 h-4 shrink-0" />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
-                <span className="text-2xl sm:text-3xl font-black text-amber-700 dark:text-amber-400 tracking-tight tabular-nums">
+                <span className="text-2xl sm:text-3xl font-black text-[var(--warn)] tracking-tight tabular-nums">
                   {loading ? '...' : (summary?.waitingForPartsCount || 0)}
                 </span>
-                <span className="text-xs text-slate-400 font-medium">on hold</span>
+                <span className="text-xs text-[var(--ink-3)] font-medium">on hold</span>
               </div>
             </CardContent>
           </Card>
 
           {/* Completed Repairs */}
-          <Card className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-[var(--line)] bg-[var(--surface)]/95 shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
-                <span className="text-[10.5px] sm:text-[11px] font-bold text-teal-600 dark:text-teal-400 uppercase tracking-wider leading-tight break-words min-w-0">
+                <span className="text-[10.5px] sm:text-[11px] font-bold text-[var(--ok)] uppercase tracking-wider leading-tight break-words min-w-0">
                   Completed
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[var(--ok-soft)] text-[var(--ok)] flex items-center justify-center shrink-0">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
-                <span className="text-2xl sm:text-3xl font-black text-teal-700 dark:text-teal-400 tracking-tight tabular-nums">
+                <span className="text-2xl sm:text-3xl font-black text-[var(--ok)] tracking-tight tabular-nums">
                   {loading ? '...' : (summary?.completedRepairsCount || 0)}
                 </span>
-                <span className="text-xs text-slate-400 font-medium">fixed</span>
+                <span className="text-xs text-[var(--ink-3)] font-medium">fixed</span>
               </div>
             </CardContent>
           </Card>
@@ -364,43 +364,43 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
           {/* Pending Transfer Requests */}
           <Card
             onClick={onNavigateToTransfers}
-            className="mts-surface-card h-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs hover:border-amber-400 dark:hover:border-amber-600 transition-all cursor-pointer group min-w-0"
+            className="mts-surface-card h-full rounded-2xl border-[var(--line)] bg-[var(--surface)]/95 shadow-xs hover:border-[var(--warn)]/50 transition-all cursor-pointer group min-w-0"
           >
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
-                <span className="text-[10.5px] sm:text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1 leading-tight break-words min-w-0">
+                <span className="text-[10.5px] sm:text-[11px] font-bold text-[var(--warn)] uppercase tracking-wider flex items-center gap-1 leading-tight break-words min-w-0">
                   <span>Transfer Requests</span>
                   <ChevronRight className="w-3 h-3 shrink-0 group-hover:translate-x-0.5 transition-transform" />
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[var(--warn-soft)] text-[var(--warn)] flex items-center justify-center shrink-0">
                   <ArrowRightLeft className="w-4 h-4 shrink-0" />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
-                <span className="text-2xl sm:text-3xl font-black text-amber-700 dark:text-amber-400 tracking-tight tabular-nums">
+                <span className="text-2xl sm:text-3xl font-black text-[var(--warn)] tracking-tight tabular-nums">
                   {loading ? '...' : (summary?.pendingTransferRequestsCount || 0)}
                 </span>
-                <span className="text-xs text-slate-400 font-medium">pending</span>
+                <span className="text-xs text-[var(--ink-3)] font-medium">pending</span>
               </div>
             </CardContent>
           </Card>
 
           {/* High-Priority & Urgent Repairs */}
-          <Card className="mts-surface-card h-full rounded-2xl border-rose-200/80 dark:border-rose-900/50 bg-rose-50/20 dark:bg-rose-950/20 shadow-xs min-w-0">
+          <Card className="mts-surface-card h-full rounded-2xl border-[var(--bad)]/30 bg-[var(--bad-soft)] shadow-xs min-w-0">
             <CardContent className="p-3.5 sm:p-4 h-full flex flex-col justify-between">
               <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
-                <span className="text-[10.5px] sm:text-[11px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider leading-tight break-words min-w-0">
+                <span className="text-[10.5px] sm:text-[11px] font-bold text-[var(--bad)] uppercase tracking-wider leading-tight break-words min-w-0">
                   High / Urgent
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-950/80 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[var(--bad-soft)] text-[var(--bad)] flex items-center justify-center shrink-0">
                   <Flame className="w-4 h-4 shrink-0" />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
-                <span className="text-2xl sm:text-3xl font-black text-rose-700 dark:text-rose-300 tracking-tight tabular-nums">
+                <span className="text-2xl sm:text-3xl font-black text-[var(--bad)] tracking-tight tabular-nums">
                   {loading ? '...' : (summary?.highPriorityRepairsCount || 0)}
                 </span>
-                <span className="text-xs text-rose-600/80 dark:text-rose-400/90 font-bold tabular-nums">
+                <span className="text-xs text-[var(--bad)] font-bold tabular-nums">
                   ({summary?.urgentRepairsCount || 0} urgent)
                 </span>
               </div>
@@ -411,23 +411,23 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
         {/* ====================================================================
             2. FILTERS & SEARCH TOOLBAR
            ==================================================================== */}
-        <div className="mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3 min-w-0">
+        <div className="mts-surface-card bg-[var(--surface)] p-4 sm:p-5 rounded-2xl border border-[var(--line)] shadow-xs space-y-3 min-w-0">
           <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 min-w-0">
             {/* Search */}
             <div className="relative flex-1 xl:max-w-sm min-w-0">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 shrink-0" />
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-3)] shrink-0" />
               <Input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search technician by name, email, or phone..."
-                className="mts-input-surface pl-9 pr-8 h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-xs sm:text-sm w-full"
+                className="mts-input-surface pl-9 pr-8 h-10 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs sm:text-sm w-full"
               />
               {searchTerm && (
                 <button
                   type="button"
                   onClick={() => setSearchTerm('')}
                   aria-label="Clear technician search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-3)] hover:text-[var(--ink-2)] cursor-pointer p-1"
                 >
                   <X className="w-3.5 h-3.5 shrink-0" />
                 </button>
@@ -446,7 +446,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                     type="button"
                     onClick={() => setStatusFilter(chip.key)}
                     aria-pressed={isSelected}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer min-h-[36px] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer min-h-[36px] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/30 ${
                       isSelected ? chip.activeClass : chip.inactiveClass
                     }`}
                   >
@@ -460,8 +460,8 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                     <span
                       className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono tabular-nums ${
                         isSelected
-                          ? 'bg-black/15 dark:bg-black/20'
-                          : 'bg-black/5 dark:bg-white/10'
+                          ? 'bg-black/15'
+                          : 'bg-black/5'
                       }`}
                     >
                       {count}
@@ -476,17 +476,17 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
         {/* ====================================================================
             3. TECHNICIAN STAFF WORKLOAD DIRECTORY (TABLE & MOBILE CARDS)
            ==================================================================== */}
-        <div className="mts-surface-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0">
-          <div className="px-4 sm:px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="mts-surface-card bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-xs overflow-hidden min-w-0">
+          <div className="px-4 sm:px-5 py-4 border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+              <h3 className="font-extrabold text-sm sm:text-base text-[var(--ink)] flex items-center gap-2 flex-wrap">
                 <Users className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
                 <span>Technician Staff Workload Directory</span>
-                <span className="text-xs font-semibold text-slate-400 tabular-nums">
+                <span className="text-xs font-semibold text-[var(--ink-3)] tabular-nums">
                   ({filteredTechnicians.length} active technician{filteredTechnicians.length !== 1 ? 's' : ''})
                 </span>
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[var(--ink-2)] mt-0.5">
                 Live capacity calculation based on active repair queues: 0–2 (Available), 3–6 (Normal), 7–9 (Heavy), 10+ (Overloaded).
               </p>
             </div>
@@ -497,7 +497,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                 size="sm"
                 onClick={onRefresh}
                 disabled={refreshing}
-                className="mts-btn-secondary rounded-xl text-xs font-bold border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 shrink-0 cursor-pointer gap-1.5 min-h-[34px]"
+                className="mts-btn-secondary rounded-xl text-xs font-bold border-[var(--line)] hover:bg-[var(--raised)] shrink-0 cursor-pointer gap-1.5 min-h-[34px]"
               >
                 <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${refreshing ? 'animate-spin' : ''}`} />
                 <span>Refresh</span>
@@ -508,7 +508,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
           {/* Mobile & Tablet Card Layout (< 1024px or narrow expanded-sidebar container) */}
           <div className={mobileCardVisibility}>
             {filteredTechnicians.length === 0 ? (
-              <div className="py-10 text-center text-slate-400">
+              <div className="py-10 text-center text-[var(--ink-3)]">
                 <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
                 <p className="text-sm font-semibold">No technicians found matching filter criteria.</p>
               </div>
@@ -523,21 +523,21 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                   return (
                     <Card
                       key={tech.id}
-                      className="mts-surface-secondary rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 sm:p-4 space-y-3 min-w-0"
+                      className="mts-surface-secondary rounded-xl border border-[var(--line)] bg-[var(--raised)] p-3.5 sm:p-4 space-y-3 min-w-0"
                     >
                       {/* Top Section: Avatar, Identity, Email Tooltip, Role & Workload Status Badge */}
                       <div className="flex items-start justify-between gap-2 min-w-0">
                         <div className="flex items-start gap-3 min-w-0 flex-1">
-                          <Avatar className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0">
+                          <Avatar className="w-10 h-10 rounded-xl border border-[var(--line)] shrink-0">
                             {tech.profileImage ? (
                               <AvatarImage src={tech.profileImage} alt={tech.name} className="object-cover" />
                             ) : null}
-                            <AvatarFallback className="bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-black text-xs">
+                            <AvatarFallback className="bg-[var(--ink)] text-[var(--surface)] font-black text-xs">
                               {tech.name ? tech.name.substring(0, 2).toUpperCase() : 'TC'}
                             </AvatarFallback>
                           </Avatar>
                           <div className="min-w-0 flex-1 space-y-1">
-                            <span className="font-extrabold text-sm text-slate-900 dark:text-white break-words leading-snug block">
+                            <span className="font-extrabold text-sm text-[var(--ink)] break-words leading-snug block">
                               {tech.name}
                             </span>
                             <Tooltip>
@@ -545,7 +545,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                                 render={
                                   <span
                                     tabIndex={0}
-                                    className="text-xs text-slate-500 dark:text-slate-400 truncate block max-w-full focus:outline-none focus-visible:underline"
+                                    className="text-xs text-[var(--ink-2)] truncate block max-w-full focus:outline-none focus-visible:underline"
                                   >
                                     {tech.email}
                                   </span>
@@ -574,14 +574,14 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                       </div>
 
                       {/* Middle Section: Active Jobs & Progress Bar */}
-                      <div className="space-y-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                      <div className="space-y-1.5 pt-2 border-t border-[var(--line)]">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-slate-600 dark:text-slate-300">Active Jobs</span>
-                          <span className="font-extrabold text-slate-900 dark:text-white tabular-nums">
-                            {tech.activeRepairsCount} <span className="text-[11px] font-normal text-slate-400">/ 10+ max</span>
+                          <span className="font-semibold text-[var(--ink-2)]">Active Jobs</span>
+                          <span className="font-extrabold text-[var(--ink)] tabular-nums">
+                            {tech.activeRepairsCount} <span className="text-[11px] font-normal text-[var(--ink-3)]">/ 10+ max</span>
                           </span>
                         </div>
-                        <div className="w-full h-2 bg-slate-200/80 dark:bg-slate-700/70 rounded-full overflow-hidden">
+                        <div className="w-full h-2 bg-[var(--line)] rounded-full overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all duration-300 ${workloadMeta.barColor}`}
                             style={{ width: `${capacityPct}%` }}
@@ -590,30 +590,30 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                       </div>
 
                       {/* Bottom Section: 3x2 Workload Statistics Grid */}
-                      <div className="grid grid-cols-3 gap-2 text-center text-xs pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
-                        <div className="mts-surface-card p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium leading-tight">Pending / Diag</span>
-                          <span className="font-bold text-slate-800 dark:text-slate-200 tabular-nums mt-0.5 block">{tech.pendingCount}</span>
+                      <div className="grid grid-cols-3 gap-2 text-center text-xs pt-2 border-t border-[var(--line)]">
+                        <div className="mts-surface-card p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] min-w-0">
+                          <span className="text-[10px] text-[var(--ink-2)] block font-medium leading-tight">Pending / Diag</span>
+                          <span className="font-bold text-[var(--ink)] tabular-nums mt-0.5 block">{tech.pendingCount}</span>
                         </div>
-                        <div className="mts-surface-card p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium leading-tight">In Progress</span>
-                          <span className="font-bold text-sky-600 dark:text-sky-400 tabular-nums mt-0.5 block">{tech.inProgressCount}</span>
+                        <div className="mts-surface-card p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] min-w-0">
+                          <span className="text-[10px] text-[var(--ink-2)] block font-medium leading-tight">In Progress</span>
+                          <span className="font-bold text-[var(--info)] tabular-nums mt-0.5 block">{tech.inProgressCount}</span>
                         </div>
-                        <div className="mts-surface-card p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium leading-tight">Waiting Parts</span>
-                          <span className="font-bold text-amber-600 dark:text-amber-400 tabular-nums mt-0.5 block">{tech.waitingForPartsCount}</span>
+                        <div className="mts-surface-card p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] min-w-0">
+                          <span className="text-[10px] text-[var(--ink-2)] block font-medium leading-tight">Waiting Parts</span>
+                          <span className="font-bold text-[var(--warn)] tabular-nums mt-0.5 block">{tech.waitingForPartsCount}</span>
                         </div>
-                        <div className="mts-surface-card p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium leading-tight">Completed</span>
-                          <span className="font-bold text-teal-600 dark:text-teal-400 tabular-nums mt-0.5 block">{tech.completedCount}</span>
+                        <div className="mts-surface-card p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] min-w-0">
+                          <span className="text-[10px] text-[var(--ink-2)] block font-medium leading-tight">Completed</span>
+                          <span className="font-bold text-[var(--ok)] tabular-nums mt-0.5 block">{tech.completedCount}</span>
                         </div>
-                        <div className="mts-surface-card p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium leading-tight">Urgent / High</span>
-                          <span className="font-bold text-rose-600 dark:text-rose-400 tabular-nums mt-0.5 block">{tech.highPriorityCount}</span>
+                        <div className="mts-surface-card p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] min-w-0">
+                          <span className="text-[10px] text-[var(--ink-2)] block font-medium leading-tight">Urgent / High</span>
+                          <span className="font-bold text-[var(--bad)] tabular-nums mt-0.5 block">{tech.highPriorityCount}</span>
                         </div>
-                        <div className="mts-surface-card p-2 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/60 dark:border-slate-800 min-w-0">
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium leading-tight">Total Assigned</span>
-                          <span className="font-bold text-slate-700 dark:text-slate-300 tabular-nums mt-0.5 block">{tech.assignedRepairsCount}</span>
+                        <div className="mts-surface-card p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] min-w-0">
+                          <span className="text-[10px] text-[var(--ink-2)] block font-medium leading-tight">Total Assigned</span>
+                          <span className="font-bold text-[var(--ink-2)] tabular-nums mt-0.5 block">{tech.assignedRepairsCount}</span>
                         </div>
                       </div>
 
@@ -623,7 +623,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                           variant="outline"
                           size="sm"
                           onClick={() => setSelectedTechForModal(tech)}
-                          className="w-full min-h-[42px] h-10.5 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 border-slate-200 dark:border-slate-700 cursor-pointer"
+                          className="w-full min-h-[42px] h-10.5 rounded-xl text-xs font-bold text-[var(--brand)] hover:bg-[var(--brand-soft)] border-[var(--line)] cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5 mr-1.5 shrink-0" />
                           <span>View Workload Queue ({tech.activeRepairsCount})</span>
@@ -652,7 +652,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                 <col className="w-[10%]" />
               </colgroup>
               <thead>
-                <tr className="mts-table-header-row bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-tight xl:tracking-wider">
+                <tr className="mts-table-header-row bg-[var(--raised)] border-b border-[var(--line)] text-[var(--ink-2)] font-bold uppercase text-[10px] tracking-tight xl:tracking-wider">
                   <th className={`py-3 ${isCompactDesktop ? 'pl-3 pr-1.5' : 'pl-3.5 xl:pl-4 pr-2'} text-left whitespace-normal break-words`}>Technician</th>
                   <th className="py-3 px-1.5 text-left whitespace-normal break-words">Role</th>
                   <th className="py-3 px-1.5 text-center leading-tight whitespace-normal break-words">Workload Status</th>
@@ -668,7 +668,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
               <tbody className="divide-y divide-[var(--border-subtle)]">
                 {filteredTechnicians.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="py-12 text-center text-slate-400">
+                    <td colSpan={10} className="py-12 text-center text-[var(--ink-3)]">
                       <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
                       <p className="text-sm font-semibold">No technicians found matching filter criteria.</p>
                     </td>
@@ -683,22 +683,22 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                     return (
                       <tr
                         key={tech.id}
-                        className="mts-table-body-row hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                        className="mts-table-body-row hover:bg-[var(--raised)] transition-colors"
                       >
                         {/* 1. Technician: Avatar + Name + Truncated Email with Tooltip */}
                         <td className={`py-3 ${isCompactDesktop ? 'pl-3 pr-1.5' : 'pl-3.5 xl:pl-4 pr-2'} min-w-0`}>
                           <div className="flex items-center gap-2 xl:gap-2.5 min-w-0">
-                            <Avatar className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0 shadow-2xs">
+                            <Avatar className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl border border-[var(--line)] shrink-0 shadow-2xs">
                               {tech.profileImage ? (
                                 <AvatarImage src={tech.profileImage} alt={tech.name} className="object-cover" />
                               ) : null}
-                              <AvatarFallback className="bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-black text-xs">
+                              <AvatarFallback className="bg-[var(--ink)] text-[var(--surface)] font-black text-xs">
                                 {tech.name ? tech.name.substring(0, 2).toUpperCase() : 'TC'}
                               </AvatarFallback>
                             </Avatar>
                             <div className="min-w-0 flex-1">
                               <Tooltip content={tech.name} side="top">
-                                <span className="font-extrabold text-slate-900 dark:text-white leading-snug break-words block">
+                                <span className="font-extrabold text-[var(--ink)] leading-snug break-words block">
                                   {tech.name}
                                 </span>
                               </Tooltip>
@@ -707,7 +707,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                                   render={
                                     <span
                                       tabIndex={0}
-                                      className="text-[11px] text-slate-500 dark:text-slate-400 truncate block max-w-full focus:outline-none focus-visible:underline"
+                                      className="text-[11px] text-[var(--ink-2)] truncate block max-w-full focus:outline-none focus-visible:underline"
                                     >
                                       {tech.email}
                                     </span>
@@ -750,10 +750,10 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                         {/* 4. Active Jobs & Capacity Bar */}
                         <td className="py-3 px-1 text-center">
                           <div className="inline-flex flex-col items-center w-full max-w-[58px] mx-auto">
-                            <span className="font-extrabold text-sm text-slate-900 dark:text-white tabular-nums">
+                            <span className="font-extrabold text-sm text-[var(--ink)] tabular-nums">
                               {tech.activeRepairsCount}
                             </span>
-                            <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mt-1">
+                            <div className="w-full h-1.5 bg-[var(--raised)] rounded-full overflow-hidden mt-1">
                               <div
                                 className={`h-full rounded-full ${workloadMeta.barColor}`}
                                 style={{ width: `${capacityPct}%` }}
@@ -763,36 +763,36 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                         </td>
 
                         {/* 5. Pending / Diagnosing */}
-                        <td className="py-3 px-1 text-center font-bold text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap">
+                        <td className="py-3 px-1 text-center font-bold text-[var(--ink-2)] tabular-nums whitespace-nowrap">
                           {tech.pendingCount}
                         </td>
 
                         {/* 6. In Progress */}
                         <td className="py-3 px-1 text-center tabular-nums whitespace-nowrap">
-                          <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-md font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/80">
+                          <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-md font-bold bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)]/30">
                             {tech.inProgressCount}
                           </span>
                         </td>
 
                         {/* 7. Waiting for Parts */}
-                        <td className="py-3 px-1 text-center font-semibold text-slate-600 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                        <td className="py-3 px-1 text-center font-semibold text-[var(--ink-2)] tabular-nums whitespace-nowrap">
                           {tech.waitingForPartsCount}
                         </td>
 
                         {/* 8. Completed */}
-                        <td className="py-3 px-1 text-center font-semibold text-teal-600 dark:text-teal-400 tabular-nums whitespace-nowrap">
+                        <td className="py-3 px-1 text-center font-semibold text-[var(--ok)] tabular-nums whitespace-nowrap">
                           {tech.completedCount}
                         </td>
 
                         {/* 9. Urgent / High */}
                         <td className="py-3 px-1 text-center tabular-nums whitespace-nowrap">
                           {tech.highPriorityCount > 0 ? (
-                            <span className="px-1.5 py-0.5 rounded-md font-extrabold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 inline-flex items-center justify-center gap-1">
+                            <span className="px-1.5 py-0.5 rounded-md font-extrabold bg-[var(--bad-soft)] text-[var(--bad)] border border-[var(--bad)]/30 inline-flex items-center justify-center gap-1">
                               <Flame className="w-3 h-3 shrink-0" />
                               <span>{tech.highPriorityCount}</span>
                             </span>
                           ) : (
-                            <span className="text-slate-300 dark:text-slate-700">-</span>
+                            <span className="text-[var(--ink-3)]">-</span>
                           )}
                         </td>
 
@@ -804,7 +804,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                               size="sm"
                               onClick={() => setSelectedTechForModal(tech)}
                               aria-label={`View workload queue for ${tech.name}`}
-                              className="h-8 min-h-[32px] rounded-xl px-2 xl:px-2.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 cursor-pointer inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap"
+                              className="h-8 min-h-[32px] rounded-xl px-2 xl:px-2.5 text-xs font-bold text-[var(--brand)] hover:bg-[var(--brand-soft)] cursor-pointer inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap"
                             >
                               <Eye className="w-3.5 h-3.5 shrink-0" />
                               <span>View</span>
@@ -832,7 +832,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
             onPageSizeChange={handlePageSizeChange}
             rangeFormat="to"
             showWhenEmpty
-            className="rounded-none border-x-0 border-b-0 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/95"
+            className="rounded-none border-x-0 border-b-0 border-t border-[var(--line)] bg-[var(--raised)]"
           />
         </div>
 
@@ -840,11 +840,11 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
             4. TECHNICIAN ACTIVE QUEUE MODAL
            ==================================================================== */}
         <Dialog open={!!selectedTechForModal} onOpenChange={(open) => !open && setSelectedTechForModal(null)}>
-          <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-3xl rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 max-h-[88dvh] flex flex-col">
-            <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4 pr-6">
+          <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-3xl rounded-3xl p-4 sm:p-6 bg-[var(--surface)] border-[var(--line)] max-h-[88dvh] flex flex-col">
+            <DialogHeader className="border-b border-[var(--line)] pb-4 pr-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <Avatar className="w-11 h-11 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm shrink-0">
+                  <Avatar className="w-11 h-11 rounded-2xl border border-[var(--line)] shadow-sm shrink-0">
                     {selectedTechForModal?.profileImage ? (
                       <AvatarImage src={selectedTechForModal.profileImage} alt={selectedTechForModal.name} />
                     ) : null}
@@ -853,7 +853,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
-                    <DialogTitle className="text-base sm:text-lg font-black text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+                    <DialogTitle className="text-base sm:text-lg font-black text-[var(--ink)] flex flex-wrap items-center gap-2">
                       <span className="truncate">{selectedTechForModal?.name}</span>
                       {selectedTechForModal && (() => {
                         const modalMeta = getWorkloadMeta(selectedTechForModal.workloadStatus);
@@ -866,7 +866,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                         );
                       })()}
                     </DialogTitle>
-                    <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+                    <DialogDescription className="text-xs text-[var(--ink-2)]">
                       Active Repair Workorders Queue ({selectedTechForModal?.activeRepairs.length || 0} jobs)
                     </DialogDescription>
                   </div>
@@ -877,7 +877,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                   {selectedTechForModal && Object.entries(selectedTechForModal.deviceCategories)
                     .filter(([, count]) => count > 0)
                     .map(([cat, count]) => (
-                      <span key={cat} className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 tabular-nums">
+                      <span key={cat} className="px-2 py-0.5 rounded-lg bg-[var(--raised)] text-[var(--ink-2)] border border-[var(--line)] tabular-nums">
                         {cat}: {count}
                       </span>
                     ))}
@@ -888,24 +888,24 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
             {/* Repairs List */}
             <div className="flex-1 overflow-y-auto space-y-2.5 py-4 pr-1 min-h-[220px]">
               {selectedTechForModal?.activeRepairs.length === 0 ? (
-                <div className="py-12 text-center text-slate-400">
-                  <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-emerald-500 opacity-60" />
-                  <p className="text-sm font-bold text-slate-800 dark:text-slate-200">Bench Queue is Empty</p>
-                  <p className="text-xs text-slate-400 mt-1">This technician currently has no active repair tickets assigned.</p>
+                <div className="py-12 text-center text-[var(--ink-3)]">
+                  <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-[var(--ok)] opacity-60" />
+                  <p className="text-sm font-bold text-[var(--ink)]">Bench Queue is Empty</p>
+                  <p className="text-xs text-[var(--ink-3)] mt-1">This technician currently has no active repair tickets assigned.</p>
                 </div>
               ) : (
                 paginatedModalRepairs.map((repair) => {
                   const priorityMeta = getPriorityMeta(repair);
-                  const statusMeta = STATUS_STYLES[repair.status] || { label: repair.status, badge: 'bg-slate-100 text-slate-700' };
+                  const statusMeta = STATUS_STYLES[repair.status] || { label: repair.status, badge: 'bg-[var(--raised)] text-[var(--ink-2)]' };
 
                   return (
                     <div
                       key={repair.id}
-                      className="mts-surface-secondary p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+                      className="mts-surface-secondary p-3.5 rounded-2xl border border-[var(--line)] bg-[var(--raised)] hover:bg-[var(--surface)] transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
                     >
                       <div className="space-y-1 min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono font-black text-xs text-indigo-600 dark:text-indigo-400">
+                          <span className="font-mono font-black text-xs text-[var(--brand)]">
                             #{repair.repairNumber}
                           </span>
                           <Badge variant="outline" className={`text-[9.5px] font-extrabold px-1.5 py-0.2 rounded-md ${priorityMeta.badgeClass}`}>
@@ -914,25 +914,25 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                           <Badge variant="outline" className={`text-[9.5px] font-bold px-1.5 py-0.2 rounded-md ${statusMeta.badge}`}>
                             {statusMeta.label}
                           </Badge>
-                          <span className="text-[10px] text-slate-400 font-semibold">
+                          <span className="text-[10px] text-[var(--ink-3)] font-semibold">
                             Category: {repair.category}
                           </span>
                         </div>
-                        <p className="font-extrabold text-xs text-slate-900 dark:text-white truncate">
+                        <p className="font-extrabold text-xs text-[var(--ink)] truncate">
                           {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          Customer: <span className="font-semibold text-slate-700 dark:text-slate-300">{repair.customerName}</span> ({repair.customerPhone})
+                        <p className="text-[11px] text-[var(--ink-2)] truncate">
+                          Customer: <span className="font-semibold text-[var(--ink-2)]">{repair.customerName}</span> ({repair.customerPhone})
                         </p>
                         {repair.problemDescription && (
-                          <p className="text-[11px] text-slate-400 line-clamp-1 italic">
+                          <p className="text-[11px] text-[var(--ink-3)] line-clamp-1 italic">
                             &ldquo;{repair.problemDescription}&rdquo;
                           </p>
                         )}
                       </div>
 
                       {/* Management Action Buttons */}
-                      <div className="flex items-center gap-1.5 shrink-0 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200 dark:border-slate-700">
+                      <div className="flex items-center gap-1.5 shrink-0 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--line)]">
                         {onOpenPriorityModal && (
                           <Button
                             variant="outline"
@@ -941,9 +941,9 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
                               setSelectedTechForModal(null);
                               onOpenPriorityModal(repair);
                             }}
-                            className="h-8 rounded-xl px-2.5 text-xs font-bold border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 cursor-pointer"
+                            className="h-8 rounded-xl px-2.5 text-xs font-bold border-[var(--line)] hover:bg-[var(--raised)] cursor-pointer"
                           >
-                            <Flame className="w-3 h-3 mr-1 text-amber-500 shrink-0" />
+                            <Flame className="w-3 h-3 mr-1 text-[var(--warn)] shrink-0" />
                             <span>Priority</span>
                           </Button>
                         )}
@@ -969,7 +969,7 @@ export const TechnicianOverviewTab: React.FC<TechnicianOverviewTabProps> = ({
               )}
             </div>
             {modalRepairs.length > 0 && (
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div className="pt-3 border-t border-[var(--line)]">
                 <Pagination
                   compact
                   hideNavigationOnSinglePage

@@ -596,7 +596,7 @@ export default function Attendance() {
       <AttendanceStats stats={stats} isLoading={isLoading} />
 
       {/* 3. Responsive Navigation Tabs (Zero horizontal overflow) */}
-      <div className="mts-surface-secondary w-full min-w-0 p-1.5 bg-slate-100/80 dark:bg-slate-900/80 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+      <div className="mts-surface-secondary w-full min-w-0 p-1.5 bg-[var(--raised)] rounded-2xl border border-[var(--line)]">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 min-w-0">
           <Button
             variant="ghost"
@@ -605,13 +605,13 @@ export default function Attendance() {
             className={cn(
               'h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-bold gap-1.5 sm:gap-2 transition-all min-w-0 justify-center cursor-pointer',
               activeTab === 'roster'
-                ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-400 shadow-2xs font-black'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-[var(--surface)] text-[var(--brand)] shadow-2xs font-black'
+                : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
             )}
           >
             <Users className="w-4 h-4 shrink-0" />
             <span className="truncate">Today&apos;s Roster</span>
-            <Badge className="bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 text-[10px] font-mono tabular-nums font-bold px-1.5 py-0 shrink-0">
+            <Badge className="bg-[var(--brand-soft)] text-[var(--brand)] text-[10px] font-mono tabular-nums font-bold px-1.5 py-0 shrink-0">
               {roster.length}
             </Badge>
           </Button>
@@ -626,8 +626,8 @@ export default function Attendance() {
             className={cn(
               'h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-bold gap-1.5 sm:gap-2 transition-all min-w-0 justify-center cursor-pointer',
               activeTab === 'monthly'
-                ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-400 shadow-2xs font-black'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-[var(--surface)] text-[var(--brand)] shadow-2xs font-black'
+                : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
             )}
           >
             <Calendar className="w-4 h-4 shrink-0" />
@@ -644,8 +644,8 @@ export default function Attendance() {
             className={cn(
               'h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-bold gap-1.5 sm:gap-2 transition-all min-w-0 justify-center cursor-pointer',
               activeTab === 'history'
-                ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-400 shadow-2xs font-black'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-[var(--surface)] text-[var(--brand)] shadow-2xs font-black'
+                : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
             )}
           >
             <History className="w-4 h-4 shrink-0" />
@@ -662,8 +662,8 @@ export default function Attendance() {
             className={cn(
               'h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-bold gap-1.5 sm:gap-2 transition-all min-w-0 justify-center cursor-pointer',
               activeTab === 'personal'
-                ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-400 shadow-2xs font-black'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-[var(--surface)] text-[var(--brand)] shadow-2xs font-black'
+                : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
             )}
           >
             <UserCheck className="w-4 h-4 shrink-0" />

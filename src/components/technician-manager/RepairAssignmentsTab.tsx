@@ -239,14 +239,14 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
     switch (cat) {
       case 'IPHONE':
       case 'SMARTPHONE':
-        return <Smartphone className="w-4 h-4 text-sky-500 shrink-0" />;
+        return <Smartphone className="w-4 h-4 text-[var(--info)] shrink-0" />;
       case 'IPAD':
       case 'TABLET':
-        return <Tablet className="w-4 h-4 text-indigo-500 shrink-0" />;
+        return <Tablet className="w-4 h-4 text-[var(--brand)] shrink-0" />;
       case 'LAPTOP':
-        return <Laptop className="w-4 h-4 text-emerald-500 shrink-0" />;
+        return <Laptop className="w-4 h-4 text-[var(--ok)] shrink-0" />;
       case 'TV':
-        return <Tv className="w-4 h-4 text-amber-500 shrink-0" />;
+        return <Tv className="w-4 h-4 text-[var(--warn)] shrink-0" />;
       default:
         return <HelpCircle className="w-4 h-4 text-muted-foreground shrink-0" />;
     }
@@ -286,7 +286,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
           onClick={() => setActiveSubTab('unassigned')}
           className="gap-2 shrink-0 cursor-pointer min-h-[38px] text-xs sm:text-sm font-semibold"
         >
-          <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
+          <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--warn)]" />
           <span>Unassigned Queue</span>
           {unassignedCount > 0 && (
             <Badge variant="destructive" className="ml-1 text-[11px] px-1.5 py-0.2 shrink-0">
@@ -346,16 +346,16 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
               <SelectContent>
                 <SelectItem value="ALL">All Priorities</SelectItem>
                 <SelectItem value="URGENT">
-                  <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-rose-500 shrink-0" />Urgent</span>
+                  <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-[var(--bad)] shrink-0" />Urgent</span>
                 </SelectItem>
                 <SelectItem value="HIGH">
-                  <span className="inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />High</span>
+                  <span className="inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-[var(--warn)] shrink-0" />High</span>
                 </SelectItem>
                 <SelectItem value="NORMAL">
-                  <span className="inline-flex items-center gap-1.5"><Gauge className="w-3.5 h-3.5 text-blue-500 shrink-0" />Normal</span>
+                  <span className="inline-flex items-center gap-1.5"><Gauge className="w-3.5 h-3.5 text-[var(--info)] shrink-0" />Normal</span>
                 </SelectItem>
                 <SelectItem value="LOW">
-                  <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />Low</span>
+                  <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0" />Low</span>
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -429,7 +429,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
           <div className="flex flex-col items-center justify-center max-w-sm mx-auto">
             <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-3 shrink-0">
               {activeSubTab === 'unassigned' ? (
-                <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+                <CheckCircle2 className="w-6 h-6 text-[var(--ok)]" />
               ) : (
                 <Wrench className="w-6 h-6 text-muted-foreground" />
               )}
@@ -507,11 +507,11 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                         <span className="text-muted-foreground block sm:inline">Technician: </span>
                         {repair.technician ? (
                           <span className="font-semibold text-foreground inline-flex items-center gap-1.5 mt-0.5 sm:mt-0">
-                            <UserCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                            <UserCheck className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
                             {repair.technician.name}
                           </span>
                         ) : (
-                          <Badge variant="outline" className="text-amber-500 border-amber-500/30 bg-amber-500/10 text-[11px] px-1.5 py-0.2 shrink-0">
+                          <Badge variant="outline" className="text-[var(--warn)] border-[var(--warn)]/50 bg-amber-500/10 text-[11px] px-1.5 py-0.2 shrink-0">
                             Unassigned
                           </Badge>
                         )}
@@ -607,7 +607,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                           {repair.technician ? (
                             <div className="space-y-0.5">
                               <div className="flex items-center gap-1.5 font-medium text-foreground text-xs sm:text-sm truncate max-w-[150px]">
-                                <UserCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                                <UserCheck className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
                                 <span className="truncate">{repair.technician.name}</span>
                               </div>
                               <div className="text-xs text-muted-foreground">
@@ -615,7 +615,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                               </div>
                             </div>
                           ) : (
-                            <Badge variant="outline" className="text-amber-500 border-amber-500/30 bg-amber-500/10 gap-1 text-[11px] px-2 py-0.5 shrink-0">
+                            <Badge variant="outline" className="text-[var(--warn)] border-[var(--warn)]/50 bg-amber-500/10 gap-1 text-[11px] px-2 py-0.5 shrink-0">
                               <AlertTriangle className="w-3 h-3 shrink-0" />
                               Unassigned
                             </Badge>
@@ -749,7 +749,7 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                   </SelectContent>
                 </Select>
                 {selectedTargetTech && selectedTargetTech.workloadStatus === 'OVERLOADED' && (
-                  <div className="flex items-center gap-1.5 text-xs text-amber-500 bg-amber-500/10 p-2 rounded border border-amber-500/20">
+                  <div className="flex items-center gap-1.5 text-xs text-[var(--warn)] bg-amber-500/10 p-2 rounded border border-[var(--warn)]/50">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                     <span>Warning: This technician currently has a heavy workload ({selectedTargetTech.activeRepairsCount} active jobs).</span>
                   </div>
@@ -767,16 +767,16 @@ export const RepairAssignmentsTab: React.FC<RepairAssignmentsTabProps> = ({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="LOW">
-                      <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />Low - Standard queue</span>
+                      <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0" />Low - Standard queue</span>
                     </SelectItem>
                     <SelectItem value="NORMAL">
-                      <span className="inline-flex items-center gap-1.5"><Gauge className="w-3.5 h-3.5 text-blue-500 shrink-0" />Normal - Standard turnaround</span>
+                      <span className="inline-flex items-center gap-1.5"><Gauge className="w-3.5 h-3.5 text-[var(--info)] shrink-0" />Normal - Standard turnaround</span>
                     </SelectItem>
                     <SelectItem value="HIGH">
-                      <span className="inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />High - Expedited turnaround</span>
+                      <span className="inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-[var(--warn)] shrink-0" />High - Expedited turnaround</span>
                     </SelectItem>
                     <SelectItem value="URGENT">
-                      <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-rose-500 shrink-0" />Urgent - Immediate attention required</span>
+                      <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-[var(--bad)] shrink-0" />Urgent - Immediate attention required</span>
                     </SelectItem>
                   </SelectContent>
                 </Select>

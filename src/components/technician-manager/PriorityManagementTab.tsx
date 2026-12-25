@@ -224,14 +224,14 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
     switch (cat) {
       case 'IPHONE':
       case 'SMARTPHONE':
-        return <Smartphone className="w-4 h-4 text-sky-500 shrink-0" />;
+        return <Smartphone className="w-4 h-4 text-[var(--info)] shrink-0" />;
       case 'IPAD':
       case 'TABLET':
-        return <Tablet className="w-4 h-4 text-indigo-500 shrink-0" />;
+        return <Tablet className="w-4 h-4 text-[var(--brand)] shrink-0" />;
       case 'LAPTOP':
-        return <Laptop className="w-4 h-4 text-emerald-500 shrink-0" />;
+        return <Laptop className="w-4 h-4 text-[var(--ok)] shrink-0" />;
       case 'TV':
-        return <Tv className="w-4 h-4 text-amber-500 shrink-0" />;
+        return <Tv className="w-4 h-4 text-[var(--warn)] shrink-0" />;
       default:
         return <HelpCircle className="w-4 h-4 text-muted-foreground shrink-0" />;
     }
@@ -242,29 +242,29 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
       level: 'URGENT',
       label: 'Urgent',
       desc: 'Immediate emergency escalation. Technician receives urgent alert.',
-      badge: 'border-red-500/30 bg-red-500/10 text-red-500 dark:text-red-400',
-      dot: 'bg-red-500'
+      badge: 'border-[var(--bad)]/50 bg-red-500/10 text-[var(--bad)]',
+      dot: 'bg-[var(--bad)]'
     },
     {
       level: 'HIGH',
       label: 'High',
       desc: 'Expedited turnaround. Prioritized at top of technician queue.',
-      badge: 'border-amber-500/30 bg-amber-500/10 text-amber-500 dark:text-amber-400',
-      dot: 'bg-amber-500'
+      badge: 'border-[var(--warn)]/50 bg-amber-500/10 text-[var(--warn)]',
+      dot: 'bg-[var(--warn)]'
     },
     {
       level: 'NORMAL',
       label: 'Normal',
       desc: 'Standard turnaround queue based on arrival order.',
-      badge: 'border-blue-500/30 bg-blue-500/10 text-blue-500 dark:text-blue-400',
-      dot: 'bg-blue-500'
+      badge: 'border-[var(--info)]/50 bg-blue-500/10 text-[var(--info)]',
+      dot: 'bg-[var(--info)]'
     },
     {
       level: 'LOW',
       label: 'Low',
       desc: 'Flexible SLA or non-urgent diagnostic/inspection.',
-      badge: 'border-slate-500/30 bg-slate-500/10 text-slate-500 dark:text-slate-400',
-      dot: 'bg-slate-400'
+      badge: 'border-[var(--line-strong)] bg-[var(--ink-3)] text-[var(--ink-2)]',
+      dot: 'bg-[var(--ink-3)]'
     }
   ];
 
@@ -274,7 +274,7 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
       <div className="mts-surface-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-2xl bg-card border border-[var(--border-default)] shadow-xs min-w-0">
         <div className="min-w-0 flex-1">
           <h2 className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
-            <Flame className="w-5 h-5 text-red-500 shrink-0" />
+            <Flame className="w-5 h-5 text-[var(--bad)] shrink-0" />
             <span className="truncate">Priority Management & Expedited Queue</span>
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
@@ -319,27 +319,27 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
         </div>
       ) : (
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 min-w-0">
-        <Card className="border-red-500/30 bg-red-500/5 min-w-0">
+        <Card className="border-[var(--bad)]/50 bg-red-500/5 min-w-0">
           <CardContent className="p-3.5 sm:p-4 flex items-center justify-between gap-2 min-w-0">
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-red-500 break-words leading-snug">Urgent Repairs</p>
+              <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--bad)] break-words leading-snug">Urgent Repairs</p>
               <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">{urgentCount}</h3>
               <p className="text-[11px] text-muted-foreground mt-0.5 break-words leading-snug">Immediate escalation</p>
             </div>
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-red-500/10 flex items-center justify-center text-red-500 shrink-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-red-500/10 flex items-center justify-center text-[var(--bad)] shrink-0">
               <Flame className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-amber-500/30 bg-amber-500/5 min-w-0">
+        <Card className="border-[var(--warn)]/50 bg-amber-500/5 min-w-0">
           <CardContent className="p-3.5 sm:p-4 flex items-center justify-between gap-2 min-w-0">
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-amber-500 break-words leading-snug">High Priority</p>
+              <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--warn)] break-words leading-snug">High Priority</p>
               <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">{highCount}</h3>
               <p className="text-[11px] text-muted-foreground mt-0.5 break-words leading-snug">Expedited queue</p>
             </div>
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500 shrink-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-[var(--warn)] shrink-0">
               <AlertTriangle className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </CardContent>
@@ -382,7 +382,7 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
           onClick={() => setActiveView('urgent_high')}
           className="gap-2 shrink-0 cursor-pointer min-h-[38px] text-xs sm:text-sm font-semibold"
         >
-          <Flame className="w-4 h-4 text-red-500 shrink-0" />
+          <Flame className="w-4 h-4 text-[var(--bad)] shrink-0" />
           <span>Urgent & High Priority Queue</span>
           {(urgentCount + highCount) > 0 && (
             <Badge variant="secondary" className="ml-1 text-[11px] px-1.5 py-0.2 shrink-0 font-bold">
@@ -442,16 +442,16 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
               <SelectContent>
                 <SelectItem value="ALL">All Priority Levels</SelectItem>
                 <SelectItem value="URGENT">
-                  <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-rose-500 shrink-0" />Urgent</span>
+                  <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-[var(--bad)] shrink-0" />Urgent</span>
                 </SelectItem>
                 <SelectItem value="HIGH">
-                  <span className="inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />High</span>
+                  <span className="inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-[var(--warn)] shrink-0" />High</span>
                 </SelectItem>
                 <SelectItem value="NORMAL">
-                  <span className="inline-flex items-center gap-1.5"><Gauge className="w-3.5 h-3.5 text-blue-500 shrink-0" />Normal</span>
+                  <span className="inline-flex items-center gap-1.5"><Gauge className="w-3.5 h-3.5 text-[var(--info)] shrink-0" />Normal</span>
                 </SelectItem>
                 <SelectItem value="LOW">
-                  <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />Low</span>
+                  <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0" />Low</span>
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -484,7 +484,7 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
         <Card className="border-dashed p-8 sm:p-10 text-center">
           <div className="flex flex-col items-center justify-center max-w-sm mx-auto">
             <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-3 shrink-0">
-              <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+              <CheckCircle2 className="w-6 h-6 text-[var(--ok)]" />
             </div>
             <h3 className="font-semibold text-base sm:text-lg">No matching repairs</h3>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1">
@@ -557,11 +557,11 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
                         <span className="text-muted-foreground block sm:inline">Technician: </span>
                         {repair.technician ? (
                           <span className="font-semibold text-foreground inline-flex items-center gap-1.5 mt-0.5 sm:mt-0">
-                            <UserCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                            <UserCheck className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
                             {repair.technician.name}
                           </span>
                         ) : (
-                          <Badge variant="outline" className="text-amber-500 border-amber-500/30 bg-amber-500/10 text-[11px] px-1.5 py-0.2 shrink-0">
+                          <Badge variant="outline" className="text-[var(--warn)] border-[var(--warn)]/50 bg-amber-500/10 text-[11px] px-1.5 py-0.2 shrink-0">
                             Unassigned
                           </Badge>
                         )}
@@ -647,11 +647,11 @@ export const PriorityManagementTab: React.FC<PriorityManagementTabProps> = ({
                         <td className="px-4 py-3 align-middle">
                           {repair.technician ? (
                             <div className="flex items-center gap-1.5 font-medium text-foreground text-xs sm:text-sm truncate max-w-[150px]">
-                              <UserCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                              <UserCheck className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
                               <span className="truncate">{repair.technician.name}</span>
                             </div>
                           ) : (
-                            <Badge variant="outline" className="text-amber-500 border-amber-500/30 bg-amber-500/10 text-[11px] px-2 py-0.5 shrink-0">
+                            <Badge variant="outline" className="text-[var(--warn)] border-[var(--warn)]/50 bg-amber-500/10 text-[11px] px-2 py-0.5 shrink-0">
                               Unassigned
                             </Badge>
                           )}

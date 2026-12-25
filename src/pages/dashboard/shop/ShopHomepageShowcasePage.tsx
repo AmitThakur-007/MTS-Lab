@@ -922,7 +922,7 @@ export default function ShopHomepageShowcasePage() {
       {(!canEdit || counts.unavailableSource > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-default)] bg-[var(--surface-secondary)] px-4 py-3">
           {counts.unavailableSource > 0 ? (
-            <span className="inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300 font-semibold">
+            <span className="inline-flex items-center gap-1.5 text-xs text-[var(--warn)] font-semibold">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               {counts.unavailableSource} linked product or repair service item
               {counts.unavailableSource > 1 ? 's are' : ' is'} currently inactive/unpublished and hidden from the public homepage.
@@ -1204,7 +1204,7 @@ export default function ShopHomepageShowcasePage() {
                       className={cn(
                         'mts-surface-card rounded-2xl border p-3.5 transition-all cursor-pointer space-y-2.5',
                         isSelected
-                          ? 'border-slate-900 dark:border-amber-400 bg-[var(--surface-primary)] ring-1 ring-slate-900/15 dark:ring-amber-400/20'
+                          ? 'border-[var(--line-strong)] bg-[var(--surface-primary)] ring-1 ring-slate-900/15'
                           : 'border-[var(--border-default)] bg-[var(--surface-primary)] hover:bg-[var(--surface-secondary)]',
                         draggedSectionId === section.id && 'opacity-60'
                       )}
@@ -1234,8 +1234,8 @@ export default function ShopHomepageShowcasePage() {
                           className={cn(
                             'text-[10px] font-bold shrink-0',
                             section.isActive && section.isPublished
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                              : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                              ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
+                              : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
                           )}
                         >
                           {section.isActive && section.isPublished
@@ -1309,7 +1309,7 @@ export default function ShopHomepageShowcasePage() {
                                 size="icon"
                                 onClick={() => setDeleteTarget({ kind: 'SECTION', section })}
                                 aria-label={`Delete ${section.title}`}
-                                className="h-7 w-7 rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 cursor-pointer"
+                                className="h-7 w-7 rounded-lg text-[var(--bad)] hover:bg-[var(--bad-soft)] cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </Button>
@@ -1628,8 +1628,8 @@ export default function ShopHomepageShowcasePage() {
                                     className={cn(
                                       'text-[10px] font-bold',
                                       item.isActive
-                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                                        : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                                        ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
+                                        : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
                                     )}
                                   >
                                     {item.isActive ? 'Active' : 'Hidden'}
@@ -1637,7 +1637,7 @@ export default function ShopHomepageShowcasePage() {
                                   {sourceUnavailable && (
                                     <Badge
                                       variant="outline"
-                                      className="text-[10px] font-bold bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
+                                      className="text-[10px] font-bold bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30"
                                     >
                                       Source {item.sourceStatus || 'Unavailable'} · Hidden Publicly
                                     </Badge>
@@ -1767,7 +1767,7 @@ export default function ShopHomepageShowcasePage() {
                                     })
                                   }
                                   aria-label={`Remove ${item.title}`}
-                                  className="h-8 w-8 rounded-xl text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 cursor-pointer"
+                                  className="h-8 w-8 rounded-xl text-[var(--bad)] hover:bg-[var(--bad-soft)] cursor-pointer"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </Button>
@@ -1849,8 +1849,8 @@ export default function ShopHomepageShowcasePage() {
                             className={cn(
                               'text-[10px] font-bold',
                               slot.isActive && slot.isPublished
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                                : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                                ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
+                                : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
                             )}
                           >
                             {slot.isActive && slot.isPublished
@@ -1950,7 +1950,7 @@ export default function ShopHomepageShowcasePage() {
                             size="icon"
                             onClick={() => setDeleteTarget({ kind: 'SLOT', slot })}
                             aria-label={`Delete ${slot.name}`}
-                            className="h-8 w-8 rounded-xl text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 cursor-pointer"
+                            className="h-8 w-8 rounded-xl text-[var(--bad)] hover:bg-[var(--bad-soft)] cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>
@@ -2015,7 +2015,7 @@ export default function ShopHomepageShowcasePage() {
           <div className="overflow-x-auto pb-4">
             <div
               className={cn(
-                'mx-auto rounded-3xl border border-[var(--border-default)] bg-[#F8FAFC] dark:bg-[#090D16] p-4 sm:p-6 lg:p-8 space-y-12 transition-all',
+                'mx-auto rounded-3xl border border-[var(--border-default)] bg-[#F8FAFC] p-4 sm:p-6 lg:p-8 space-y-12 transition-all',
                 previewViewport === 'mobile'
                   ? 'w-[390px] max-w-full'
                   : previewViewport === 'tablet'

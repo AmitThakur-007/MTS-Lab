@@ -124,7 +124,7 @@ export function BannerLivePreviewModal({
         <div
           className={cn(
             'p-4 sm:p-6 transition-colors min-h-[360px] flex flex-col items-center justify-center gap-4',
-            themeMode === 'dark' ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-900'
+            themeMode === 'dark' ? 'bg-[var(--brand-fill)] text-[var(--on-brand)]' : 'bg-[var(--raised)] text-[var(--ink)]'
           )}
         >
           <div className={cn('mx-auto transition-all duration-200', previewFrameWidth)}>
@@ -141,8 +141,8 @@ export function BannerLivePreviewModal({
               className={cn(
                 'w-full max-w-4xl rounded-xl border p-3.5 text-xs flex flex-wrap items-center justify-between gap-2',
                 themeMode === 'dark'
-                  ? 'border-white/10 bg-slate-900/70 text-slate-300'
-                  : 'border-slate-200 bg-white text-slate-600'
+                  ? 'border-white/10 bg-slate-900/70 text-[var(--ink-3)]'
+                  : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)]'
               )}
             >
               <div className="flex flex-wrap items-center gap-3">
@@ -154,7 +154,7 @@ export function BannerLivePreviewModal({
                     : `${targetBanner.desktopConfig.objectFit} (${targetBanner.desktopConfig.aspectRatio})`}
                 </span>
                 {device === 'mobile' && !targetBanner.mobileImageUrl && (
-                  <span className="text-amber-500 font-semibold">
+                  <span className="text-[var(--warn)] font-semibold">
                     No separate smartphone image uploaded — displaying desktop image fallback.
                   </span>
                 )}

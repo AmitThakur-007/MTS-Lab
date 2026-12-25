@@ -228,7 +228,7 @@ export default function ShopWhatsappSettingsPage() {
                     type="button"
                     disabled={!capabilities.canManageSettings}
                     onClick={() => appendToken(tok)}
-                    className="px-2 py-0.5 rounded-lg border border-[var(--border-default)] bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[11px] font-mono text-cyan-600 dark:text-cyan-400 cursor-pointer"
+                    className="px-2 py-0.5 rounded-lg border border-[var(--border-default)] bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[11px] font-mono text-[var(--info)] cursor-pointer"
                   >
                     {tok}
                   </button>
@@ -271,11 +271,11 @@ export default function ShopWhatsappSettingsPage() {
         <Card className="lg:col-span-5 mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)]">
           <CardContent className="p-5 space-y-4">
             <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--text-primary)]">
-              <MessageCircle className="w-4 h-4 text-emerald-500" />
+              <MessageCircle className="w-4 h-4 text-[var(--ok)]" />
               Live Customer Message Preview
             </div>
 
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/90 text-emerald-50 p-4 space-y-3">
+            <div className="rounded-2xl border border-[var(--ok)]/50 bg-emerald-950/90 text-emerald-50 p-4 space-y-3">
               <div className="flex items-center justify-between text-[11px] text-emerald-300 font-semibold">
                 <span>To: {current.displayPhone || current.whatsappNumber}</span>
                 <span>WhatsApp Showcase</span>
@@ -284,7 +284,7 @@ export default function ShopWhatsappSettingsPage() {
                 {samplePayload.message}
               </p>
               <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold">
+                <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--ok)] text-[var(--ink)] text-xs font-extrabold">
                   <MessageCircle className="w-4 h-4" />
                   {current.ctaButtonLabel || 'Enquire on WhatsApp'}
                 </span>

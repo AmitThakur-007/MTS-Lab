@@ -123,68 +123,68 @@ export default function ShopOverviewPage() {
       value: metrics.totalProducts,
       sub: `${metrics.archivedProducts} archived`,
       icon: ShoppingBag,
-      tone: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400',
+      tone: 'bg-[var(--brand-soft)] text-[var(--brand)]',
     },
     {
       label: 'Published Products',
       value: metrics.publishedProducts,
       sub: 'Live on public shop',
       icon: CheckCircle2,
-      tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400',
+      tone: 'bg-[var(--ok-soft)] text-[var(--ok)]',
     },
     {
       label: 'Draft Products',
       value: metrics.draftProducts,
       sub: 'Pending review/publish',
       icon: FileEdit,
-      tone: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400',
+      tone: 'bg-[var(--warn-soft)] text-[var(--warn)]',
     },
     {
       label: 'Unpublished Products',
       value: metrics.unpublishedProducts,
       sub: 'Hidden from storefront',
       icon: EyeOff,
-      tone: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+      tone: 'bg-[var(--raised)] text-[var(--ink-2)]',
     },
     {
       label: 'Active Categories',
       value: metrics.activeCategories,
       sub: `${metrics.totalCategories} total categories`,
       icon: FolderTree,
-      tone: 'bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400',
+      tone: 'bg-[var(--info-soft)] text-[var(--info)]',
     },
     {
       label: 'Out-of-Stock Products',
       value: metrics.outOfStockProducts,
       sub: 'Marked unavailable/0 units',
       icon: AlertTriangle,
-      tone: 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400',
+      tone: 'bg-[var(--bad-soft)] text-[var(--bad)]',
     },
     {
       label: 'Media Assets',
       value: metrics.totalMediaAssets,
       sub: 'Optimized shop images',
       icon: Images,
-      tone: 'bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400',
+      tone: 'bg-[var(--brand-soft)] text-[var(--brand)]',
     },
     {
       label: 'Archived Products',
       value: metrics.archivedProducts,
       sub: 'Retained catalog records',
       icon: Archive,
-      tone: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+      tone: 'bg-[var(--raised)] text-[var(--ink-2)]',
     },
   ];
 
   const renderStatusBadge = (status: ShopProductRecord['status']) => {
     const cls =
       status === 'PUBLISHED'
-        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+        ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
         : status === 'DRAFT'
-        ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+        ? 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30'
         : status === 'UNPUBLISHED'
-        ? 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-        : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800';
+        ? 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
+        : 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30';
     return (
       <Badge variant="outline" className={cn('text-[10px] font-bold rounded-md px-2 py-0.5 shrink-0', cls)}>
         {SHOP_PRODUCT_STATUS_LABELS[status]}
@@ -322,7 +322,7 @@ export default function ShopOverviewPage() {
             className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] hover:bg-[var(--surface-hover)] p-3.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-cyan-50 dark:bg-cyan-950/60 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-[var(--info-soft)] text-[var(--info)] flex items-center justify-center shrink-0">
                 <ImageIcon className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -345,7 +345,7 @@ export default function ShopOverviewPage() {
           )}
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[var(--ok-soft)] text-[var(--ok)] flex items-center justify-center shrink-0">
               <MessageCircleQuestion className="w-4 h-4" />
             </div>
             <div className="min-w-0">

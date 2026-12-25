@@ -213,10 +213,10 @@ export function InventoryFilesManager({
     const isImg = file.fileType?.includes('image') || /\.(png|jpe?g|webp|gif)$/i.test(safeUrl);
     const isZip = /\.(zip|rar|7z|tar|gz)$/i.test(safeUrl);
 
-    if (isPdf) return <FileText className="h-5 w-5 text-rose-500" />;
-    if (isImg) return <ImageIcon className="h-5 w-5 text-emerald-500" />;
-    if (isZip) return <FileArchive className="h-5 w-5 text-amber-500" />;
-    return <File className="h-5 w-5 text-indigo-500" />;
+    if (isPdf) return <FileText className="h-5 w-5 text-[var(--bad)]" />;
+    if (isImg) return <ImageIcon className="h-5 w-5 text-[var(--ok)]" />;
+    if (isZip) return <FileArchive className="h-5 w-5 text-[var(--warn)]" />;
+    return <File className="h-5 w-5 text-[var(--brand)]" />;
   };
 
   // Open Upload Modal
@@ -396,17 +396,17 @@ export function InventoryFilesManager({
       <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
         <div className="flex items-center gap-2 flex-1">
           <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)]" />
             <Input
               placeholder="Search files, schematics, boardviews..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="mts-input-surface pl-9 h-10 rounded-2xl border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/70 text-xs focus:bg-white dark:focus:bg-slate-900"
+              className="mts-input-surface pl-9 h-10 rounded-2xl border-[var(--line)] bg-[var(--raised)] text-xs focus:bg-[var(--surface)]"
             />
             {searchQuery && (
               <button 
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-3)] hover:text-[var(--ink-2)]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -421,8 +421,8 @@ export function InventoryFilesManager({
                 className={cn(
                   "px-2.5 py-1 rounded-xl text-[11px] font-bold transition-all border cursor-pointer",
                   typeFilter === t
-                    ? "mts-btn-primary bg-black dark:bg-indigo-600 text-white border-black dark:border-indigo-600"
-                    : "mts-btn-secondary bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    ? "mts-btn-primary border-black"
+                    : "mts-btn-secondary bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:bg-[var(--raised)]"
                 )}
               >
                 {t === 'ALL' ? 'All' : t === 'PDF' ? 'PDFs' : t === 'IMAGE' ? 'Images' : 'Docs'}
@@ -435,7 +435,7 @@ export function InventoryFilesManager({
           <Button
             onClick={handleOpenUpload}
             size="sm"
-            className="mts-btn-primary rounded-2xl h-10 bg-black hover:bg-slate-800 text-white font-bold text-xs shadow-xs shrink-0"
+            className="mts-btn-primary rounded-2xl h-10 font-bold text-xs shadow-xs shrink-0"
           >
             <Upload className="h-3.5 w-3.5 mr-1.5" />
             Upload File / Spec
@@ -446,16 +446,16 @@ export function InventoryFilesManager({
       {/* Files Grid / Empty State */}
       {loading ? (
         <div className="py-12 flex flex-col items-center justify-center gap-2">
-          <Loader2 className="h-8 w-8 text-slate-400 animate-spin" />
-          <p className="text-xs font-bold text-slate-400">Loading documents...</p>
+          <Loader2 className="h-8 w-8 text-[var(--ink-3)] animate-spin" />
+          <p className="text-xs font-bold text-[var(--ink-3)]">Loading documents...</p>
         </div>
       ) : filteredFiles.length === 0 ? (
-        <Card className="mts-surface-secondary rounded-3xl border-dashed border-2 border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-slate-900/50 p-8 text-center">
-          <FileText className="h-10 w-10 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
-          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+        <Card className="mts-surface-secondary rounded-3xl border-dashed border-2 border-[var(--line)] bg-[var(--raised)] p-8 text-center">
+          <FileText className="h-10 w-10 text-[var(--ink-3)] mx-auto mb-2" />
+          <h4 className="text-sm font-bold text-[var(--ink)]">
             {searchQuery ? 'No matching files found' : 'No files or technical schematics uploaded'}
           </h4>
-          <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+          <p className="text-xs text-[var(--ink-3)] mt-1 max-w-sm mx-auto">
             {searchQuery 
               ? 'Try changing your search term or file type filter.' 
               : `Upload service manuals, pinout schematics, boardviews, or datasheets for ${itemName || category || model || brand || 'this inventory folder'}.`}
@@ -465,7 +465,7 @@ export function InventoryFilesManager({
               onClick={handleOpenUpload}
               size="sm"
               variant="outline"
-              className="mts-btn-secondary rounded-2xl border-slate-200 dark:border-slate-700 font-bold text-xs mt-3"
+              className="mts-btn-secondary rounded-2xl border-[var(--line)] font-bold text-xs mt-3"
             >
               <Upload className="h-3.5 w-3.5 mr-1.5" />
               Upload First File
@@ -483,20 +483,20 @@ export function InventoryFilesManager({
               return (
                 <Card 
                   key={file.id} 
-                  className="mts-surface-card rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-xs transition-all overflow-hidden flex flex-col justify-between"
+                  className="mts-surface-card rounded-2xl border-[var(--line)] bg-[var(--surface)] hover:border-[var(--line-strong)] hover:shadow-xs transition-all overflow-hidden flex flex-col justify-between"
                 >
                   <CardContent className="p-4 space-y-3">
                     <div className="flex items-start gap-3">
-                      <div className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
+                      <div className="h-10 w-10 rounded-xl bg-[var(--raised)] flex items-center justify-center shrink-0">
                         {getFileIcon(file)}
                       </div>
                       <div className="min-w-0 flex-1">
                         <Tooltip content={file.name} side="top" maxWidth={280}>
-                          <h5 className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                          <h5 className="font-bold text-xs text-[var(--ink)] truncate">
                             {file.name}
                           </h5>
                         </Tooltip>
-                        <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
+                        <div className="flex items-center gap-1.5 text-[10px] text-[var(--ink-3)] mt-0.5">
                           <span>{formatFileSize(file.fileSize)}</span>
                           <span>•</span>
                           <span>{format(new Date(file.createdAt), 'MMM dd, yyyy')}</span>
@@ -505,15 +505,15 @@ export function InventoryFilesManager({
                     </div>
 
                     {file.description && (
-                      <p className="mts-surface-secondary text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2 bg-slate-50 dark:bg-slate-800/60 p-2 rounded-xl">
+                      <p className="mts-surface-secondary text-[11px] text-[var(--ink-2)] line-clamp-2 bg-[var(--raised)] p-2 rounded-xl">
                         {file.description}
                       </p>
                     )}
 
                     {/* Folder Breadcrumb Tag */}
                     {(file.brand || file.model || file.category) && (
-                      <div className="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate">
-                        <Folder className="h-3 w-3 text-amber-500 shrink-0" />
+                      <div className="flex items-center gap-1 text-[10px] text-[var(--ink-2)] font-medium truncate">
+                        <Folder className="h-3 w-3 text-[var(--warn)] shrink-0" />
                         <span>{file.brand || 'Root'}</span>
                         {file.model && <><span>&rsaquo;</span><span>{file.model}</span></>}
                         {file.category && <><span>&rsaquo;</span><span>{file.category}</span></>}
@@ -522,7 +522,7 @@ export function InventoryFilesManager({
                   </CardContent>
 
                   {/* File Action Toolbar */}
-                  <div className="mts-surface-secondary p-2.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1">
+                  <div className="mts-surface-secondary p-2.5 bg-[var(--raised)] border-t border-[var(--line)] flex items-center justify-between gap-1">
                     <div className="flex items-center gap-1">
                       <Tooltip content="Preview / View File" side="top">
                         <Button
@@ -530,7 +530,7 @@ export function InventoryFilesManager({
                           variant="ghost"
                           onClick={() => handleOpenPreview(file)}
                           aria-label="Preview / View File"
-                          className="rounded-lg text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700"
+                          className="rounded-lg text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--line)]"
                         >
                           <Eye className="h-3.5 w-3.5" />
                         </Button>
@@ -543,14 +543,14 @@ export function InventoryFilesManager({
                             rel="noopener noreferrer"
                             download={file.name}
                             aria-label="Direct Download"
-                            className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors inline-flex items-center justify-center"
+                            className="p-1.5 rounded-lg text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--line)] transition-colors inline-flex items-center justify-center"
                           >
                             <Download className="h-3.5 w-3.5" />
                           </a>
                         ) : (
                           <span
                             aria-label="Blocked unsafe download URL"
-                            className="p-1.5 rounded-lg text-slate-300 dark:text-slate-600 cursor-not-allowed inline-flex items-center justify-center"
+                            className="p-1.5 rounded-lg text-[var(--ink-3)] cursor-not-allowed inline-flex items-center justify-center"
                           >
                             <AlertTriangle className="h-3.5 w-3.5" />
                           </span>
@@ -566,7 +566,7 @@ export function InventoryFilesManager({
                             variant="ghost"
                             onClick={() => handleOpenEdit(file)}
                             aria-label="Rename / Edit"
-                            className="rounded-lg text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700"
+                            className="rounded-lg text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--line)]"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
                           </Button>
@@ -577,7 +577,7 @@ export function InventoryFilesManager({
                             variant="ghost"
                             onClick={() => handleOpenMove(file)}
                             aria-label="Move to another folder"
-                            className="rounded-lg text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60"
+                            className="rounded-lg text-[var(--ink-2)] hover:text-[var(--brand)] hover:bg-[var(--brand-soft)]"
                           >
                             <MoveRight className="h-3.5 w-3.5" />
                           </Button>
@@ -589,7 +589,7 @@ export function InventoryFilesManager({
                               variant="ghost"
                               onClick={() => handleOpenDelete(file)}
                               aria-label="Delete File"
-                              className="rounded-lg text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/60"
+                              className="rounded-lg text-rose-400 hover:text-[var(--bad)] hover:bg-[var(--bad-soft)]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
@@ -619,12 +619,12 @@ export function InventoryFilesManager({
       {/* 1. UPLOAD FILE MODAL */}
       {/* ========================================================= */}
       <Dialog open={isUploadOpen} onOpenChange={setIsUploadOpen}>
-        <DialogContent className="mts-modal-surface max-w-lg rounded-3xl p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="mts-modal-surface max-w-lg rounded-3xl p-6 bg-[var(--surface)] border-[var(--line)]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-              <Upload className="h-5 w-5 text-indigo-600 dark:text-indigo-400" /> Upload Inventory File / Spec Sheet
+            <DialogTitle className="text-lg font-black text-[var(--ink)] flex items-center gap-2">
+              <Upload className="h-5 w-5 text-[var(--brand)]" /> Upload Inventory File / Spec Sheet
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Attach technical manuals, schematics, boardviews, or component datasheets.
             </DialogDescription>
           </DialogHeader>
@@ -636,8 +636,8 @@ export function InventoryFilesManager({
               className={cn(
                 "border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2",
                 selectedUploadFile 
-                  ? "border-emerald-400 dark:border-emerald-600 bg-emerald-50/40 dark:bg-emerald-950/30" 
-                  : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600"
+                  ? "border-[var(--ok)]/50 bg-[var(--ok-soft)]" 
+                  : "border-[var(--line)] bg-[var(--raised)] hover:bg-[var(--raised)] hover:border-[var(--line-strong)]"
               )}
             >
               <input 
@@ -649,70 +649,70 @@ export function InventoryFilesManager({
               />
               {selectedUploadFile ? (
                 <>
-                  <FileText className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">{selectedUploadFile.name}</span>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400">{formatFileSize(selectedUploadFile.size)}</span>
-                  <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold underline">Click to choose another</span>
+                  <FileText className="h-8 w-8 text-[var(--ok)]" />
+                  <span className="text-xs font-bold text-[var(--ink)]">{selectedUploadFile.name}</span>
+                  <span className="text-[10px] text-[var(--ink-2)]">{formatFileSize(selectedUploadFile.size)}</span>
+                  <span className="text-[10px] text-[var(--brand)] font-semibold underline">Click to choose another</span>
                 </>
               ) : (
                 <>
-                  <Upload className="h-8 w-8 text-slate-400" />
-                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Click or Drag file here to upload</span>
-                  <span className="text-[10px] text-slate-400">Supports PDF, Images, Word, Excel, ZIP (Max 25MB)</span>
+                  <Upload className="h-8 w-8 text-[var(--ink-3)]" />
+                  <span className="text-xs font-bold text-[var(--ink-2)]">Click or Drag file here to upload</span>
+                  <span className="text-[10px] text-[var(--ink-3)]">Supports PDF, Images, Word, Excel, ZIP (Max 25MB)</span>
                 </>
               )}
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-200">File Display Title <span className="text-rose-500">*</span></label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">File Display Title <span className="text-[var(--bad)]">*</span></label>
               <Input
                 required
                 placeholder="e.g. iPhone 14 Pro Motherboard Schematic Rev 2"
                 value={uploadForm.name}
                 onChange={e => setUploadForm({ ...uploadForm, name: e.target.value })}
-                className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-xs font-semibold"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Brand</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Brand</label>
                 <Input
                   placeholder="e.g. Apple, Samsung"
                   value={uploadForm.targetBrand}
                   onChange={e => setUploadForm({ ...uploadForm, targetBrand: e.target.value })}
-                  className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-xs"
+                  className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-xs"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Model</label>
+                <label className="text-xs font-bold text-[var(--ink-2)]">Model</label>
                 <Input
                   placeholder="e.g. Galaxy S23 Ultra"
                   value={uploadForm.targetModel}
                   onChange={e => setUploadForm({ ...uploadForm, targetModel: e.target.value })}
-                  className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-xs"
+                  className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-xs"
                 />
               </div>
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Category</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Category</label>
               <Input
                 placeholder="e.g. Displays, Schematics, Repair Tools"
                 value={uploadForm.targetCategory}
                 onChange={e => setUploadForm({ ...uploadForm, targetCategory: e.target.value })}
-                className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-xs"
+                className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-xs"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Description / Technical Notes (Optional)</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Description / Technical Notes (Optional)</label>
               <Input
                 placeholder="e.g. Pinout voltage values, test points, revision notes"
                 value={uploadForm.description}
                 onChange={e => setUploadForm({ ...uploadForm, description: e.target.value })}
-                className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-xs"
+                className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-xs"
               />
             </div>
 
@@ -720,7 +720,7 @@ export function InventoryFilesManager({
               <Button type="button" variant="outline" onClick={() => setIsUploadOpen(false)} className="mts-btn-secondary rounded-xl h-10 text-xs">
                 Cancel
               </Button>
-              <Button type="submit" disabled={submitting || !selectedUploadFile} className="mts-btn-primary rounded-xl h-10 bg-black text-white font-bold text-xs px-6">
+              <Button type="submit" disabled={submitting || !selectedUploadFile} className="mts-btn-primary rounded-xl h-10 font-bold text-xs px-6">
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
                 Upload & Save
               </Button>
@@ -733,30 +733,30 @@ export function InventoryFilesManager({
       {/* 2. EDIT FILE MODAL */}
       {/* ========================================================= */}
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-        <DialogContent className="mts-modal-surface max-w-md rounded-3xl p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="mts-modal-surface max-w-md rounded-3xl p-6 bg-[var(--surface)] border-[var(--line)]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-              <Edit3 className="h-5 w-5 text-amber-500" /> Edit File Details
+            <DialogTitle className="text-lg font-black text-[var(--ink)] flex items-center gap-2">
+              <Edit3 className="h-5 w-5 text-[var(--warn)]" /> Edit File Details
             </DialogTitle>
           </DialogHeader>
 
           <form onSubmit={handleEditSubmit} className="space-y-3.5 py-2">
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-200">File Name</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">File Name</label>
               <Input
                 required
                 value={editForm.name}
                 onChange={e => setEditForm({ ...editForm, name: e.target.value })}
-                className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-xs font-semibold"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Description</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Description</label>
               <Input
                 value={editForm.description}
                 onChange={e => setEditForm({ ...editForm, description: e.target.value })}
-                className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-xs"
+                className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-xs"
               />
             </div>
 
@@ -764,7 +764,7 @@ export function InventoryFilesManager({
               <Button type="button" variant="outline" onClick={() => setIsEditOpen(false)} className="mts-btn-secondary rounded-xl h-10 text-xs">
                 Cancel
               </Button>
-              <Button type="submit" disabled={submitting} className="mts-btn-primary rounded-xl h-10 bg-black text-white font-bold text-xs px-6">
+              <Button type="submit" disabled={submitting} className="mts-btn-primary rounded-xl h-10 font-bold text-xs px-6">
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : 'Save Changes'}
               </Button>
             </DialogFooter>
@@ -776,45 +776,45 @@ export function InventoryFilesManager({
       {/* 3. MOVE FILE MODAL */}
       {/* ========================================================= */}
       <Dialog open={isMoveOpen} onOpenChange={setIsMoveOpen}>
-        <DialogContent className="mts-modal-surface max-w-md rounded-3xl p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="mts-modal-surface max-w-md rounded-3xl p-6 bg-[var(--surface)] border-[var(--line)]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-              <MoveRight className="h-5 w-5 text-indigo-600 dark:text-indigo-400" /> Move File to Folder
+            <DialogTitle className="text-lg font-black text-[var(--ink)] flex items-center gap-2">
+              <MoveRight className="h-5 w-5 text-[var(--brand)]" /> Move File to Folder
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
-              Relocate file <span className="font-bold text-slate-900 dark:text-white">{selectedFile?.name}</span> to another branch.
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
+              Relocate file <span className="font-bold text-[var(--ink)]">{selectedFile?.name}</span> to another branch.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleMoveSubmit} className="space-y-3 py-2">
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Target Brand <span className="text-rose-500">*</span></label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Target Brand <span className="text-[var(--bad)]">*</span></label>
               <Input
                 required
                 placeholder="e.g. Apple, Samsung"
                 value={moveForm.targetBrand}
                 onChange={e => setMoveForm({ ...moveForm, targetBrand: e.target.value })}
-                className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-xs font-semibold"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Target Model (Optional)</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Target Model (Optional)</label>
               <Input
                 placeholder="e.g. iPhone 14 Pro"
                 value={moveForm.targetModel}
                 onChange={e => setMoveForm({ ...moveForm, targetModel: e.target.value })}
-                className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-xs"
+                className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-xs"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Target Category (Optional)</label>
+              <label className="text-xs font-bold text-[var(--ink-2)]">Target Category (Optional)</label>
               <Input
                 placeholder="e.g. Technical Documentation"
                 value={moveForm.targetCategory}
                 onChange={e => setMoveForm({ ...moveForm, targetCategory: e.target.value })}
-                className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-xs"
+                className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-xs"
               />
             </div>
 
@@ -822,7 +822,7 @@ export function InventoryFilesManager({
               <Button type="button" variant="outline" onClick={() => setIsMoveOpen(false)} className="mts-btn-secondary rounded-xl h-10 text-xs">
                 Cancel
               </Button>
-              <Button type="submit" disabled={submitting} className="mts-btn-primary rounded-xl h-10 bg-black text-white font-bold text-xs px-6">
+              <Button type="submit" disabled={submitting} className="mts-btn-primary rounded-xl h-10 font-bold text-xs px-6">
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : 'Confirm Move'}
               </Button>
             </DialogFooter>
@@ -834,13 +834,13 @@ export function InventoryFilesManager({
       {/* 4. DELETE FILE CONFIRMATION */}
       {/* ========================================================= */}
       <Dialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
-        <DialogContent className="mts-modal-surface max-w-md rounded-3xl p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="mts-modal-surface max-w-md rounded-3xl p-6 bg-[var(--surface)] border-[var(--line)]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-black text-rose-600 dark:text-rose-400 flex items-center gap-2">
+            <DialogTitle className="text-lg font-black text-[var(--bad)] flex items-center gap-2">
               <AlertTriangle className="h-5 w-5" /> Delete File?
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
-              Are you sure you want to delete <span className="font-bold text-slate-900 dark:text-white">{selectedFile?.name}</span>? This action cannot be undone.
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
+              Are you sure you want to delete <span className="font-bold text-[var(--ink)]">{selectedFile?.name}</span>? This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
 
@@ -865,26 +865,26 @@ export function InventoryFilesManager({
       {/* 5. PREVIEW FILE MODAL */}
       {/* ========================================================= */}
       <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
-        <DialogContent className="mts-modal-surface max-w-3xl rounded-3xl p-6 max-h-[90vh] flex flex-col bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="mts-modal-surface max-w-3xl rounded-3xl p-6 max-h-[90vh] flex flex-col bg-[var(--surface)] border-[var(--line)]">
           <DialogHeader>
-            <DialogTitle className="text-base font-black text-slate-900 dark:text-white truncate">
+            <DialogTitle className="text-base font-black text-[var(--ink)] truncate">
               {selectedFile?.name}
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
+            <DialogDescription className="text-xs text-[var(--ink-2)] flex items-center gap-2">
               <span>{formatFileSize(selectedFile?.fileSize)}</span>
               <span>•</span>
               <span>{selectedFile?.fileType || 'File'}</span>
             </DialogDescription>
           </DialogHeader>
 
-          <div className="mts-surface-secondary flex-1 overflow-auto my-3 min-h-[300px] flex items-center justify-center bg-slate-100 dark:bg-slate-800 rounded-2xl p-2">
+          <div className="mts-surface-secondary flex-1 overflow-auto my-3 min-h-[300px] flex items-center justify-center bg-[var(--raised)] rounded-2xl p-2">
             {(() => {
               const safeSelectedUrl = sanitizeSafeFilePreviewUrl(selectedFile?.url);
               if (!selectedFile?.url || !safeSelectedUrl) {
                 return (
                   <div className="text-center p-8 space-y-3">
-                    <AlertTriangle className="h-12 w-12 text-amber-500 mx-auto" />
-                    <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold">
+                    <AlertTriangle className="h-12 w-12 text-[var(--warn)] mx-auto" />
+                    <p className="text-xs text-[var(--ink-2)] font-semibold">
                       File preview and download are blocked because the file URL uses an unsupported or unsafe format.
                     </p>
                   </div>
@@ -901,8 +901,8 @@ export function InventoryFilesManager({
                     className="max-h-[60vh] max-w-full object-contain rounded-xl"
                     fallback={
                       <div className="text-center p-8 space-y-3">
-                        <AlertTriangle className="h-12 w-12 text-amber-500 mx-auto" />
-                        <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold">
+                        <AlertTriangle className="h-12 w-12 text-[var(--warn)] mx-auto" />
+                        <p className="text-xs text-[var(--ink-2)] font-semibold">
                           Image preview failed to load. You can still try downloading the file directly.
                         </p>
                       </div>
@@ -923,14 +923,14 @@ export function InventoryFilesManager({
               }
               return (
                 <div className="text-center p-8 space-y-3">
-                  <FileText className="h-16 w-16 text-slate-400 mx-auto" />
-                  <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold">Preview not supported for this file format.</p>
+                  <FileText className="h-16 w-16 text-[var(--ink-3)] mx-auto" />
+                  <p className="text-xs text-[var(--ink-2)] font-semibold">Preview not supported for this file format.</p>
                   <a
                     href={safeSelectedUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     download={selectedFile.name}
-                    className="mts-btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-black text-white text-xs font-bold"
+                    className="mts-btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold"
                   >
                     <Download className="h-4 w-4" /> Download to View
                   </a>
@@ -948,13 +948,13 @@ export function InventoryFilesManager({
                   target="_blank"
                   rel="noopener noreferrer"
                   download={selectedFile?.name}
-                  className="mts-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="mts-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[var(--line)] text-xs font-bold text-[var(--ink-2)] hover:bg-[var(--raised)]"
                 >
                   <Download className="h-3.5 w-3.5" /> Download
                 </a>
               ) : null;
             })()}
-            <Button type="button" onClick={() => setIsPreviewOpen(false)} className="mts-btn-primary rounded-xl h-10 bg-black text-white font-bold text-xs px-6">
+            <Button type="button" onClick={() => setIsPreviewOpen(false)} className="mts-btn-primary rounded-xl h-10 font-bold text-xs px-6">
               Close Preview
             </Button>
           </DialogFooter>

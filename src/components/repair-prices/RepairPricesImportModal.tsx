@@ -408,7 +408,7 @@ export default function RepairPricesImportModal({
   const renderActionBadge = (row: PreviewRow) => {
     if (row.action === 'CREATE') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--ok)]/30">
           <CheckCircle2 className="w-3 h-3 shrink-0" />
           New
         </span>
@@ -416,7 +416,7 @@ export default function RepairPricesImportModal({
     }
     if (row.action === 'UPDATE') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)]/30">
           <RefreshCw className="w-3 h-3 shrink-0" />
           {row.priceChanged ? 'Price Update' : 'Update'}
         </span>
@@ -424,7 +424,7 @@ export default function RepairPricesImportModal({
     }
     if (row.action === 'UNCHANGED') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[var(--raised)] text-[var(--ink-2)] border border-[var(--line)]">
           <MinusCircle className="w-3 h-3 shrink-0" />
           Unchanged
         </span>
@@ -432,7 +432,7 @@ export default function RepairPricesImportModal({
     }
     if (row.action === 'SKIP') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]/30">
           <SkipForward className="w-3 h-3 shrink-0" />
           Skipped
         </span>
@@ -440,14 +440,14 @@ export default function RepairPricesImportModal({
     }
     if (row.action === 'DUPLICATE') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800/70">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]/30">
           <Copy className="w-3 h-3 shrink-0" />
           Duplicate
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70">
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[var(--bad-soft)] text-[var(--bad)] border border-[var(--bad)]/30">
         <XCircle className="w-3 h-3 shrink-0" />
         Invalid
       </span>
@@ -456,19 +456,19 @@ export default function RepairPricesImportModal({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="w-[96vw] sm:max-w-5xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 shadow-2xl max-h-[92dvh] flex flex-col gap-0 overflow-hidden">
+      <DialogContent className="w-[96vw] sm:max-w-5xl bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-4 sm:p-6 shadow-2xl max-h-[92dvh] flex flex-col gap-0 overflow-hidden">
         {/* Header */}
-        <DialogHeader className="pb-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
+        <DialogHeader className="pb-4 border-b border-[var(--line)] shrink-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/70 dark:border-indigo-800/60 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] border border-[var(--brand)]/30 flex items-center justify-center shrink-0">
                 <Upload className="w-5 h-5" />
               </div>
               <div>
-                <DialogTitle className="text-lg sm:text-xl font-black text-slate-950 dark:text-white tracking-tight">
+                <DialogTitle className="text-lg sm:text-xl font-black text-[var(--ink)] tracking-tight">
                   Bulk Import Services & Repair Prices
                 </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+                <DialogDescription className="text-xs text-[var(--ink-2)] font-medium mt-0.5">
                   Download structured templates, validate spreadsheet changes row-by-row, and apply safely.
                 </DialogDescription>
               </div>
@@ -489,10 +489,10 @@ export default function RepairPricesImportModal({
                     key={s.key}
                     className={`px-2.5 py-1 rounded-lg border ${
                       isActive
-                        ? 'bg-slate-900 dark:bg-indigo-600 text-white border-slate-900 dark:border-indigo-500'
+                        ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--line-strong)]'
                         : isPast
-                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                        : 'bg-slate-50 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700'
+                        ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
+                        : 'bg-[var(--raised)] text-[var(--ink-3)] border-[var(--line)]'
                     }`}
                   >
                     {s.label}
@@ -511,20 +511,20 @@ export default function RepairPricesImportModal({
           {step === 'setup' && (
             <>
               {/* Templates Card */}
-              <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
+              <div className="p-4 rounded-2xl border border-[var(--line)] bg-[var(--raised)] space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink-2)]">
                       Download Import Templates
                     </h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="text-[11px] text-[var(--ink-2)] mt-0.5">
                       Each Excel template includes formatted headers, NPR examples, and an Instructions sheet.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setShowFormatGuide((v) => !v)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[var(--brand)] hover:underline"
                   >
                     <Info className="w-3.5 h-3.5" />
                     {showFormatGuide ? 'Hide Format Rules' : 'View Column & Format Rules'}
@@ -551,13 +551,13 @@ export default function RepairPricesImportModal({
                   ].map((tpl) => (
                     <div
                       key={tpl.type}
-                      className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-2.5"
+                      className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col justify-between gap-2.5"
                     >
                       <div>
-                        <div className="font-bold text-xs text-slate-900 dark:text-white">
+                        <div className="font-bold text-xs text-[var(--ink)]">
                           {tpl.title}
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                        <p className="text-[11px] text-[var(--ink-2)] mt-0.5 leading-snug">
                           {tpl.desc}
                         </p>
                       </div>
@@ -567,9 +567,9 @@ export default function RepairPricesImportModal({
                           size="sm"
                           variant="outline"
                           onClick={() => handleDownloadTemplate(tpl.type, 'xlsx')}
-                          className="h-8 flex-1 rounded-lg text-[11px] font-bold border-slate-200 dark:border-slate-700 gap-1"
+                          className="h-8 flex-1 rounded-lg text-[11px] font-bold border-[var(--line)] gap-1"
                         >
-                          <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <FileSpreadsheet className="w-3.5 h-3.5 text-[var(--ok)]" />
                           .XLSX
                         </Button>
                         <Button
@@ -577,9 +577,9 @@ export default function RepairPricesImportModal({
                           size="sm"
                           variant="outline"
                           onClick={() => handleDownloadTemplate(tpl.type, 'csv')}
-                          className="h-8 flex-1 rounded-lg text-[11px] font-bold border-slate-200 dark:border-slate-700 gap-1"
+                          className="h-8 flex-1 rounded-lg text-[11px] font-bold border-[var(--line)] gap-1"
                         >
-                          <FileText className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                          <FileText className="w-3.5 h-3.5 text-[var(--brand)]" />
                           .CSV
                         </Button>
                       </div>
@@ -588,8 +588,8 @@ export default function RepairPricesImportModal({
                 </div>
 
                 {showFormatGuide && (
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300 space-y-1.5">
-                    <div className="font-bold text-slate-900 dark:text-white">
+                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[11px] text-[var(--ink-2)] space-y-1.5">
+                    <div className="font-bold text-[var(--ink)]">
                       Supported Columns & Validation Rules
                     </div>
                     <p>
@@ -617,7 +617,7 @@ export default function RepairPricesImportModal({
 
               {/* Import Mode Selection */}
               <div className="space-y-2">
-                <label className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <label className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink-2)]">
                   Select Import Behavior Mode
                 </label>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -631,25 +631,25 @@ export default function RepairPricesImportModal({
                         onClick={() => setMode(mKey)}
                         className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2 ${
                           selected
-                            ? 'bg-indigo-50/70 dark:bg-indigo-950/40 border-indigo-500 dark:border-indigo-400 ring-1 ring-indigo-500/30'
-                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                            ? 'bg-[var(--brand-soft)] border-[var(--brand)]/50 ring-1 ring-[var(--brand)]/30'
+                            : 'bg-[var(--surface)] border-[var(--line)] hover:border-[var(--line-strong)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-xs text-slate-900 dark:text-white">
+                          <span className="font-bold text-xs text-[var(--ink)]">
                             {meta.title}
                           </span>
                           <span
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
                               selected
                                 ? 'bg-indigo-600 text-white'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                                : 'bg-[var(--raised)] text-[var(--ink-2)]'
                             }`}
                           >
                             {meta.badge}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                        <p className="text-[11px] text-[var(--ink-2)] leading-relaxed">
                           {meta.subtitle}
                         </p>
                       </button>
@@ -660,7 +660,7 @@ export default function RepairPricesImportModal({
 
               {/* Dropzone */}
               <div className="space-y-2">
-                <label className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <label className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink-2)]">
                   Upload Spreadsheet (.xlsx or .csv)
                 </label>
                 <div
@@ -678,10 +678,10 @@ export default function RepairPricesImportModal({
                   onClick={() => fileInputRef.current?.click()}
                   className={`p-6 sm:p-8 rounded-2xl border-2 border-dashed cursor-pointer transition-all text-center space-y-2.5 ${
                     isDragging
-                      ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/30'
+                      ? 'border-[var(--brand)]/50 bg-[var(--brand-soft)]'
                       : selectedFile
-                      ? 'border-emerald-400 dark:border-emerald-600 bg-emerald-50/40 dark:bg-emerald-950/20'
-                      : 'border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30 hover:border-slate-400 dark:hover:border-slate-600'
+                      ? 'border-[var(--ok)]/50 bg-[var(--ok-soft)]'
+                      : 'border-[var(--line-strong)] bg-[var(--raised)] hover:border-[var(--line-strong)]'
                   }`}
                 >
                   <input
@@ -691,28 +691,28 @@ export default function RepairPricesImportModal({
                     className="hidden"
                     onChange={(e) => validateAndAttachFile(e.target.files?.[0] || null)}
                   />
-                  <div className="w-12 h-12 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center mx-auto shadow-2xs">
+                  <div className="w-12 h-12 rounded-2xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center mx-auto shadow-2xs">
                     {selectedFile ? (
-                      <FileSpreadsheet className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
+                      <FileSpreadsheet className="w-6 h-6 text-[var(--ok)]" />
                     ) : (
-                      <Upload className="w-6 h-6 text-slate-500 dark:text-slate-400" />
+                      <Upload className="w-6 h-6 text-[var(--ink-2)]" />
                     )}
                   </div>
                   {selectedFile ? (
                     <div className="space-y-1">
-                      <p className="font-bold text-sm text-slate-900 dark:text-white">
+                      <p className="font-bold text-sm text-[var(--ink)]">
                         {selectedFile.name}
                       </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                      <p className="text-xs text-[var(--ink-2)] tabular-nums">
                         {formatFileSize(selectedFile.size)} · Click to replace file
                       </p>
                     </div>
                   ) : (
                     <div className="space-y-1">
-                      <p className="font-bold text-sm text-slate-800 dark:text-slate-200">
+                      <p className="font-bold text-sm text-[var(--ink)]">
                         Drag & drop your Excel (.xlsx) or CSV (.csv) file here
                       </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-[var(--ink-2)]">
                         or click to browse from your computer · Max 4 MB / 2,000 rows
                       </p>
                     </div>
@@ -720,7 +720,7 @@ export default function RepairPricesImportModal({
                 </div>
 
                 {uploadError && (
-                  <div className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-semibold">
+                  <div className="flex items-start gap-2 p-3 rounded-xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 text-xs text-[var(--bad)] font-semibold">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{uploadError}</span>
                   </div>
@@ -735,18 +735,18 @@ export default function RepairPricesImportModal({
           {step === 'preview' && preview && (
             <>
               {/* Active Mode & File Confirmation Banner */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-[var(--raised)] border border-[var(--line)]">
                 <div className="space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-[var(--ink)]">
                     <span>File: {preview.fileName}</span>
-                    <span className="text-slate-400 font-semibold tabular-nums">
+                    <span className="text-[var(--ink-3)] font-semibold tabular-nums">
                       ({formatFileSize(preview.fileSize)})
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-[11px]">
+                    <span className="px-2 py-0.5 rounded-md bg-[var(--brand-soft)] text-[var(--brand)] text-[11px]">
                       Mode: {IMPORT_MODE_META[preview.mode].title}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] text-[var(--ink-2)]">
                     {IMPORT_MODE_META[preview.mode].subtitle} No changes are saved until you confirm below.
                   </p>
                 </div>
@@ -769,7 +769,7 @@ export default function RepairPricesImportModal({
                           `MTS_LAB_Import_Errors_${new Date().toISOString().slice(0, 10)}.xlsx`
                         )
                       }
-                      className="h-8 rounded-lg text-[11px] font-bold border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 gap-1"
+                      className="h-8 rounded-lg text-[11px] font-bold border-[var(--bad)]/30 text-[var(--bad)] hover:bg-[var(--bad-soft)] gap-1"
                     >
                       <Download className="w-3.5 h-3.5" />
                       Error Report (.xlsx)
@@ -790,7 +790,7 @@ export default function RepairPricesImportModal({
                           `MTS_LAB_Import_Errors_${new Date().toISOString().slice(0, 10)}.csv`
                         )
                       }
-                      className="h-8 rounded-lg text-[11px] font-bold border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                      className="h-8 rounded-lg text-[11px] font-bold border-[var(--bad)]/30 text-[var(--bad)] hover:bg-[var(--bad-soft)]"
                     >
                       .csv
                     </Button>
@@ -800,8 +800,8 @@ export default function RepairPricesImportModal({
 
               {/* Unexpected Columns Warning */}
               {preview.unexpectedColumns.length > 0 && (
-                <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/30 text-xs text-[var(--warn)]">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--warn)]" />
                   <div>
                     <span className="font-bold">Unrecognized column(s) ignored: </span>
                     <span className="font-medium">{preview.unexpectedColumns.join(', ')}</span>
@@ -812,20 +812,20 @@ export default function RepairPricesImportModal({
               {/* Summary Metrics Strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
                 {[
-                  { label: 'Total Rows', value: preview.summary.totalRows, tone: 'text-slate-900 dark:text-white' },
-                  { label: 'Valid Rows', value: preview.summary.validRows, tone: 'text-emerald-700 dark:text-emerald-400' },
-                  { label: 'New Additions', value: preview.summary.newCount, tone: 'text-emerald-600 dark:text-emerald-400' },
-                  { label: 'Price / Updates', value: preview.summary.updateCount, tone: 'text-sky-600 dark:text-sky-400' },
-                  { label: 'Unchanged', value: preview.summary.unchangedCount, tone: 'text-slate-600 dark:text-slate-300' },
-                  { label: 'Skipped', value: preview.summary.skippedCount, tone: 'text-amber-600 dark:text-amber-400' },
-                  { label: 'Duplicates', value: preview.summary.duplicateCount, tone: 'text-orange-600 dark:text-orange-400' },
-                  { label: 'Invalid Rows', value: preview.summary.invalidCount, tone: 'text-rose-600 dark:text-rose-400' },
+                  { label: 'Total Rows', value: preview.summary.totalRows, tone: 'text-[var(--ink)]' },
+                  { label: 'Valid Rows', value: preview.summary.validRows, tone: 'text-[var(--ok)]' },
+                  { label: 'New Additions', value: preview.summary.newCount, tone: 'text-[var(--ok)]' },
+                  { label: 'Price / Updates', value: preview.summary.updateCount, tone: 'text-[var(--info)]' },
+                  { label: 'Unchanged', value: preview.summary.unchangedCount, tone: 'text-[var(--ink-2)]' },
+                  { label: 'Skipped', value: preview.summary.skippedCount, tone: 'text-[var(--warn)]' },
+                  { label: 'Duplicates', value: preview.summary.duplicateCount, tone: 'text-[var(--warn)]' },
+                  { label: 'Invalid Rows', value: preview.summary.invalidCount, tone: 'text-[var(--bad)]' },
                 ].map((stat) => (
                   <div
                     key={stat.label}
-                    className="p-2.5 rounded-xl bg-white dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80"
+                    className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)]"
                   >
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-3)] truncate">
                       {stat.label}
                     </div>
                     <div className={`text-lg font-black tabular-nums mt-0.5 ${stat.tone}`}>
@@ -837,7 +837,7 @@ export default function RepairPricesImportModal({
 
               {/* Partial warning when both actionable and error rows exist */}
               {preview.summary.actionableCount > 0 && errorPreviewRows.length > 0 && (
-                <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200">
+                <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/30 text-xs text-[var(--warn)]">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>
                     <strong>{preview.summary.actionableCount}</strong> valid row(s) are ready to import, while{' '}
@@ -867,8 +867,8 @@ export default function RepairPricesImportModal({
                     onClick={() => setRowFilter(tab.id)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
                       rowFilter === tab.id
-                        ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
-                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                        ? 'bg-[var(--ink)] text-[var(--surface)] border-[var(--line-strong)]'
+                        : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:bg-[var(--raised)]'
                     }`}
                   >
                     {tab.label}
@@ -877,10 +877,10 @@ export default function RepairPricesImportModal({
               </div>
 
               {/* Scrollable Validation & Price Diff Preview Table */}
-              <div className="min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+              <div className="min-w-0 rounded-2xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden">
                 <div className="mts-table-scroll max-h-[340px] overflow-y-auto">
-                  <table className="w-full min-w-[920px] text-left text-xs text-slate-700 dark:text-slate-300">
-                    <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 text-[11px] uppercase font-bold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                  <table className="w-full min-w-[920px] text-left text-xs text-[var(--ink-2)]">
+                    <thead className="sticky top-0 z-10 bg-[var(--raised)] text-[11px] uppercase font-bold text-[var(--ink-2)] border-b border-[var(--line)]">
                       <tr>
                         <th className="px-3 py-2.5 w-14">Row</th>
                         <th className="px-3 py-2.5 w-32">Action</th>
@@ -891,12 +891,12 @@ export default function RepairPricesImportModal({
                         <th className="px-3 py-2.5">Validation / Notes</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-[var(--line)]">
                       {filteredPreviewRows.length === 0 ? (
                         <tr>
                           <td
                             colSpan={7}
-                            className="px-4 py-8 text-center text-slate-400 dark:text-slate-500 font-medium"
+                            className="px-4 py-8 text-center text-[var(--ink-3)] font-medium"
                           >
                             No rows match the selected preview filter.
                           </td>
@@ -907,46 +907,46 @@ export default function RepairPricesImportModal({
                             key={`${row.rowNumber}-${row.action}`}
                             className={
                               row.action === 'INVALID' || row.action === 'DUPLICATE'
-                                ? 'bg-rose-50/40 dark:bg-rose-950/15'
+                                ? 'bg-[var(--bad-soft)]'
                                 : row.action === 'UPDATE' && row.priceChanged
-                                ? 'bg-sky-50/35 dark:bg-sky-950/15'
+                                ? 'bg-[var(--info-soft)]'
                                 : ''
                             }
                           >
-                            <td className="px-3 py-2.5 font-mono font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+                            <td className="px-3 py-2.5 font-mono font-bold text-[var(--ink-2)] tabular-nums">
                               #{row.rowNumber}
                             </td>
                             <td className="px-3 py-2.5">{renderActionBadge(row)}</td>
                             <td className="px-3 py-2.5">
-                              <div className="font-bold text-slate-900 dark:text-white">
+                              <div className="font-bold text-[var(--ink)]">
                                 {row.brand || '—'} {row.model || ''}
                               </div>
                               {row.variant && (
-                                <div className="text-[11px] text-slate-400">{row.variant}</div>
+                                <div className="text-[11px] text-[var(--ink-3)]">{row.variant}</div>
                               )}
                             </td>
                             <td className="px-3 py-2.5">
-                              <div className="font-semibold text-slate-800 dark:text-slate-200 max-w-[240px] truncate">
+                              <div className="font-semibold text-[var(--ink)] max-w-[240px] truncate">
                                 {row.serviceName || '—'}
                               </div>
-                              <div className="text-[11px] text-slate-400">{row.category || '—'}</div>
+                              <div className="text-[11px] text-[var(--ink-3)]">{row.category || '—'}</div>
                             </td>
                             <td className="px-3 py-2.5 tabular-nums whitespace-nowrap">
                               {row.action === 'UPDATE' ? (
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-slate-400 line-through">
+                                  <span className="text-[var(--ink-3)] line-through">
                                     {formatNpr(row.existingPrice, row.priceType)}
                                   </span>
-                                  <ArrowRight className="w-3 h-3 text-slate-400" />
-                                  <span className="font-black text-slate-900 dark:text-white">
+                                  <ArrowRight className="w-3 h-3 text-[var(--ink-3)]" />
+                                  <span className="font-black text-[var(--ink)]">
                                     {formatNpr(row.newPrice, row.priceType)}
                                   </span>
                                   {row.priceChanged && row.priceDelta !== null && row.priceDelta !== 0 && (
                                     <span
                                       className={`inline-flex items-center text-[10px] font-bold px-1.5 py-0.5 rounded ${
                                         row.priceDelta > 0
-                                          ? 'bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300'
-                                          : 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300'
+                                          ? 'bg-[var(--bad-soft)] text-[var(--bad)]'
+                                          : 'bg-[var(--ok-soft)] text-[var(--ok)]'
                                       }`}
                                     >
                                       {row.priceDelta > 0 ? (
@@ -960,11 +960,11 @@ export default function RepairPricesImportModal({
                                   )}
                                 </div>
                               ) : row.action === 'CREATE' ? (
-                                <span className="font-black text-emerald-700 dark:text-emerald-400">
+                                <span className="font-black text-[var(--ok)]">
                                   {formatNpr(row.newPrice, row.priceType)}
                                 </span>
                               ) : (
-                                <span className="text-slate-500 dark:text-slate-400">
+                                <span className="text-[var(--ink-2)]">
                                   {formatNpr(row.existingPrice ?? row.newPrice, row.priceType)}
                                 </span>
                               )}
@@ -974,8 +974,8 @@ export default function RepairPricesImportModal({
                               <div
                                 className={`text-[10px] font-bold ${
                                   row.status === 'ACTIVE'
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : 'text-slate-400'
+                                    ? 'text-[var(--ok)]'
+                                    : 'text-[var(--ink-3)]'
                                 }`}
                               >
                                 {row.status}
@@ -986,23 +986,23 @@ export default function RepairPricesImportModal({
                                 <div
                                   className={`text-[11px] leading-snug ${
                                     row.action === 'INVALID' || row.action === 'DUPLICATE'
-                                      ? 'text-rose-700 dark:text-rose-300 font-semibold'
-                                      : 'text-slate-500 dark:text-slate-400'
+                                      ? 'text-[var(--bad)] font-semibold'
+                                      : 'text-[var(--ink-2)]'
                                   }`}
                                 >
                                   {row.invalidField && (
-                                    <span className="font-mono text-[10px] bg-rose-100 dark:bg-rose-900/50 px-1 py-0.5 rounded mr-1">
+                                    <span className="font-mono text-[10px] bg-[var(--bad-soft)] px-1 py-0.5 rounded mr-1">
                                       {row.invalidField}
                                     </span>
                                   )}
                                   {row.reason}
                                 </div>
                               ) : row.action === 'UPDATE' ? (
-                                <span className="text-[11px] text-sky-700 dark:text-sky-300 font-medium">
+                                <span className="text-[11px] text-[var(--info)] font-medium">
                                   Changed: {row.changedFields.join(', ')}
                                 </span>
                               ) : (
-                                <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                                <span className="text-[11px] text-[var(--ok)] font-medium">
                                   Ready to add
                                 </span>
                               )}
@@ -1023,13 +1023,13 @@ export default function RepairPricesImportModal({
           {step === 'result' && (
             <div className="space-y-4">
               {isImporting ? (
-                <div className="p-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-center space-y-4">
-                  <Loader2 className="w-10 h-10 text-indigo-600 dark:text-indigo-400 animate-spin mx-auto" />
+                <div className="p-8 rounded-2xl border border-[var(--line)] bg-[var(--raised)] text-center space-y-4">
+                  <Loader2 className="w-10 h-10 text-[var(--brand)] animate-spin mx-auto" />
                   <div className="space-y-1">
-                    <h3 className="text-base font-black text-slate-900 dark:text-white">
+                    <h3 className="text-base font-black text-[var(--ink)]">
                       Applying Service Catalog Import...
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-[var(--ink-2)]">
                       Processing {preview?.summary.totalRows || 0} rows from{' '}
                       <strong>{preview?.fileName}</strong> ({formatFileSize(preview?.fileSize || 0)}).
                       Please do not close this window.
@@ -1045,8 +1045,8 @@ export default function RepairPricesImportModal({
                         key={label}
                         className={`p-2 rounded-xl border ${
                           progressStage >= i + 1
-                            ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300'
-                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-400'
+                            ? 'bg-[var(--brand-soft)] border-[var(--brand)]/30 text-[var(--brand)]'
+                            : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ink-3)]'
                         }`}
                       >
                         {label}
@@ -1060,18 +1060,18 @@ export default function RepairPricesImportModal({
                   <div
                     className={`p-4 rounded-2xl border flex items-start gap-3 ${
                       importResult.status === 'COMPLETE_SUCCESS'
-                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                        ? 'bg-[var(--ok-soft)] border-[var(--ok)]/30 text-[var(--ok)]'
                         : importResult.status === 'PARTIAL_SUCCESS'
-                        ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
-                        : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200'
+                        ? 'bg-[var(--warn-soft)] border-[var(--warn)]/30 text-[var(--warn)]'
+                        : 'bg-[var(--bad-soft)] border-[var(--bad)]/30 text-[var(--bad)]'
                     }`}
                   >
                     {importResult.status === 'COMPLETE_SUCCESS' ? (
-                      <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-6 h-6 text-[var(--ok)] shrink-0 mt-0.5" />
                     ) : importResult.status === 'PARTIAL_SUCCESS' ? (
-                      <AlertTriangle className="w-6 h-6 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                      <AlertTriangle className="w-6 h-6 text-[var(--warn)] shrink-0 mt-0.5" />
                     ) : (
-                      <XCircle className="w-6 h-6 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                      <XCircle className="w-6 h-6 text-[var(--bad)] shrink-0 mt-0.5" />
                     )}
                     <div className="space-y-1">
                       <div className="font-black text-sm">
@@ -1088,18 +1088,18 @@ export default function RepairPricesImportModal({
                   {/* Final Metrics */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
                     {[
-                      { label: 'Total Processed', value: importResult.totalRows, tone: 'text-slate-900 dark:text-white' },
-                      { label: 'Records Added', value: importResult.createdCount, tone: 'text-emerald-600 dark:text-emerald-400' },
-                      { label: 'Records Updated', value: importResult.updatedCount, tone: 'text-sky-600 dark:text-sky-400' },
-                      { label: 'Skipped', value: importResult.skippedCount, tone: 'text-amber-600 dark:text-amber-400' },
-                      { label: 'Unchanged', value: importResult.unchangedCount, tone: 'text-slate-600 dark:text-slate-300' },
-                      { label: 'Failed / Invalid', value: importResult.failedCount, tone: 'text-rose-600 dark:text-rose-400' },
+                      { label: 'Total Processed', value: importResult.totalRows, tone: 'text-[var(--ink)]' },
+                      { label: 'Records Added', value: importResult.createdCount, tone: 'text-[var(--ok)]' },
+                      { label: 'Records Updated', value: importResult.updatedCount, tone: 'text-[var(--info)]' },
+                      { label: 'Skipped', value: importResult.skippedCount, tone: 'text-[var(--warn)]' },
+                      { label: 'Unchanged', value: importResult.unchangedCount, tone: 'text-[var(--ink-2)]' },
+                      { label: 'Failed / Invalid', value: importResult.failedCount, tone: 'text-[var(--bad)]' },
                     ].map((m) => (
                       <div
                         key={m.label}
-                        className="p-3 rounded-xl bg-white dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700"
+                        className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]"
                       >
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                           {m.label}
                         </div>
                         <div className={`text-xl font-black tabular-nums mt-0.5 ${m.tone}`}>
@@ -1110,9 +1110,9 @@ export default function RepairPricesImportModal({
                   </div>
 
                   {/* Download Import Summary & Error Reports */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
-                    <div className="text-xs text-slate-600 dark:text-slate-300">
-                      <span className="font-bold text-slate-900 dark:text-white">
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-[var(--raised)] border border-[var(--line)]">
+                    <div className="text-xs text-[var(--ink-2)]">
+                      <span className="font-bold text-[var(--ink)]">
                         Audit & Export Reports:
                       </span>{' '}
                       Download a full summary or rejected rows spreadsheet for staff review.
@@ -1130,7 +1130,7 @@ export default function RepairPricesImportModal({
                             `MTS_LAB_Import_Report_${new Date().toISOString().slice(0, 10)}.xlsx`
                           )
                         }
-                        className="h-8 rounded-lg text-[11px] font-bold border-slate-200 dark:border-slate-700 gap-1"
+                        className="h-8 rounded-lg text-[11px] font-bold border-[var(--line)] gap-1"
                       >
                         <Download className="w-3.5 h-3.5" />
                         Summary Report (.xlsx)
@@ -1147,7 +1147,7 @@ export default function RepairPricesImportModal({
                             `MTS_LAB_Import_Report_${new Date().toISOString().slice(0, 10)}.csv`
                           )
                         }
-                        className="h-8 rounded-lg text-[11px] font-bold border-slate-200 dark:border-slate-700"
+                        className="h-8 rounded-lg text-[11px] font-bold border-[var(--line)]"
                       >
                         .csv
                       </Button>
@@ -1156,13 +1156,13 @@ export default function RepairPricesImportModal({
 
                   {/* Failed / Rejected rows table */}
                   {importResult.errors && importResult.errors.length > 0 && (
-                    <div className="rounded-2xl border border-rose-200 dark:border-rose-800/70 overflow-hidden">
-                      <div className="px-4 py-2.5 bg-rose-50 dark:bg-rose-950/40 border-b border-rose-200 dark:border-rose-800/70 text-xs font-bold text-rose-800 dark:text-rose-200">
+                    <div className="rounded-2xl border border-[var(--bad)]/30 overflow-hidden">
+                      <div className="px-4 py-2.5 bg-[var(--bad-soft)] border-b border-[var(--bad)]/30 text-xs font-bold text-[var(--bad)]">
                         Rejected Rows ({importResult.errors.length})
                       </div>
                       <div className="mts-table-scroll max-h-52 overflow-y-auto">
                         <table className="w-full min-w-[680px] text-left text-xs">
-                          <thead className="bg-slate-50 dark:bg-slate-800 text-[11px] uppercase font-bold text-slate-500">
+                          <thead className="bg-[var(--raised)] text-[11px] uppercase font-bold text-[var(--ink-2)]">
                             <tr>
                               <th className="px-3 py-2">Row</th>
                               <th className="px-3 py-2">Brand / Model</th>
@@ -1171,7 +1171,7 @@ export default function RepairPricesImportModal({
                               <th className="px-3 py-2">Reason</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          <tbody className="divide-y divide-[var(--line)]">
                             {importResult.errors.map((errItem, idx) => (
                               <tr key={idx}>
                                 <td className="px-3 py-2 font-mono font-bold tabular-nums">
@@ -1181,10 +1181,10 @@ export default function RepairPricesImportModal({
                                   {errItem.brand} {errItem.model}
                                 </td>
                                 <td className="px-3 py-2">{errItem.serviceName || '—'}</td>
-                                <td className="px-3 py-2 font-mono text-[11px] text-rose-600 dark:text-rose-400">
+                                <td className="px-3 py-2 font-mono text-[11px] text-[var(--bad)]">
                                   {errItem.invalidField || '—'}
                                 </td>
-                                <td className="px-3 py-2 text-rose-700 dark:text-rose-300">
+                                <td className="px-3 py-2 text-[var(--bad)]">
                                   {errItem.reason}
                                 </td>
                               </tr>
@@ -1201,7 +1201,7 @@ export default function RepairPricesImportModal({
         </div>
 
         {/* Footer Actions */}
-        <DialogFooter className="pt-4 border-t border-slate-100 dark:border-slate-800 flex-col-reverse sm:flex-row sm:justify-between gap-2 shrink-0">
+        <DialogFooter className="pt-4 border-t border-[var(--line)] flex-col-reverse sm:flex-row sm:justify-between gap-2 shrink-0">
           {step === 'setup' && (
             <>
               <Button
@@ -1209,7 +1209,7 @@ export default function RepairPricesImportModal({
                 variant="outline"
                 onClick={() => handleOpenChange(false)}
                 disabled={isValidating}
-                className="rounded-xl h-10 px-4 text-xs font-bold border-slate-200 dark:border-slate-700"
+                className="rounded-xl h-10 px-4 text-xs font-bold border-[var(--line)]"
               >
                 <X className="w-3.5 h-3.5 mr-1.5" />
                 Cancel
@@ -1246,7 +1246,7 @@ export default function RepairPricesImportModal({
                   setSubmissionId('');
                 }}
                 disabled={isImporting}
-                className="rounded-xl h-10 px-4 text-xs font-bold border-slate-200 dark:border-slate-700"
+                className="rounded-xl h-10 px-4 text-xs font-bold border-[var(--line)]"
               >
                 <ChevronLeft className="w-3.5 h-3.5 mr-1" />
                 Change File / Mode
@@ -1258,7 +1258,7 @@ export default function RepairPricesImportModal({
                   variant="outline"
                   onClick={() => handleOpenChange(false)}
                   disabled={isImporting}
-                  className="rounded-xl h-10 px-4 text-xs font-bold border-slate-200 dark:border-slate-700"
+                  className="rounded-xl h-10 px-4 text-xs font-bold border-[var(--line)]"
                 >
                   Cancel
                 </Button>
@@ -1289,14 +1289,14 @@ export default function RepairPricesImportModal({
                       type="button"
                       variant="outline"
                       onClick={resetModal}
-                      className="rounded-xl h-10 px-4 text-xs font-bold border-slate-200 dark:border-slate-700"
+                      className="rounded-xl h-10 px-4 text-xs font-bold border-[var(--line)]"
                     >
                       Import Another File
                     </Button>
                     <Button
                       type="button"
                       onClick={() => handleOpenChange(false)}
-                      className="rounded-xl h-10 px-5 text-xs font-bold bg-slate-950 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-100 text-white dark:text-slate-900"
+                      className="rounded-xl h-10 px-5 text-xs font-bold bg-[var(--ink)] hover:bg-[var(--ink)] text-[var(--surface)]"
                     >
                       Done
                     </Button>

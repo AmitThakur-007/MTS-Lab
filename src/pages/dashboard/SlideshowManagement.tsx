@@ -79,27 +79,27 @@ const STATUS_META: Record<
   ACTIVE: {
     label: 'Active',
     className:
-      'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+      'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30',
   },
   SCHEDULED: {
     label: 'Scheduled',
     className:
-      'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+      'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30',
   },
   DRAFT: {
     label: 'Draft',
     className:
-      'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+      'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
   },
   EXPIRED: {
     label: 'Expired',
     className:
-      'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
+      'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30',
   },
   INACTIVE: {
     label: 'Inactive',
     className:
-      'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700',
+      'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
   },
 };
 
@@ -514,7 +514,7 @@ export default function SlideshowManagement() {
             <Send
               className={cn(
                 'h-3.5 w-3.5',
-                banner.isPublished ? 'text-emerald-500' : 'text-[var(--text-muted)]'
+                banner.isPublished ? 'text-[var(--ok)]' : 'text-[var(--text-muted)]'
               )}
             />
             <span>{banner.isPublished ? 'Move to Draft' : 'Publish Banner'}</span>
@@ -527,7 +527,7 @@ export default function SlideshowManagement() {
             <Power
               className={cn(
                 'h-3.5 w-3.5',
-                banner.isActive ? 'text-indigo-500' : 'text-[var(--text-muted)]'
+                banner.isActive ? 'text-[var(--brand)]' : 'text-[var(--text-muted)]'
               )}
             />
             <span>{banner.isActive ? 'Deactivate' : 'Activate'}</span>
@@ -561,7 +561,7 @@ export default function SlideshowManagement() {
           {/* Heading Block */}
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold text-[var(--text-muted)]">
-              <span className="inline-flex items-center gap-1.5 text-[var(--accent-primary)] dark:text-[var(--accent-light)] font-bold uppercase tracking-wider">
+              <span className="inline-flex items-center gap-1.5 text-[var(--accent-primary)] font-bold uppercase tracking-wider">
                 <Layers className="h-3.5 w-3.5 shrink-0" />
                 Promotional Banner CMS
               </span>
@@ -602,7 +602,7 @@ export default function SlideshowManagement() {
               onClick={handlePreviewCarousel}
               className="h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl text-xs font-semibold gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Play className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+              <Play className="h-3.5 w-3.5 text-[var(--ok)] shrink-0" />
               <span>Preview Slideshow</span>
             </Button>
 
@@ -655,35 +655,35 @@ export default function SlideshowManagement() {
                 label: 'Active Live',
                 count: stats.active,
                 icon: CheckCircle2,
-                tone: 'text-emerald-600 dark:text-emerald-400',
+                tone: 'text-[var(--ok)]',
               },
               {
                 key: 'SCHEDULED' as const,
                 label: 'Scheduled',
                 count: stats.scheduled,
                 icon: Calendar,
-                tone: 'text-amber-600 dark:text-amber-400',
+                tone: 'text-[var(--warn)]',
               },
               {
                 key: 'DRAFT' as const,
                 label: 'Drafts',
                 count: stats.draft,
                 icon: FileEdit,
-                tone: 'text-slate-600 dark:text-slate-300',
+                tone: 'text-[var(--ink-2)]',
               },
               {
                 key: 'EXPIRED' as const,
                 label: 'Expired',
                 count: stats.expired,
                 icon: TimerOff,
-                tone: 'text-rose-600 dark:text-rose-400',
+                tone: 'text-[var(--bad)]',
               },
               {
                 key: 'INACTIVE' as const,
                 label: 'Inactive',
                 count: stats.inactive,
                 icon: Power,
-                tone: 'text-zinc-500 dark:text-zinc-400',
+                tone: 'text-[var(--ink-2)]',
               },
             ].map((item) => {
               const Icon = item.icon;
@@ -886,14 +886,14 @@ export default function SlideshowManagement() {
                               optimize={{ width: 240 }}
                               alt={banner.title}
                               className="h-full w-full object-cover"
-                              fallback={<span className="text-[10px] text-slate-400">No Image</span>}
+                              fallback={<span className="text-[10px] text-[var(--ink-3)]">No Image</span>}
                             />
                           </div>
                           <div className="min-w-0 flex-1 space-y-0.5">
                             {banner.eyebrowLabel && (
                               <p
                                 title={banner.eyebrowLabel}
-                                className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[var(--accent-light)] truncate"
+                                className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)] truncate"
                               >
                                 {banner.eyebrowLabel}
                               </p>
@@ -935,8 +935,8 @@ export default function SlideshowManagement() {
                             className={cn(
                               'inline-flex items-center gap-1 truncate',
                               banner.desktopImageUrl
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-rose-600 dark:text-rose-400'
+                                ? 'text-[var(--ok)]'
+                                : 'text-[var(--bad)]'
                             )}
                           >
                             <Monitor className="h-3 w-3 shrink-0" />
@@ -946,7 +946,7 @@ export default function SlideshowManagement() {
                             className={cn(
                               'inline-flex items-center gap-1 truncate',
                               banner.mobileImageUrl
-                                ? 'text-emerald-600 dark:text-emerald-400'
+                                ? 'text-[var(--ok)]'
                                 : 'text-[var(--text-muted)]'
                             )}
                           >
@@ -1053,7 +1053,7 @@ export default function SlideshowManagement() {
                               optimize={{ width: 200 }}
                               alt={banner.title}
                               className="h-full w-full object-cover"
-                              fallback={<span className="text-[9px] text-slate-400">None</span>}
+                              fallback={<span className="text-[9px] text-[var(--ink-3)]">None</span>}
                             />
                             <span className="absolute top-0.5 left-0.5 rounded bg-black/75 px-1 text-[9px] font-bold text-white tabular-nums">
                               #{banner.displayOrder}
@@ -1061,7 +1061,7 @@ export default function SlideshowManagement() {
                           </div>
                           <div className="min-w-0 flex-1 space-y-0.5">
                             {banner.eyebrowLabel && (
-                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[var(--accent-light)] truncate">
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)] truncate">
                                 {banner.eyebrowLabel}
                               </p>
                             )}
@@ -1160,7 +1160,7 @@ export default function SlideshowManagement() {
                       alt={banner.title}
                       className="h-full w-full object-cover"
                       fallback={
-                        <div className="h-full w-full flex items-center justify-center text-xs text-slate-400">
+                        <div className="h-full w-full flex items-center justify-center text-xs text-[var(--ink-3)]">
                           No Desktop Image
                         </div>
                       }
@@ -1177,7 +1177,7 @@ export default function SlideshowManagement() {
 
                   <div className="p-4 flex-1 space-y-2 min-w-0">
                     {banner.eyebrowLabel && (
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[var(--accent-light)] truncate">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)] truncate">
                         {banner.eyebrowLabel}
                       </p>
                     )}

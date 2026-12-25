@@ -101,13 +101,13 @@ export const EditDamageDialog: React.FC<Props> = ({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent 
         id="edit-damage-dialog"
-        className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-xl rounded-3xl p-0 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden bg-white dark:bg-slate-900 max-h-[90dvh] flex flex-col"
+        className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-xl rounded-3xl p-0 border border-[var(--line)] shadow-2xl overflow-hidden bg-[var(--surface)] max-h-[90dvh] flex flex-col"
       >
-        <DialogHeader className="p-4 sm:p-6 pr-10 pb-4 bg-slate-900 text-white shrink-0 text-left">
-          <DialogTitle className="text-base sm:text-xl font-black text-white whitespace-normal break-words leading-snug">
+        <DialogHeader className="p-4 sm:p-6 pr-10 pb-4 bg-[var(--raised)] border-b border-[var(--line)] text-[var(--ink)] shrink-0 text-left">
+          <DialogTitle className="text-base sm:text-xl font-black text-[var(--ink)] whitespace-normal break-words leading-snug">
             Edit Repair-Related Damage Record
           </DialogTitle>
-          <DialogDescription className="font-medium text-slate-400 text-xs mt-0.5 whitespace-normal break-words leading-relaxed">
+          <DialogDescription className="font-medium text-[var(--ink-2)] text-xs mt-0.5 whitespace-normal break-words leading-relaxed">
             Modify record parameters with mandatory audit tracking
           </DialogDescription>
         </DialogHeader>
@@ -116,9 +116,9 @@ export const EditDamageDialog: React.FC<Props> = ({
           <div className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
               <div className="space-y-1.5 min-w-0">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Damaged Component</Label>
+                <Label className="text-xs font-bold text-[var(--ink-2)]">Damaged Component</Label>
                 <Select value={editFormData.damagedComponent} onValueChange={v => setEditFormData({ ...editFormData, damagedComponent: v })}>
-                  <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold dark:text-white">
+                  <SelectTrigger className="mts-input-surface h-10 rounded-xl border-[var(--line)] bg-[var(--surface)] text-xs font-bold">
                     <SelectValue placeholder="Component" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl max-h-56">
@@ -130,9 +130,9 @@ export const EditDamageDialog: React.FC<Props> = ({
               </div>
 
               <div className="space-y-1.5 min-w-0">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Damage Classification</Label>
+                <Label className="text-xs font-bold text-[var(--ink-2)]">Damage Classification</Label>
                 <Select value={editFormData.damageType} onValueChange={v => setEditFormData({ ...editFormData, damageType: v })}>
-                  <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold dark:text-white">
+                  <SelectTrigger className="mts-input-surface h-10 rounded-xl border-[var(--line)] bg-[var(--surface)] text-xs font-bold">
                     <SelectValue placeholder="Type" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
@@ -145,51 +145,51 @@ export const EditDamageDialog: React.FC<Props> = ({
             </div>
 
             <div className="space-y-1.5 min-w-0">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Damage Description *</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Damage Description *</Label>
               <Textarea 
                 rows={3}
                 value={editFormData.damageDescription}
                 onChange={e => setEditFormData({ ...editFormData, damageDescription: e.target.value })}
-                className="mts-input-surface rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 text-xs font-medium resize-none dark:text-white"
+                className="mts-input-surface rounded-xl border-[var(--line)] bg-[var(--raised)] focus:bg-[var(--surface)] text-xs font-medium resize-none"
                 required
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5 min-w-0">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Date</Label>
+                <Label className="text-xs font-bold text-[var(--ink-2)]">Date</Label>
                 <Input 
                   type="date"
                   value={editFormData.damageDate}
                   onChange={e => setEditFormData({ ...editFormData, damageDate: e.target.value })}
-                  className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium dark:text-white"
+                  className="mts-input-surface h-10 rounded-xl border-[var(--line)] bg-[var(--raised)] text-xs font-medium"
                 />
               </div>
               <div className="space-y-1.5 min-w-0">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Time</Label>
+                <Label className="text-xs font-bold text-[var(--ink-2)]">Time</Label>
                 <Input 
                   type="time"
                   value={editFormData.damageTime}
                   onChange={e => setEditFormData({ ...editFormData, damageTime: e.target.value })}
-                  className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium dark:text-white"
+                  className="mts-input-surface h-10 rounded-xl border-[var(--line)] bg-[var(--raised)] text-xs font-medium"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5 min-w-0">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Est. Cost (NPR)</Label>
+                <Label className="text-xs font-bold text-[var(--ink-2)]">Est. Cost (NPR)</Label>
                 <Input 
                   type="number"
                   value={editFormData.estimatedCost}
                   onChange={e => setEditFormData({ ...editFormData, estimatedCost: e.target.value })}
-                  className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium dark:text-white"
+                  className="mts-input-surface h-10 rounded-xl border-[var(--line)] bg-[var(--raised)] text-xs font-medium"
                 />
               </div>
               <div className="space-y-1.5 min-w-0">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Status</Label>
+                <Label className="text-xs font-bold text-[var(--ink-2)]">Status</Label>
                 <Select value={editFormData.status} onValueChange={v => setEditFormData({ ...editFormData, status: v })}>
-                  <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold dark:text-white">
+                  <SelectTrigger className="mts-input-surface h-10 rounded-xl border-[var(--line)] bg-[var(--surface)] text-xs font-bold">
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
@@ -202,29 +202,29 @@ export const EditDamageDialog: React.FC<Props> = ({
             </div>
 
             <div className="space-y-1.5 min-w-0">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Audit Change Reason *</Label>
+              <Label className="text-xs font-bold text-[var(--ink-2)]">Audit Change Reason *</Label>
               <Input 
                 placeholder="Reason for modifying this damage record (mandatory audit note)..."
                 value={editFormData.auditReason}
                 onChange={e => setEditFormData({ ...editFormData, auditReason: e.target.value })}
-                className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium dark:text-white"
+                className="mts-input-surface h-10 rounded-xl border-[var(--line)] bg-[var(--raised)] text-xs font-medium"
                 required
               />
             </div>
           </div>
 
-          <DialogFooter className="mts-surface-secondary p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0">
+          <DialogFooter className="mts-surface-secondary p-3.5 sm:p-4 bg-[var(--raised)] border-t border-[var(--line)] flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0">
             <Button
               type="button"
               variant="ghost"
               onClick={onClose}
-              className="mts-btn-secondary rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer min-h-[44px] sm:min-h-0 h-10 px-4 w-full sm:w-auto"
+              className="mts-btn-secondary rounded-xl text-xs font-bold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer min-h-[44px] sm:min-h-0 h-10 px-4 w-full sm:w-auto"
             >
               Cancel
             </Button>
             <Button 
               type="submit" 
-              className="mts-btn-primary rounded-xl min-h-[44px] sm:min-h-0 h-10 px-5 bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-xs shadow-md cursor-pointer w-full sm:w-auto"
+              className="mts-btn-primary rounded-xl min-h-[44px] sm:min-h-0 h-10 px-5 font-bold text-xs shadow-md cursor-pointer w-full sm:w-auto"
               disabled={submitting}
             >
               {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}

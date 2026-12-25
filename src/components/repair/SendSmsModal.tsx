@@ -339,13 +339,13 @@ export default function SendSmsModal({
   if (!canSend && !isManager) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full sm:max-w-md rounded-3xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full sm:max-w-md rounded-3xl bg-[var(--surface)] border-[var(--line)] text-[var(--ink)]">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+            <DialogTitle className="flex items-center gap-2 text-[var(--bad)]">
               <AlertCircle className="w-5 h-5" />
               <span>Permission Denied</span>
             </DialogTitle>
-            <DialogDescription className="text-slate-600 dark:text-slate-400">
+            <DialogDescription className="text-[var(--ink-2)]">
               Sending customer SMS notifications is restricted to Super Admin, Admin, and Receptionist roles.
             </DialogDescription>
           </DialogHeader>
@@ -353,7 +353,7 @@ export default function SendSmsModal({
             <Button
               variant="outline"
               onClick={() => onOpenChange(false)}
-              className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+              className="mts-btn-secondary rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
             >
               Close
             </Button>
@@ -372,22 +372,22 @@ export default function SendSmsModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full sm:max-w-2xl max-h-[88dvh] overflow-y-auto p-4 sm:p-6 space-y-4 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 shadow-2xl rounded-3xl">
+      <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full sm:max-w-2xl max-h-[88dvh] overflow-y-auto p-4 sm:p-6 space-y-4 bg-[var(--surface)] border-[var(--line)] text-[var(--ink)] shadow-2xl rounded-3xl">
         <DialogHeader className="space-y-1">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-cyan-50 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-800 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--info-soft)] border border-[var(--info)]/30 text-[var(--info)] flex items-center justify-center shrink-0">
               <Smartphone className="w-5 h-5" />
             </div>
             <div>
-              <DialogTitle className="text-lg sm:text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2 flex-wrap">
+              <DialogTitle className="text-lg sm:text-xl font-black text-[var(--ink)] tracking-tight flex items-center gap-2 flex-wrap">
                 <span>Customer Notification Dispatch</span>
                 {isManager && (
-                  <Badge variant="outline" className="text-[10px] font-bold border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/40">
+                  <Badge variant="outline" className="text-[10px] font-bold border-[var(--warn)]/50 text-[var(--warn)] bg-[var(--warn-soft)]">
                     Read-Only (Manager)
                   </Badge>
                 )}
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+              <DialogDescription className="text-xs text-[var(--ink-2)]">
                 Staff-assisted single-segment SMS and WhatsApp notification with tracking link.
               </DialogDescription>
             </div>
@@ -400,37 +400,37 @@ export default function SendSmsModal({
           <div className="space-y-4">
             
             {/* Customer & Device Meta Card */}
-            <div className="mts-surface-secondary p-3.5 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-200 dark:border-slate-800/80 space-y-2.5">
+            <div className="mts-surface-secondary p-3.5 bg-[var(--raised)] rounded-2xl border border-[var(--line)] space-y-2.5">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
                 <div>
-                  <span className="text-[10px] font-extrabold uppercase text-slate-400 tracking-wider block">Customer</span>
-                  <span className="font-bold text-slate-900 dark:text-slate-100 truncate block">{customerName}</span>
+                  <span className="text-[10px] font-extrabold uppercase text-[var(--ink-3)] tracking-wider block">Customer</span>
+                  <span className="font-bold text-[var(--ink)] truncate block">{customerName}</span>
                 </div>
 
                 <div>
-                  <span className="text-[10px] font-extrabold uppercase text-slate-400 tracking-wider block">Repair Number</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100 truncate block">{repairNumber}</span>
+                  <span className="text-[10px] font-extrabold uppercase text-[var(--ink-3)] tracking-wider block">Repair Number</span>
+                  <span className="font-mono font-bold text-[var(--ink)] truncate block">{repairNumber}</span>
                 </div>
 
                 <div className="col-span-2 sm:col-span-1">
-                  <span className="text-[10px] font-extrabold uppercase text-slate-400 tracking-wider block">Device Model</span>
-                  <span className="font-bold text-slate-900 dark:text-slate-100 truncate block">{deviceModel}</span>
+                  <span className="text-[10px] font-extrabold uppercase text-[var(--ink-3)] tracking-wider block">Device Model</span>
+                  <span className="font-bold text-[var(--ink)] truncate block">{deviceModel}</span>
                 </div>
               </div>
 
               {/* Phone Status Row */}
-              <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2">
+              <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
-                  <Phone className="w-3.5 h-3.5 text-slate-400" />
-                  <span className="text-xs font-mono font-bold text-slate-900 dark:text-slate-200">
+                  <Phone className="w-3.5 h-3.5 text-[var(--ink-3)]" />
+                  <span className="text-xs font-mono font-bold text-[var(--ink)]">
                     {phoneInfo.isValid ? phoneInfo.displayFormatted : customerPhoneRaw || 'No phone recorded'}
                   </span>
                   {phoneInfo.isValid ? (
-                    <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400 dark:border-emerald-800">
+                    <Badge variant="outline" className="text-[10px] bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30">
                       Valid Nepal Mobile
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="text-[10px] bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-400 dark:border-rose-800">
+                    <Badge variant="outline" className="text-[10px] bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30">
                       Invalid Phone
                     </Badge>
                   )}
@@ -442,16 +442,16 @@ export default function SendSmsModal({
                     size="sm"
                     variant="ghost"
                     onClick={handleCopyPhone}
-                    className="h-7 text-xs px-2.5 text-slate-600 dark:text-slate-300 hover:text-cyan-600"
+                    className="h-7 text-xs px-2.5 text-[var(--ink-2)] hover:text-[var(--info)]"
                   >
-                    {copiedPhone ? <Check className="w-3.5 h-3.5 text-emerald-600 mr-1" /> : <Copy className="w-3.5 h-3.5 mr-1" />}
+                    {copiedPhone ? <Check className="w-3.5 h-3.5 text-[var(--ok)] mr-1" /> : <Copy className="w-3.5 h-3.5 mr-1" />}
                     {copiedPhone ? 'Copied' : 'Copy Phone'}
                   </Button>
                 </div>
               </div>
 
               {!phoneInfo.isValid && (
-                <div className="flex items-start gap-2 p-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs border border-rose-200 dark:border-rose-800">
+                <div className="flex items-start gap-2 p-2 rounded-lg bg-[var(--bad-soft)] text-[var(--bad)] text-xs border border-[var(--bad)]/30">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{phoneInfo.error || 'Please update the customer mobile number before sending SMS.'}</span>
                 </div>
@@ -460,7 +460,7 @@ export default function SendSmsModal({
 
             {/* Template Selector Pills */}
             <div className="space-y-1.5">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+              <span className="text-[11px] font-bold text-[var(--ink-2)] uppercase tracking-wider block">
                 Standard Notification Template:
               </span>
               <div className="flex items-center gap-2 flex-wrap">
@@ -473,7 +473,7 @@ export default function SendSmsModal({
                     "h-8 text-xs font-semibold px-3",
                     notificationType === 'REPAIR_COMPLETED'
                       ? "bg-cyan-600 hover:bg-cyan-700 text-white"
-                      : "border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                      : "border-[var(--line)] text-[var(--ink-2)]"
                   )}
                 >
                   <CheckSquare className="w-3.5 h-3.5 mr-1.5" />
@@ -489,7 +489,7 @@ export default function SendSmsModal({
                     "h-8 text-xs font-semibold px-3",
                     notificationType === 'DEVICE_RECEIVED'
                       ? "bg-cyan-600 hover:bg-cyan-700 text-white"
-                      : "border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                      : "border-[var(--line)] text-[var(--ink-2)]"
                   )}
                 >
                   <Tag className="w-3.5 h-3.5 mr-1.5" />
@@ -500,16 +500,16 @@ export default function SendSmsModal({
 
             {/* Post-Trigger Confirmation Banner (Visible when messaging was opened) */}
             {pendingConfirmation && (
-              <div className="p-4 rounded-2xl bg-cyan-50 dark:bg-cyan-950/60 border-2 border-cyan-400 dark:border-cyan-600 shadow-lg space-y-3 animate-in fade-in zoom-in-95">
+              <div className="p-4 rounded-2xl bg-[var(--info-soft)] border-2 border-[var(--info)]/50 shadow-lg space-y-3 animate-in fade-in zoom-in-95">
                 <div className="flex items-start gap-3">
                   <div className="w-8 h-8 rounded-lg bg-cyan-600 text-white flex items-center justify-center shrink-0">
                     <Send className="w-4 h-4" />
                   </div>
                   <div className="flex-1">
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    <h4 className="text-sm font-bold text-[var(--ink)]">
                       Did you successfully dispatch this {pendingConfirmation.channel === 'WHATSAPP' ? 'WhatsApp' : 'SMS'}?
                     </h4>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                    <p className="text-xs text-[var(--ink-2)] mt-0.5">
                       Confirming will mark this notification as <strong>Staff-Confirmed Sent</strong> and log the staff member's timestamp in the audit trail.
                     </p>
                   </div>
@@ -529,7 +529,7 @@ export default function SendSmsModal({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 text-xs border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400"
+                    className="h-8 text-xs border-[var(--bad)]/30 text-[var(--bad)] hover:bg-[var(--bad-soft)]"
                     onClick={() => handleConfirmAction('FAILED', 'Staff reported delivery issue')}
                     disabled={submitting}
                   >
@@ -540,7 +540,7 @@ export default function SendSmsModal({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-8 text-xs text-slate-500"
+                    className="h-8 text-xs text-[var(--ink-2)]"
                     onClick={() => setPendingConfirmation(null)}
                     disabled={submitting}
                   >
@@ -553,13 +553,13 @@ export default function SendSmsModal({
             {/* Notification Composer */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="sms-message" className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <Label htmlFor="sms-message" className="text-xs font-bold text-[var(--ink-2)] flex items-center gap-1.5">
                   <span>Message Content (Max 160 Characters)</span>
                   <Badge variant="outline" className={cn(
                     "text-[10px] font-mono",
                     encodingInfo.encoding === 'GSM_7'
-                      ? "text-cyan-700 bg-cyan-50 border-cyan-200 dark:text-cyan-300 dark:bg-cyan-950/60 dark:border-cyan-800"
-                      : "text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/60 dark:border-amber-800"
+                      ? "text-[var(--info)] bg-[var(--info-soft)] border-[var(--info)]/30"
+                      : "text-[var(--warn)] bg-[var(--warn-soft)] border-[var(--warn)]/30"
                   )}>
                     {encodingInfo.encoding} Encoding
                   </Badge>
@@ -570,7 +570,7 @@ export default function SendSmsModal({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-7 text-[11px] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="h-7 text-[11px] text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--raised)]"
                     onClick={() => handleSelectTemplateType(notificationType)}
                     disabled={!canSend}
                   >
@@ -581,10 +581,10 @@ export default function SendSmsModal({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-7 text-[11px] text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 hover:bg-cyan-50 dark:hover:bg-cyan-950/40"
+                    className="h-7 text-[11px] text-[var(--info)] hover:text-[var(--info)] hover:bg-[var(--info-soft)]"
                     onClick={handleCopyMessage}
                   >
-                    {copiedMessage ? <Check className="w-3 h-3 mr-1 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3 h-3 mr-1" />}
+                    {copiedMessage ? <Check className="w-3 h-3 mr-1 text-[var(--ok)]" /> : <Copy className="w-3 h-3 mr-1" />}
                     {copiedMessage ? 'Copied' : 'Copy Text'}
                   </Button>
                 </div>
@@ -598,8 +598,8 @@ export default function SendSmsModal({
                   disabled={!canSend}
                   rows={3}
                   className={cn(
-                    "mts-input-surface font-sans text-xs sm:text-sm resize-none pr-4 bg-slate-50 dark:bg-slate-950/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-cyan-500",
-                    !encodingInfo.isSingleSegment && "border-rose-400 dark:border-rose-600 focus:border-rose-500 focus:ring-rose-500"
+                    "mts-input-surface font-sans text-xs sm:text-sm resize-none pr-4 bg-[var(--raised)] border-[var(--line)] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:ring-[var(--brand)]/30",
+                    !encodingInfo.isSingleSegment && "border-[var(--bad)]/50 focus:border-[var(--bad)] focus:ring-[var(--bad)]/30"
                   )}
                   placeholder="Type customer message..."
                 />
@@ -610,7 +610,7 @@ export default function SendSmsModal({
                 <div className="flex items-center gap-2">
                   <span className={cn(
                     "font-mono font-bold",
-                    !encodingInfo.isSingleSegment ? "text-rose-600 dark:text-rose-400" : "text-slate-600 dark:text-slate-400"
+                    !encodingInfo.isSingleSegment ? "text-[var(--bad)]" : "text-[var(--ink-2)]"
                   )}>
                     {encodingInfo.unitsUsed} / {encodingInfo.maxUnitsSingleSegment} {encodingInfo.encoding === 'GSM_7' ? 'septets' : 'chars'}
                   </span>
@@ -618,22 +618,22 @@ export default function SendSmsModal({
                   <Badge variant="outline" className={cn(
                     "text-[10px] font-bold",
                     encodingInfo.isSingleSegment
-                      ? "text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/50"
-                      : "text-rose-700 bg-rose-50 border-rose-300 dark:text-rose-400 dark:bg-rose-950/50"
+                      ? "text-[var(--ok)] bg-[var(--ok-soft)] border-[var(--ok)]/30"
+                      : "text-[var(--bad)] bg-[var(--bad-soft)] border-[var(--bad)]/30"
                   )}>
                     {encodingInfo.segmentCount} / 1 Segment
                   </Badge>
                 </div>
 
-                <span className="text-[11px] text-slate-500">
+                <span className="text-[11px] text-[var(--ink-2)]">
                   {encodingInfo.isSingleSegment ? `${encodingInfo.remainingUnits} units remaining` : 'Exceeds 1 SMS limit!'}
                 </span>
               </div>
 
               {/* Single-Segment Violation Warning Banner */}
               {!encodingInfo.isSingleSegment && (
-                <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 text-xs flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                <div className="p-2.5 rounded-xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 text-[var(--bad)] text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--bad)]" />
                   <div>
                     <span className="font-bold">Single-Segment Policy Enforced: </span>
                     <span>
@@ -663,31 +663,31 @@ export default function SendSmsModal({
                   variant="outline"
                   onClick={handleSendViaWhatsApp}
                   disabled={!phoneInfo.isValid || submitting || !message.trim()}
-                  className="h-11 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-bold text-xs flex items-center justify-center gap-2"
+                  className="h-11 border-[var(--ok)]/30 text-[var(--ok)] hover:bg-[var(--ok-soft)] font-bold text-xs flex items-center justify-center gap-2"
                 >
-                  <MessageSquare className="w-4 h-4 text-emerald-600" />
+                  <MessageSquare className="w-4 h-4 text-[var(--ok)]" />
                   <span>Send via WhatsApp</span>
-                  <ExternalLink className="w-3 h-3 text-slate-400" />
+                  <ExternalLink className="w-3 h-3 text-[var(--ink-3)]" />
                 </Button>
               </div>
             ) : (
-              <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 rounded-xl text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2">
+              <div className="p-3 bg-[var(--warn-soft)] border border-[var(--warn)]/30 rounded-xl text-[var(--warn)] text-xs flex items-center gap-2">
                 <Info className="w-4 h-4 shrink-0" />
                 <span>Manager accounts have read-only access. Sending notifications is reserved for Super Admin, Admin, and Receptionist.</span>
               </div>
             )}
 
             {/* Notification History for this Repair */}
-            <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <div className="space-y-2 pt-2 border-t border-[var(--line)]">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-slate-400" />
+                <h4 className="text-xs font-bold text-[var(--ink-2)] flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-[var(--ink-3)]" />
                   <span>Ticket Notification History ({history.length})</span>
                 </h4>
               </div>
 
               {history.length === 0 ? (
-                <div className="mts-surface-secondary py-4 text-center text-xs text-slate-400 bg-slate-50/50 dark:bg-slate-950/30 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
+                <div className="mts-surface-secondary py-4 text-center text-xs text-[var(--ink-3)] bg-[var(--raised)] rounded-xl border border-dashed border-[var(--line)]">
                   No previous notification records for this repair ticket.
                 </div>
               ) : (
@@ -703,10 +703,10 @@ export default function SendSmsModal({
                         className={cn(
                           "p-2.5 rounded-xl border text-xs space-y-1.5 transition-all",
                           isConfirmed
-                            ? "bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/50"
+                            ? "bg-[var(--ok-soft)] border-[var(--ok)]/30"
                             : isFailed
-                            ? "bg-rose-50/50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800/50"
-                            : "bg-slate-50 dark:bg-slate-950/40 border-slate-200 dark:border-slate-800"
+                            ? "bg-[var(--bad-soft)] border-[var(--bad)]/30"
+                            : "bg-[var(--raised)] border-[var(--line)]"
                         )}
                       >
                         <div className="flex items-center justify-between">
@@ -716,33 +716,33 @@ export default function SendSmsModal({
                               className={cn(
                                 "text-[10px] font-bold",
                                 isConfirmed
-                                  ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300"
+                                  ? "bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30"
                                   : isFailed
-                                  ? "bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950 dark:text-rose-300"
-                                  : "bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-300"
+                                  ? "bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30"
+                                  : "bg-[var(--raised)] text-[var(--ink)] border-[var(--line-strong)]"
                               )}
                             >
                               {record.status.replace(/_/g, ' ')}
                             </Badge>
 
-                            <Badge variant="outline" className="text-[10px] text-slate-600 dark:text-slate-300">
+                            <Badge variant="outline" className="text-[10px] text-[var(--ink-2)]">
                               {isWa ? 'WhatsApp' : record.channel?.replace(/_/g, ' ') || 'SMS'}
                             </Badge>
                           </div>
 
-                          <span className="text-[10px] text-slate-400">
+                          <span className="text-[10px] text-[var(--ink-3)]">
                             {new Date(record.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
 
-                        <p className="text-[11px] text-slate-700 dark:text-slate-300 line-clamp-2 italic">
+                        <p className="text-[11px] text-[var(--ink-2)] line-clamp-2 italic">
                           "{record.messageContent}"
                         </p>
 
-                        <div className="flex items-center justify-between text-[10px] text-slate-500 pt-0.5">
+                        <div className="flex items-center justify-between text-[10px] text-[var(--ink-2)] pt-0.5">
                           <span>By: {record.senderStaffName} ({record.senderStaffRole})</span>
                           {record.failureReason && (
-                            <span className="text-rose-600 dark:text-rose-400 font-semibold truncate max-w-[180px]">
+                            <span className="text-[var(--bad)] font-semibold truncate max-w-[180px]">
                               Fail: {record.failureReason}
                             </span>
                           )}
@@ -757,16 +757,16 @@ export default function SendSmsModal({
           </div>
         )}
 
-        <DialogFooter className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center sm:justify-between gap-2">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
+        <DialogFooter className="pt-2 border-t border-[var(--line)] flex justify-between items-center sm:justify-between gap-2">
+          <span className="text-[11px] text-[var(--ink-2)] flex items-center gap-1">
+            <ShieldCheck className="w-3.5 h-3.5 text-[var(--info)] shrink-0" />
             <span>MTS Lab Secure Notification Dispatch</span>
           </span>
           <Button
             variant="outline"
             size="sm"
             onClick={() => onOpenChange(false)}
-            className="mts-btn-secondary min-h-[40px] sm:min-h-0 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+            className="mts-btn-secondary min-h-[40px] sm:min-h-0 rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
           >
             Close
           </Button>

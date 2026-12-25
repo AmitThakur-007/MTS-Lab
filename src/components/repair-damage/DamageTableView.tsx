@@ -25,14 +25,14 @@ export const DamageTableView: React.FC<Props> = ({
 }) => {
   const { isCollapsed } = useDashboardSidebar();
   return (
-    <div className="w-full min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/70 dark:border-slate-800 shadow-xs overflow-hidden" id="damage-table-container">
+    <div className="w-full min-w-0 bg-[var(--surface)] rounded-3xl border border-[var(--line)] shadow-xs overflow-hidden" id="damage-table-container">
       <div className="mts-table-scroll">
         <table className={cn(
           "w-full text-left text-xs border-collapse",
           isCollapsed ? "min-w-[760px] lg:min-w-0" : "min-w-[820px] xl:min-w-0"
         )}>
           <thead>
-            <tr className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200/70 dark:border-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <tr className="bg-[var(--raised)] border-b border-[var(--line)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)]">
               <th className="py-3.5 px-4 font-black whitespace-nowrap">Record #</th>
               <th className="py-3.5 px-4 font-black whitespace-nowrap">Staff Member</th>
               <th className="py-3.5 px-4 font-black whitespace-nowrap">Damaged Component</th>
@@ -42,15 +42,15 @@ export const DamageTableView: React.FC<Props> = ({
               <th className="py-3.5 px-4 font-black text-right whitespace-nowrap">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium text-slate-700 dark:text-slate-200">
+          <tbody className="divide-y divide-[var(--line)] font-medium text-[var(--ink-2)]">
             {records.map((rec) => {
               const compBadgeClass = getComponentBadgeColor(rec.damagedComponent);
               const deviceName = formatDeviceName(rec.deviceBrand, rec.deviceModel).fullName || '—';
 
               return (
-                <tr key={rec.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
+                <tr key={rec.id} className="hover:bg-[var(--raised)] transition-colors">
                   {/* Record # */}
-                  <td className="py-3 px-4 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                  <td className="py-3 px-4 font-mono font-bold text-[var(--ink)] whitespace-nowrap">
                     {rec.recordNumber}
                   </td>
 
@@ -58,12 +58,12 @@ export const DamageTableView: React.FC<Props> = ({
                   <td className="py-3 px-4">
                     <div className="min-w-0 max-w-[180px]">
                       <Tooltip content={rec.staffName} side="top" maxWidth={260}>
-                        <div className="font-extrabold text-slate-900 dark:text-white truncate">
+                        <div className="font-extrabold text-[var(--ink)] truncate">
                           {rec.staffName}
                         </div>
                       </Tooltip>
                       <Tooltip content={rec.staffRole?.replace(/_/g, ' ') || 'Staff'} side="bottom" maxWidth={240}>
-                        <div className="text-[10px] text-slate-400 uppercase tracking-wider truncate">
+                        <div className="text-[10px] text-[var(--ink-3)] uppercase tracking-wider truncate">
                           {rec.staffRole?.replace(/_/g, ' ') || 'Staff'}
                         </div>
                       </Tooltip>
@@ -77,7 +77,7 @@ export const DamageTableView: React.FC<Props> = ({
                         {rec.damagedComponent}
                       </Badge>
                       {rec.damageType && (
-                        <span className="text-[10px] text-slate-400 dark:text-slate-400">({rec.damageType})</span>
+                        <span className="text-[10px] text-[var(--ink-3)]">({rec.damageType})</span>
                       )}
                     </div>
                   </td>
@@ -86,32 +86,32 @@ export const DamageTableView: React.FC<Props> = ({
                   <td className="py-3 px-4">
                     <div className="min-w-0 max-w-[200px]">
                       <Tooltip content={deviceName} side="top" maxWidth={280}>
-                        <div className="font-bold text-slate-800 dark:text-slate-200 truncate">
+                        <div className="font-bold text-[var(--ink)] truncate">
                           {deviceName}
                         </div>
                       </Tooltip>
                       {rec.repairNumber ? (
-                        <span className="font-mono text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+                        <span className="font-mono text-[11px] font-bold text-[var(--brand)]">
                           #{rec.repairNumber}
                         </span>
                       ) : (
-                        <span className="text-[10px] text-slate-400">Unlinked</span>
+                        <span className="text-[10px] text-[var(--ink-3)]">Unlinked</span>
                       )}
                     </div>
                   </td>
 
                   {/* Date & Time */}
-                  <td className="py-3 px-4 whitespace-nowrap text-slate-600 dark:text-slate-300">
+                  <td className="py-3 px-4 whitespace-nowrap text-[var(--ink-2)]">
                     <div>{rec.damageDate}</div>
-                    {rec.damageTime && <div className="text-[10px] text-slate-400">{rec.damageTime}</div>}
+                    {rec.damageTime && <div className="text-[10px] text-[var(--ink-3)]">{rec.damageTime}</div>}
                   </td>
 
                   {/* Est. Cost */}
-                  <td className="py-3 px-4 text-right font-extrabold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                  <td className="py-3 px-4 text-right font-extrabold text-[var(--ok)] whitespace-nowrap">
                     {rec.estimatedCost !== null && rec.estimatedCost !== undefined ? (
                       `NPR ${rec.estimatedCost.toLocaleString()}`
                     ) : (
-                      <span className="text-slate-400 font-normal">—</span>
+                      <span className="text-[var(--ink-3)] font-normal">—</span>
                     )}
                   </td>
 
@@ -124,7 +124,7 @@ export const DamageTableView: React.FC<Props> = ({
                           variant="ghost"
                           size="sm"
                           onClick={() => onViewDetails(rec)}
-                          className="h-8 px-2.5 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer gap-1"
+                          className="h-8 px-2.5 rounded-xl text-xs font-bold text-[var(--brand)] hover:bg-[var(--brand-soft)] cursor-pointer gap-1"
                         >
                           <Eye className="h-3.5 w-3.5 shrink-0" />
                           <span>Details</span>
@@ -139,7 +139,7 @@ export const DamageTableView: React.FC<Props> = ({
                               variant="ghost"
                               size="sm"
                               onClick={() => onEdit(rec)}
-                              className="h-8 w-8 p-0 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              className="h-8 w-8 p-0 rounded-xl text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--raised)] cursor-pointer"
                               aria-label="Edit damage record"
                             >
                               <Edit3 className="h-3.5 w-3.5 shrink-0" />
@@ -151,7 +151,7 @@ export const DamageTableView: React.FC<Props> = ({
                               variant="ghost"
                               size="sm"
                               onClick={() => onDelete(rec)}
-                              className="h-8 w-8 p-0 rounded-xl text-rose-500 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                              className="h-8 w-8 p-0 rounded-xl text-[var(--bad)] hover:text-[var(--bad)] hover:bg-[var(--bad-soft)] cursor-pointer"
                               aria-label="Archive damage record"
                             >
                               <Trash2 className="h-3.5 w-3.5 shrink-0" />

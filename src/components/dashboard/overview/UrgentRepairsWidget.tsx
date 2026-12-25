@@ -47,7 +47,7 @@ export const UrgentRepairsWidget: React.FC<UrgentRepairsWidgetProps> = ({
           variant="ghost"
           size="sm"
           onClick={() => navigate('/dashboard/repairs?priority=URGENT')}
-          className="text-xs font-semibold text-[var(--accent-primary)] dark:text-[var(--accent-light)] hover:bg-[var(--accent-subtle)] h-8 px-2.5 rounded-xl shrink-0"
+          className="text-xs font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-subtle)] h-8 px-2.5 rounded-xl shrink-0"
         >
           <span>View All</span>
           <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -72,7 +72,7 @@ export const UrgentRepairsWidget: React.FC<UrgentRepairsWidgetProps> = ({
             >
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2 mb-1">
-                  <span className="font-mono text-xs font-bold text-[var(--accent-primary)] dark:text-[var(--accent-light)]">{repair.repairNumber}</span>
+                  <span className="font-mono text-xs font-bold text-[var(--accent-primary)]">{repair.repairNumber}</span>
                   <StatusBadge status={repair.priority} kind="priority" />
                   <StatusBadge status={repair.status} kind="repair" />
                 </div>

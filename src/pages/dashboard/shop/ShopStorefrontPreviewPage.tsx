@@ -206,7 +206,7 @@ export default function ShopStorefrontPreviewPage() {
             className={cn(
               'h-9 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer',
               includeDrafts
-                ? 'bg-amber-500/15 border-amber-500/50 text-amber-700 dark:text-amber-300'
+                ? 'bg-amber-500/15 border-[var(--warn)]/50 text-[var(--warn)]'
                 : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
             )}
           >
@@ -218,7 +218,7 @@ export default function ShopStorefrontPreviewPage() {
             className={cn(
               'h-9 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer',
               !includeDrafts
-                ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300'
+                ? 'bg-emerald-500/15 border-[var(--ok)]/50 text-[var(--ok)]'
                 : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
             )}
           >
@@ -331,15 +331,15 @@ export default function ShopStorefrontPreviewPage() {
       <div
         className={cn(
           'rounded-3xl border border-[var(--border-default)] p-3 sm:p-5 overflow-hidden transition-colors',
-          isLightPreview ? 'bg-slate-200' : 'bg-slate-950'
+          isLightPreview ? 'bg-[var(--line)]' : 'bg-slate-950'
         )}
       >
         <div
           className={cn(
             'rounded-2xl border overflow-hidden transition-all duration-300',
             isLightPreview
-              ? 'border-zinc-300 bg-white text-zinc-900'
-              : 'border-slate-800 bg-slate-950 text-slate-100',
+              ? 'border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)]'
+              : 'border-[var(--line-strong)] bg-slate-950 text-slate-100',
             frameClass
           )}
         >
@@ -348,15 +348,15 @@ export default function ShopStorefrontPreviewPage() {
             className={cn(
               'px-4 py-2.5 border-b flex items-center justify-between gap-3 text-[11px]',
               isLightPreview
-                ? 'bg-zinc-100 border-zinc-200 text-zinc-600'
-                : 'bg-slate-900 border-slate-800 text-slate-400'
+                ? 'bg-[var(--raised)] border-[var(--line)] text-[var(--ink-2)]'
+                : 'bg-slate-900 border-[var(--line-strong)] text-[var(--ink-3)]'
             )}
           >
             <span className="font-mono truncate">
               https://www.mobiletechnologystation.com.np
               {previewMode === 'product' && selectedProduct ? `/shop/${selectedProduct.slug}` : '/shop'}
             </span>
-            <span className="uppercase tracking-wider font-bold text-cyan-500 shrink-0">
+            <span className="uppercase tracking-wider font-bold text-[var(--info)] shrink-0">
               {PREVIEW_DEVICE_OPTIONS.find((o) => o.key === devicePreset)?.label} ·{' '}
               {PREVIEW_DEVICE_OPTIONS.find((o) => o.key === devicePreset)?.widthNote} ·{' '}
               {previewTheme}
@@ -382,7 +382,7 @@ export default function ShopStorefrontPreviewPage() {
                           key={b.id}
                           className={cn(
                             'relative rounded-2xl overflow-hidden border h-full',
-                            isLightPreview ? 'border-zinc-200 bg-zinc-900' : 'border-slate-800 bg-slate-900',
+                            isLightPreview ? 'border-[var(--line)] bg-zinc-900' : 'border-[var(--line-strong)] bg-slate-900',
                             viewport === 'desktop' ? 'min-h-[380px]' : viewport === 'tablet' ? 'min-h-[260px]' : 'min-h-[220px]'
                           )}
                         >
@@ -404,19 +404,19 @@ export default function ShopStorefrontPreviewPage() {
                                 {SHOP_BANNER_PLACEMENT_LABELS[b.placement]}
                               </span>
                               {!isEligible && (
-                                <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px]">
+                                <Badge className="bg-amber-500/20 text-amber-300 border border-[var(--warn)]/50 text-[10px]">
                                   Hidden Publicly ({b.status})
                                 </Badge>
                               )}
                               {b.hasUnpublishedChanges && (
-                                <Badge className="bg-sky-500/20 text-sky-200 border border-sky-400/40 text-[10px]">
+                                <Badge className="bg-sky-500/20 text-sky-200 border border-[var(--info)]/50 text-[10px]">
                                   Draft Pending
                                 </Badge>
                               )}
                             </div>
                             <h3 className="text-lg sm:text-2xl font-black text-white leading-tight">{b.title}</h3>
                             {b.promotionalDescription && (
-                              <p className="text-xs text-slate-300 mt-1 line-clamp-2 max-w-xl">
+                              <p className="text-xs text-[var(--ink-3)] mt-1 line-clamp-2 max-w-xl">
                                 {b.promotionalDescription}
                               </p>
                             )}
@@ -458,11 +458,11 @@ export default function ShopStorefrontPreviewPage() {
                             }}
                             className={cn(
                               'relative overflow-hidden border flex flex-col justify-end',
-                              isLightPreview ? 'border-zinc-200' : 'border-slate-800',
+                              isLightPreview ? 'border-[var(--line)]' : 'border-[var(--line-strong)]',
                               usesLightSurface
-                                ? 'bg-gradient-to-br from-zinc-100 via-zinc-50 to-slate-100 text-zinc-900'
-                                : !cfg.backgroundColor && 'bg-slate-900 text-white',
-                              isHiddenOnDevice && 'opacity-45 border-dashed border-amber-400',
+                                ? 'bg-gradient-to-br from-[var(--raised)] via-[var(--raised)] to-[var(--raised)] text-[var(--ink)]'
+                                : !cfg.backgroundColor && 'bg-[var(--brand-fill)] text-[var(--on-brand)]',
+                              isHiddenOnDevice && 'opacity-45 border-dashed border-[var(--warn)]/50',
                               viewport === 'desktop'
                                 ? 'min-h-[118px] h-full'
                                 : viewport === 'tablet'
@@ -513,7 +513,7 @@ export default function ShopStorefrontPreviewPage() {
                                     </span>
                                   )}
                                   {isHiddenOnDevice && (
-                                    <span className="px-1.5 py-0.5 rounded bg-amber-500/80 text-slate-950 text-[9px] font-bold">
+                                    <span className="px-1.5 py-0.5 rounded bg-amber-500/80 text-[var(--ink)] text-[9px] font-bold">
                                       Hidden on {viewport}
                                     </span>
                                   )}
@@ -523,7 +523,7 @@ export default function ShopStorefrontPreviewPage() {
                                 <span
                                   className={cn(
                                     'text-[9px] font-bold uppercase tracking-wider line-clamp-1',
-                                    imgUrl || !usesLightSurface ? 'text-cyan-300' : 'text-cyan-700'
+                                    imgUrl || !usesLightSurface ? 'text-cyan-300' : 'text-[var(--info)]'
                                   )}
                                 >
                                   {b.subtitle}
@@ -532,7 +532,7 @@ export default function ShopStorefrontPreviewPage() {
                               <p
                                 className={cn(
                                   'text-xs font-extrabold line-clamp-2 leading-tight',
-                                  imgUrl || !usesLightSurface ? 'text-white' : 'text-zinc-900'
+                                  imgUrl || !usesLightSurface ? 'text-white' : 'text-[var(--ink)]'
                                 )}
                               >
                                 {b.title}
@@ -545,11 +545,11 @@ export default function ShopStorefrontPreviewPage() {
                   )}
                 </div>
               ) : (
-                <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 flex items-center gap-4">
+                <div className="rounded-2xl border border-[var(--line-strong)] bg-slate-900 p-6 flex items-center gap-4">
                   <Store className="w-6 h-6 text-cyan-400 shrink-0" />
                   <div>
                     <p className="text-sm font-bold text-white">Default 4-Banner MTS Lab Layout Active</p>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-[var(--ink-3)]">
                       No custom Shop Hero banners match the current mode; public Shop displays the default MTS Lab 4-banner hero.
                     </p>
                   </div>
@@ -559,12 +559,12 @@ export default function ShopStorefrontPreviewPage() {
               {/* Categories Row */}
               {(data?.categories?.length || 0) > 0 && (
                 <div className="space-y-2.5">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Categories</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--ink-3)]">Categories</p>
                   <div className={cn('grid gap-2.5', viewport === 'mobile' ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4')}>
                     {(data?.categories || []).slice(0, 8).map((cat) => (
-                      <div key={cat.id} className="rounded-xl border border-slate-800 bg-slate-900/80 p-3">
+                      <div key={cat.id} className="rounded-xl border border-[var(--line-strong)] bg-slate-900/80 p-3">
                         <p className="text-xs font-bold text-white truncate">{cat.name}</p>
-                        <p className="text-[11px] text-slate-400 tabular-nums mt-0.5">
+                        <p className="text-[11px] text-[var(--ink-3)] tabular-nums mt-0.5">
                           {cat.productCount || 0} items
                         </p>
                       </div>
@@ -585,7 +585,7 @@ export default function ShopStorefrontPreviewPage() {
                   {(data?.products || []).slice(0, 8).map((product) => (
                     <div
                       key={product.id}
-                      className="rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden flex flex-col"
+                      className="rounded-2xl border border-[var(--line-strong)] bg-slate-900 overflow-hidden flex flex-col"
                     >
                       <div className="relative aspect-[4/3] bg-slate-800">
                         <SafeImage
@@ -594,13 +594,13 @@ export default function ShopStorefrontPreviewPage() {
                           alt={product.name}
                           className="w-full h-full object-contain p-2"
                           fallback={
-                            <div className="w-full h-full flex items-center justify-center text-slate-500">
+                            <div className="w-full h-full flex items-center justify-center text-[var(--ink-2)]">
                               <Package className="w-8 h-8" />
                             </div>
                           }
                         />
                         {product.status !== 'PUBLISHED' && (
-                          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-amber-500/90 text-slate-950 text-[10px] font-extrabold">
+                          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-amber-500/90 text-[var(--ink)] text-[10px] font-extrabold">
                             {SHOP_PRODUCT_STATUS_LABELS[product.status]}
                           </span>
                         )}
@@ -611,11 +611,11 @@ export default function ShopStorefrontPreviewPage() {
                             {[product.brand, product.category].filter(Boolean).join(' · ')}
                           </p>
                           <h4 className="text-xs sm:text-sm font-bold text-white line-clamp-1">{product.name}</h4>
-                          <p className="text-[11px] text-slate-400 line-clamp-2">
+                          <p className="text-[11px] text-[var(--ink-3)] line-clamp-2">
                             {product.shortDescription || 'Verified hardware component at MTS Lab.'}
                           </p>
                         </div>
-                        <div className="pt-2 border-t border-slate-800 space-y-2">
+                        <div className="pt-2 border-t border-[var(--line-strong)] space-y-2">
                           <div className="flex items-baseline gap-1.5 flex-wrap">
                             {Number(product.discountPrice || product.price || 0) > 0 ? (
                               <span className="text-sm font-black text-white">
@@ -629,7 +629,7 @@ export default function ShopStorefrontPreviewPage() {
                                 )}
                               </span>
                             ) : (
-                              <span className="text-xs font-bold text-slate-300">
+                              <span className="text-xs font-bold text-[var(--ink-3)]">
                                 {product.priceLabel || 'Price on Request'}
                               </span>
                             )}
@@ -641,7 +641,7 @@ export default function ShopStorefrontPreviewPage() {
                               setSelectedProductId(product.id);
                               setPreviewMode('product');
                             }}
-                            className="w-full h-8 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-xs cursor-pointer"
+                            className="w-full h-8 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-[var(--ink)] font-extrabold text-xs cursor-pointer"
                           >
                             View Details
                           </Button>
@@ -655,7 +655,7 @@ export default function ShopStorefrontPreviewPage() {
           ) : selectedProduct ? (
             <div className="p-4 sm:p-6 space-y-5">
               {selectedProduct.status !== 'PUBLISHED' && (
-                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 flex items-center gap-2 text-xs text-amber-200">
+                <div className="rounded-xl border border-[var(--warn)]/50 bg-amber-500/10 px-4 py-2.5 flex items-center gap-2 text-xs text-amber-200">
                   <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
                   <span>
                     Draft/Internal Preview: Status is <strong>{SHOP_PRODUCT_STATUS_LABELS[selectedProduct.status]}</strong>. Public visitors get 404 until published.
@@ -664,14 +664,14 @@ export default function ShopStorefrontPreviewPage() {
               )}
               <div className={cn('grid gap-6', viewport === 'mobile' ? 'grid-cols-1' : 'grid-cols-12')}>
                 <div className={cn(viewport === 'mobile' ? '' : 'col-span-5')}>
-                  <div className="aspect-square rounded-2xl overflow-hidden border border-slate-800 bg-slate-900">
+                  <div className="aspect-square rounded-2xl overflow-hidden border border-[var(--line-strong)] bg-slate-900">
                     <SafeImage
                       src={selectedProduct.imageUrl}
                       optimize={{ width: 800 }}
                       alt={selectedProduct.name}
                       className="w-full h-full object-cover"
                       fallback={
-                        <div className="w-full h-full flex items-center justify-center text-slate-500">
+                        <div className="w-full h-full flex items-center justify-center text-[var(--ink-2)]">
                           <Package className="w-12 h-12" />
                         </div>
                       }
@@ -687,13 +687,13 @@ export default function ShopStorefrontPreviewPage() {
                       {selectedProduct.name}
                     </h3>
                     {selectedProduct.sku && (
-                      <p className="text-xs font-mono text-slate-400 mt-1">SKU: {selectedProduct.sku}</p>
+                      <p className="text-xs font-mono text-[var(--ink-3)] mt-1">SKU: {selectedProduct.sku}</p>
                     )}
                   </div>
-                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[var(--ink-3)] leading-relaxed">
                     {selectedProduct.fullDescription || selectedProduct.shortDescription || 'Verified component from MTS Lab Kathmandu.'}
                   </p>
-                  <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 space-y-2">
+                  <div className="rounded-2xl border border-[var(--line-strong)] bg-slate-900 p-4 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-lg font-black text-white">
                         {Number(selectedProduct.discountPrice || selectedProduct.price || 0) > 0
@@ -711,7 +711,7 @@ export default function ShopStorefrontPreviewPage() {
                         {SHOP_AVAILABILITY_LABELS[selectedProduct.availabilityStatus]}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-[var(--ink-3)]">
                       WhatsApp Payload Preview:{' '}
                       <span className="text-slate-200">
                         {buildShopWhatsAppEnquiryPayload({

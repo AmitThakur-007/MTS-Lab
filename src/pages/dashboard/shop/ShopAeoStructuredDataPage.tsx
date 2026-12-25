@@ -205,7 +205,7 @@ export default function ShopAeoStructuredDataPage() {
             <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
               Non-Transactional Guard
             </p>
-            <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">Active</p>
+            <p className="text-2xl font-black text-[var(--ok)]">Active</p>
             <p className="text-[11px] text-[var(--text-muted)]">No fabricated ratings or checkout claims</p>
           </CardContent>
         </Card>
@@ -216,7 +216,7 @@ export default function ShopAeoStructuredDataPage() {
         <div className="p-4 sm:p-5 border-b border-[var(--border-default)] bg-[var(--surface-secondary)] flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] flex items-center gap-2">
-              <Braces className="w-4 h-4 text-cyan-500" />
+              <Braces className="w-4 h-4 text-[var(--info)]" />
               Product JSON-LD & Schema Validator
             </h3>
             <p className="text-xs text-[var(--text-muted)]">
@@ -273,8 +273,8 @@ export default function ShopAeoStructuredDataPage() {
                     className={cn(
                       'text-[10px] font-bold',
                       validation.valid
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                        : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+                        ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
+                        : 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30'
                     )}
                   >
                     {validation.valid ? 'All Structural Checks Passed' : 'Attention Required'}
@@ -288,9 +288,9 @@ export default function ShopAeoStructuredDataPage() {
                       className="p-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] flex items-center gap-2 text-xs"
                     >
                       {chk.passed ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                        <CheckCircle2 className="w-4 h-4 text-[var(--ok)] shrink-0" />
                       ) : (
-                        <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                        <AlertCircle className="w-4 h-4 text-[var(--bad)] shrink-0" />
                       )}
                       <span className="text-[var(--text-primary)] font-medium">{chk.label}</span>
                     </div>
@@ -307,7 +307,7 @@ export default function ShopAeoStructuredDataPage() {
                     </Badge>
                   </div>
                   {validation.advisory.issues.length === 0 ? (
-                    <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                    <p className="text-[11px] text-[var(--ok)]">
                       Direct answer, FAQs, specs, and alt text are complete.
                     </p>
                   ) : (

@@ -92,7 +92,7 @@ export const CustomerOverview: React.FC<CustomerOverviewProps> = ({ data }) => {
               >
                 <div>
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <span className="font-mono text-sm font-bold text-[var(--accent-primary)] dark:text-[var(--accent-light)]">{r.repairNumber}</span>
+                    <span className="font-mono text-sm font-bold text-[var(--accent-primary)]">{r.repairNumber}</span>
                     <StatusBadge status={r.status} kind="repair" />
                   </div>
                   <div className="text-sm font-semibold text-[var(--text-primary)]">

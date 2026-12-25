@@ -185,15 +185,15 @@ export default function AccessRequestsManager({
   };
 
   return (
-    <Card id="access-requests-manager-card" className="border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
-      <CardHeader className="p-5 border-b border-slate-100 dark:border-slate-800 pb-4">
+    <Card id="access-requests-manager-card" className="border-[var(--line)] shadow-xs bg-[var(--surface)]">
+      <CardHeader className="p-5 border-b border-[var(--line)] pb-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="min-w-0">
-            <CardTitle className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <CardTitle className="text-lg font-semibold text-[var(--ink)] flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-[var(--ok)] shrink-0" />
               <span>Access Requests &amp; Role Provisioning</span>
             </CardTitle>
-            <CardDescription className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">
+            <CardDescription className="text-[var(--ink-2)] text-xs mt-0.5">
               Review incoming staff onboarding requests, assign authoritative RBAC roles, and authorize verified hardware.
             </CardDescription>
           </div>
@@ -205,7 +205,7 @@ export default function AccessRequestsManager({
               size="sm"
               onClick={handleSystemRepair}
               disabled={repairing}
-              className="h-8 text-xs bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
+              className="h-8 text-xs bg-[var(--surface)] border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
             >
               <Wrench className={`w-3.5 h-3.5 mr-1 shrink-0 ${repairing ? 'animate-spin' : ''}`} />
               {repairing ? 'Repairing...' : 'Auto-Repair Database'}
@@ -216,7 +216,7 @@ export default function AccessRequestsManager({
               variant="outline"
               size="sm"
               onClick={onRefresh}
-              className="h-8 text-xs bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
+              className="h-8 text-xs bg-[var(--surface)] border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
             >
               <RefreshCw className="w-3.5 h-3.5 mr-1 shrink-0" /> Refresh
             </Button>
@@ -226,17 +226,17 @@ export default function AccessRequestsManager({
         {/* Filter Bar */}
         <div className="mt-4 grid grid-cols-1 md:grid-cols-12 gap-2.5 sm:gap-3 min-w-0">
           <div className="relative md:col-span-6 min-w-0">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 shrink-0 pointer-events-none" />
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-[var(--ink-3)] shrink-0 pointer-events-none" />
             <Input
               id="requests-search-input"
               placeholder="Search by applicant name, email, role, device, or hardware ID..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 text-sm h-9 w-full min-w-0 bg-slate-50/50 dark:bg-slate-800/80 dark:border-slate-700 dark:text-slate-100"
+              className="pl-9 text-sm h-9 w-full min-w-0 bg-[var(--raised)]"
             />
           </div>
 
-          <div className="md:col-span-6 grid grid-cols-4 items-center gap-1 bg-slate-100/70 dark:bg-slate-800 p-1 rounded-lg min-w-0">
+          <div className="md:col-span-6 grid grid-cols-4 items-center gap-1 bg-[var(--raised)] p-1 rounded-lg min-w-0">
             {(['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const).map((status) => (
               <button
                 key={status}
@@ -246,8 +246,8 @@ export default function AccessRequestsManager({
                 className={cn(
                   'py-1 px-1.5 text-xs font-medium rounded-md transition-all cursor-pointer truncate min-w-0 text-center',
                   statusFilter === status
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[var(--surface)] text-[var(--ink)] shadow-xs'
+                    : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                 )}
               >
                 {status === 'ALL' ? 'All' : status.charAt(0) + status.slice(1).toLowerCase()}
@@ -261,9 +261,9 @@ export default function AccessRequestsManager({
         {loading ? (
           <SecurityModuleTableSkeleton rows={6} columns={7} isCollapsed={isCollapsed} />
         ) : filteredRequests.length === 0 ? (
-          <div className="text-center py-10 px-4 text-slate-500 dark:text-slate-400">
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-300">No access requests in this category.</p>
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Pending onboarding requests will show up here in real time.</p>
+          <div className="text-center py-10 px-4 text-[var(--ink-2)]">
+            <p className="text-sm font-medium text-[var(--ink-2)]">No access requests in this category.</p>
+            <p className="text-xs text-[var(--ink-3)] mt-1">Pending onboarding requests will show up here in real time.</p>
           </div>
         ) : (
           <>
@@ -274,42 +274,42 @@ export default function AccessRequestsManager({
                 return (
                   <div
                     key={`req-card-${req.id}`}
-                    className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30 p-3.5 space-y-3 min-w-0"
+                    className="rounded-xl border border-[var(--line)] bg-[var(--raised)] p-3.5 space-y-3 min-w-0"
                   >
                     <div className="flex items-start justify-between gap-2 min-w-0">
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <Avatar className="h-9 w-9 border border-slate-200 dark:border-slate-700 shrink-0">
+                        <Avatar className="h-9 w-9 border border-[var(--line)] shrink-0">
                           <AvatarImage src={req.profilePhoto} alt={req.fullName} />
-                          <AvatarFallback className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold">
+                          <AvatarFallback className="bg-[var(--raised)] text-[var(--ink-2)] text-xs font-semibold">
                             {req.fullName ? req.fullName.slice(0, 2).toUpperCase() : 'U'}
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{req.fullName}</p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 break-all">{req.email}</p>
+                          <p className="text-sm font-semibold text-[var(--ink)] truncate">{req.fullName}</p>
+                          <p className="text-xs text-[var(--ink-2)] break-all">{req.email}</p>
                         </div>
                       </div>
                       {req.status === 'PENDING' && (
-                        <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800 shrink-0">Pending</Badge>
+                        <Badge className="bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30 shrink-0">Pending</Badge>
                       )}
                       {req.status === 'APPROVED' && (
-                        <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 shrink-0">Approved</Badge>
+                        <Badge className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 shrink-0">Approved</Badge>
                       )}
                       {req.status === 'REJECTED' && (
-                        <Badge className="bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800 shrink-0">Rejected</Badge>
+                        <Badge className="bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 shrink-0">Rejected</Badge>
                       )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <Badge variant="outline" className="font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 dark:border-slate-700">
+                      <Badge variant="outline" className="font-semibold text-[var(--ink-2)] bg-[var(--surface)]">
                         {req.requestedRole || 'RECEPTIONIST'}
                       </Badge>
-                      <span className={`text-xs font-bold tabular-nums px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 ${isBlocked ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-300'}`}>
+                      <span className={`text-xs font-bold tabular-nums px-2 py-0.5 rounded bg-[var(--raised)] ${isBlocked ? 'text-[var(--bad)]' : 'text-[var(--ink-2)]'}`}>
                         Attempts: {req.totalRequests || req.requestNumber || 1} / 3
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--line)] text-[11px] text-[var(--ink-2)]">
                       <span className="truncate max-w-[200px]">{req.deviceName || 'Workstation'} ({req.os || 'Unknown OS'})</span>
                       <span>{formatDistanceToNow(new Date(req.createdAt), { addSuffix: true })}</span>
                     </div>
@@ -329,7 +329,7 @@ export default function AccessRequestsManager({
                             size="sm"
                             variant="outline"
                             onClick={() => handleReject(req)}
-                            className="h-8 text-xs border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40"
+                            className="h-8 text-xs border-[var(--bad)]/30 text-[var(--bad)] bg-[var(--bad-soft)]"
                           >
                             <X className="w-3.5 h-3.5 mr-1 shrink-0" />
                             Reject
@@ -340,7 +340,7 @@ export default function AccessRequestsManager({
                           variant="outline"
                           size="sm"
                           onClick={() => handleOpenApproveDialog(req)}
-                          className="h-8 text-xs dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+                          className="h-8 text-xs"
                         >
                           Edit Role
                         </Button>
@@ -351,7 +351,7 @@ export default function AccessRequestsManager({
                           size="sm"
                           onClick={() => handleResetAttempts(req)}
                           aria-label="Reset Lockout Attempts"
-                          className="h-8 w-8 p-0 text-amber-600 dark:text-amber-400"
+                          className="h-8 w-8 p-0 text-[var(--warn)]"
                         >
                           <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                         </Button>
@@ -374,8 +374,8 @@ export default function AccessRequestsManager({
                   <col className="w-[12%]" />
                   <col className="w-[14%]" />
                 </colgroup>
-                <TableHeader className="bg-slate-50/80 dark:bg-slate-800/80">
-                  <TableRow className="dark:border-slate-800">
+                <TableHeader className="bg-[var(--raised)]">
+                  <TableRow className="">
                     <TableHead className="whitespace-normal leading-tight text-xs pl-3">Applicant Identity</TableHead>
                     <TableHead className="whitespace-normal leading-tight text-xs">Requested Role</TableHead>
                     <TableHead className="whitespace-normal leading-tight text-xs">Device Profile</TableHead>
@@ -385,32 +385,32 @@ export default function AccessRequestsManager({
                     <TableHead className="text-right whitespace-normal leading-tight text-xs pr-3">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody className="dark:divide-slate-800">
+                <TableBody className="">
                   {paginatedRequests.map((req) => {
                     const isBlocked = (req.totalRequests || req.requestNumber || 1) >= 3;
                     return (
-                      <TableRow key={req.id} id={`request-row-${req.id}`} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 dark:border-slate-800">
+                      <TableRow key={req.id} id={`request-row-${req.id}`} className="hover:bg-[var(--raised)]">
                         <TableCell className="pl-3 whitespace-normal min-w-0">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <Avatar className="h-8 w-8 border border-slate-200 dark:border-slate-700 shrink-0">
+                            <Avatar className="h-8 w-8 border border-[var(--line)] shrink-0">
                               <AvatarImage src={req.profilePhoto} alt={req.fullName} />
-                              <AvatarFallback className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold">
+                              <AvatarFallback className="bg-[var(--raised)] text-[var(--ink-2)] text-xs font-semibold">
                                 {req.fullName ? req.fullName.slice(0, 2).toUpperCase() : 'U'}
                               </AvatarFallback>
                             </Avatar>
                             <div className="min-w-0 flex-1">
                               <Tooltip content={req.fullName} side="top" maxWidth={260}>
-                                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{req.fullName}</p>
+                                <p className="text-sm font-semibold text-[var(--ink)] truncate">{req.fullName}</p>
                               </Tooltip>
                               <Tooltip content={req.email} side="bottom" maxWidth={280}>
-                                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{req.email}</p>
+                                <p className="text-xs text-[var(--ink-2)] truncate">{req.email}</p>
                               </Tooltip>
                             </div>
                           </div>
                         </TableCell>
 
                         <TableCell className="whitespace-normal min-w-0">
-                          <Badge variant="outline" className="font-semibold text-[11px] text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 max-w-full truncate">
+                          <Badge variant="outline" className="font-semibold text-[11px] text-[var(--ink-2)] bg-[var(--raised)] max-w-full truncate">
                             {req.requestedRole || 'RECEPTIONIST'}
                           </Badge>
                         </TableCell>
@@ -418,10 +418,10 @@ export default function AccessRequestsManager({
                         <TableCell className="whitespace-normal min-w-0">
                           <div className="text-xs min-w-0">
                             <Tooltip content={req.deviceName || 'Workstation'} side="top" maxWidth={260}>
-                              <p className="font-medium text-slate-800 dark:text-slate-200 truncate">{req.deviceName || 'Workstation'}</p>
+                              <p className="font-medium text-[var(--ink)] truncate">{req.deviceName || 'Workstation'}</p>
                             </Tooltip>
                             <Tooltip content={`${req.browser || ''} on ${req.os || 'Unknown OS'}`} side="bottom" maxWidth={280}>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              <p className="text-[11px] text-[var(--ink-2)] truncate">
                                 {req.browser || ''} on {req.os || 'Unknown OS'}
                               </p>
                             </Tooltip>
@@ -430,11 +430,11 @@ export default function AccessRequestsManager({
 
                         <TableCell className="whitespace-normal min-w-0">
                           <div className="flex flex-wrap items-center gap-1">
-                            <span className={`text-xs font-bold tabular-nums ${isBlocked ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-300'}`}>
+                            <span className={`text-xs font-bold tabular-nums ${isBlocked ? 'text-[var(--bad)]' : 'text-[var(--ink-2)]'}`}>
                               {req.totalRequests || req.requestNumber || 1} / 3
                             </span>
                             {isBlocked && (
-                              <Badge className="bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800 text-[10px] py-0">
+                              <Badge className="bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 text-[10px] py-0">
                                 Locked
                               </Badge>
                             )}
@@ -443,22 +443,22 @@ export default function AccessRequestsManager({
 
                         <TableCell className="whitespace-normal min-w-0">
                           {req.status === 'PENDING' && (
-                            <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800 text-[11px]">Pending</Badge>
+                            <Badge className="bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30 text-[11px]">Pending</Badge>
                           )}
                           {req.status === 'APPROVED' && (
-                            <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-[11px]">Approved</Badge>
+                            <Badge className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 text-[11px]">Approved</Badge>
                           )}
                           {req.status === 'REJECTED' && (
-                            <Badge className="bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800 text-[11px]">Rejected</Badge>
+                            <Badge className="bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 text-[11px]">Rejected</Badge>
                           )}
                         </TableCell>
 
                         <TableCell className="whitespace-normal min-w-0">
-                          <div className="text-xs text-slate-600 dark:text-slate-400 min-w-0">
-                            <p className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                          <div className="text-xs text-[var(--ink-2)] min-w-0">
+                            <p className="font-medium text-[var(--ink)] truncate">
                               {formatDistanceToNow(new Date(req.createdAt), { addSuffix: true })}
                             </p>
-                            <p className="text-[10px] text-slate-400 tabular-nums truncate">
+                            <p className="text-[10px] text-[var(--ink-3)] tabular-nums truncate">
                               {format(new Date(req.createdAt), 'MMM d, h:mm a')}
                             </p>
                           </div>
@@ -483,7 +483,7 @@ export default function AccessRequestsManager({
                                   size="sm"
                                   variant="outline"
                                   onClick={() => handleReject(req)}
-                                  className="h-7 text-[11px] border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 px-2"
+                                  className="h-7 text-[11px] border-[var(--bad)]/30 text-[var(--bad)] bg-[var(--bad-soft)] hover:bg-[var(--bad-soft)] px-2"
                                 >
                                   <X className="w-3 h-3 mr-0.5 shrink-0" />
                                   Reject
@@ -495,7 +495,7 @@ export default function AccessRequestsManager({
                                 variant="outline"
                                 size="sm"
                                 onClick={() => handleOpenApproveDialog(req)}
-                                className="h-7 text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-2 dark:bg-slate-800 dark:border-slate-700"
+                                className="h-7 text-xs text-[var(--ink-2)] hover:text-[var(--ink)] px-2"
                               >
                                 Edit Role
                               </Button>
@@ -509,7 +509,7 @@ export default function AccessRequestsManager({
                                   size="sm"
                                   onClick={() => handleResetAttempts(req)}
                                   aria-label="Reset Lockout Attempts"
-                                  className="h-7 w-7 p-0 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                                  className="h-7 w-7 p-0 text-[var(--warn)] hover:bg-[var(--warn-soft)]"
                                 >
                                   <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                                 </Button>
@@ -535,38 +535,38 @@ export default function AccessRequestsManager({
             itemLabel="request"
             itemsLabel="requests"
             hideNavigationOnSinglePage
-            className="rounded-none border-x-0 border-b-0 border-t border-slate-100 dark:border-slate-800"
+            className="rounded-none border-x-0 border-b-0 border-t border-[var(--line)]"
           />
         )}
       </CardContent>
 
       {/* Role Approval Modal */}
       <Dialog open={isApproveDialogOpen} onOpenChange={setIsApproveDialogOpen}>
-        <DialogContent className="max-w-[calc(100vw-1.5rem)] sm:max-w-md max-h-[85vh] overflow-y-auto bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100">
+        <DialogContent className="max-w-[calc(100vw-1.5rem)] sm:max-w-md max-h-[85vh] overflow-y-auto bg-[var(--surface)] border-[var(--line)] text-[var(--ink)]">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-slate-900 dark:text-white">
-              <UserCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <DialogTitle className="flex items-center gap-2 text-[var(--ink)]">
+              <UserCheck className="w-5 h-5 text-[var(--ok)] shrink-0" />
               <span>Approve Access &amp; Assign Role</span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Provision authoritative system permissions for this staff member and authorize their hardware device.
             </DialogDescription>
           </DialogHeader>
 
           {selectedRequest && (
             <div className="space-y-4 py-2 text-xs min-w-0">
-              <div className="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-lg border border-slate-200 dark:border-slate-700 space-y-1 break-words">
+              <div className="bg-[var(--raised)] p-3 rounded-lg border border-[var(--line)] space-y-1 break-words">
                 <p><strong>Applicant:</strong> {selectedRequest.fullName}</p>
                 <p className="break-all"><strong>Email:</strong> {selectedRequest.email}</p>
                 <p><strong>Workstation:</strong> {selectedRequest.deviceName} ({selectedRequest.os})</p>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="assign-role-select" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <Label htmlFor="assign-role-select" className="text-xs font-semibold text-[var(--ink-2)]">
                   Assign System Role:
                 </Label>
                 <Select value={assignedRole} onValueChange={setAssignedRole}>
-                  <SelectTrigger id="assign-role-select" className="h-9 text-xs dark:bg-slate-800 dark:border-slate-700">
+                  <SelectTrigger id="assign-role-select" className="h-9 text-xs">
                     <SelectValue placeholder="Select Role" />
                   </SelectTrigger>
                   <SelectContent>
@@ -582,7 +582,7 @@ export default function AccessRequestsManager({
           )}
 
           <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setIsApproveDialogOpen(false)} className="text-xs dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200">
+            <Button variant="outline" onClick={() => setIsApproveDialogOpen(false)} className="text-xs">
               Cancel
             </Button>
             <Button

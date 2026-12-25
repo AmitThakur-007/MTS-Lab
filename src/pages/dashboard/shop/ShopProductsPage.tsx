@@ -203,12 +203,12 @@ export default function ShopProductsPage() {
   const renderStatusBadge = (status: ShopProductStatus) => {
     const cls =
       status === 'PUBLISHED'
-        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+        ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
         : status === 'DRAFT'
-        ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+        ? 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30'
         : status === 'UNPUBLISHED'
-        ? 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-        : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800';
+        ? 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
+        : 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30';
     return (
       <Badge variant="outline" className={cn('text-[10px] font-bold rounded-md px-2 py-0.5 whitespace-nowrap', cls)}>
         {SHOP_PRODUCT_STATUS_LABELS[status]}
@@ -219,10 +219,10 @@ export default function ShopProductsPage() {
   const renderAvailabilityBadge = (avail: ShopAvailabilityStatus) => {
     const cls =
       avail === 'OUT_OF_STOCK'
-        ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+        ? 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30'
         : avail === 'LIMITED_STOCK' || avail === 'ON_ORDER'
-        ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
-        : 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800';
+        ? 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30'
+        : 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30';
     return (
       <Badge variant="outline" className={cn('text-[10px] font-bold rounded-md px-2 py-0.5 whitespace-nowrap', cls)}>
         {SHOP_AVAILABILITY_LABELS[avail]}
@@ -293,7 +293,7 @@ export default function ShopProductsPage() {
                 disabled={updatingStatusId === p.id}
                 onClick={() => handleStatusChange(p, 'PUBLISHED')}
                 aria-label={`Publish ${p.name}`}
-                className="h-8 w-8 rounded-lg cursor-pointer text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                className="h-8 w-8 rounded-lg cursor-pointer text-[var(--ok)] hover:bg-[var(--ok-soft)]"
               >
                 <Globe className="w-3.5 h-3.5" />
               </Button>
@@ -307,7 +307,7 @@ export default function ShopProductsPage() {
                 disabled={updatingStatusId === p.id}
                 onClick={() => handleStatusChange(p, 'UNPUBLISHED')}
                 aria-label={`Unpublish ${p.name}`}
-                className="h-8 w-8 rounded-lg cursor-pointer text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                className="h-8 w-8 rounded-lg cursor-pointer text-[var(--warn)] hover:bg-[var(--warn-soft)]"
               >
                 <EyeOff className="w-3.5 h-3.5" />
               </Button>
@@ -338,7 +338,7 @@ export default function ShopProductsPage() {
             size="icon"
             onClick={() => setDeleteTarget(p)}
             aria-label={`Delete ${p.name}`}
-            className="h-8 w-8 rounded-lg cursor-pointer text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+            className="h-8 w-8 rounded-lg cursor-pointer text-[var(--bad)] hover:bg-[var(--bad-soft)]"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </Button>

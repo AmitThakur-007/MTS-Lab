@@ -239,10 +239,10 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
 
   if (loadError && !hasLoaded) {
     return (
-      <Card className="min-w-0 w-full rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <Card className="min-w-0 w-full rounded-2xl border-[var(--line)] bg-[var(--surface)]">
         <CardContent className="py-12 px-4 text-center space-y-2.5">
-          <AlertCircle className="w-7 h-7 text-rose-500 mx-auto" />
-          <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{loadError}</p>
+          <AlertCircle className="w-7 h-7 text-[var(--bad)] mx-auto" />
+          <p className="text-sm font-bold text-[var(--ink)]">{loadError}</p>
           <Button type="button" size="sm" variant="outline" onClick={fetchAllocation} className="rounded-xl text-xs font-bold cursor-pointer">
             Retry Loading
           </Button>
@@ -254,15 +254,15 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
   return (
     <div className="space-y-6 min-w-0" aria-busy={loading}>
       {/* Header & Parameters Card */}
-      <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
-        <CardHeader className="p-4 sm:p-5 pb-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
+      <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] overflow-hidden">
+        <CardHeader className="p-4 sm:p-5 pb-4 border-b border-[var(--line)] bg-[var(--raised)]">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
-              <CardTitle className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <Target className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <CardTitle className="text-base font-extrabold text-[var(--ink)] flex items-center gap-2">
+                <Target className="w-4 h-4 text-[var(--brand)] shrink-0" />
                 <span>Break-Even, Volume Sensitivity &amp; Target Pricing Studio</span>
               </CardTitle>
-              <CardDescription className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <CardDescription className="text-xs text-[var(--ink-2)] mt-0.5">
                 Analyze break-even volume, simulate revenue vs total cost across sales volumes, and evaluate target net margin pricing without altering live transaction prices.
               </CardDescription>
             </div>
@@ -271,7 +271,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                 type="month"
                 value={reportingMonth}
                 onChange={(e) => e.target.value && onReportingMonthChange(e.target.value)}
-                className="h-9 w-40 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 dark:[color-scheme:dark]"
+                className="h-9 w-40 text-xs font-bold rounded-xl border-[var(--line)] bg-[var(--surface)] dark:[color-scheme:dark]"
               />
               <Button
                 type="button"
@@ -289,11 +289,11 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
           {/* Parameter Controls */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 pt-4">
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                 Product / Service Baseline
               </Label>
               <Select value={selectedLineId} onValueChange={handleLineSelection}>
-                <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+                <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-[var(--line)] bg-[var(--surface)]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -310,7 +310,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
             </div>
 
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                 Selling Price (P in NPR)
               </Label>
               <Input
@@ -319,12 +319,12 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                 step="0.01"
                 value={sellingPrice}
                 onChange={(e) => setSellingPrice(e.target.value)}
-                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
+                className="h-9 font-mono text-xs font-bold rounded-xl border-[var(--line)] bg-[var(--surface)]"
               />
             </div>
 
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                 Direct Cost / Unit (C in NPR)
               </Label>
               <Input
@@ -333,12 +333,12 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                 step="0.01"
                 value={directCost}
                 onChange={(e) => setDirectCost(e.target.value)}
-                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
+                className="h-9 font-mono text-xs font-bold rounded-xl border-[var(--line)] bg-[var(--surface)]"
               />
             </div>
 
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                 Allocated Overhead (F_i in NPR)
               </Label>
               <Input
@@ -347,12 +347,12 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                 step="0.01"
                 value={allocatedOverhead}
                 onChange={(e) => setAllocatedOverhead(e.target.value)}
-                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
+                className="h-9 font-mono text-xs font-bold rounded-xl border-[var(--line)] bg-[var(--surface)]"
               />
             </div>
 
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              <Label className="text-[11px] font-bold text-[var(--ink-2)]">
                 Expected Volume (Q Units)
               </Label>
               <Input
@@ -361,7 +361,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                 step="1"
                 value={expectedVolume}
                 onChange={(e) => setExpectedVolume(e.target.value)}
-                className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
+                className="h-9 font-mono text-xs font-bold rounded-xl border-[var(--line)] bg-[var(--surface)]"
               />
             </div>
           </div>
@@ -369,12 +369,12 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
 
         <CardContent className="p-4 sm:p-5 space-y-6">
           {!validation.valid || !analysis ? (
-            <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-extrabold text-rose-700 dark:text-rose-300">
+            <div className="p-4 rounded-xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 space-y-1.5">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--bad)]">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>Invalid Forecasting Inputs</span>
               </div>
-              <ul className="list-disc pl-5 text-xs text-rose-700 dark:text-rose-300 space-y-0.5">
+              <ul className="list-disc pl-5 text-xs text-[var(--bad)] space-y-0.5">
                 {validation.errors.map((err, idx) => (
                   <li key={idx}>{err}</li>
                 ))}
@@ -385,74 +385,74 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
               {/* 7. Break-Even Analysis Summary */}
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  <h3 className="text-sm font-extrabold text-[var(--ink)]">
                     Break-Even Analysis — {selectedSavedName}
                   </h3>
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-semibold text-[var(--ink-2)]">
                     Formula: Break-Even Units = CEILING(F_i / (P - C))
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-                  <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                    <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--raised)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                       Allocated Overhead (F_i)
                     </span>
-                    <span className="text-sm font-black font-mono text-slate-900 dark:text-white tabular-nums">
+                    <span className="text-sm font-black font-mono text-[var(--ink)] tabular-nums">
                       {formatNPR(validation.f)}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                    <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--raised)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                       Contribution / Unit
                     </span>
                     <span
                       className={`text-sm font-black font-mono tabular-nums ${
                         analysis.contributionPerUnit > 0
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
+                          ? 'text-[var(--ok)]'
+                          : 'text-[var(--bad)]'
                       }`}
                     >
                       {formatNPR(analysis.contributionPerUnit)}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                    <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--raised)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                       Break-Even Units
                     </span>
-                    <span className="text-sm font-black font-mono text-indigo-600 dark:text-indigo-400 tabular-nums">
+                    <span className="text-sm font-black font-mono text-[var(--brand)] tabular-nums">
                       {analysis.breakEven.reachable && analysis.breakEven.units !== null
                         ? `${analysis.breakEven.units.toLocaleString()} units`
                         : 'Unreachable'}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                    <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--raised)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                       Expected Volume (Q)
                     </span>
-                    <span className="text-sm font-black font-mono text-slate-900 dark:text-white tabular-nums">
+                    <span className="text-sm font-black font-mono text-[var(--ink)] tabular-nums">
                       {validation.q.toLocaleString()} units
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                    <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--raised)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                       Profit/Loss at Expected Q
                     </span>
                     <span
                       className={`text-sm font-black font-mono tabular-nums ${
                         analysis.expectedMetrics.profit >= 0
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
+                          ? 'text-[var(--ok)]'
+                          : 'text-[var(--bad)]'
                       }`}
                     >
                       {formatNPR(analysis.expectedMetrics.profit)}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-                    <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--raised)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                       Margin of Safety (Units)
                     </span>
-                    <span className="text-sm font-black font-mono text-slate-900 dark:text-white tabular-nums">
+                    <span className="text-sm font-black font-mono text-[var(--ink)] tabular-nums">
                       {analysis.expectedMetrics.unitsFromBreakEven !== null
                         ? `${analysis.expectedMetrics.unitsFromBreakEven >= 0 ? '+' : ''}${
                             analysis.expectedMetrics.unitsFromBreakEven
@@ -464,7 +464,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
 
                 {/* Clear Edge-Case Explanations */}
                 {(!analysis.breakEven.reachable || validation.f === 0 || validation.q === 0) && (
-                  <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-xs text-amber-800 dark:text-amber-200 space-y-1">
+                  <div className="p-3 rounded-xl border border-[var(--warn)]/30 bg-[var(--warn-soft)] text-xs text-[var(--warn)] space-y-1">
                     {!analysis.breakEven.reachable && (
                       <div className="flex items-start gap-2 font-bold">
                         <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -492,14 +492,14 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
               </div>
 
               {/* 8. Sales Volume Sensitivity Analysis */}
-              <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/20 space-y-4">
+              <div className="p-4 rounded-2xl border border-[var(--line)] bg-[var(--raised)] space-y-4">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                      <Sliders className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                    <h3 className="text-sm font-extrabold text-[var(--ink)] flex items-center gap-2">
+                      <Sliders className="w-4 h-4 text-[var(--brand)] shrink-0" />
                       <span>Sales Volume Sensitivity Analysis</span>
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-[var(--ink-2)]">
                       Compare Revenue(Q) = P × Q, Total Cost(Q) = F_i + C × Q, and Profit(Q) across unit sales scenarios.
                     </p>
                   </div>
@@ -515,8 +515,8 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                         onClick={() => setSelectedScenarioQ(vol)}
                         className={`h-8 px-2.5 text-xs font-mono font-bold rounded-lg cursor-pointer ${
                           selectedScenarioQ === vol
-                            ? 'bg-slate-950 dark:bg-indigo-600 text-white'
-                            : 'bg-white dark:bg-slate-900'
+                            ? 'bg-[var(--brand-fill)] text-[var(--on-brand)]'
+                            : 'bg-[var(--surface)]'
                         }`}
                       >
                         {vol}u
@@ -536,48 +536,48 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                             setSelectedScenarioQ(parsed);
                           }
                         }}
-                        className="h-8 w-20 font-mono text-xs font-bold rounded-lg bg-white dark:bg-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700"
+                        className="h-8 w-20 font-mono text-xs font-bold rounded-lg bg-[var(--surface)] border-[var(--line)]"
                       />
-                      <span className="text-[11px] font-bold text-slate-500">Custom</span>
+                      <span className="text-[11px] font-bold text-[var(--ink-2)]">Custom</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Selected Scenario Callout */}
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
-                  <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                    <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                  <div className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-3)] block">
                       Scenario Volume
                     </span>
-                    <span className="font-mono font-black text-slate-900 dark:text-white tabular-nums">
+                    <span className="font-mono font-black text-[var(--ink)] tabular-nums">
                       {analysis.activeScenarioMetrics.volume.toLocaleString()} units
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                    <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                  <div className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-3)] block">
                       Revenue(Q)
                     </span>
-                    <span className="font-mono font-black text-indigo-600 dark:text-indigo-400 tabular-nums">
+                    <span className="font-mono font-black text-[var(--brand)] tabular-nums">
                       {formatNPR(analysis.activeScenarioMetrics.revenue)}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                    <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                  <div className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-3)] block">
                       Total Cost(Q)
                     </span>
-                    <span className="font-mono font-black text-amber-600 dark:text-amber-400 tabular-nums">
+                    <span className="font-mono font-black text-[var(--warn)] tabular-nums">
                       {formatNPR(analysis.activeScenarioMetrics.totalCost)}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                    <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                  <div className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-3)] block">
                       Profit(Q)
                     </span>
                     <span
                       className={`font-mono font-black tabular-nums inline-flex items-center gap-1 ${
                         analysis.activeScenarioMetrics.profit >= 0
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
+                          ? 'text-[var(--ok)]'
+                          : 'text-[var(--bad)]'
                       }`}
                     >
                       {analysis.activeScenarioMetrics.profit >= 0 ? (
@@ -588,11 +588,11 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                       {formatNPR(analysis.activeScenarioMetrics.profit)}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 col-span-2 sm:col-span-1">
-                    <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                  <div className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] col-span-2 sm:col-span-1">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-3)] block">
                       Break-Even Gap
                     </span>
-                    <span className="font-mono font-black text-slate-900 dark:text-white tabular-nums">
+                    <span className="font-mono font-black text-[var(--ink)] tabular-nums">
                       {analysis.activeScenarioMetrics.unitsFromBreakEven !== null
                         ? analysis.activeScenarioMetrics.unitsFromBreakEven >= 0
                           ? `+${analysis.activeScenarioMetrics.unitsFromBreakEven} above BE`
@@ -603,7 +603,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                 </div>
 
                 {/* Interactive Sensitivity Chart */}
-                <div className="h-[290px] w-full min-w-0 overflow-hidden bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
+                <div className="h-[290px] w-full min-w-0 overflow-hidden bg-[var(--surface)] p-3 rounded-xl border border-[var(--line)]">
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart
                       data={analysis.sensitivity.points}
@@ -691,15 +691,15 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                       onClick={() => setSelectedScenarioQ(row.volume)}
                       className={`text-left rounded-xl border p-3 space-y-2 text-xs transition-colors cursor-pointer ${
                         selectedScenarioQ === row.volume
-                          ? 'border-indigo-400 dark:border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40'
-                          : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900'
+                          ? 'border-[var(--brand)]/50 bg-[var(--brand-soft)]'
+                          : 'border-[var(--line)] bg-[var(--surface)]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-black text-slate-900 dark:text-white">
+                        <span className="font-mono font-black text-[var(--ink)]">
                           {row.volume} units
                         </span>
-                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        <span className="text-[11px] font-semibold text-[var(--ink-2)]">
                           {row.unitsFromBreakEven === null
                             ? 'Unreachable'
                             : row.unitsFromBreakEven >= 0
@@ -707,22 +707,22 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                             : `${row.unitsFromBreakEven} below BE`}
                         </span>
                       </div>
-                      <div className="grid grid-cols-3 gap-2 font-mono text-[11px] pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                      <div className="grid grid-cols-3 gap-2 font-mono text-[11px] pt-1.5 border-t border-[var(--line)]">
                         <div>
-                          <span className="font-sans text-[10px] text-slate-500 block">Rev(Q)</span>
+                          <span className="font-sans text-[10px] text-[var(--ink-2)] block">Rev(Q)</span>
                           <span className="font-bold tabular-nums">{formatNPR(row.revenue)}</span>
                         </div>
                         <div>
-                          <span className="font-sans text-[10px] text-slate-500 block">Cost(Q)</span>
+                          <span className="font-sans text-[10px] text-[var(--ink-2)] block">Cost(Q)</span>
                           <span className="font-bold tabular-nums">{formatNPR(row.totalCost)}</span>
                         </div>
                         <div className="text-right">
-                          <span className="font-sans text-[10px] text-slate-500 block">Profit(Q)</span>
+                          <span className="font-sans text-[10px] text-[var(--ink-2)] block">Profit(Q)</span>
                           <span
                             className={`font-black tabular-nums ${
                               row.profit >= 0
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-rose-600 dark:text-rose-400'
+                                ? 'text-[var(--ok)]'
+                                : 'text-[var(--bad)]'
                             }`}
                           >
                             {formatNPR(row.profit)}
@@ -734,7 +734,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                 </div>
 
                 {/* Desktop Scenario Quick Comparison Table (>= xl) */}
-                <div className="hidden xl:block mts-table-scroll min-w-0 w-full rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <div className="hidden xl:block mts-table-scroll min-w-0 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)]">
                   <table className="w-full min-w-0 xl:table-fixed text-left border-collapse text-xs">
                     <colgroup>
                       <col className="w-[16%]" />
@@ -744,7 +744,7 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                       <col className="w-[21%]" />
                     </colgroup>
                     <thead>
-                      <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                      <tr className="border-b border-[var(--line)] bg-[var(--raised)] text-[10px] font-black uppercase tracking-wider text-[var(--ink-2)]">
                         <th className="px-3 py-2">Scenario Volume</th>
                         <th className="px-3 py-2 text-right">Revenue(Q)</th>
                         <th className="px-3 py-2 text-right">Total Cost(Q)</th>
@@ -752,15 +752,15 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                         <th className="px-3 py-2 text-right">Status vs Break-Even</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-[var(--line)]">
                       {analysis.scenarioRows.map((row) => (
                         <tr
                           key={row.volume}
                           onClick={() => setSelectedScenarioQ(row.volume)}
                           className={`cursor-pointer transition-colors ${
                             selectedScenarioQ === row.volume
-                              ? 'bg-indigo-50/70 dark:bg-indigo-950/30'
-                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                              ? 'bg-[var(--brand-soft)]'
+                              : 'hover:bg-[var(--raised)]'
                           }`}
                         >
                           <td className="px-3 py-2 font-mono font-bold">
@@ -775,8 +775,8 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                           <td
                             className={`px-3 py-2 text-right font-mono font-black tabular-nums ${
                               row.profit >= 0
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-rose-600 dark:text-rose-400'
+                                ? 'text-[var(--ok)]'
+                                : 'text-[var(--bad)]'
                             }`}
                           >
                             {formatNPR(row.profit)}
@@ -796,14 +796,14 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
               </div>
 
               {/* 9. Target Selling Price Calculator */}
-              <div className="p-4 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-4">
+              <div className="p-4 rounded-2xl border border-[var(--brand)]/30 bg-[var(--brand-soft)] space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                    <h3 className="text-sm font-extrabold text-[var(--ink)] flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[var(--brand)] shrink-0" />
                       <span>Target Selling Price Calculator</span>
                     </h3>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                    <p className="text-xs text-[var(--ink-2)]">
                       Formula: Target Price = (Direct Cost + Allocated Overhead / Q) / (1 - Target Net Margin %). Planning reference only — never overwrites actual prices.
                     </p>
                   </div>
@@ -818,59 +818,59 @@ export const BreakEvenForecastingStudio: React.FC<BreakEvenForecastingStudioProp
                       step="0.5"
                       value={targetMarginPct}
                       onChange={(e) => setTargetMarginPct(e.target.value)}
-                      className="h-9 w-24 font-mono text-xs font-bold rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700"
+                      className="h-9 w-24 font-mono text-xs font-bold rounded-xl bg-[var(--surface)] border-[var(--line)]"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                    <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                       Target Selling Price ({validation.marginPct}% Margin)
                     </span>
-                    <span className="text-base font-black font-mono text-indigo-600 dark:text-indigo-400 tabular-nums">
+                    <span className="text-base font-black font-mono text-[var(--brand)] tabular-nums">
                       {analysis.targetSellingPrice !== null
                         ? formatNPR(analysis.targetSellingPrice)
                         : 'N/A (Volume = 0)'}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                    <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                       Current Selling Price vs Target
                     </span>
-                    <span className="text-sm font-black font-mono text-slate-900 dark:text-white tabular-nums">
+                    <span className="text-sm font-black font-mono text-[var(--ink)] tabular-nums">
                       {analysis.priceDeltaNPR !== null
                         ? `${analysis.priceDeltaNPR >= 0 ? '+' : ''}${formatNPR(analysis.priceDeltaNPR)}`
                         : 'N/A'}
                     </span>
                     {analysis.priceDeltaPct !== null && (
-                      <span className="block text-[10px] font-mono text-slate-500">
+                      <span className="block text-[10px] font-mono text-[var(--ink-2)]">
                         {analysis.priceDeltaPct >= 0 ? '+' : ''}
                         {analysis.priceDeltaPct.toFixed(1)}% vs current price
                       </span>
                     )}
                   </div>
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                    <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                       Projected Revenue at Target Price
                     </span>
-                    <span className="text-sm font-black font-mono text-slate-900 dark:text-white tabular-nums">
+                    <span className="text-sm font-black font-mono text-[var(--ink)] tabular-nums">
                       {analysis.projectedRevenueAtTarget !== null
                         ? formatNPR(analysis.projectedRevenueAtTarget)
                         : 'N/A'}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                    <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+                    <span className="text-[10px] font-bold uppercase text-[var(--ink-2)] block">
                       Projected Net Profit at Target Price
                     </span>
-                    <span className="text-sm font-black font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    <span className="text-sm font-black font-mono text-[var(--ok)] tabular-nums">
                       {analysis.projectedProfitAtTarget !== null
                         ? formatNPR(analysis.projectedProfitAtTarget)
                         : 'N/A'}
                     </span>
                     {analysis.projectedProfitAtTarget !== null && (
-                      <span className="block text-[10px] font-mono text-slate-500">
+                      <span className="block text-[10px] font-mono text-[var(--ink-2)]">
                         Impact:{' '}
                         {formatNPR(analysis.projectedProfitAtTarget - analysis.expectedMetrics.profit)}
                       </span>

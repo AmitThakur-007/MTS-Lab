@@ -281,14 +281,14 @@ export default function Revenue() {
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 min-w-0">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white break-words">
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[var(--ink)] break-words">
               Revenue &amp; Financial Hub
             </h1>
-            <Badge className="h-auto min-h-5 bg-slate-900 dark:bg-indigo-600 text-white text-[10px] font-black uppercase px-2 py-0.5 shadow-xs shrink-0 whitespace-nowrap">
+            <Badge className="h-auto min-h-5 bg-[var(--brand-fill)] text-[var(--on-brand)] text-[10px] font-black uppercase px-2 py-0.5 shadow-xs shrink-0 whitespace-nowrap">
               NPT Authoritative
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
+          <p className="text-xs sm:text-sm text-[var(--ink-2)] font-medium mt-1">
             Real-time smartphone repair financial intelligence, parts COGS accounting, and profit ledger.
           </p>
         </div>
@@ -302,8 +302,8 @@ export default function Revenue() {
 
           {/* Timeframe Dropdown */}
           <Select value={timeframe} onValueChange={(val) => setTimeframe(val)}>
-            <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 w-full min-[420px]:w-auto min-w-[165px] max-w-full shadow-xs">
-              <CalendarIcon className="w-3.5 h-3.5 mr-1.5 text-slate-500 dark:text-slate-400 shrink-0" />
+            <SelectTrigger className="mts-input-surface h-10 rounded-xl text-xs font-bold border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] w-full min-[420px]:w-auto min-w-[165px] max-w-full shadow-xs">
+              <CalendarIcon className="w-3.5 h-3.5 mr-1.5 text-[var(--ink-2)] shrink-0" />
               <SelectValue placeholder="Period" />
             </SelectTrigger>
             <SelectContent className="mts-modal-surface rounded-xl shadow-2xl">
@@ -325,35 +325,35 @@ export default function Revenue() {
               aria-label="Selected Accounting Month"
               value={reportingMonth}
               onChange={(e) => e.target.value && setReportingMonth(e.target.value)}
-              className="mts-input-surface h-10 w-full min-[420px]:w-40 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 dark:[color-scheme:dark]"
+              className="mts-input-surface h-10 w-full min-[420px]:w-40 text-xs font-bold rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] dark:[color-scheme:dark]"
             />
           )}
 
           {/* Export Menu */}
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" className="mts-btn-secondary rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold h-10 px-3.5 gap-2 shadow-xs cursor-pointer bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 dark:hover:bg-slate-800" />}>
-              <Download className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0" />
+            <DropdownMenuTrigger render={<Button variant="outline" className="mts-btn-secondary rounded-xl border-[var(--line)] text-xs font-bold h-10 px-3.5 gap-2 shadow-xs cursor-pointer bg-[var(--surface)] text-[var(--ink)]" />}>
+              <Download className="w-4 h-4 text-[var(--ink-2)] shrink-0" />
               <span>Export Statements</span>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="mts-modal-surface rounded-2xl w-64 max-w-[calc(100vw-1.5rem)] p-2 shadow-2xl border-slate-200 dark:border-slate-800 dark:bg-slate-900">
+            <DropdownMenuContent align="end" className="mts-modal-surface rounded-2xl w-64 max-w-[calc(100vw-1.5rem)] p-2 shadow-2xl border-[var(--line)]">
               <DropdownMenuGroup>
-                <DropdownMenuLabel className="px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
+                <DropdownMenuLabel className="px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-[var(--ink-3)]">
                   Official Documents
                 </DropdownMenuLabel>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={handleExportPDF}
-                className="h-11 rounded-xl gap-2.5 font-bold px-3.5 text-xs text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                className="h-11 rounded-xl gap-2.5 font-bold px-3.5 text-xs text-[var(--ink)] hover:bg-[var(--raised)] cursor-pointer"
               >
-                <FileText className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <FileText className="w-4 h-4 text-[var(--brand)] shrink-0" />
                 <span>Executive P&amp;L Statement (PDF)</span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={handleExportSummaryCSV}
-                className="h-11 rounded-xl gap-2.5 font-bold px-3.5 text-xs text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                className="h-11 rounded-xl gap-2.5 font-bold px-3.5 text-xs text-[var(--ink)] hover:bg-[var(--raised)] cursor-pointer"
               >
-                <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <FileSpreadsheet className="w-4 h-4 text-[var(--ok)] shrink-0" />
                 <span>Financial Metrics (CSV)</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -363,33 +363,33 @@ export default function Revenue() {
 
       {/* Custom Date Pickers when CUSTOM is active */}
       {timeframe === 'CUSTOM' && (
-        <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-4">
+        <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] p-4">
           <div className="flex flex-wrap items-center gap-4 text-xs font-bold">
-            <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-              <CalendarIcon className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" /> Custom Date Range:
+            <span className="text-[var(--ink-2)] flex items-center gap-1.5">
+              <CalendarIcon className="w-4 h-4 text-[var(--ink-2)] shrink-0" /> Custom Date Range:
             </span>
             <div className="flex items-center gap-2">
-              <Label className="text-slate-500 dark:text-slate-400 text-xs">Start:</Label>
+              <Label className="text-[var(--ink-2)] text-xs">Start:</Label>
               <Input
                 type="date"
                 value={customStartDate}
                 onChange={(e) => setCustomStartDate(e.target.value)}
-                className="mts-input-surface h-9 w-40 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-slate-100 dark:[color-scheme:dark]"
+                className="mts-input-surface h-9 w-40 text-xs rounded-xl border-[var(--line)] bg-[var(--surface)] dark:[color-scheme:dark]"
               />
             </div>
             <div className="flex items-center gap-2">
-              <Label className="text-slate-500 dark:text-slate-400 text-xs">End:</Label>
+              <Label className="text-[var(--ink-2)] text-xs">End:</Label>
               <Input
                 type="date"
                 value={customEndDate}
                 onChange={(e) => setCustomEndDate(e.target.value)}
-                className="mts-input-surface h-9 w-40 text-xs rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-slate-100 dark:[color-scheme:dark]"
+                className="mts-input-surface h-9 w-40 text-xs rounded-xl border-[var(--line)] bg-[var(--surface)] dark:[color-scheme:dark]"
               />
             </div>
             <Button
               size="sm"
               onClick={fetchOverview}
-              className="mts-btn-primary h-9 rounded-xl bg-slate-950 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-xs px-4 cursor-pointer"
+              className="mts-btn-primary h-9 rounded-xl font-bold text-xs px-4 cursor-pointer"
             >
               Apply Filter
             </Button>
@@ -401,14 +401,14 @@ export default function Revenue() {
       {loading && !overviewData ? (
         <RevenueOverviewSkeleton />
       ) : loadError && !overviewData ? (
-        <Card className="mts-surface-card p-6 rounded-2xl border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <Card className="mts-surface-card p-6 rounded-2xl border-[var(--bad)]/30 bg-[var(--bad-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+            <AlertTriangle className="w-5 h-5 text-[var(--bad)] shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <p className="text-sm font-extrabold text-rose-900 dark:text-rose-200">
+              <p className="text-sm font-extrabold text-[var(--bad)]">
                 Unable to load Revenue Overview
               </p>
-              <p className="text-xs text-rose-700 dark:text-rose-300">{loadError}</p>
+              <p className="text-xs text-[var(--bad)]">{loadError}</p>
             </div>
           </div>
           <Button
@@ -424,14 +424,14 @@ export default function Revenue() {
       ) : (
         <div aria-busy={loading} className="space-y-6 sm:space-y-8 min-w-0">
           {loadError && (
-            <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-200">
+            <div className="p-3 rounded-xl border border-[var(--warn)]/30 bg-[var(--warn-soft)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--warn)]">
               <span>Background refresh failed: {loadError}</span>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={fetchOverview}
-                className="h-7 rounded-lg text-xs font-bold px-2.5 border-amber-300 dark:border-amber-700 cursor-pointer"
+                className="h-7 rounded-lg text-xs font-bold px-2.5 border-[var(--warn)]/30 cursor-pointer"
               >
                 Retry
               </Button>
@@ -459,24 +459,24 @@ export default function Revenue() {
       <div className="space-y-4 min-w-0">
         <div
           data-testid="revenue-active-section-header"
-          className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/80 dark:border-slate-800 pb-3 min-w-0"
+          className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--line)] pb-3 min-w-0"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-indigo-400 shrink-0">
+            <span className="p-2 rounded-xl bg-[var(--raised)] text-[var(--ink)] shrink-0">
               <ActiveSectionIcon className="w-4 h-4 shrink-0" />
             </span>
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white leading-snug break-words">
+              <h2 className="text-sm sm:text-base font-black text-[var(--ink)] leading-snug break-words">
                 {matchedSubRoute.label}
               </h2>
-              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium break-words">
+              <p className="text-[11px] sm:text-xs text-[var(--ink-2)] font-medium break-words">
                 Active Revenue Hub module · Switch modules anytime from the sidebar Revenue Hub menu.
               </p>
             </div>
           </div>
           <Badge
             variant="outline"
-            className="h-auto min-h-5 text-[10px] font-bold px-2.5 py-0.5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shrink-0 whitespace-nowrap"
+            className="h-auto min-h-5 text-[10px] font-bold px-2.5 py-0.5 border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] shrink-0 whitespace-nowrap"
           >
             {['repairs', 'journal', 'intelligence'].includes(activeSection)
               ? `Window: ${getTimeframeLabel(timeframe)}`
@@ -510,60 +510,60 @@ export default function Revenue() {
           ) : (
             <div className="grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 min-w-0">
               {/* Top Profit Service */}
-              <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
+              <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] p-5 space-y-3 min-w-0">
                 <div className="flex items-start justify-between gap-2 min-w-0">
-                  <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-snug break-words min-w-0">
+                  <span className="text-[11px] font-extrabold text-[var(--ink-2)] uppercase tracking-wider leading-snug break-words min-w-0">
                     Top Service Earner
                   </span>
-                  <span className="p-1.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 rounded-lg shrink-0">
+                  <span className="p-1.5 bg-[var(--ok-soft)] text-[var(--ok)] rounded-lg shrink-0">
                     <Award className="w-4 h-4 shrink-0" />
                   </span>
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-lg font-black text-slate-900 dark:text-white break-words">
+                  <h4 className="text-lg font-black text-[var(--ink)] break-words">
                     {overviewData?.insights?.mostProfitableCategory?.category || 'Display & Glass Restoration'}
                   </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
+                  <p className="text-xs text-[var(--ink-2)] font-medium mt-1 break-words">
                     Generated {formatNPR(overviewData?.insights?.mostProfitableCategory?.revenue || 0)} with {overviewData?.insights?.mostProfitableCategory?.margin || 0}% margin.
                   </p>
                 </div>
               </Card>
 
               {/* Damage Loss Deductions */}
-              <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
+              <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] p-5 space-y-3 min-w-0">
                 <div className="flex items-start justify-between gap-2 min-w-0">
-                  <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-snug break-words min-w-0">
+                  <span className="text-[11px] font-extrabold text-[var(--ink-2)] uppercase tracking-wider leading-snug break-words min-w-0">
                     Workshop Incident Impact
                   </span>
-                  <span className="p-1.5 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 rounded-lg shrink-0">
+                  <span className="p-1.5 bg-[var(--bad-soft)] text-[var(--bad)] rounded-lg shrink-0">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
                   </span>
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-lg font-black text-rose-600 dark:text-rose-400 font-mono tabular-nums break-words">
+                  <h4 className="text-lg font-black text-[var(--bad)] font-mono tabular-nums break-words">
                     {formatNPR(overviewData?.insights?.damageLossImpact || 0)}
                   </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
+                  <p className="text-xs text-[var(--ink-2)] font-medium mt-1 break-words">
                     Total workshop repair damages deducted from gross revenue in {getTimeframeLabel(timeframe)}.
                   </p>
                 </div>
               </Card>
 
               {/* Parts Cost Efficiency Ratio */}
-              <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 p-5 space-y-3 min-w-0">
+              <Card className="mts-surface-card py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] p-5 space-y-3 min-w-0">
                 <div className="flex items-start justify-between gap-2 min-w-0">
-                  <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-snug break-words min-w-0">
+                  <span className="text-[11px] font-extrabold text-[var(--ink-2)] uppercase tracking-wider leading-snug break-words min-w-0">
                     COGS Parts Ratio
                   </span>
-                  <span className="p-1.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 rounded-lg shrink-0">
+                  <span className="p-1.5 bg-[var(--brand-soft)] text-[var(--brand)] rounded-lg shrink-0">
                     <Layers className="w-4 h-4 shrink-0" />
                   </span>
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-lg font-black text-slate-900 dark:text-white font-mono tabular-nums break-words">
+                  <h4 className="text-lg font-black text-[var(--ink)] font-mono tabular-nums break-words">
                     {overviewData?.insights?.partsCostRatio || 0}% of Inflow
                   </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
+                  <p className="text-xs text-[var(--ink-2)] font-medium mt-1 break-words">
                     Healthy target is below 45% for smartphone hardware restoration operations.
                   </p>
                 </div>

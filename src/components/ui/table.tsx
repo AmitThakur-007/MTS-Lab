@@ -23,7 +23,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b [&_tr]:border-[var(--border-default)] bg-[var(--surface-secondary)]", className)}
+      className={cn("[&_tr]:border-b [&_tr]:border-[var(--line)] bg-[var(--raised)]", className)}
       {...props}
     />
   )
@@ -44,7 +44,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
     <tfoot
       data-slot="table-footer"
       className={cn(
-        "border-t border-[var(--border-default)] bg-[var(--surface-secondary)] font-medium [&>tr]:last:border-b-0",
+        "border-t border-[var(--line)] bg-[var(--raised)] font-medium [&>tr]:last:border-b-0",
         className
       )}
       {...props}
@@ -57,7 +57,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-[var(--border-subtle)] transition-colors hover:bg-[var(--surface-hover)] has-aria-expanded:bg-[var(--surface-hover)] data-[state=selected]:bg-[var(--accent-subtle)]",
+        "border-b border-[var(--line)] transition-colors hover:bg-[var(--raised)] has-aria-expanded:bg-[var(--raised)] data-[state=selected]:bg-[var(--brand-soft)]",
         className
       )}
       {...props}
@@ -70,7 +70,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle font-semibold whitespace-nowrap text-[var(--text-secondary)] [&:has([role=checkbox])]:pr-0",
+        "h-10 px-2 text-left align-middle font-semibold whitespace-nowrap text-[var(--ink-2)] [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -83,7 +83,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "p-2 align-middle whitespace-nowrap text-[var(--text-primary)] [&:has([role=checkbox])]:pr-0",
+        "p-2 align-middle whitespace-nowrap text-[var(--ink)] [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -98,7 +98,7 @@ function TableCaption({
   return (
     <caption
       data-slot="table-caption"
-      className={cn("mt-4 text-sm text-muted-foreground", className)}
+      className={cn("mt-4 text-sm text-[var(--ink-2)]", className)}
       {...props}
     />
   )

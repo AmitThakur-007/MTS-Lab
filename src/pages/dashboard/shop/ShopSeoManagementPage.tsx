@@ -174,7 +174,7 @@ export default function ShopSeoManagementPage() {
             onClick={() => navigate('/dashboard/shop/aeo')}
             className="rounded-xl h-9 text-xs font-bold gap-1.5 cursor-pointer"
           >
-            <Braces className="w-3.5 h-3.5 text-cyan-500" />
+            <Braces className="w-3.5 h-3.5 text-[var(--info)]" />
             AEO & Schema
           </Button>
           {capabilities.canManageSettings && (
@@ -213,7 +213,7 @@ export default function ShopSeoManagementPage() {
 
       {!capabilities.canManageSettings && (
         <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--surface-secondary)] px-4 py-3 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-          <ShieldCheck className="w-4 h-4 text-cyan-500 shrink-0" />
+          <ShieldCheck className="w-4 h-4 text-[var(--info)] shrink-0" />
           <span>Read-only mode for Receptionist. Global SEO settings require Admin or Super Admin authorization.</span>
         </div>
       )}
@@ -344,7 +344,7 @@ export default function ShopSeoManagementPage() {
 
             <div className="pt-2 border-t border-[var(--border-subtle)] space-y-3">
               <p className="text-xs font-extrabold text-[var(--text-primary)] flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-cyan-500" />
+                <Tag className="w-3.5 h-3.5 text-[var(--info)]" />
                 Default Fallback Templates (tokens: {'{productName}'}, {'{category}'}, {'{brand}'}, {'{model}'})
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -419,14 +419,14 @@ export default function ShopSeoManagementPage() {
           <Card className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)]">
             <CardContent className="p-5 space-y-3">
               <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-cyan-500" />
+                <Globe className="w-3.5 h-3.5 text-[var(--info)]" />
                 Storefront Search Result Preview
               </p>
               <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-4 space-y-1.5">
-                <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 truncate">
+                <p className="text-[11px] font-mono text-[var(--ok)] truncate">
                   {currentSeo.canonicalUrl}
                 </p>
-                <p className="text-base font-bold text-blue-700 dark:text-blue-400 leading-snug">
+                <p className="text-base font-bold text-[var(--info)] leading-snug">
                   {currentSeo.shopSeoTitle}
                 </p>
                 <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
@@ -538,10 +538,10 @@ export default function ShopSeoManagementPage() {
                       className={cn(
                         'text-[10px] font-bold shrink-0',
                         item.severity === 'INFO'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                          ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
                           : item.severity === 'MEDIUM'
-                          ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
-                          : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+                          ? 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30'
+                          : 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30'
                       )}
                     >
                       {item.advisoryScore}/100 · Advisory
@@ -616,10 +616,10 @@ export default function ShopSeoManagementPage() {
                           className={cn(
                             'text-[10px] font-bold rounded-md px-2 py-0.5 whitespace-nowrap',
                             item.severity === 'INFO'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                              ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
                               : item.severity === 'MEDIUM'
-                              ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
-                              : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+                              ? 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30'
+                              : 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30'
                           )}
                         >
                           {item.advisoryScore}/100 (Advisory)
@@ -627,13 +627,13 @@ export default function ShopSeoManagementPage() {
                       </td>
                       <td className="py-3 px-2 min-w-0">
                         {item.issues.length === 0 ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-medium">
+                          <span className="inline-flex items-center gap-1 text-[var(--ok)] font-medium">
                             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                             Complete
                           </span>
                         ) : (
                           <span className="inline-flex items-start gap-1 text-[var(--text-secondary)] break-words">
-                            <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                            <AlertCircle className="w-3.5 h-3.5 text-[var(--warn)] shrink-0 mt-0.5" />
                             <span>{item.issues.slice(0, 2).join('; ')}{item.issues.length > 2 ? ` (+${item.issues.length - 2} more)` : ''}</span>
                           </span>
                         )}

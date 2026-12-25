@@ -101,10 +101,10 @@ function StatusLabel({
   text: string;
 }) {
   const styles: Record<SemanticTone, string> = {
-    positive: 'text-emerald-700 dark:text-emerald-400',
-    negative: 'text-rose-600 dark:text-rose-400',
-    warning: 'text-amber-700 dark:text-amber-400',
-    neutral: 'text-slate-600 dark:text-slate-300',
+    positive: 'text-[var(--ok)]',
+    negative: 'text-[var(--bad)]',
+    warning: 'text-[var(--warn)]',
+    neutral: 'text-[var(--ink-2)]',
   };
 
   const Icon =
@@ -232,14 +232,14 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
       {/* Row 1: Core Financial P&L KPIs (1–6) */}
       <div className="grid gap-3.5 sm:gap-4 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 min-w-0">
         {/* 1. Total Revenue */}
-        <Card className="min-w-0 py-0 gap-0 rounded-2xl border-slate-800 dark:border-slate-700/90 shadow-xs bg-slate-950 text-white relative overflow-hidden flex flex-col justify-between">
+        <Card className="min-w-0 py-0 gap-0 rounded-2xl border-[var(--line-strong)] shadow-xs bg-[var(--brand-fill)] text-[var(--on-brand)] relative overflow-hidden flex flex-col justify-between">
           <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
             <DollarSign className="w-16 h-16 text-white" />
           </div>
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-3 min-w-0">
             <div className="min-w-0">
               <div className="flex items-start justify-between gap-2 min-w-0">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 leading-snug break-words min-w-0">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] leading-snug break-words min-w-0">
                   1. Total Revenue
                 </span>
                 <Badge className="h-auto min-h-5 bg-emerald-500/20 text-emerald-300 border-none text-[10px] font-black px-2 py-0.5 shrink-0 whitespace-nowrap">
@@ -250,14 +250,14 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
                 <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-white tabular-nums break-words">
                   {formatNPR(grossRev)}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 font-medium">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--ink-3)] font-medium">
                   <span>{timeframeLabel}</span>
                   <span aria-hidden="true">·</span>
                   <span>{formatComparisonText(comparison, comparison?.revenuePctChange)}</span>
                 </div>
               </div>
             </div>
-            <div className="pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-2 text-[11px] text-slate-300 min-w-0">
+            <div className="pt-2.5 border-t border-[var(--line-strong)] flex items-center justify-between gap-2 text-[11px] text-[var(--ink-3)] min-w-0">
               <Tooltip content={`Advances collected: ${formatNPR(summary?.totalAdvanceCollected || 0)}`} side="top">
                 <span className="truncate font-mono tabular-nums">
                   Due: {formatNPR(receivables)}
@@ -271,32 +271,32 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
         </Card>
 
         {/* 2. Total Direct Costs */}
-        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] flex flex-col justify-between">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-3 min-w-0">
             <div className="min-w-0">
               <div className="flex items-start justify-between gap-2 min-w-0">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-snug break-words min-w-0">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] leading-snug break-words min-w-0">
                   2. Total Direct Costs
                 </span>
-                <Layers className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                <Layers className="w-4 h-4 text-[var(--ink-2)] shrink-0" />
               </div>
               <div className="mt-2.5 min-w-0">
-                <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-slate-900 dark:text-white tabular-nums break-words">
+                <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-[var(--ink)] tabular-nums break-words">
                   {formatNPR(totalDirectCosts)}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--ink-2)] font-medium">
                   <span>{timeframeLabel}</span>
                   <span aria-hidden="true">·</span>
                   <span>{formatComparisonText(comparison, comparison?.directCostPctChange)}</span>
                 </div>
               </div>
             </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] min-w-0">
+            <div className="pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] min-w-0">
               <StatusLabel
                 tone={directCostRatio !== null && directCostRatio > 60 ? 'warning' : 'neutral'}
                 text={directCostRatio !== null ? `${directCostRatio.toFixed(1)}% of Rev` : 'Parts & Damage'}
               />
-              <span className="font-mono font-bold text-slate-700 dark:text-slate-300 shrink-0 tabular-nums">
+              <span className="font-mono font-bold text-[var(--ink-2)] shrink-0 tabular-nums">
                 {summary?.totalRepairsCount || 0} Tickets
               </span>
             </div>
@@ -304,35 +304,35 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
         </Card>
 
         {/* 3. Gross Profit / Contribution */}
-        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] flex flex-col justify-between">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-3 min-w-0">
             <div className="min-w-0">
               <div className="flex items-start justify-between gap-2 min-w-0">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-snug break-words min-w-0">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] leading-snug break-words min-w-0">
                   3. Gross Profit / Contrib.
                 </span>
-                <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <TrendingUp className="w-4 h-4 text-[var(--ok)] shrink-0" />
               </div>
               <div className="mt-2.5 min-w-0">
                 <div
                   className={`text-xl sm:text-2xl font-black font-mono tracking-tight tabular-nums break-words ${
                     grossProfit > 0
-                      ? 'text-emerald-700 dark:text-emerald-400'
+                      ? 'text-[var(--ok)]'
                       : grossProfit < 0
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-slate-900 dark:text-white'
+                      ? 'text-[var(--bad)]'
+                      : 'text-[var(--ink)]'
                   }`}
                 >
                   {formatNPR(grossProfit)}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--ink-2)] font-medium">
                   <span>{timeframeLabel}</span>
                   <span aria-hidden="true">·</span>
                   <span>{formatComparisonText(comparison, comparison?.grossProfitPctChange)}</span>
                 </div>
               </div>
             </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+            <div className="pt-2.5 border-t border-[var(--line)] flex items-center justify-between gap-2 text-[11px]">
               <StatusLabel
                 tone={grossTone}
                 text={
@@ -348,35 +348,35 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
         </Card>
 
         {/* 4. Gross Margin */}
-        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] flex flex-col justify-between">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-3 min-w-0">
             <div className="min-w-0">
               <div className="flex items-start justify-between gap-2 min-w-0">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-snug break-words min-w-0">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] leading-snug break-words min-w-0">
                   4. Gross Margin
                 </span>
-                <Percent className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                <Percent className="w-4 h-4 text-[var(--ink-2)] shrink-0" />
               </div>
               <div className="mt-2.5 min-w-0">
                 <div
                   className={`text-xl sm:text-2xl font-black font-mono tracking-tight tabular-nums break-words ${
                     grossMarginPct === null
-                      ? 'text-amber-600 dark:text-amber-400'
+                      ? 'text-[var(--warn)]'
                       : grossMarginPct >= 30
-                      ? 'text-emerald-700 dark:text-emerald-400'
+                      ? 'text-[var(--ok)]'
                       : grossMarginPct < 0
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-amber-600 dark:text-amber-400'
+                      ? 'text-[var(--bad)]'
+                      : 'text-[var(--warn)]'
                   }`}
                 >
                   {formatPercent(grossMarginPct)}
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
+                <p className="text-[11px] text-[var(--ink-2)] font-medium mt-1 break-words">
                   {timeframeLabel} · (Revenue - Direct Costs) / Revenue
                 </p>
               </div>
             </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+            <div className="pt-2.5 border-t border-[var(--line)] flex items-center justify-between gap-2 text-[11px]">
               <StatusLabel
                 tone={grossMarginTone}
                 text={
@@ -394,25 +394,25 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
         </Card>
 
         {/* 5. Total Fixed Overhead */}
-        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] flex flex-col justify-between">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-3 min-w-0">
             <div className="min-w-0">
               <div className="flex items-start justify-between gap-2 min-w-0">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-snug break-words min-w-0">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] leading-snug break-words min-w-0">
                   5. Total Fixed Overhead
                 </span>
-                <Building2 className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                <Building2 className="w-4 h-4 text-[var(--ink-2)] shrink-0" />
               </div>
               <div className="mt-2.5 min-w-0">
-                <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-slate-900 dark:text-white tabular-nums break-words">
+                <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-[var(--ink)] tabular-nums break-words">
                   {formatNPR(isMonthlyOrLongerScope ? operatingExpenses : overheadRef?.actualMonthlyOverhead || 0)}
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
+                <p className="text-[11px] text-[var(--ink-2)] font-medium mt-1 break-words">
                   {overheadRef?.accountingPeriod ? `Period ${overheadRef.accountingPeriod} Actual` : timeframeLabel}
                 </p>
               </div>
             </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] min-w-0">
+            <div className="pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] min-w-0">
               <StatusLabel
                 tone={
                   summary?.isOverheadRestricted
@@ -432,7 +432,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
                 }
               />
               {(overheadRef?.budgetedMonthlyOverhead || 0) > 0 && (
-                <span className="font-mono text-slate-500 dark:text-slate-400 break-words max-w-full">
+                <span className="font-mono text-[var(--ink-2)] break-words max-w-full">
                   Budget: {formatNPR(overheadRef?.budgetedMonthlyOverhead || 0)}
                 </span>
               )}
@@ -441,39 +441,39 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
         </Card>
 
         {/* 6. Net Operating Profit/Loss */}
-        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] flex flex-col justify-between">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-3 min-w-0">
             <div className="min-w-0">
               <div className="flex items-start justify-between gap-2 min-w-0">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-snug break-words min-w-0">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] leading-snug break-words min-w-0">
                   6. Net Operating Profit
                 </span>
                 {netProf >= 0 ? (
-                  <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <TrendingUp className="w-4 h-4 text-[var(--ok)] shrink-0" />
                 ) : (
-                  <TrendingDown className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                  <TrendingDown className="w-4 h-4 text-[var(--bad)] shrink-0" />
                 )}
               </div>
               <div className="mt-2.5 min-w-0">
                 <div
                   className={`text-xl sm:text-2xl font-black font-mono tracking-tight tabular-nums break-words ${
                     netProf > 0
-                      ? 'text-emerald-700 dark:text-emerald-400'
+                      ? 'text-[var(--ok)]'
                       : netProf < 0
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-slate-900 dark:text-white'
+                      ? 'text-[var(--bad)]'
+                      : 'text-[var(--ink)]'
                   }`}
                 >
                   {formatNPR(netProf)}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--ink-2)] font-medium">
                   <span>{timeframeLabel}</span>
                   <span aria-hidden="true">·</span>
                   <span>{formatComparisonText(comparison, comparison?.netProfitPctChange)}</span>
                 </div>
               </div>
             </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px] min-w-0">
+            <div className="pt-2.5 border-t border-[var(--line)] flex items-center justify-between gap-2 text-[11px] min-w-0">
               <StatusLabel
                 tone={netTone}
                 text={
@@ -496,35 +496,35 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
       {/* Row 2: Margin, Break-Even & Unit Economics KPIs (7–10) */}
       <div className="grid gap-3.5 sm:gap-4 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 min-w-0">
         {/* 7. Net Profit Margin */}
-        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] flex flex-col justify-between">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-3 min-w-0">
             <div className="min-w-0">
               <div className="flex items-start justify-between gap-2 min-w-0">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-snug break-words min-w-0">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] leading-snug break-words min-w-0">
                   7. Net Profit Margin
                 </span>
-                <Percent className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                <Percent className="w-4 h-4 text-[var(--ink-2)] shrink-0" />
               </div>
               <div className="mt-2.5 min-w-0">
                 <div
                   className={`text-xl sm:text-2xl font-black font-mono tracking-tight tabular-nums break-words ${
                     netMarginPct === null
-                      ? 'text-amber-600 dark:text-amber-400'
+                      ? 'text-[var(--warn)]'
                       : netMarginPct > 0
-                      ? 'text-emerald-700 dark:text-emerald-400'
+                      ? 'text-[var(--ok)]'
                       : netMarginPct < 0
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-slate-900 dark:text-white'
+                      ? 'text-[var(--bad)]'
+                      : 'text-[var(--ink)]'
                   }`}
                 >
                   {formatPercent(netMarginPct)}
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1">
+                <p className="text-[11px] text-[var(--ink-2)] font-medium mt-1">
                   {timeframeLabel} · Net Operating Profit / Revenue
                 </p>
               </div>
             </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+            <div className="pt-2.5 border-t border-[var(--line)] flex items-center justify-between gap-2 text-[11px]">
               <StatusLabel
                 tone={netMarginTone}
                 text={
@@ -542,22 +542,22 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
         </Card>
 
         {/* 8. Break-Even Units */}
-        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] flex flex-col justify-between">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-3 min-w-0">
             <div className="min-w-0">
               <div className="flex items-start justify-between gap-2 min-w-0">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-snug break-words min-w-0">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] leading-snug break-words min-w-0">
                   8. Break-Even Units
                 </span>
-                <Target className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                <Target className="w-4 h-4 text-[var(--ink-2)] shrink-0" />
               </div>
               <div className="mt-2.5 min-w-0">
-                <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-slate-900 dark:text-white tabular-nums break-words">
+                <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-[var(--ink)] tabular-nums break-words">
                   {breakEvenReachable && breakEvenUnits !== null
                     ? `${breakEvenUnits.toLocaleString()} units`
                     : 'N/A'}
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
+                <p className="text-[11px] text-[var(--ink-2)] font-medium mt-1 break-words">
                   {hasPortfolioLines
                     ? `Portfolio (${overheadRef?.accountingPeriod || timeframeLabel}) · ${
                         portfolio?.totalUnits?.toLocaleString() || 0
@@ -566,7 +566,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
                 </p>
               </div>
             </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] min-w-0">
+            <div className="pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] min-w-0">
               {breakEvenReachable && breakEvenUnits !== null ? (
                 <StatusLabel
                   tone={(portfolio?.totalUnits || 0) >= breakEvenUnits ? 'positive' : 'warning'}
@@ -589,7 +589,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
                 />
               )}
               {hasProjectedMix && (
-                <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 shrink-0">
+                <span className="text-[10px] font-bold text-[var(--warn)] shrink-0">
                   Actual+Proj
                 </span>
               )}
@@ -598,20 +598,20 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
         </Card>
 
         {/* 9. Average Selling Price */}
-        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] flex flex-col justify-between">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-3 min-w-0">
             <div className="min-w-0">
               <div className="flex items-start justify-between gap-2 min-w-0">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-snug break-words min-w-0">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] leading-snug break-words min-w-0">
                   9. Average Selling Price
                 </span>
-                <Tag className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                <Tag className="w-4 h-4 text-[var(--ink-2)] shrink-0" />
               </div>
               <div className="mt-2.5 min-w-0">
-                <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-slate-900 dark:text-white tabular-nums break-words">
+                <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-[var(--ink)] tabular-nums break-words">
                   {avgSellingPrice !== null ? formatNPR(avgSellingPrice) : 'N/A'}
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
+                <p className="text-[11px] text-[var(--ink-2)] font-medium mt-1 break-words">
                   {avgPriceIsPortfolio
                     ? `Weighted SKU/Service Price · ${overheadRef?.accountingPeriod || timeframeLabel}`
                     : avgTicket > 0
@@ -620,7 +620,7 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
                 </p>
               </div>
             </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+            <div className="pt-2.5 border-t border-[var(--line)] flex items-center justify-between gap-2 text-[11px]">
               <StatusLabel
                 tone={avgSellingPrice !== null ? 'neutral' : 'warning'}
                 text={avgPriceIsPortfolio ? (hasProjectedMix ? 'Actual & Projected Mix' : 'Actual Portfolio') : avgTicket > 0 ? 'Repair Actuals' : 'Incomplete Data'}
@@ -630,27 +630,27 @@ export const RevenueSummaryCards: React.FC<RevenueSummaryCardsProps> = ({
         </Card>
 
         {/* 10. All-In Cost per Unit */}
-        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 flex flex-col justify-between">
+        <Card className="mts-surface-card min-w-0 py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] flex flex-col justify-between">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-3 min-w-0">
             <div className="min-w-0">
               <div className="flex items-start justify-between gap-2 min-w-0">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-snug break-words min-w-0">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] leading-snug break-words min-w-0">
                   10. All-In Cost / Unit
                 </span>
-                <Scale className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                <Scale className="w-4 h-4 text-[var(--ink-2)] shrink-0" />
               </div>
               <div className="mt-2.5 min-w-0">
-                <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-slate-900 dark:text-white tabular-nums break-words">
+                <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-[var(--ink)] tabular-nums break-words">
                   {allInCostPerUnit !== null ? formatNPR(allInCostPerUnit) : 'N/A'}
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1 break-words">
+                <p className="text-[11px] text-[var(--ink-2)] font-medium mt-1 break-words">
                   {allInCostPerUnit !== null
                     ? `Direct Cost + Overhead/Unit (${overheadRef?.accountingPeriod || timeframeLabel})`
                     : 'Requires Unit Economics lines with volume > 0'}
                 </p>
               </div>
             </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+            <div className="pt-2.5 border-t border-[var(--line)] flex items-center justify-between gap-2 text-[11px]">
               <StatusLabel
                 tone={
                   allInCostPerUnit === null || avgSellingPrice === null

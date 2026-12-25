@@ -632,25 +632,25 @@ export default function CustomerHub() {
             render={
               <span className="inline-flex max-w-full min-w-0">
                 {c.smsStatus === 'SENT' ? (
-                  <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <Badge variant="outline" className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
+                    <CheckCircle2 className="w-3 h-3 text-[var(--ok)] shrink-0" />
                     <span className="truncate">SMS: Sent</span>
                   </Badge>
                 ) : c.smsStatus === 'OPENED' ? (
-                  <Badge variant="outline" className="bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-700 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
-                    <Clock className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" />
+                  <Badge variant="outline" className="bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
+                    <Clock className="w-3 h-3 text-[var(--info)] shrink-0" />
                     <span className="truncate">
                       SMS: <span className="hidden 2xl:inline">Awaiting Conf.</span>
                       <span className="2xl:hidden">Awaiting</span>
                     </span>
                   </Badge>
                 ) : c.smsStatus === 'FAILED' ? (
-                  <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-700 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
-                    <AlertTriangle className="w-3 h-3 text-rose-600 shrink-0" />
+                  <Badge variant="outline" className="bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
+                    <AlertTriangle className="w-3 h-3 text-[var(--bad)] shrink-0" />
                     <span className="truncate">SMS: Failed</span>
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 font-bold text-[10px] py-0.5 px-1.5 max-w-full overflow-hidden">
+                  <Badge variant="outline" className="bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line-strong)] font-bold text-[10px] py-0.5 px-1.5 max-w-full overflow-hidden">
                     <span className="truncate">SMS: Not Sent</span>
                   </Badge>
                 )}
@@ -665,31 +665,31 @@ export default function CustomerHub() {
             render={
               <span className="inline-flex max-w-full min-w-0">
                 {c.whatsappStatus === 'SENT' ? (
-                  <Badge variant="outline" className="bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-700 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
-                    <CheckCircle2 className="w-3 h-3 text-teal-600 dark:text-teal-400 shrink-0" />
+                  <Badge variant="outline" className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
+                    <CheckCircle2 className="w-3 h-3 text-[var(--ok)] shrink-0" />
                     <span className="truncate">
                       <span className="hidden 2xl:inline">WhatsApp</span>
                       <span className="2xl:hidden">WA</span>: Sent
                     </span>
                   </Badge>
                 ) : c.whatsappStatus === 'OPENED' ? (
-                  <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
-                    <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <Badge variant="outline" className="bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
+                    <Clock className="w-3 h-3 text-[var(--warn)] shrink-0" />
                     <span className="truncate">
                       <span className="hidden 2xl:inline">WhatsApp: Awaiting Conf.</span>
                       <span className="2xl:hidden">WA: Awaiting</span>
                     </span>
                   </Badge>
                 ) : c.whatsappStatus === 'FAILED' ? (
-                  <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-700 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
-                    <AlertTriangle className="w-3 h-3 text-rose-600 shrink-0" />
+                  <Badge variant="outline" className="bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 font-bold text-[10px] py-0.5 px-1.5 gap-1 shadow-2xs max-w-full overflow-hidden">
+                    <AlertTriangle className="w-3 h-3 text-[var(--bad)] shrink-0" />
                     <span className="truncate">
                       <span className="hidden 2xl:inline">WhatsApp</span>
                       <span className="2xl:hidden">WA</span>: Failed
                     </span>
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 font-bold text-[10px] py-0.5 px-1.5 max-w-full overflow-hidden">
+                  <Badge variant="outline" className="bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line-strong)] font-bold text-[10px] py-0.5 px-1.5 max-w-full overflow-hidden">
                     <span className="truncate">
                       <span className="hidden 2xl:inline">WhatsApp</span>
                       <span className="2xl:hidden">WA</span>: Not Sent
@@ -718,7 +718,7 @@ export default function CustomerHub() {
                 variant="ghost"
                 size="icon"
                 onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                className={cn(btnSizeClass, 'rounded-lg text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer shrink-0')}
+                className={cn(btnSizeClass, 'rounded-lg text-[var(--ink-2)] hover:text-[var(--info)] cursor-pointer shrink-0')}
                 aria-label={`View profile for ${c.name || c.customerId}`}
               >
                 <Eye className="w-4 h-4 shrink-0" />
@@ -737,7 +737,7 @@ export default function CustomerHub() {
                     variant="ghost"
                     size="icon"
                     onClick={() => handleOpenEdit(c)}
-                    className={cn(btnSizeClass, 'rounded-lg text-slate-500 hover:text-amber-600 cursor-pointer shrink-0')}
+                    className={cn(btnSizeClass, 'rounded-lg text-[var(--ink-2)] hover:text-[var(--warn)] cursor-pointer shrink-0')}
                     aria-label={`Edit ${c.name || c.customerId}`}
                   >
                     <Edit3 className="w-4 h-4 shrink-0" />
@@ -755,7 +755,7 @@ export default function CustomerHub() {
                       variant="ghost"
                       size="icon"
                       onClick={() => handleRestore(c)}
-                      className={cn(btnSizeClass, 'rounded-lg text-emerald-600 hover:text-emerald-700 cursor-pointer shrink-0')}
+                      className={cn(btnSizeClass, 'rounded-lg text-[var(--ok)] hover:text-[var(--ok)] cursor-pointer shrink-0')}
                       aria-label={`Restore ${c.name || c.customerId}`}
                     >
                       <RotateCcw className="w-4 h-4 shrink-0" />
@@ -772,7 +772,7 @@ export default function CustomerHub() {
                       variant="ghost"
                       size="icon"
                       onClick={() => handleOpenDelete(c)}
-                      className={cn(btnSizeClass, 'rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer shrink-0')}
+                      className={cn(btnSizeClass, 'rounded-lg text-[var(--ink-3)] hover:text-[var(--bad)] cursor-pointer shrink-0')}
                       aria-label={`Delete or archive ${c.name || c.customerId}`}
                     >
                       <Trash2 className="w-4 h-4 shrink-0" />
@@ -794,17 +794,17 @@ export default function CustomerHub() {
       {/* Top Header & Quick Actions */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 min-w-0">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
-          <div className="p-2.5 rounded-xl bg-slate-900 text-white dark:bg-slate-800 dark:text-blue-400 shadow-xs shrink-0">
+          <div className="p-2.5 rounded-xl bg-[var(--brand-fill)] text-[var(--on-brand)] shadow-xs shrink-0">
             <Users className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink)] flex items-center gap-2 flex-wrap">
               <span>Customer Hub</span>
-              <Badge variant="outline" className="text-xs font-semibold px-2 py-0.5 rounded-full border-slate-300 dark:border-slate-700 shrink-0">
+              <Badge variant="outline" className="text-xs font-semibold px-2 py-0.5 rounded-full border-[var(--line-strong)] shrink-0">
                 {stats.totalCustomers} Active
               </Badge>
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 break-words">
+            <p className="text-xs sm:text-sm text-[var(--ink-2)] break-words">
               Centralized customer registry, repair histories, Nepal contact verification &amp; audit-protected records.
             </p>
           </div>
@@ -835,7 +835,7 @@ export default function CustomerHub() {
           {isAdminOrManager && (
             <Button
               onClick={handleOpenAdd}
-              className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-blue-600 dark:hover:bg-blue-700 font-semibold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center gap-2 shrink-0"
+              className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center gap-2 shrink-0"
             >
               <UserPlus className="w-4 h-4 shrink-0" />
               <span>Add Customer</span>
@@ -850,17 +850,17 @@ export default function CustomerHub() {
         <div
           onClick={() => handleStatClick('ALL')}
           className={cn(
-            "p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all cursor-pointer shadow-xs hover:shadow-md min-w-0 overflow-hidden",
+            "p-4 rounded-2xl bg-[var(--surface)] border transition-all cursor-pointer shadow-xs hover:shadow-md min-w-0 overflow-hidden",
             statusFilter === 'ACTIVE' && timeFilter === 'ALL'
-              ? "border-blue-500 ring-2 ring-blue-500/10 dark:border-blue-500"
-              : "border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+              ? "border-[var(--info)]/50 ring-2 ring-[var(--brand)]/30"
+              : "border-[var(--line)] hover:border-[var(--line-strong)]"
           )}
         >
           <div className="flex items-center justify-between gap-2 min-w-0">
-            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--ink-2)] truncate">
               Total Customers
             </span>
-            <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[var(--info-soft)] text-[var(--info)] flex items-center justify-center shrink-0">
               <Users className="w-4 h-4 shrink-0" />
             </div>
           </div>
@@ -868,14 +868,14 @@ export default function CustomerHub() {
             {statsLoading ? (
               <Skeleton className="h-8 w-14 my-0.5" />
             ) : (
-              <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+              <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tabular-nums">
                 {stats.totalCustomers}
               </span>
             )}
-            <span className="text-xs text-slate-400">registered</span>
+            <span className="text-xs text-[var(--ink-3)]">registered</span>
           </div>
-          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 flex-wrap">
-            <span className="text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">{stats.returningCustomers}</span> returning clients
+          <div className="mt-1 text-[11px] text-[var(--ink-2)] flex items-center gap-1 flex-wrap">
+            <span className="text-[var(--ok)] font-semibold tabular-nums">{stats.returningCustomers}</span> returning clients
           </div>
         </div>
 
@@ -883,17 +883,17 @@ export default function CustomerHub() {
         <div
           onClick={() => handleStatClick('TODAY')}
           className={cn(
-            "p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all cursor-pointer shadow-xs hover:shadow-md min-w-0 overflow-hidden",
+            "p-4 rounded-2xl bg-[var(--surface)] border transition-all cursor-pointer shadow-xs hover:shadow-md min-w-0 overflow-hidden",
             timeFilter === 'TODAY'
-              ? "border-emerald-500 ring-2 ring-emerald-500/10 dark:border-emerald-500"
-              : "border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+              ? "border-[var(--ok)]/50 ring-2 ring-[var(--ok)]/30"
+              : "border-[var(--line)] hover:border-[var(--line-strong)]"
           )}
         >
           <div className="flex items-center justify-between gap-2 min-w-0">
-            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--ink-2)] truncate">
               Added Today
             </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[var(--ok-soft)] text-[var(--ok)] flex items-center justify-center shrink-0">
               <Calendar className="w-4 h-4 shrink-0" />
             </div>
           </div>
@@ -901,13 +901,13 @@ export default function CustomerHub() {
             {statsLoading ? (
               <Skeleton className="h-8 w-12 my-0.5" />
             ) : (
-              <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+              <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tabular-nums">
                 {stats.addedToday}
               </span>
             )}
-            <span className="text-xs text-slate-400">new today</span>
+            <span className="text-xs text-[var(--ink-3)]">new today</span>
           </div>
-          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+          <div className="mt-1 text-[11px] text-[var(--ink-2)] truncate">
             Intake since 00:00 UTC
           </div>
         </div>
@@ -916,17 +916,17 @@ export default function CustomerHub() {
         <div
           onClick={() => handleStatClick('THIS_MONTH')}
           className={cn(
-            "p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all cursor-pointer shadow-xs hover:shadow-md min-w-0 overflow-hidden",
+            "p-4 rounded-2xl bg-[var(--surface)] border transition-all cursor-pointer shadow-xs hover:shadow-md min-w-0 overflow-hidden",
             timeFilter === 'THIS_MONTH'
-              ? "border-purple-500 ring-2 ring-purple-500/10 dark:border-purple-500"
-              : "border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+              ? "border-[var(--brand)]/50 ring-2 ring-[var(--brand)]/30"
+              : "border-[var(--line)] hover:border-[var(--line-strong)]"
           )}
         >
           <div className="flex items-center justify-between gap-2 min-w-0">
-            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--ink-2)] truncate">
               Added This Month
             </span>
-            <div className="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
               <Clock className="w-4 h-4 shrink-0" />
             </div>
           </div>
@@ -934,13 +934,13 @@ export default function CustomerHub() {
             {statsLoading ? (
               <Skeleton className="h-8 w-14 my-0.5" />
             ) : (
-              <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+              <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tabular-nums">
                 {stats.addedThisMonth}
               </span>
             )}
-            <span className="text-xs text-slate-400">this month</span>
+            <span className="text-xs text-[var(--ink-3)]">this month</span>
           </div>
-          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+          <div className="mt-1 text-[11px] text-[var(--ink-2)] truncate">
             Active month customer intake
           </div>
         </div>
@@ -949,17 +949,17 @@ export default function CustomerHub() {
         <div
           onClick={() => handleStatClick('WITH_REPAIRS')}
           className={cn(
-            "p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all cursor-pointer shadow-xs hover:shadow-md min-w-0 overflow-hidden",
+            "p-4 rounded-2xl bg-[var(--surface)] border transition-all cursor-pointer shadow-xs hover:shadow-md min-w-0 overflow-hidden",
             timeFilter === 'WITH_REPAIRS'
-              ? "border-amber-500 ring-2 ring-amber-500/10 dark:border-amber-500"
-              : "border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+              ? "border-[var(--warn)]/50 ring-2 ring-[var(--warn)]/30"
+              : "border-[var(--line)] hover:border-[var(--line-strong)]"
           )}
         >
           <div className="flex items-center justify-between gap-2 min-w-0">
-            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--ink-2)] truncate">
               With Repair History
             </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[var(--warn-soft)] text-[var(--warn)] flex items-center justify-center shrink-0">
               <History className="w-4 h-4 shrink-0" />
             </div>
           </div>
@@ -967,37 +967,37 @@ export default function CustomerHub() {
             {statsLoading ? (
               <Skeleton className="h-8 w-14 my-0.5" />
             ) : (
-              <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+              <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tabular-nums">
                 {stats.withRepairs}
               </span>
             )}
-            <span className="text-xs text-slate-400">clients</span>
+            <span className="text-xs text-[var(--ink-3)]">clients</span>
           </div>
-          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+          <div className="mt-1 text-[11px] text-[var(--ink-2)] truncate">
             {stats.withoutRepairs} registered with 0 repairs
           </div>
         </div>
       </div>
 
       {/* Filter & Control Bar */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3.5 min-w-0 max-w-full">
+      <div className="bg-[var(--surface)] rounded-2xl p-3.5 sm:p-4 border border-[var(--line)] shadow-xs space-y-3.5 min-w-0 max-w-full">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 min-w-0">
 
           {/* Search Input */}
           <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 shrink-0 pointer-events-none" />
+            <Search className="w-4 h-4 text-[var(--ink-3)] absolute left-3.5 top-1/2 -translate-y-1/2 shrink-0 pointer-events-none" />
             <Input
               type="text"
               placeholder="Search by name, phone (98XXXXXXXX or +977), CUS-ID, or email..."
               value={searchQuery}
               onChange={handleSearchChange}
-              className="w-full pl-10 pr-9 h-10 rounded-xl border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 text-xs sm:text-sm font-medium focus:bg-white dark:focus:bg-slate-900 transition-colors"
+              className="w-full pl-10 pr-9 h-10 rounded-xl border-[var(--line)] bg-[var(--raised)] text-xs sm:text-sm font-medium focus:bg-[var(--surface)] transition-colors"
             />
             {searchQuery && (
               <button
                 onClick={handleClearSearch}
                 aria-label="Clear search"
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ink-3)] hover:text-[var(--ink-2)] p-0.5 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1014,8 +1014,8 @@ export default function CustomerHub() {
                 fetchCustomers(searchQuery, val, statusFilter, timeFilter, sortBy, sortOrder, 1, limit, false, notificationFilter);
               }}
             >
-              <SelectTrigger className="w-full sm:w-[138px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
-                <MapPin className="w-3.5 h-3.5 mr-1 text-slate-400 shrink-0" />
+              <SelectTrigger className="w-full sm:w-[138px] h-10 rounded-xl border-[var(--line)] text-xs font-semibold cursor-pointer">
+                <MapPin className="w-3.5 h-3.5 mr-1 text-[var(--ink-3)] shrink-0" />
                 <SelectValue placeholder="District" />
               </SelectTrigger>
               <SelectContent className="rounded-xl max-h-56">
@@ -1034,7 +1034,7 @@ export default function CustomerHub() {
                 fetchCustomers(searchQuery, districtFilter, val, timeFilter, sortBy, sortOrder, 1, limit, false, notificationFilter);
               }}
             >
-              <SelectTrigger className="w-full sm:w-[125px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
+              <SelectTrigger className="w-full sm:w-[125px] h-10 rounded-xl border-[var(--line)] text-xs font-semibold cursor-pointer">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -1053,7 +1053,7 @@ export default function CustomerHub() {
                 fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, sortOrder, 1, limit, false, val);
               }}
             >
-              <SelectTrigger className="w-full sm:w-[152px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
+              <SelectTrigger className="w-full sm:w-[152px] h-10 rounded-xl border-[var(--line)] text-xs font-semibold cursor-pointer">
                 <SelectValue placeholder="Notification" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -1074,8 +1074,8 @@ export default function CustomerHub() {
                 fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, val, sortOrder, 1, limit, false, notificationFilter);
               }}
             >
-              <SelectTrigger className="w-full sm:w-[144px] h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
-                <ArrowUpDown className="w-3.5 h-3.5 mr-1 text-slate-400 shrink-0" />
+              <SelectTrigger className="w-full sm:w-[144px] h-10 rounded-xl border-[var(--line)] text-xs font-semibold cursor-pointer">
+                <ArrowUpDown className="w-3.5 h-3.5 mr-1 text-[var(--ink-3)] shrink-0" />
                 <SelectValue placeholder="Sort By" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -1098,14 +1098,14 @@ export default function CustomerHub() {
                     setPage(1);
                     fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, nextOrder, 1, limit, false, notificationFilter);
                   }}
-                  className="h-10 w-10 rounded-xl border-slate-200 dark:border-slate-800 cursor-pointer shrink-0"
+                  className="h-10 w-10 rounded-xl border-[var(--line)] cursor-pointer shrink-0"
                   aria-label={sortOrder === 'asc' ? 'Sort ascending' : 'Sort descending'}
                 >
                   <span className="text-xs font-bold">{sortOrder === 'asc' ? '↑' : '↓'}</span>
                 </Button>
               </Tooltip>
 
-              <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-800 p-0.5 bg-slate-50 dark:bg-slate-950 shrink-0">
+              <div className="flex items-center rounded-xl border border-[var(--line)] p-0.5 bg-[var(--raised)] shrink-0">
                 <Tooltip content="Table View">
                   <button
                     type="button"
@@ -1113,8 +1113,8 @@ export default function CustomerHub() {
                     className={cn(
                       "p-2 sm:p-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center justify-center",
                       viewMode === 'table'
-                        ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
-                        : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                        : "text-[var(--ink-2)] hover:text-[var(--ink-2)]"
                     )}
                     aria-label="Table View"
                     aria-pressed={viewMode === 'table'}
@@ -1129,8 +1129,8 @@ export default function CustomerHub() {
                     className={cn(
                       "p-2 sm:p-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center justify-center",
                       viewMode === 'cards'
-                        ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
-                        : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                        : "text-[var(--ink-2)] hover:text-[var(--ink-2)]"
                     )}
                     aria-label="Card Grid View"
                     aria-pressed={viewMode === 'cards'}
@@ -1164,8 +1164,8 @@ export default function CustomerHub() {
               className={cn(
                 "px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 min-h-[34px] sm:min-h-0",
                 timeFilter === tab.id
-                  ? "bg-slate-900 text-white dark:bg-blue-600 dark:text-white shadow-xs"
-                  : "bg-slate-100 hover:bg-slate-200/80 text-slate-600 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800"
+                  ? "bg-[var(--brand-fill)] text-[var(--on-brand)] shadow-xs"
+                  : "bg-[var(--raised)] hover:bg-[var(--line)] text-[var(--ink-2)]"
               )}
             >
               {tab.label}
@@ -1181,7 +1181,7 @@ export default function CustomerHub() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 12 }}
-            className="sticky top-4 z-30 p-3.5 rounded-2xl bg-slate-950 text-white dark:bg-blue-950 border border-slate-800 dark:border-blue-800 shadow-xl flex flex-wrap items-center justify-between gap-3"
+            className="sticky top-4 z-30 p-3.5 rounded-2xl bg-[var(--brand-fill)] text-[var(--on-brand)] border border-[var(--line-strong)] shadow-xl flex flex-wrap items-center justify-between gap-3"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-blue-500/20 text-blue-400 font-bold text-xs shrink-0">
@@ -1194,7 +1194,7 @@ export default function CustomerHub() {
                 variant="ghost"
                 size="sm"
                 onClick={clearSelection}
-                className="h-8 text-xs text-slate-400 hover:text-white cursor-pointer shrink-0"
+                className="h-8 text-xs text-[var(--ink-3)] hover:text-white cursor-pointer shrink-0"
               >
                 Clear Selection
               </Button>
@@ -1222,14 +1222,14 @@ export default function CustomerHub() {
           isCollapsed={isCollapsed}
         />
       ) : customers.length === 0 ? (
-        <div className="p-8 sm:p-12 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+        <div className="p-8 sm:p-12 text-center rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow-xs space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--raised)] text-[var(--ink-3)] flex items-center justify-center mx-auto">
             <Users className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          <h3 className="text-base font-bold text-[var(--ink)]">
             {searchQuery ? 'No customers found matching search' : 'No customers in registry yet'}
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto break-words">
+          <p className="text-xs text-[var(--ink-2)] max-w-sm mx-auto break-words">
             {searchQuery
               ? `No records found for "${searchQuery}". Try searching by a different name, phone, or customer ID.`
               : 'Add your first customer to track smartphone repairs, warranties, and contact details.'}
@@ -1237,7 +1237,7 @@ export default function CustomerHub() {
           {isAdminOrManager && (
             <Button
               onClick={handleOpenAdd}
-              className="mt-2 h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs cursor-pointer"
+              className="mt-2 h-9 px-4 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-xs cursor-pointer"
             >
               <UserPlus className="w-3.5 h-3.5 mr-1.5" /> Add Customer
             </Button>
@@ -1246,7 +1246,7 @@ export default function CustomerHub() {
       ) : viewMode === 'table' ? (
         <div className={cn('space-y-4 min-w-0 w-full transition-opacity', refreshing && 'opacity-75')}>
           {/* DESKTOP & LAPTOP TABLE VIEW (>= 1280px): Full 10-column fluid table-fixed layout */}
-          <div className="hidden xl:block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0 w-full">
+          <div className="hidden xl:block bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-xs overflow-hidden min-w-0 w-full">
             <div className="mts-table-scroll">
               <table className="w-full xl:table-fixed xl:min-w-0 lg:min-w-0 text-left border-collapse">
                 <colgroup>
@@ -1262,17 +1262,17 @@ export default function CustomerHub() {
                   <col className="w-[11%]" />
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 text-[10px] 2xl:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[var(--line)] bg-[var(--raised)] text-[10px] 2xl:text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
                     <th className="py-3.5 px-1.5 text-center">
                       <Tooltip content="Select all on current page" side="top">
                         <button
                           type="button"
                           onClick={handleSelectAllOnPage}
-                          className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 inline-flex items-center justify-center"
+                          className="cursor-pointer text-[var(--ink-3)] hover:text-[var(--ink-2)] inline-flex items-center justify-center"
                           aria-label="Select all customers on current page"
                         >
                           {selectedIds.size === customers.length && customers.length > 0 ? (
-                            <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                            <CheckSquare className="w-4 h-4 text-[var(--info)] shrink-0" />
                           ) : (
                             <Square className="w-4 h-4 shrink-0" />
                           )}
@@ -1290,7 +1290,7 @@ export default function CustomerHub() {
                     <th className="py-3.5 px-2 text-right truncate">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs text-slate-700 dark:text-slate-300">
+                <tbody className="divide-y divide-[var(--line)] text-xs text-[var(--ink-2)]">
                   {customers.map((c: any) => {
                     const isSelected = selectedIds.has(c.id);
                     const isArchived = !!c.archived;
@@ -1305,9 +1305,9 @@ export default function CustomerHub() {
                       <tr
                         key={c.id}
                         className={cn(
-                          "transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40",
-                          isSelected && "bg-blue-50/50 dark:bg-blue-950/20",
-                          isArchived && "opacity-75 bg-slate-50/40 dark:bg-slate-950/30"
+                          "transition-colors hover:bg-[var(--raised)]",
+                          isSelected && "bg-[var(--info-soft)]",
+                          isArchived && "opacity-75 bg-[var(--raised)]"
                         )}
                       >
                         {/* Checkbox */}
@@ -1315,11 +1315,11 @@ export default function CustomerHub() {
                           <button
                             type="button"
                             onClick={() => toggleSelectCustomer(c.id)}
-                            className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 inline-flex items-center justify-center"
+                            className="cursor-pointer text-[var(--ink-3)] hover:text-[var(--ink-2)] inline-flex items-center justify-center"
                             aria-label={`Select customer ${c.name || c.customerId}`}
                           >
                             {isSelected ? (
-                              <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                              <CheckSquare className="w-4 h-4 text-[var(--info)] shrink-0" />
                             ) : (
                               <Square className="w-4 h-4 shrink-0" />
                             )}
@@ -1334,10 +1334,10 @@ export default function CustomerHub() {
                                 <button
                                   type="button"
                                   onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                                  className="font-mono font-bold text-[11px] 2xl:text-xs text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer inline-flex items-center gap-1 max-w-full min-w-0"
+                                  className="font-mono font-bold text-[11px] 2xl:text-xs text-[var(--ink)] hover:text-[var(--info)] cursor-pointer inline-flex items-center gap-1 max-w-full min-w-0"
                                 >
                                   <span className="truncate">{c.customerId || 'CUS-???'}</span>
-                                  <ExternalLink className="w-3 h-3 text-slate-400 opacity-60 shrink-0" />
+                                  <ExternalLink className="w-3 h-3 text-[var(--ink-3)] opacity-60 shrink-0" />
                                 </button>
                               }
                             />
@@ -1348,7 +1348,7 @@ export default function CustomerHub() {
                         {/* Customer Name & Email */}
                         <td className="py-3.5 px-2 min-w-0 align-middle">
                           <div className="flex items-center gap-2 min-w-0">
-                            <div className="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-bold text-[11px] text-slate-700 dark:text-slate-300 shrink-0">
+                            <div className="w-7 h-7 rounded-full bg-[var(--raised)] flex items-center justify-center font-bold text-[11px] text-[var(--ink-2)] shrink-0">
                               {c.name ? c.name.charAt(0).toUpperCase() : 'C'}
                             </div>
                             <div className="min-w-0 flex-1">
@@ -1357,7 +1357,7 @@ export default function CustomerHub() {
                                   render={
                                     <span
                                       onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                                      className="font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer block truncate"
+                                      className="font-bold text-[var(--ink)] hover:text-[var(--info)] cursor-pointer block truncate"
                                     >
                                       {c.name}
                                     </span>
@@ -1366,7 +1366,7 @@ export default function CustomerHub() {
                                 <TooltipContent>{c.name}</TooltipContent>
                               </Tooltip>
                               {isArchived && (
-                                <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded-sm bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 text-[10px] font-bold uppercase">
+                                <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded-sm bg-[var(--bad-soft)] text-[var(--bad)] text-[10px] font-bold uppercase">
                                   Archived
                                 </span>
                               )}
@@ -1374,7 +1374,7 @@ export default function CustomerHub() {
                                 <Tooltip>
                                   <TooltipTrigger
                                     render={
-                                      <p className="text-[11px] text-slate-400 truncate max-w-full">
+                                      <p className="text-[11px] text-[var(--ink-3)] truncate max-w-full">
                                         {c.email}
                                       </p>
                                     }
@@ -1398,7 +1398,7 @@ export default function CustomerHub() {
                               <button
                                 type="button"
                                 onClick={() => copyToClipboard(c.phone, 'Phone number')}
-                                className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
+                                className="p-1 hover:bg-[var(--raised)] rounded text-[var(--ink-3)] hover:text-[var(--ink-2)] cursor-pointer shrink-0"
                                 aria-label={`Copy phone ${c.phone}`}
                               >
                                 <Copy className="w-3 h-3 shrink-0" />
@@ -1407,7 +1407,7 @@ export default function CustomerHub() {
                           </div>
                           {c.alternativePhone && (
                             <Tooltip content={`Alt: ${c.alternativePhone}`} side="top">
-                              <span className="text-[10px] text-slate-400 block tabular-nums truncate">
+                              <span className="text-[10px] text-[var(--ink-3)] block tabular-nums truncate">
                                 Alt: {c.alternativePhone}
                               </span>
                             </Tooltip>
@@ -1420,11 +1420,11 @@ export default function CustomerHub() {
                             <TooltipTrigger
                               render={
                                 <div className="min-w-0">
-                                  <span className="font-semibold text-slate-800 dark:text-slate-200 block truncate">
+                                  <span className="font-semibold text-[var(--ink)] block truncate">
                                     {c.district || 'Kathmandu'}
                                   </span>
                                   {(c.municipality || c.address) && (
-                                    <span className="text-[11px] text-slate-400 block truncate">
+                                    <span className="text-[11px] text-[var(--ink-3)] block truncate">
                                       {c.municipality || c.address}
                                     </span>
                                   )}
@@ -1447,8 +1447,8 @@ export default function CustomerHub() {
                               className={cn(
                                 "text-[10px] 2xl:text-xs font-bold px-1.5 2xl:px-2 py-0.5 rounded-full cursor-pointer transition-colors max-w-full truncate",
                                 totalRepairs > 0
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800 hover:bg-emerald-100"
-                                  : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
+                                  ? "bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 hover:bg-[var(--ok-soft)]"
+                                  : "bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]"
                               )}
                             >
                               {totalRepairs} repair{totalRepairs !== 1 ? 's' : ''}
@@ -1462,7 +1462,7 @@ export default function CustomerHub() {
                         </td>
 
                         {/* Registered */}
-                        <td className="py-3.5 px-2 min-w-0 text-[11px] text-slate-500 dark:text-slate-400 align-middle">
+                        <td className="py-3.5 px-2 min-w-0 text-[11px] text-[var(--ink-2)] align-middle">
                           <Tooltip>
                             <TooltipTrigger
                               render={<span className="block truncate tabular-nums">{registeredShort}</span>}
@@ -1472,7 +1472,7 @@ export default function CustomerHub() {
                         </td>
 
                         {/* Last Activity */}
-                        <td className="py-3.5 px-2 min-w-0 text-[11px] text-slate-500 dark:text-slate-400 align-middle">
+                        <td className="py-3.5 px-2 min-w-0 text-[11px] text-[var(--ink-2)] align-middle">
                           <Tooltip>
                             <TooltipTrigger
                               render={<span className="block truncate">{activityRel}</span>}
@@ -1494,7 +1494,7 @@ export default function CustomerHub() {
           </div>
 
           {/* TABLET COMPACT TABLE VIEW (768px–1279px): Prioritized 7-column responsive table */}
-          <div className="hidden md:block xl:hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0 w-full">
+          <div className="hidden md:block xl:hidden bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-xs overflow-hidden min-w-0 w-full">
             <div className="mts-table-scroll">
               <table className="w-full table-fixed text-left border-collapse">
                 <colgroup>
@@ -1507,17 +1507,17 @@ export default function CustomerHub() {
                   <col className="w-[15%]" />
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[var(--line)] bg-[var(--raised)] text-[10px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
                     <th className="py-3 px-2 text-center">
                       <Tooltip content="Select all on current page" side="top">
                         <button
                           type="button"
                           onClick={handleSelectAllOnPage}
-                          className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 inline-flex items-center justify-center"
+                          className="cursor-pointer text-[var(--ink-3)] hover:text-[var(--ink-2)] inline-flex items-center justify-center"
                           aria-label="Select all customers on current page"
                         >
                           {selectedIds.size === customers.length && customers.length > 0 ? (
-                            <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                            <CheckSquare className="w-4 h-4 text-[var(--info)] shrink-0" />
                           ) : (
                             <Square className="w-4 h-4 shrink-0" />
                           )}
@@ -1532,7 +1532,7 @@ export default function CustomerHub() {
                     <th className="py-3 px-2 text-right truncate">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs text-slate-700 dark:text-slate-300">
+                <tbody className="divide-y divide-[var(--line)] text-xs text-[var(--ink-2)]">
                   {customers.map((c: any) => {
                     const isSelected = selectedIds.has(c.id);
                     const isArchived = !!c.archived;
@@ -1543,20 +1543,20 @@ export default function CustomerHub() {
                       <tr
                         key={c.id}
                         className={cn(
-                          "transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40",
-                          isSelected && "bg-blue-50/50 dark:bg-blue-950/20",
-                          isArchived && "opacity-75 bg-slate-50/40 dark:bg-slate-950/30"
+                          "transition-colors hover:bg-[var(--raised)]",
+                          isSelected && "bg-[var(--info-soft)]",
+                          isArchived && "opacity-75 bg-[var(--raised)]"
                         )}
                       >
                         <td className="py-3.5 px-2 text-center align-middle">
                           <button
                             type="button"
                             onClick={() => toggleSelectCustomer(c.id)}
-                            className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 inline-flex items-center justify-center"
+                            className="cursor-pointer text-[var(--ink-3)] hover:text-[var(--ink-2)] inline-flex items-center justify-center"
                             aria-label={`Select customer ${c.name || c.customerId}`}
                           >
                             {isSelected ? (
-                              <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                              <CheckSquare className="w-4 h-4 text-[var(--info)] shrink-0" />
                             ) : (
                               <Square className="w-4 h-4 shrink-0" />
                             )}
@@ -1566,7 +1566,7 @@ export default function CustomerHub() {
                         {/* Customer: Avatar + Name + CUS-ID + Email */}
                         <td className="py-3.5 px-2.5 min-w-0 align-middle">
                           <div className="flex items-center gap-2 min-w-0">
-                            <div className="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-bold text-[11px] text-slate-700 dark:text-slate-300 shrink-0">
+                            <div className="w-7 h-7 rounded-full bg-[var(--raised)] flex items-center justify-center font-bold text-[11px] text-[var(--ink-2)] shrink-0">
                               {c.name ? c.name.charAt(0).toUpperCase() : 'C'}
                             </div>
                             <div className="min-w-0 flex-1">
@@ -1574,24 +1574,24 @@ export default function CustomerHub() {
                                 <button
                                   type="button"
                                   onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                                  className="font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer block truncate max-w-full text-left"
+                                  className="font-bold text-[var(--ink)] hover:text-[var(--info)] cursor-pointer block truncate max-w-full text-left"
                                 >
                                   {c.name}
                                 </button>
                               </Tooltip>
                               <div className="flex items-center gap-1.5 min-w-0">
-                                <span className="font-mono text-[10px] font-bold text-blue-600 dark:text-blue-400 truncate">
+                                <span className="font-mono text-[10px] font-bold text-[var(--info)] truncate">
                                   {c.customerId || 'CUS-???'}
                                 </span>
                                 {isArchived && (
-                                  <span className="px-1 rounded-sm bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 text-[9px] font-bold uppercase shrink-0">
+                                  <span className="px-1 rounded-sm bg-[var(--bad-soft)] text-[var(--bad)] text-[9px] font-bold uppercase shrink-0">
                                     Arch
                                   </span>
                                 )}
                               </div>
                               {c.email && (
                                 <Tooltip content={c.email} side="top">
-                                  <p className="text-[10px] text-slate-400 truncate">
+                                  <p className="text-[10px] text-[var(--ink-3)] truncate">
                                     {c.email}
                                   </p>
                                 </Tooltip>
@@ -1612,7 +1612,7 @@ export default function CustomerHub() {
                               <button
                                 type="button"
                                 onClick={() => copyToClipboard(c.phone, 'Phone number')}
-                                className="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
+                                className="p-0.5 hover:bg-[var(--raised)] rounded text-[var(--ink-3)] hover:text-[var(--ink-2)] cursor-pointer shrink-0"
                                 aria-label={`Copy phone ${c.phone}`}
                               >
                                 <Copy className="w-3 h-3 shrink-0" />
@@ -1620,12 +1620,12 @@ export default function CustomerHub() {
                             </Tooltip>
                           </div>
                           {c.alternativePhone && (
-                            <span className="text-[10px] text-slate-400 block tabular-nums truncate">
+                            <span className="text-[10px] text-[var(--ink-3)] block tabular-nums truncate">
                               Alt: {c.alternativePhone}
                             </span>
                           )}
                           <Tooltip content={fullLocation || 'Kathmandu'} side="top" maxWidth={260}>
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate mt-0.5">
+                            <span className="text-[11px] text-[var(--ink-2)] block truncate mt-0.5">
                               {c.district || 'Kathmandu'}{c.municipality ? `, ${c.municipality}` : ''}
                             </span>
                           </Tooltip>
@@ -1643,8 +1643,8 @@ export default function CustomerHub() {
                               className={cn(
                                 "text-[10px] font-bold px-1.5 py-0.5 rounded-full max-w-full truncate",
                                 totalRepairs > 0
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
-                                  : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
+                                  ? "bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30"
+                                  : "bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]"
                               )}
                             >
                               {totalRepairs} repair{totalRepairs !== 1 ? 's' : ''}
@@ -1660,12 +1660,12 @@ export default function CustomerHub() {
                         {/* Registered & Activity */}
                         <td className="py-3.5 px-2 min-w-0 align-middle">
                           <Tooltip content={`Registered: ${formatDateExact(c.createdAt)}`} side="top">
-                            <span className="text-[11px] text-slate-600 dark:text-slate-300 block truncate tabular-nums">
+                            <span className="text-[11px] text-[var(--ink-2)] block truncate tabular-nums">
                               {formatDateShort(c.createdAt)}
                             </span>
                           </Tooltip>
                           <Tooltip content={`Last activity: ${formatDateExact(c.updatedAt)}`} side="top">
-                            <span className="text-[10px] text-slate-400 block truncate">
+                            <span className="text-[10px] text-[var(--ink-3)] block truncate">
                               {formatRelativeTime(c.updatedAt)}
                             </span>
                           </Tooltip>
@@ -1684,7 +1684,7 @@ export default function CustomerHub() {
           </div>
 
           {/* MOBILE COMPACT TABLE VIEW (< 768px when user switches manually to Table mode) */}
-          <div className="md:hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden min-w-0 w-full">
+          <div className="md:hidden bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-xs overflow-hidden min-w-0 w-full">
             <div className="mts-table-scroll">
               <table className="w-full table-fixed text-left border-collapse">
                 <colgroup>
@@ -1693,31 +1693,31 @@ export default function CustomerHub() {
                   <col className="w-[26%]" />
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[var(--line)] bg-[var(--raised)] text-[10px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
                     <th className="py-3 px-2.5 truncate">Customer</th>
                     <th className="py-3 px-2 truncate">Status</th>
                     <th className="py-3 px-2 text-right truncate">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs text-slate-700 dark:text-slate-300">
+                <tbody className="divide-y divide-[var(--line)] text-xs text-[var(--ink-2)]">
                   {customers.map((c: any) => {
                     const totalRepairs = c.totalRepairs || 0;
                     const isArchived = !!c.archived;
                     return (
-                      <tr key={c.id} className={cn(isArchived && 'opacity-75 bg-slate-50/40 dark:bg-slate-950/30')}>
+                      <tr key={c.id} className={cn(isArchived && 'opacity-75 bg-[var(--raised)]')}>
                         <td className="py-3 px-2.5 min-w-0 align-middle">
                           <div className="min-w-0">
                             <button
                               type="button"
                               onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                              className="font-bold text-slate-900 dark:text-slate-100 block truncate max-w-full text-left"
+                              className="font-bold text-[var(--ink)] block truncate max-w-full text-left"
                             >
                               {c.name}
                             </button>
-                            <span className="font-mono text-[10px] text-blue-600 dark:text-blue-400 block truncate">
+                            <span className="font-mono text-[10px] text-[var(--info)] block truncate">
                               {c.customerId || 'CUS-???'}
                             </span>
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums block truncate">
+                            <span className="text-[11px] text-[var(--ink-2)] tabular-nums block truncate">
                               {c.phone}
                             </span>
                           </div>
@@ -1728,13 +1728,13 @@ export default function CustomerHub() {
                             className={cn(
                               "text-[10px] font-bold px-1.5 py-0.5 rounded-full max-w-full truncate",
                               totalRepairs > 0
-                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                                : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                                ? "bg-[var(--ok-soft)] text-[var(--ok)]"
+                                : "bg-[var(--raised)] text-[var(--ink-2)]"
                             )}
                           >
                             {totalRepairs} repair{totalRepairs !== 1 ? 's' : ''}
                           </Badge>
-                          <span className="text-[10px] text-slate-400 block truncate">
+                          <span className="text-[10px] text-[var(--ink-3)] block truncate">
                             {c.district || 'Kathmandu'}
                           </span>
                         </td>
@@ -1762,11 +1762,11 @@ export default function CustomerHub() {
               <div
                 key={c.id}
                 className={cn(
-                  "p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all shadow-xs hover:shadow-md flex flex-col justify-between space-y-3.5 min-w-0 overflow-hidden",
+                  "p-4 rounded-2xl bg-[var(--surface)] border transition-all shadow-xs hover:shadow-md flex flex-col justify-between space-y-3.5 min-w-0 overflow-hidden",
                   isSelected
-                    ? "border-blue-500 ring-2 ring-blue-500/10 dark:border-blue-500"
-                    : "border-slate-200/80 dark:border-slate-800",
-                  isArchived && "opacity-80 bg-slate-50/40 dark:bg-slate-950/30"
+                    ? "border-[var(--info)]/50 ring-2 ring-[var(--brand)]/30"
+                    : "border-[var(--line)]",
+                  isArchived && "opacity-80 bg-[var(--raised)]"
                 )}
               >
                 <div className="min-w-0 space-y-3">
@@ -1776,33 +1776,33 @@ export default function CustomerHub() {
                       <button
                         type="button"
                         onClick={() => toggleSelectCustomer(c.id)}
-                        className="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0"
+                        className="cursor-pointer text-[var(--ink-3)] hover:text-[var(--ink-2)] shrink-0"
                         aria-label={`Select customer ${c.name || c.customerId}`}
                       >
                         {isSelected ? (
-                          <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                          <CheckSquare className="w-4 h-4 text-[var(--info)] shrink-0" />
                         ) : (
                           <Square className="w-4 h-4 shrink-0" />
                         )}
                       </button>
-                      <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-bold text-xs text-slate-700 dark:text-slate-300 shrink-0">
+                      <div className="w-9 h-9 rounded-full bg-[var(--raised)] flex items-center justify-center font-bold text-xs text-[var(--ink-2)] shrink-0">
                         {c.name ? c.name.charAt(0).toUpperCase() : 'C'}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 block truncate">
+                        <span className="font-mono text-xs font-bold text-[var(--info)] block truncate">
                           {c.customerId || 'CUS-???'}
                         </span>
                         <Tooltip content={c.name} side="top">
                           <h4
                             onClick={() => navigate(`/dashboard/customers/${c.id}`)}
-                            className="font-bold text-sm text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer truncate"
+                            className="font-bold text-sm text-[var(--ink)] hover:text-[var(--info)] cursor-pointer truncate"
                           >
                             {c.name}
                           </h4>
                         </Tooltip>
                         {c.email && (
                           <Tooltip content={c.email} side="top">
-                            <p className="text-[11px] text-slate-400 truncate">
+                            <p className="text-[11px] text-[var(--ink-3)] truncate">
                               {c.email}
                             </p>
                           </Tooltip>
@@ -1816,14 +1816,14 @@ export default function CustomerHub() {
                         className={cn(
                           "text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0",
                           totalRepairs > 0
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300"
-                            : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                            ? "bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30"
+                            : "bg-[var(--raised)] text-[var(--ink-2)]"
                         )}
                       >
                         {totalRepairs} repair{totalRepairs !== 1 ? 's' : ''}
                       </Badge>
                       {isArchived && (
-                        <Badge variant="outline" className="text-[9px] uppercase font-bold bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 shrink-0">
+                        <Badge variant="outline" className="text-[9px] uppercase font-bold bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 shrink-0">
                           Archived
                         </Badge>
                       )}
@@ -1831,16 +1831,16 @@ export default function CustomerHub() {
                   </div>
 
                   {/* Contact, Location, Activity & Notification Details */}
-                  <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400 min-w-0">
+                  <div className="space-y-2 text-xs text-[var(--ink-2)] min-w-0">
                     <div className="flex items-center justify-between gap-2 min-w-0">
                       <div className="flex items-center gap-2 min-w-0">
-                        <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <Phone className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0" />
                         <div className="min-w-0">
-                          <span className="font-medium text-slate-800 dark:text-slate-200 tabular-nums block truncate">
+                          <span className="font-medium text-[var(--ink)] tabular-nums block truncate">
                             {c.phone}
                           </span>
                           {c.alternativePhone && (
-                            <span className="text-[10px] text-slate-400 tabular-nums block truncate">
+                            <span className="text-[10px] text-[var(--ink-3)] tabular-nums block truncate">
                               Alt: {c.alternativePhone}
                             </span>
                           )}
@@ -1850,7 +1850,7 @@ export default function CustomerHub() {
                         <button
                           type="button"
                           onClick={() => copyToClipboard(c.phone, 'Phone number')}
-                          className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
+                          className="p-1.5 hover:bg-[var(--raised)] rounded-lg text-[var(--ink-3)] hover:text-[var(--ink-2)] cursor-pointer shrink-0"
                           aria-label={`Copy phone ${c.phone}`}
                         >
                           <Copy className="w-3.5 h-3.5 shrink-0" />
@@ -1859,7 +1859,7 @@ export default function CustomerHub() {
                     </div>
 
                     <div className="flex items-start gap-2 min-w-0">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                      <MapPin className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0 mt-0.5" />
                       <Tooltip content={fullLocation || 'Kathmandu'} side="top" maxWidth={260}>
                         <span className="break-words line-clamp-2 min-w-0">
                           {fullLocation || 'Kathmandu'}
@@ -1867,13 +1867,13 @@ export default function CustomerHub() {
                       </Tooltip>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap min-w-0">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--ink-2)] flex-wrap min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <Calendar className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0" />
                         <span className="truncate">Reg: {formatDateShort(c.createdAt)}</span>
                       </div>
                       <div className="flex items-center gap-1 min-w-0">
-                        <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                        <Clock className="w-3 h-3 text-[var(--ink-3)] shrink-0" />
                         <span className="truncate">{formatRelativeTime(c.updatedAt)}</span>
                       </div>
                     </div>
@@ -1886,7 +1886,7 @@ export default function CustomerHub() {
                 </div>
 
                 {/* Card Footer Actions */}
-                <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                <div className="pt-2.5 border-t border-[var(--line)] flex items-center justify-between gap-2">
                   <Button
                     variant="outline"
                     size="sm"
@@ -1902,7 +1902,7 @@ export default function CustomerHub() {
                         variant="ghost"
                         size="icon"
                         onClick={() => handleOpenEdit(c)}
-                        className="h-9 w-9 rounded-xl text-slate-500 hover:text-amber-600 cursor-pointer shrink-0"
+                        className="h-9 w-9 rounded-xl text-[var(--ink-2)] hover:text-[var(--warn)] cursor-pointer shrink-0"
                         aria-label={`Edit ${c.name || c.customerId}`}
                       >
                         <Edit3 className="w-4 h-4 shrink-0" />
@@ -1916,7 +1916,7 @@ export default function CustomerHub() {
                           variant="ghost"
                           size="icon"
                           onClick={() => handleRestore(c)}
-                          className="h-9 w-9 rounded-xl text-emerald-600 hover:text-emerald-700 cursor-pointer shrink-0"
+                          className="h-9 w-9 rounded-xl text-[var(--ok)] hover:text-[var(--ok)] cursor-pointer shrink-0"
                           aria-label={`Restore ${c.name || c.customerId}`}
                         >
                           <RotateCcw className="w-4 h-4 shrink-0" />
@@ -1928,7 +1928,7 @@ export default function CustomerHub() {
                           variant="ghost"
                           size="icon"
                           onClick={() => handleOpenDelete(c)}
-                          className="h-9 w-9 rounded-xl text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
+                          className="h-9 w-9 rounded-xl text-[var(--ink-3)] hover:text-[var(--bad)] cursor-pointer shrink-0"
                           aria-label={`Delete or archive ${c.name || c.customerId}`}
                         >
                           <Trash2 className="w-4 h-4 shrink-0" />
@@ -1945,18 +1945,18 @@ export default function CustomerHub() {
 
       {/* Pagination Controls */}
       {!loading && customers.length > 0 && (
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 min-w-0 max-w-full">
-          <div className="text-xs text-slate-500 dark:text-slate-400 text-center sm:text-left">
-            Showing <span className="font-semibold text-slate-900 dark:text-slate-100">{(page - 1) * limit + 1}</span> to{' '}
-            <span className="font-semibold text-slate-900 dark:text-slate-100">
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 min-w-0 max-w-full">
+          <div className="text-xs text-[var(--ink-2)] text-center sm:text-left">
+            Showing <span className="font-semibold text-[var(--ink)]">{(page - 1) * limit + 1}</span> to{' '}
+            <span className="font-semibold text-[var(--ink)]">
               {Math.min(page * limit, totalCount)}
             </span>{' '}
-            of <span className="font-semibold text-slate-900 dark:text-slate-100">{totalCount}</span> customers
+            of <span className="font-semibold text-[var(--ink)]">{totalCount}</span> customers
           </div>
 
           <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-slate-400 whitespace-nowrap">Per page:</span>
+              <span className="text-xs text-[var(--ink-3)] whitespace-nowrap">Per page:</span>
               <Select
                 value={String(limit)}
                 onValueChange={val => {
@@ -1993,7 +1993,7 @@ export default function CustomerHub() {
                 <ChevronLeft className="w-3.5 h-3.5 mr-1 shrink-0" /> Prev
               </Button>
 
-              <div className="px-2 text-xs font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+              <div className="px-2 text-xs font-bold text-[var(--ink-2)] whitespace-nowrap">
                 Page {page} of {totalPages}
               </div>
 
@@ -2019,17 +2019,17 @@ export default function CustomerHub() {
       {/* ADD CUSTOMER MODAL */}
       {/* ========================================================= */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent className="max-w-xl p-0 rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <DialogHeader className="px-6 pt-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+        <DialogContent className="max-w-xl p-0 rounded-2xl overflow-hidden bg-[var(--surface)] border border-[var(--line)]">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-[var(--line)]">
             <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
+              <div className="p-2 rounded-xl bg-[var(--info-soft)] text-[var(--info)]">
                 <UserPlus className="w-5 h-5" />
               </div>
               <div>
-                <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
+                <DialogTitle className="text-base font-bold text-[var(--ink)]">
                   Register New Customer
                 </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500">
+                <DialogDescription className="text-xs text-[var(--ink-2)]">
                   Customer will receive a unique CUS-ID and can be linked to repair workorders.
                 </DialogDescription>
               </div>
@@ -2040,8 +2040,8 @@ export default function CustomerHub() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Full Name */}
               <div className="space-y-1.5 sm:col-span-2">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Full Customer Name <span className="text-rose-500">*</span>
+                <Label className="text-xs font-bold text-[var(--ink-2)]">
+                  Full Customer Name <span className="text-[var(--bad)]">*</span>
                 </Label>
                 <Input
                   value={formData.name}
@@ -2050,15 +2050,15 @@ export default function CustomerHub() {
                     if (formErrors.name) setFormErrors(p => ({ ...p, name: '' }));
                   }}
                   placeholder="e.g. Bipin Shrestha"
-                  className={cn("h-10 rounded-xl text-xs sm:text-sm", formErrors.name && "border-rose-500")}
+                  className={cn("h-10 rounded-xl text-xs sm:text-sm", formErrors.name && "border-[var(--bad)]/50")}
                 />
-                {formErrors.name && <p className="text-[11px] text-rose-500 font-semibold">{formErrors.name}</p>}
+                {formErrors.name && <p className="text-[11px] text-[var(--bad)] font-semibold">{formErrors.name}</p>}
               </div>
 
               {/* Primary Phone */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Primary Nepal Phone <span className="text-rose-500">*</span>
+                <Label className="text-xs font-bold text-[var(--ink-2)]">
+                  Primary Nepal Phone <span className="text-[var(--bad)]">*</span>
                 </Label>
                 <Input
                   value={formData.phone}
@@ -2067,14 +2067,14 @@ export default function CustomerHub() {
                     if (formErrors.phone) setFormErrors(p => ({ ...p, phone: '' }));
                   }}
                   placeholder="98XXXXXXXX or 01XXXXXXX"
-                  className={cn("h-10 rounded-xl text-xs sm:text-sm", formErrors.phone && "border-rose-500")}
+                  className={cn("h-10 rounded-xl text-xs sm:text-sm", formErrors.phone && "border-[var(--bad)]/50")}
                 />
-                {formErrors.phone && <p className="text-[11px] text-rose-500 font-semibold">{formErrors.phone}</p>}
+                {formErrors.phone && <p className="text-[11px] text-[var(--bad)] font-semibold">{formErrors.phone}</p>}
               </div>
 
               {/* Alternative Phone */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                <Label className="text-xs font-bold text-[var(--ink-2)]">
                   Alternative Phone (Optional)
                 </Label>
                 <Input
@@ -2087,7 +2087,7 @@ export default function CustomerHub() {
 
               {/* Email */}
               <div className="space-y-1.5 sm:col-span-2">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                <Label className="text-xs font-bold text-[var(--ink-2)]">
                   Email Address (Optional)
                 </Label>
                 <Input
@@ -2101,7 +2101,7 @@ export default function CustomerHub() {
 
               {/* District */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                <Label className="text-xs font-bold text-[var(--ink-2)]">
                   District
                 </Label>
                 <Select
@@ -2121,7 +2121,7 @@ export default function CustomerHub() {
 
               {/* Municipality / Ward */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                <Label className="text-xs font-bold text-[var(--ink-2)]">
                   Municipality / Ward
                 </Label>
                 <Input
@@ -2134,7 +2134,7 @@ export default function CustomerHub() {
 
               {/* Street Address */}
               <div className="space-y-1.5 sm:col-span-2">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                <Label className="text-xs font-bold text-[var(--ink-2)]">
                   Street / Area Address
                 </Label>
                 <Input
@@ -2147,7 +2147,7 @@ export default function CustomerHub() {
 
               {/* Landmark */}
               <div className="space-y-1.5 sm:col-span-2">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                <Label className="text-xs font-bold text-[var(--ink-2)]">
                   Landmark
                 </Label>
                 <Input
@@ -2160,7 +2160,7 @@ export default function CustomerHub() {
 
               {/* Internal Notes */}
               <div className="space-y-1.5 sm:col-span-2">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                <Label className="text-xs font-bold text-[var(--ink-2)]">
                   Internal Staff Notes
                 </Label>
                 <Textarea
@@ -2174,7 +2174,7 @@ export default function CustomerHub() {
             </div>
           </div>
 
-          <DialogFooter className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 flex items-center justify-between">
+          <DialogFooter className="px-6 py-4 border-t border-[var(--line)] bg-[var(--raised)] flex items-center justify-between">
             <Button
               variant="ghost"
               onClick={() => setIsAddOpen(false)}
@@ -2186,7 +2186,7 @@ export default function CustomerHub() {
             <Button
               onClick={handleSaveNewCustomer}
               disabled={saving}
-              className="h-10 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5"
+              className="h-10 px-5 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-bold text-xs cursor-pointer flex items-center gap-1.5"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
               <span>Save Customer</span>
@@ -2199,17 +2199,17 @@ export default function CustomerHub() {
       {/* EDIT CUSTOMER MODAL */}
       {/* ========================================================= */}
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-        <DialogContent className="max-w-xl p-0 rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <DialogHeader className="px-6 pt-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+        <DialogContent className="max-w-xl p-0 rounded-2xl overflow-hidden bg-[var(--surface)] border border-[var(--line)]">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-[var(--line)]">
             <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
+              <div className="p-2 rounded-xl bg-[var(--warn-soft)] text-[var(--warn)]">
                 <Edit3 className="w-5 h-5" />
               </div>
               <div>
-                <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
+                <DialogTitle className="text-base font-bold text-[var(--ink)]">
                   Edit Customer — {customerToEdit?.customerId}
                 </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500">
+                <DialogDescription className="text-xs text-[var(--ink-2)]">
                   Updates customer contact details without altering historical repair workorders.
                 </DialogDescription>
               </div>
@@ -2219,31 +2219,31 @@ export default function CustomerHub() {
           <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5 sm:col-span-2">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Customer Name <span className="text-rose-500">*</span>
+                <Label className="text-xs font-bold text-[var(--ink-2)]">
+                  Customer Name <span className="text-[var(--bad)]">*</span>
                 </Label>
                 <Input
                   value={formData.name}
                   onChange={e => setFormData(p => ({ ...p, name: e.target.value }))}
-                  className={cn("h-10 rounded-xl text-xs sm:text-sm", formErrors.name && "border-rose-500")}
+                  className={cn("h-10 rounded-xl text-xs sm:text-sm", formErrors.name && "border-[var(--bad)]/50")}
                 />
-                {formErrors.name && <p className="text-[11px] text-rose-500 font-semibold">{formErrors.name}</p>}
+                {formErrors.name && <p className="text-[11px] text-[var(--bad)] font-semibold">{formErrors.name}</p>}
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Primary Phone <span className="text-rose-500">*</span>
+                <Label className="text-xs font-bold text-[var(--ink-2)]">
+                  Primary Phone <span className="text-[var(--bad)]">*</span>
                 </Label>
                 <Input
                   value={formData.phone}
                   onChange={e => setFormData(p => ({ ...p, phone: e.target.value }))}
-                  className={cn("h-10 rounded-xl text-xs sm:text-sm", formErrors.phone && "border-rose-500")}
+                  className={cn("h-10 rounded-xl text-xs sm:text-sm", formErrors.phone && "border-[var(--bad)]/50")}
                 />
-                {formErrors.phone && <p className="text-[11px] text-rose-500 font-semibold">{formErrors.phone}</p>}
+                {formErrors.phone && <p className="text-[11px] text-[var(--bad)] font-semibold">{formErrors.phone}</p>}
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                <Label className="text-xs font-bold text-[var(--ink-2)]">
                   Alternative Phone
                 </Label>
                 <Input
@@ -2254,7 +2254,7 @@ export default function CustomerHub() {
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                <Label className="text-xs font-bold text-[var(--ink-2)]">
                   Email Address
                 </Label>
                 <Input
@@ -2266,7 +2266,7 @@ export default function CustomerHub() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">District</Label>
+                <Label className="text-xs font-bold text-[var(--ink-2)]">District</Label>
                 <Select
                   value={formData.district}
                   onValueChange={val => setFormData(p => ({ ...p, district: val }))}
@@ -2283,7 +2283,7 @@ export default function CustomerHub() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Municipality</Label>
+                <Label className="text-xs font-bold text-[var(--ink-2)]">Municipality</Label>
                 <Input
                   value={formData.municipality}
                   onChange={e => setFormData(p => ({ ...p, municipality: e.target.value }))}
@@ -2292,7 +2292,7 @@ export default function CustomerHub() {
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Street Address</Label>
+                <Label className="text-xs font-bold text-[var(--ink-2)]">Street Address</Label>
                 <Input
                   value={formData.address}
                   onChange={e => setFormData(p => ({ ...p, address: e.target.value }))}
@@ -2301,7 +2301,7 @@ export default function CustomerHub() {
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Landmark</Label>
+                <Label className="text-xs font-bold text-[var(--ink-2)]">Landmark</Label>
                 <Input
                   value={formData.landmark}
                   onChange={e => setFormData(p => ({ ...p, landmark: e.target.value }))}
@@ -2310,7 +2310,7 @@ export default function CustomerHub() {
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Staff Notes</Label>
+                <Label className="text-xs font-bold text-[var(--ink-2)]">Staff Notes</Label>
                 <Textarea
                   value={formData.notes}
                   onChange={e => setFormData(p => ({ ...p, notes: e.target.value }))}
@@ -2321,7 +2321,7 @@ export default function CustomerHub() {
             </div>
           </div>
 
-          <DialogFooter className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 flex items-center justify-between">
+          <DialogFooter className="px-6 py-4 border-t border-[var(--line)] bg-[var(--raised)] flex items-center justify-between">
             <Button
               variant="ghost"
               onClick={() => setIsEditOpen(false)}
@@ -2346,46 +2346,46 @@ export default function CustomerHub() {
       {/* SINGLE CUSTOMER DELETE CONFIRMATION MODAL */}
       {/* ========================================================= */}
       <Dialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
-        <DialogContent className="max-w-md p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        <DialogContent className="max-w-md p-6 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
           <DialogHeader>
             <div className="flex items-center gap-3">
-              <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">
+              <div className="p-3 rounded-2xl bg-[var(--bad-soft)] text-[var(--bad)]">
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <div>
-                <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
+                <DialogTitle className="text-base font-bold text-[var(--ink)]">
                   Delete / Archive Customer
                 </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500">
+                <DialogDescription className="text-xs text-[var(--ink-2)]">
                   Verify customer record and audit protection policy.
                 </DialogDescription>
               </div>
             </div>
           </DialogHeader>
 
-          <div className="my-4 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+          <div className="my-4 p-3.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] space-y-2 text-xs">
             <div className="flex justify-between">
-              <span className="text-slate-400">Customer:</span>
-              <span className="font-bold text-slate-900 dark:text-slate-100">{customerToDelete?.name}</span>
+              <span className="text-[var(--ink-3)]">Customer:</span>
+              <span className="font-bold text-[var(--ink)]">{customerToDelete?.name}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-400">ID:</span>
-              <span className="font-mono font-semibold text-blue-600">{customerToDelete?.customerId}</span>
+              <span className="text-[var(--ink-3)]">ID:</span>
+              <span className="font-mono font-semibold text-[var(--info)]">{customerToDelete?.customerId}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-400">Phone:</span>
+              <span className="text-[var(--ink-3)]">Phone:</span>
               <span>{customerToDelete?.phone}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-400">Total Repairs:</span>
-              <span className="font-bold text-emerald-600">{customerToDelete?.totalRepairs || 0}</span>
+              <span className="text-[var(--ink-3)]">Total Repairs:</span>
+              <span className="font-bold text-[var(--ok)]">{customerToDelete?.totalRepairs || 0}</span>
             </div>
           </div>
 
           {(customerToDelete?.totalRepairs || 0) > 0 ? (
-            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-200 space-y-1">
+            <div className="p-3 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/30 text-xs text-[var(--warn)] space-y-1">
               <div className="flex items-center gap-1.5 font-bold">
-                <ShieldAlert className="w-4 h-4 text-amber-600" />
+                <ShieldAlert className="w-4 h-4 text-[var(--warn)]" />
                 <span>Critical Audit & Warranty Protection</span>
               </div>
               <p className="text-[11px] leading-relaxed">
@@ -2393,7 +2393,7 @@ export default function CustomerHub() {
               </p>
             </div>
           ) : (
-            <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 space-y-1">
+            <div className="p-3 rounded-xl bg-[var(--raised)] border border-[var(--line)] text-xs text-[var(--ink-2)] space-y-1">
               <p className="text-[11px] leading-relaxed">
                 This customer has <strong>0 associated repairs</strong>.
                 {isSuperAdmin
@@ -2432,17 +2432,17 @@ export default function CustomerHub() {
       {/* BULK DELETE CONFIRMATION MODAL */}
       {/* ========================================================= */}
       <Dialog open={isBulkDeleteOpen} onOpenChange={setIsBulkDeleteOpen}>
-        <DialogContent className="max-w-lg p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        <DialogContent className="max-w-lg p-6 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
           <DialogHeader>
             <div className="flex items-center gap-3">
-              <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">
+              <div className="p-3 rounded-2xl bg-[var(--bad-soft)] text-[var(--bad)]">
                 <Trash2 className="w-6 h-6" />
               </div>
               <div>
-                <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
+                <DialogTitle className="text-base font-bold text-[var(--ink)]">
                   Bulk Process {selectedIds.size} Customer Record{selectedIds.size !== 1 ? 's' : ''}
                 </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500">
+                <DialogDescription className="text-xs text-[var(--ink-2)]">
                   Automated role-enforced deletion with repair history protection.
                 </DialogDescription>
               </div>
@@ -2451,27 +2451,27 @@ export default function CustomerHub() {
 
           <div className="my-4 space-y-3">
             <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900">
-                <span className="font-bold text-amber-800 dark:text-amber-200 block text-lg">
+              <div className="p-3 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/30">
+                <span className="font-bold text-[var(--warn)] block text-lg">
                   {selectedCustomersBreakdown.withRepairsCount}
                 </span>
-                <span className="text-amber-700 dark:text-amber-300 font-medium text-[11px]">
+                <span className="text-[var(--warn)] font-medium text-[11px]">
                   With repair history (Protected & will be Archived)
                 </span>
               </div>
-              <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                <span className="font-bold text-slate-800 dark:text-slate-200 block text-lg">
+              <div className="p-3 rounded-xl bg-[var(--raised)] border border-[var(--line)]">
+                <span className="font-bold text-[var(--ink)] block text-lg">
                   {selectedCustomersBreakdown.zeroRepairsCount}
                 </span>
-                <span className="text-slate-600 dark:text-slate-400 font-medium text-[11px]">
+                <span className="text-[var(--ink-2)] font-medium text-[11px]">
                   Zero repairs recorded
                 </span>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900 text-xs text-blue-800 dark:text-blue-200 space-y-1">
+            <div className="p-3 rounded-xl bg-[var(--info-soft)] border border-[var(--info)]/30 text-xs text-[var(--info)] space-y-1">
               <div className="flex items-center gap-1.5 font-bold">
-                <ShieldAlert className="w-4 h-4 text-blue-600" />
+                <ShieldAlert className="w-4 h-4 text-[var(--info)]" />
                 <span>MTS Lab Data Integrity Standard</span>
               </div>
               <p className="text-[11px] leading-relaxed">
@@ -2480,18 +2480,18 @@ export default function CustomerHub() {
             </div>
 
             {isSuperAdmin && selectedCustomersBreakdown.zeroRepairsCount > 0 && (
-              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer">
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[var(--raised)] border border-[var(--line)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={permanentDeleteZeroRepairs}
                   onChange={e => setPermanentDeleteZeroRepairs(e.target.checked)}
-                  className="mt-0.5 rounded text-rose-600"
+                  className="mt-0.5 rounded text-[var(--bad)]"
                 />
                 <div className="text-xs">
-                  <span className="font-bold text-rose-600 dark:text-rose-400 block">
+                  <span className="font-bold text-[var(--bad)] block">
                     Permanently delete {selectedCustomersBreakdown.zeroRepairsCount} zero-repair customer(s) from database
                   </span>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-[11px] text-[var(--ink-2)]">
                     If unchecked, all zero-repair records will simply be archived safely.
                   </span>
                 </div>

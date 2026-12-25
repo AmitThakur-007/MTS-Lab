@@ -228,9 +228,9 @@ export function SearchableCatalogCombobox({
         onKeyDown={handleKeyDown}
         className={cn(
           'mts-input-surface w-full min-h-[44px] h-11 px-3.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer',
-          'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700',
-          'hover:border-slate-300 dark:hover:border-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40',
-          ariaInvalid && 'border-rose-500 dark:border-rose-500 ring-1 ring-rose-500/30',
+          'bg-[var(--raised)] border-[var(--line)]',
+          'hover:border-[var(--line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/30',
+          ariaInvalid && 'border-[var(--bad)]/50 ring-1 ring-[var(--bad)]/30',
           disabled && 'opacity-60 cursor-not-allowed',
           triggerClassName
         )}
@@ -239,8 +239,8 @@ export function SearchableCatalogCombobox({
           className={cn(
             'truncate text-sm font-semibold min-w-0',
             displayLabel
-              ? 'text-slate-900 dark:text-white'
-              : 'text-slate-400 dark:text-slate-500 font-medium'
+              ? 'text-[var(--ink)]'
+              : 'text-[var(--ink-3)] font-medium'
           )}
         >
           {displayLabel || placeholder}
@@ -256,15 +256,15 @@ export function SearchableCatalogCombobox({
                 onChange('');
                 setQuery('');
               }}
-              className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700/70"
+              className="p-1 rounded-md text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--line)]"
             >
               <X className="w-3.5 h-3.5" />
             </span>
           )}
           <ChevronDown
             className={cn(
-              'w-4 h-4 text-slate-400 dark:text-slate-400 transition-transform duration-150',
-              open && 'rotate-180 text-blue-600 dark:text-blue-400'
+              'w-4 h-4 text-[var(--ink-3)] transition-transform duration-150',
+              open && 'rotate-180 text-[var(--info)]'
             )}
           />
         </span>
@@ -276,12 +276,12 @@ export function SearchableCatalogCombobox({
           role="listbox"
           className={cn(
             'mts-modal-surface absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl border shadow-xl overflow-hidden',
-            'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
+            'bg-[var(--surface)] border-[var(--line)]'
           )}
         >
-          <div className="mts-surface-secondary p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/70">
+          <div className="mts-surface-secondary p-2 border-b border-[var(--line)] bg-[var(--raised)]">
             <div className="relative flex items-center">
-              <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 pointer-events-none" />
+              <Search className="w-4 h-4 text-[var(--ink-3)] absolute left-3 pointer-events-none" />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -292,8 +292,8 @@ export function SearchableCatalogCombobox({
                 placeholder={searchPlaceholder}
                 className={cn(
                   'mts-input-surface w-full min-h-[40px] pl-9 pr-8 py-2 rounded-lg text-sm font-medium',
-                  'bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500',
-                  'border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/40'
+                  'bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)]',
+                  'border border-[var(--line)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/30'
                 )}
               />
               {query && (
@@ -304,7 +304,7 @@ export function SearchableCatalogCombobox({
                     setQuery('');
                     searchInputRef.current?.focus();
                   }}
-                  className="absolute right-2 p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                  className="absolute right-2 p-1 rounded-md text-[var(--ink-3)] hover:text-[var(--ink-2)] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -313,7 +313,7 @@ export function SearchableCatalogCombobox({
           </div>
 
           {error && (
-            <div className="px-3 py-2.5 bg-rose-50 dark:bg-rose-950/50 border-b border-rose-200 dark:border-rose-900 flex items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-300">
+            <div className="px-3 py-2.5 bg-[var(--bad-soft)] border-b border-[var(--bad)]/30 flex items-center justify-between gap-2 text-xs text-[var(--bad)]">
               <span className="flex items-center gap-1.5 min-w-0 truncate">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{error}</span>
@@ -331,17 +331,17 @@ export function SearchableCatalogCombobox({
             </div>
           )}
 
-          <div className="max-h-[min(300px,42dvh)] overflow-y-auto overscroll-contain divide-y divide-slate-100/80 dark:divide-slate-800/80">
+          <div className="max-h-[min(300px,42dvh)] overflow-y-auto overscroll-contain divide-y divide-[var(--line)]">
             {loading && options.length === 0 ? (
-              <div className="px-4 py-6 flex items-center justify-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-                <Loader2 className="w-4 h-4 animate-spin text-blue-600 dark:text-blue-400" />
+              <div className="px-4 py-6 flex items-center justify-center gap-2 text-xs font-medium text-[var(--ink-2)]">
+                <Loader2 className="w-4 h-4 animate-spin text-[var(--info)]" />
                 <span>Loading catalog options...</span>
               </div>
             ) : filteredOptions.length === 0 && !showCustomOption ? (
               <div className="px-4 py-5 text-center space-y-1">
-                <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">{emptyMessage}</p>
+                <p className="text-xs font-semibold text-[var(--ink-2)]">{emptyMessage}</p>
                 {allowCustomValue && (
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                  <p className="text-[11px] text-[var(--ink-3)]">
                     Type a model name above to add a custom entry.
                   </p>
                 )}
@@ -366,8 +366,8 @@ export function SearchableCatalogCombobox({
                       className={cn(
                         'w-full min-h-[44px] px-3.5 py-2.5 text-left flex items-center justify-between gap-2 text-sm transition-colors cursor-pointer',
                         isActive
-                          ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-100'
-                          : 'text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/80',
+                          ? 'bg-[var(--info-soft)] text-[var(--info)]'
+                          : 'text-[var(--ink)] hover:bg-[var(--raised)]',
                         isSelected && 'font-bold'
                       )}
                     >
@@ -376,14 +376,14 @@ export function SearchableCatalogCombobox({
                           className={cn(
                             'w-4 h-4 shrink-0',
                             isSelected
-                              ? 'text-blue-600 dark:text-blue-400 opacity-100'
+                              ? 'text-[var(--info)] opacity-100'
                               : 'opacity-0'
                           )}
                         />
                         <span className="truncate">{opt.label}</span>
                       </span>
                       {(opt.badge || opt.meta) && (
-                        <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 shrink-0">
+                        <span className="text-[11px] font-medium text-[var(--ink-3)] shrink-0">
                           {opt.badge || opt.meta}
                         </span>
                       )}
@@ -404,8 +404,8 @@ export function SearchableCatalogCombobox({
                     className={cn(
                       'w-full min-h-[44px] px-3.5 py-2.5 text-left flex items-center gap-2 text-sm font-semibold transition-colors cursor-pointer',
                       activeIndex === filteredOptions.length
-                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200'
-                        : 'bg-slate-50/60 dark:bg-slate-800/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                        ? 'bg-[var(--ok-soft)] text-[var(--ok)]'
+                        : 'bg-[var(--raised)] text-[var(--ok)] hover:bg-[var(--ok-soft)]'
                     )}
                   >
                     <Plus className="w-4 h-4 shrink-0" />

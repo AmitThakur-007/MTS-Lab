@@ -483,7 +483,7 @@ export default function TechnicianRepairs() {
       <div className="mts-surface-card p-4 sm:p-5 rounded-2xl border shadow-xs space-y-3 transition-colors">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
               <Filter className="h-4 w-4" />
             </div>
             <div>
@@ -583,7 +583,7 @@ export default function TechnicianRepairs() {
                 className={cn(
                   "px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer border",
                   isActive
-                    ? "bg-[var(--accent-subtle)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] border-[var(--accent-border)] shadow-2xs"
+                    ? "bg-[var(--accent-subtle)] text-[var(--accent-primary)] border-[var(--accent-border)] shadow-2xs"
                     : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
                 )}
               >
@@ -618,7 +618,7 @@ export default function TechnicianRepairs() {
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ink-3)] hover:text-[var(--ink-2)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -690,7 +690,7 @@ export default function TechnicianRepairs() {
                   className={cn(
                     "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
                     viewMode === 'CARDS'
-                      ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shadow-2xs"
+                      ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] shadow-2xs"
                       : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   )}
                   aria-label="Grid Cards View"
@@ -705,7 +705,7 @@ export default function TechnicianRepairs() {
                   className={cn(
                     "p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
                     viewMode === 'TABLE'
-                      ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shadow-2xs"
+                      ? "bg-[var(--surface-primary)] text-[var(--accent-primary)] shadow-2xs"
                       : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   )}
                   aria-label="Compact Table View"
@@ -780,7 +780,7 @@ export default function TechnicianRepairs() {
               const priorityMeta = getPriorityMeta(repair);
               const statusInfo = STATUS_STYLES[repair.status] || {
                 label: repair.status?.replace(/_/g, ' ') || 'Assigned',
-                badge: 'bg-slate-100 text-slate-800 border-slate-300',
+                badge: 'bg-[var(--raised)] text-[var(--ink)] border-[var(--line-strong)]',
               };
               const isOverdue = repair.expectedCompletionDate && new Date(repair.expectedCompletionDate).getTime() < Date.now();
               const category = detectDeviceCategory(repair);

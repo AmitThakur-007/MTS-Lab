@@ -1669,7 +1669,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       variant="ghost" 
                       size="sm" 
                       onClick={handleMarkAllRead}
-                      className="h-7 px-2 text-xs font-bold text-[var(--accent-primary)] dark:text-[var(--accent-light)] hover:bg-[var(--accent-subtle)] flex items-center gap-1 cursor-pointer shrink-0"
+                      className="h-7 px-2 text-xs font-bold text-[var(--accent-primary)] hover:bg-[var(--accent-subtle)] flex items-center gap-1 cursor-pointer shrink-0"
                     >
                       <CheckCheck className="h-3.5 w-3.5 shrink-0" />
                       <span>Mark read</span>

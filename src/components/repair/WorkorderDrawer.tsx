@@ -53,71 +53,71 @@ import { useRepairCache } from '@/store/repairCache';
 const STATUS_BADGE_MAP: Record<string, { label: string; badge: string }> = {
   PENDING: {
     label: 'Pending',
-    badge: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60',
+    badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30',
   },
   RECEIVED: {
     label: 'Received',
-    badge: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/60',
+    badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30',
   },
   IN_PROCESS: {
     label: 'In Progress',
-    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60',
+    badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30',
   },
   IN_PROGRESS: {
     label: 'In Progress',
-    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60',
+    badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30',
   },
   DIAGNOSING: {
     label: 'Diagnosing',
-    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60',
+    badge: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30',
   },
   WAITING_FOR_PARTS: {
     label: 'Waiting Parts',
-    badge: 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-800/60',
+    badge: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30',
   },
   TESTING: {
     label: 'Testing',
-    badge: 'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/50 dark:text-cyan-300 dark:border-cyan-800/60',
+    badge: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30',
   },
   REPAIRED: {
     label: 'Repaired',
-    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60',
+    badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30',
   },
   REPROBLEM_FIXED: {
     label: 'Re-Problem Fixed',
-    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60',
+    badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30',
   },
   WARRANTY_FIXED: {
     label: 'Warranty Fixed',
-    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60',
+    badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30',
   },
   READY_FOR_PICKUP: {
     label: 'Ready Pickup',
-    badge: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800/60',
+    badge: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30',
   },
   DELIVERED: {
     label: 'Delivered',
-    badge: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+    badge: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
   },
   COMPLETED: {
     label: 'Delivered',
-    badge: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+    badge: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
   },
   RE_PROBLEM: {
     label: 'Re-Problem',
-    badge: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/60',
+    badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30',
   },
   REPROBLEM: {
     label: 'Re-Problem',
-    badge: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/60',
+    badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30',
   },
   CANCELLED: {
     label: 'Cancelled',
-    badge: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800/60',
+    badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30',
   },
   CANNOT_REPAIR: {
     label: 'Cannot Repair',
-    badge: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800/60',
+    badge: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30',
   },
 };
 
@@ -257,7 +257,7 @@ export function WorkorderDrawer({
   const currentStatus = String(repair?.status || 'PENDING').toUpperCase().trim();
   const statusMeta = STATUS_BADGE_MAP[currentStatus] || {
     label: currentStatus.replace(/_/g, ' '),
-    badge: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+    badge: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
   };
 
   const contact = useMemo(
@@ -439,17 +439,17 @@ export function WorkorderDrawer({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           className={cn(
-            'mts-modal-surface p-0 gap-0 overflow-hidden border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100',
+            'mts-modal-surface p-0 gap-0 overflow-hidden border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]',
             'w-[calc(100vw-16px)] max-w-[96vw] max-h-[92dvh] rounded-2xl flex flex-col',
             'sm:fixed sm:right-0 sm:left-auto sm:top-0 sm:bottom-0 sm:translate-x-0 sm:translate-y-0 sm:w-[92vw] sm:max-w-[680px] lg:max-w-[740px] sm:h-dvh sm:max-h-dvh sm:rounded-none sm:rounded-l-2xl sm:border-y-0 sm:border-r-0 sm:shadow-2xl'
           )}
         >
           {/* Sticky Header */}
-          <DialogHeader className="mts-surface-secondary px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/80 shrink-0 text-left">
+          <DialogHeader className="mts-surface-secondary px-4 sm:px-6 py-4 border-b border-[var(--line)] bg-[var(--raised)] shrink-0 text-left">
             <div className="flex flex-wrap items-start justify-between gap-3 pr-7">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <DialogTitle className="text-lg sm:text-xl font-bold font-mono tracking-tight text-indigo-600 dark:text-indigo-400">
+                  <DialogTitle className="text-lg sm:text-xl font-bold font-mono tracking-tight text-[var(--brand)]">
                     {repairNumLabel}
                   </DialogTitle>
                   <Badge variant="outline" className={cn('text-[11px] font-semibold border', statusMeta.badge)}>
@@ -458,7 +458,7 @@ export function WorkorderDrawer({
                   {repair.priority && repair.priority !== 'NORMAL' && (
                     <Badge
                       variant="outline"
-                      className="text-[10px] font-bold uppercase tracking-wide bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60"
+                      className="text-[10px] font-bold uppercase tracking-wide bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30"
                     >
                       {repair.priority}
                     </Badge>
@@ -466,19 +466,19 @@ export function WorkorderDrawer({
                   {(repair.isCourierIn || repair.isCourierOut || repair.receivingMethod === 'COURIER') && (
                     <Badge
                       variant="outline"
-                      className="text-[10px] font-semibold bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/60"
+                      className="text-[10px] font-semibold bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30"
                     >
                       Courier
                     </Badge>
                   )}
                 </div>
-                <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <DialogDescription className="text-xs text-[var(--ink-2)] flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="inline-flex items-center gap-1">
                     <Clock className="w-3.5 h-3.5" />
                     Registered {formatNepalDateTime(repair.createdAt)} NPT
                   </span>
                   {loadingDetail && (
-                    <span className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400">
+                    <span className="inline-flex items-center gap-1 text-[var(--brand)]">
                       <Loader2 className="w-3 h-3 animate-spin" />
                       Syncing full history...
                     </span>
@@ -490,7 +490,7 @@ export function WorkorderDrawer({
                 <Link
                   to={`/dashboard/repairs/${repair.id}`}
                   onClick={() => onOpenChange(false)}
-                  className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                  className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--raised)] transition-colors"
                 >
                   Full Page <ExternalLink className="w-3.5 h-3.5" />
                 </Link>
@@ -501,17 +501,17 @@ export function WorkorderDrawer({
           {/* Scrollable Body */}
           <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
             {/* Quick Controls: Status & Technician */}
-            <div className="mts-surface-secondary grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50">
+            <div className="mts-surface-secondary grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl border border-[var(--line)] bg-[var(--raised)]">
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)] flex items-center justify-between">
                   <span>Workorder Status</span>
-                  {updatingStatus && <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-500" />}
+                  {updatingStatus && <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--brand)]" />}
                 </label>
                 <Select value={currentStatus} onValueChange={handleStatusChange} disabled={updatingStatus}>
-                  <SelectTrigger className="mts-input-surface h-9 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                  <SelectTrigger className="mts-input-surface h-9 bg-[var(--surface)] border-[var(--line)] text-xs font-semibold">
                     <SelectValue placeholder="Select status" />
                   </SelectTrigger>
-                  <SelectContent className="dark:bg-slate-900 dark:border-slate-800">
+                  <SelectContent className="">
                     {availableStatuses.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value} className="text-xs font-medium">
                         {opt.label}
@@ -522,9 +522,9 @@ export function WorkorderDrawer({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)] flex items-center justify-between">
                   <span>Assigned Technician</span>
-                  {assigningTech && <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-500" />}
+                  {assigningTech && <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--brand)]" />}
                 </label>
                 {canManageAssignment ? (
                   <Select
@@ -534,12 +534,12 @@ export function WorkorderDrawer({
                     }}
                     disabled={assigningTech}
                   >
-                    <SelectTrigger className="h-9 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                    <SelectTrigger className="h-9 bg-[var(--surface)] border-[var(--line)] text-xs font-semibold">
                       <SelectValue placeholder="Select technician" />
                     </SelectTrigger>
-                    <SelectContent className="dark:bg-slate-900 dark:border-slate-800 max-h-60">
+                    <SelectContent className="max-h-60">
                       {!repair.technicianId && (
-                        <SelectItem value="UNASSIGNED" disabled className="text-xs text-slate-400">
+                        <SelectItem value="UNASSIGNED" disabled className="text-xs text-[var(--ink-3)]">
                           Unassigned
                         </SelectItem>
                       )}
@@ -551,8 +551,8 @@ export function WorkorderDrawer({
                     </SelectContent>
                   </Select>
                 ) : (
-                  <div className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center gap-2 text-xs font-semibold">
-                    <UserCheck className="w-3.5 h-3.5 text-slate-400" />
+                  <div className="h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--surface)] flex items-center gap-2 text-xs font-semibold">
+                    <UserCheck className="w-3.5 h-3.5 text-[var(--ink-3)]" />
                     <span className="truncate">{repair.technician?.name || 'Unassigned'}</span>
                   </div>
                 )}
@@ -560,16 +560,16 @@ export function WorkorderDrawer({
             </div>
 
             {/* Customer Contact Card */}
-            <div className="mts-surface-card p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-3">
+            <div className="mts-surface-card p-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                     Customer Details
                   </p>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mt-0.5 break-words">
+                  <h3 className="text-base font-bold text-[var(--ink)] mt-0.5 break-words">
                     {repair.customerName || 'Walk-in Customer'}
                   </h3>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-slate-600 dark:text-slate-400">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-[var(--ink-2)]">
                     <span className="font-mono font-medium">{contact.displayPhone}</span>
                     {repair.customerEmail && <span className="truncate">{repair.customerEmail}</span>}
                     {repair.customerAddress && <span className="truncate">{repair.customerAddress}</span>}
@@ -585,7 +585,7 @@ export function WorkorderDrawer({
                           <a
                             href={contact.telHref}
                             aria-label="Call Customer"
-                            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/70 dark:text-emerald-300 dark:border-emerald-800/60 text-xs font-semibold transition-colors"
+                            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[var(--ok-soft)] hover:bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--ok)]/30 text-xs font-semibold transition-colors"
                           >
                             <Phone className="w-4 h-4" />
                             Call
@@ -622,7 +622,7 @@ export function WorkorderDrawer({
                       variant="outline"
                       size="sm"
                       onClick={() => onOpenSmsModal(repair)}
-                      className="h-9 px-3 rounded-lg text-xs font-semibold border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60"
+                      className="h-9 px-3 rounded-lg text-xs font-semibold border-[var(--brand)]/30 text-[var(--brand)] bg-[var(--brand-soft)] hover:bg-[var(--brand-soft)]"
                     >
                       <Send className="w-3.5 h-3.5 mr-1.5" />
                       SMS Ready Alert
@@ -633,17 +633,17 @@ export function WorkorderDrawer({
             </div>
 
             {/* Device Specifications & Diagnostics */}
-            <div className="mts-surface-card p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-3">
+            <div className="mts-surface-card p-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
-                    <DeviceCatIcon className="w-4 h-4 text-slate-600 dark:text-slate-300" />
+                  <div className="w-9 h-9 rounded-lg bg-[var(--raised)] flex items-center justify-center shrink-0">
+                    <DeviceCatIcon className="w-4 h-4 text-[var(--ink-2)]" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                       Device & Diagnostics
                     </p>
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 break-words">
+                    <h4 className="text-sm font-bold text-[var(--ink)] break-words">
                       {deviceInfo.fullName}
                     </h4>
                   </div>
@@ -652,59 +652,59 @@ export function WorkorderDrawer({
                   <button
                     type="button"
                     onClick={() => handleCopy(String(repair.imeiNumber), 'IMEI / SN')}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-mono text-slate-700 dark:text-slate-300 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--raised)] hover:bg-[var(--line)] text-[11px] font-mono text-[var(--ink-2)] transition-colors"
                   >
                     <span>IMEI: {repair.imeiNumber}</span>
-                    {copiedKey === 'IMEI / SN' ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                    {copiedKey === 'IMEI / SN' ? <Check className="w-3 h-3 text-[var(--ok)]" /> : <Copy className="w-3 h-3" />}
                   </button>
                 )}
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs pt-1">
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                  <span className="text-[10px] font-semibold uppercase text-slate-400 block">Color</span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200">{repair.deviceColor || 'Standard'}</span>
+                <div className="p-2.5 rounded-lg bg-[var(--raised)] border border-[var(--line)]">
+                  <span className="text-[10px] font-semibold uppercase text-[var(--ink-3)] block">Color</span>
+                  <span className="font-medium text-[var(--ink)]">{repair.deviceColor || 'Standard'}</span>
                 </div>
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                  <span className="text-[10px] font-semibold uppercase text-slate-400 block">Condition</span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200">{repair.deviceCondition || 'Normal'}</span>
+                <div className="p-2.5 rounded-lg bg-[var(--raised)] border border-[var(--line)]">
+                  <span className="text-[10px] font-semibold uppercase text-[var(--ink-3)] block">Condition</span>
+                  <span className="font-medium text-[var(--ink)]">{repair.deviceCondition || 'Normal'}</span>
                 </div>
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800 col-span-2 sm:col-span-1">
-                  <span className="text-[10px] font-semibold uppercase text-slate-400 block">Accessories</span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200">{repair.accessoriesReceived || 'None'}</span>
+                <div className="p-2.5 rounded-lg bg-[var(--raised)] border border-[var(--line)] col-span-2 sm:col-span-1">
+                  <span className="text-[10px] font-semibold uppercase text-[var(--ink-3)] block">Accessories</span>
+                  <span className="font-medium text-[var(--ink)]">{repair.accessoriesReceived || 'None'}</span>
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+              <div className="p-3 rounded-lg bg-[var(--raised)] border border-[var(--line)] space-y-1.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)] block">
                   Reported Problem Description
                 </span>
-                <p className="text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words leading-relaxed">
+                <p className="text-sm text-[var(--ink)] whitespace-pre-wrap break-words leading-relaxed">
                   {repair.problemDescription || 'No problem description recorded.'}
                 </p>
                 {repair.remarks && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/70 dark:border-slate-800 whitespace-pre-wrap">
-                    <strong className="text-slate-600 dark:text-slate-300">Remarks:</strong> {repair.remarks}
+                  <p className="text-xs text-[var(--ink-2)] pt-1 border-t border-[var(--line)] whitespace-pre-wrap">
+                    <strong className="text-[var(--ink-2)]">Remarks:</strong> {repair.remarks}
                   </p>
                 )}
               </div>
 
               {partsList.length > 0 && (
                 <div className="pt-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mb-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5 mb-1.5">
                     <Package className="w-3.5 h-3.5" /> Spare Parts Used
                   </span>
                   <div className="space-y-1">
                     {partsList.map((part: any, i: number) => (
                       <div
                         key={part.id || i}
-                        className="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-md bg-slate-50 dark:bg-slate-800/60"
+                        className="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-md bg-[var(--raised)]"
                       >
                         <span className="font-medium">
                           {part.partName || part.name || 'Part'} × {part.quantity || 1}
                         </span>
                         {!isRestrictedBasicTech && (
-                          <span className="font-mono text-slate-600 dark:text-slate-300">
+                          <span className="font-mono text-[var(--ink-2)]">
                             {formatNPR((part.unitPrice || part.price || 0) * (part.quantity || 1))}
                           </span>
                         )}
@@ -717,11 +717,11 @@ export function WorkorderDrawer({
 
             {/* Financial Breakdown (Hidden for restricted technician-only roles) */}
             {!isRestrictedBasicTech && (
-              <div className="mts-surface-card p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-3">
+              <div className="mts-surface-card p-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <CreditCard className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    <CreditCard className="w-4 h-4 text-[var(--ink-2)]" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">
                       NPR Cost & Payment Summary
                     </span>
                     <Badge
@@ -729,10 +729,10 @@ export function WorkorderDrawer({
                       className={cn(
                         'text-[10px] font-bold',
                         paymentStatus === 'PAID'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60'
+                          ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
                           : paymentStatus === 'PARTIAL'
-                            ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60'
-                            : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                            ? 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30'
+                            : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
                       )}
                     >
                       {paymentStatus}
@@ -748,7 +748,7 @@ export function WorkorderDrawer({
                         setPaymentAmount(balanceDue > 0 ? String(balanceDue) : '');
                         setShowPaymentForm((prev) => !prev);
                       }}
-                      className="h-8 px-2.5 text-xs font-semibold rounded-lg border-slate-200 dark:border-slate-700"
+                      className="h-8 px-2.5 text-xs font-semibold rounded-lg border-[var(--line)]"
                     >
                       <Plus className="w-3.5 h-3.5 mr-1" />
                       {showPaymentForm ? 'Cancel' : 'Record Payment'}
@@ -757,25 +757,25 @@ export function WorkorderDrawer({
                 </div>
 
                 <div className="grid grid-cols-3 gap-2.5">
-                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800">
-                    <span className="text-[10px] font-semibold uppercase text-slate-400 block">Estimated</span>
-                    <span className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                  <div className="p-2.5 rounded-lg bg-[var(--raised)] border border-[var(--line)]">
+                    <span className="text-[10px] font-semibold uppercase text-[var(--ink-3)] block">Estimated</span>
+                    <span className="text-sm font-bold font-mono tabular-nums text-[var(--ink)]">
                       {formatNPR(estCost)}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/40">
-                    <span className="text-[10px] font-semibold uppercase text-emerald-600 dark:text-emerald-400 block">
+                  <div className="p-2.5 rounded-lg bg-[var(--ok-soft)] border border-[var(--ok)]/30">
+                    <span className="text-[10px] font-semibold uppercase text-[var(--ok)] block">
                       Total Paid
                     </span>
-                    <span className="text-sm font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
+                    <span className="text-sm font-bold font-mono tabular-nums text-[var(--ok)]">
                       {formatNPR(totPaid)}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900/40">
-                    <span className="text-[10px] font-semibold uppercase text-amber-600 dark:text-amber-400 block">
+                  <div className="p-2.5 rounded-lg bg-[var(--warn-soft)] border border-[var(--warn)]/30">
+                    <span className="text-[10px] font-semibold uppercase text-[var(--warn)] block">
                       Balance Due
                     </span>
-                    <span className="text-sm font-bold font-mono tabular-nums text-amber-700 dark:text-amber-300">
+                    <span className="text-sm font-bold font-mono tabular-nums text-[var(--warn)]">
                       {formatNPR(balanceDue)}
                     </span>
                   </div>
@@ -784,11 +784,11 @@ export function WorkorderDrawer({
                 {showPaymentForm && canManagePayments && (
                   <form
                     onSubmit={handleRecordPayment}
-                    className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 space-y-2.5"
+                    className="p-3 rounded-lg bg-[var(--raised)] border border-[var(--line)] space-y-2.5"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
-                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+                        <label className="text-[11px] font-semibold text-[var(--ink-2)] block mb-1">
                           Amount Received (Rs)
                         </label>
                         <Input
@@ -798,12 +798,12 @@ export function WorkorderDrawer({
                           value={paymentAmount}
                           onChange={(e) => setPaymentAmount(e.target.value)}
                           placeholder="e.g. 2500"
-                          className="h-9 bg-white dark:bg-slate-900 text-xs"
+                          className="h-9 bg-[var(--surface)] text-xs"
                           required
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+                        <label className="text-[11px] font-semibold text-[var(--ink-2)] block mb-1">
                           Payment Reference / Note
                         </label>
                         <Input
@@ -811,7 +811,7 @@ export function WorkorderDrawer({
                           value={paymentNote}
                           onChange={(e) => setPaymentNote(e.target.value)}
                           placeholder="Cash / eSewa / Khalti / Fonepay"
-                          className="h-9 bg-white dark:bg-slate-900 text-xs"
+                          className="h-9 bg-[var(--surface)] text-xs"
                         />
                       </div>
                     </div>
@@ -820,7 +820,7 @@ export function WorkorderDrawer({
                         type="submit"
                         size="sm"
                         disabled={submittingPayment}
-                        className="h-8 px-3 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:hover:bg-slate-200 dark:text-slate-900"
+                        className="h-8 px-3 rounded-lg text-xs font-semibold bg-[var(--ink)] hover:bg-[var(--ink)] text-[var(--surface)]"
                       >
                         {submittingPayment ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" /> : <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />}
                         Save Payment
@@ -832,8 +832,8 @@ export function WorkorderDrawer({
             )}
 
             {/* Notes & Timeline History */}
-            <div className="mts-surface-card p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-2">
+            <div className="mts-surface-card p-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] space-y-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-2">
                 <Wrench className="w-3.5 h-3.5" /> Notes & Audit Timeline
               </span>
 
@@ -843,13 +843,13 @@ export function WorkorderDrawer({
                   onChange={(e) => setNoteText(e.target.value)}
                   placeholder="Add an internal technician or front-desk note..."
                   rows={2}
-                  className="mts-input-surface text-xs min-h-[56px] bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-700"
+                  className="mts-input-surface text-xs min-h-[56px] bg-[var(--raised)] border-[var(--line)]"
                 />
                 <Button
                   type="submit"
                   size="sm"
                   disabled={submittingNote || !noteText.trim()}
-                  className="mts-btn-primary h-auto px-3 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
+                  className="mts-btn-primary h-auto px-3 rounded-lg text-xs font-semibold bg-[var(--brand)] hover:bg-indigo-700 shrink-0"
                 >
                   {submittingNote ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Add Note'}
                 </Button>
@@ -860,40 +860,40 @@ export function WorkorderDrawer({
                   {notesList.map((n: any, idx: number) => (
                     <div
                       key={n.id || `note-${idx}`}
-                      className="p-2.5 rounded-lg bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40 text-xs"
+                      className="p-2.5 rounded-lg bg-[var(--brand-soft)] border border-[var(--brand)]/30 text-xs"
                     >
-                      <div className="flex items-center justify-between text-[11px] text-indigo-700 dark:text-indigo-300 font-semibold mb-0.5">
+                      <div className="flex items-center justify-between text-[11px] text-[var(--brand)] font-semibold mb-0.5">
                         <span>{n.user?.name || n.authorName || 'Staff Note'}</span>
-                        <span className="font-normal text-slate-500 dark:text-slate-400">
+                        <span className="font-normal text-[var(--ink-2)]">
                           {formatNepalDateTime(n.createdAt)}
                         </span>
                       </div>
-                      <p className="text-slate-700 dark:text-slate-200 whitespace-pre-wrap">{n.note || n.content}</p>
+                      <p className="text-[var(--ink-2)] whitespace-pre-wrap">{n.note || n.content}</p>
                     </div>
                   ))}
                   {logsList.map((log: any, idx: number) => (
                     <div
                       key={log.id || `log-${idx}`}
-                      className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800 text-xs flex items-start justify-between gap-2"
+                      className="p-2.5 rounded-lg bg-[var(--raised)] border border-[var(--line)] text-xs flex items-start justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <span className="font-semibold text-slate-800 dark:text-slate-200 block">
+                        <span className="font-semibold text-[var(--ink)] block">
                           {String(log.newStatus || log.action || 'Update').replace(/_/g, ' ')}
                         </span>
                         {log.notes && (
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5 break-words">
+                          <span className="text-[11px] text-[var(--ink-2)] block mt-0.5 break-words">
                             {log.notes}
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px] text-slate-400 shrink-0">
+                      <span className="text-[10px] text-[var(--ink-3)] shrink-0">
                         {formatNepalDateTime(log.createdAt)}
                       </span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-slate-400 dark:text-slate-500 italic">
+                <p className="text-xs text-[var(--ink-3)] italic">
                   No notes or status logs recorded yet.
                 </p>
               )}
@@ -901,16 +901,16 @@ export function WorkorderDrawer({
           </div>
 
           {/* Sticky Footer Actions */}
-          <div className="mts-surface-secondary px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/80 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="mts-surface-secondary px-4 sm:px-6 py-3.5 border-t border-[var(--line)] bg-[var(--raised)] flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => onOpenServiceSlip(repair)}
-                className="mts-btn-secondary h-9 px-3 rounded-lg text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                className="mts-btn-secondary h-9 px-3 rounded-lg text-xs font-semibold border-[var(--line)] bg-[var(--surface)]"
               >
-                <FileText className="w-3.5 h-3.5 mr-1.5 text-indigo-600 dark:text-indigo-400" />
+                <FileText className="w-3.5 h-3.5 mr-1.5 text-[var(--brand)]" />
                 A4 Service Slip
               </Button>
               <Button
@@ -918,9 +918,9 @@ export function WorkorderDrawer({
                 variant="outline"
                 size="sm"
                 onClick={() => setShowThermalPreview(true)}
-                className="mts-btn-secondary h-9 px-3 rounded-lg text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                className="mts-btn-secondary h-9 px-3 rounded-lg text-xs font-semibold border-[var(--line)] bg-[var(--surface)]"
               >
-                <Receipt className="w-3.5 h-3.5 mr-1.5 text-emerald-600 dark:text-emerald-400" />
+                <Receipt className="w-3.5 h-3.5 mr-1.5 text-[var(--ok)]" />
                 80mm Receipt
               </Button>
               {canEditJob && (
@@ -932,7 +932,7 @@ export function WorkorderDrawer({
                     onOpenChange(false);
                     onOpenEditModal(repair);
                   }}
-                  className="mts-btn-secondary h-9 px-3 rounded-lg text-xs font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  className="mts-btn-secondary h-9 px-3 rounded-lg text-xs font-semibold border-[var(--line)] bg-[var(--surface)]"
                 >
                   <Edit3 className="w-3.5 h-3.5 mr-1.5" />
                   Edit Info
@@ -946,7 +946,7 @@ export function WorkorderDrawer({
                 variant="ghost"
                 size="sm"
                 onClick={() => onOpenCancelModal(repair)}
-                className="h-9 px-3 rounded-lg text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50"
+                className="h-9 px-3 rounded-lg text-xs font-semibold text-[var(--bad)] hover:text-[var(--bad)] hover:bg-[var(--bad-soft)]"
               >
                 <Ban className="w-3.5 h-3.5 mr-1.5" />
                 Cancel Job
@@ -958,10 +958,10 @@ export function WorkorderDrawer({
 
       {/* Dedicated 80mm Thermal Receipt Preview & Direct Print Modal (No window.open) */}
       <Dialog open={showThermalPreview} onOpenChange={setShowThermalPreview}>
-        <DialogContent className="mts-modal-surface sm:max-w-[400px] p-4 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="mts-modal-surface sm:max-w-[400px] p-4 bg-[var(--surface)] border-[var(--line)]">
           <DialogHeader>
             <DialogTitle className="text-sm font-bold flex items-center gap-2">
-              <Receipt className="w-4 h-4 text-emerald-600" />
+              <Receipt className="w-4 h-4 text-[var(--ok)]" />
               80mm Thermal Receipt Preview
             </DialogTitle>
             <DialogDescription className="text-xs">
@@ -969,7 +969,7 @@ export function WorkorderDrawer({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex justify-center py-2 bg-slate-100 dark:bg-slate-950 rounded-xl overflow-y-auto max-h-[65dvh]">
+          <div className="flex justify-center py-2 bg-[var(--raised)] rounded-xl overflow-y-auto max-h-[65dvh]">
             <div
               id="mts-thermal-receipt-sheet"
               className="mts-thermal-receipt-sheet w-[80mm] max-w-full bg-white text-slate-950 p-3 font-mono text-[11px] leading-snug shadow-sm border border-slate-200"
@@ -1050,7 +1050,7 @@ export function WorkorderDrawer({
             <Button variant="outline" size="sm" onClick={() => setShowThermalPreview(false)}>
               Close
             </Button>
-            <Button size="sm" onClick={triggerThermalPrint} className="bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900">
+            <Button size="sm" onClick={triggerThermalPrint} className="bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--ink)]">
               <Printer className="w-4 h-4 mr-1.5" />
               Print Thermal Slip
             </Button>

@@ -68,19 +68,19 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
       role="navigation"
       aria-label="Repair records pagination"
       className={cn(
-        "mts-surface-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs transition-colors",
+        "mts-surface-card bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs transition-colors",
         className
       )}
     >
       {/* Records Count Summary */}
-      <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400">
+      <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[var(--ink-2)]">
         <span>
-          Showing <span className="font-extrabold text-slate-900 dark:text-slate-100">{startRecord.toLocaleString()}</span> to{' '}
-          <span className="font-extrabold text-slate-900 dark:text-slate-100">{endRecord.toLocaleString()}</span> of{' '}
-          <span className="font-extrabold text-slate-900 dark:text-slate-100">{totalRecords.toLocaleString()}</span> {itemName}
+          Showing <span className="font-extrabold text-[var(--ink)]">{startRecord.toLocaleString()}</span> to{' '}
+          <span className="font-extrabold text-[var(--ink)]">{endRecord.toLocaleString()}</span> of{' '}
+          <span className="font-extrabold text-[var(--ink)]">{totalRecords.toLocaleString()}</span> {itemName}
         </span>
-        <span className="hidden md:inline text-slate-300 dark:text-slate-700">•</span>
-        <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+        <span className="hidden md:inline text-[var(--ink-3)]">•</span>
+        <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--raised)] text-[var(--ink-2)]">
           {pageSize} per page
         </span>
       </div>
@@ -95,7 +95,7 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
             size="icon"
             disabled={safeCurrentPage <= 1}
             onClick={() => onPageChange(1)}
-            className="mts-btn-secondary h-8 w-8 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+            className="mts-btn-secondary h-8 w-8 rounded-xl border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)] disabled:opacity-40 cursor-pointer"
             aria-label="Go to first page"
           >
             <ChevronsLeft className="h-4 w-4 shrink-0" />
@@ -109,7 +109,7 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
           size="sm"
           disabled={safeCurrentPage <= 1}
           onClick={() => onPageChange(safeCurrentPage - 1)}
-          className="mts-btn-secondary h-8 px-2.5 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer shrink-0"
+          className="mts-btn-secondary h-8 px-2.5 rounded-xl border-[var(--line)] text-[var(--ink-2)] font-bold text-xs hover:bg-[var(--raised)] disabled:opacity-40 cursor-pointer shrink-0"
           aria-label="Go to previous page"
         >
           <ChevronLeft className="h-3.5 w-3.5 min-[420px]:mr-1 shrink-0" />
@@ -123,7 +123,7 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
               return (
                 <span
                   key={`ellipsis-${idx}`}
-                  className="px-1.5 text-xs text-slate-400 select-none"
+                  className="px-1.5 text-xs text-[var(--ink-3)] select-none"
                   aria-hidden="true"
                 >
                   •••
@@ -144,8 +144,8 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
                 className={cn(
                   "h-8 w-8 rounded-xl text-xs font-bold transition-all cursor-pointer",
                   isActive
-                    ? "mts-btn-primary bg-slate-950 dark:bg-slate-100 text-white dark:text-slate-950 font-black shadow-xs hover:bg-slate-900 dark:hover:bg-white"
-                    : "mts-btn-secondary border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    ? "mts-btn-primary font-black shadow-xs"
+                    : "mts-btn-secondary border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
                 )}
               >
                 {p}
@@ -161,7 +161,7 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
           size="sm"
           disabled={safeCurrentPage >= totalPages}
           onClick={() => onPageChange(safeCurrentPage + 1)}
-          className="mts-btn-secondary h-8 px-2.5 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer shrink-0"
+          className="mts-btn-secondary h-8 px-2.5 rounded-xl border-[var(--line)] text-[var(--ink-2)] font-bold text-xs hover:bg-[var(--raised)] disabled:opacity-40 cursor-pointer shrink-0"
           aria-label="Go to next page"
         >
           <span className="hidden min-[420px]:inline">Next</span>
@@ -176,7 +176,7 @@ export const RepairPagination: React.FC<RepairPaginationProps> = ({
             size="icon"
             disabled={safeCurrentPage >= totalPages}
             onClick={() => onPageChange(totalPages)}
-            className="mts-btn-secondary h-8 w-8 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer shrink-0"
+            className="mts-btn-secondary h-8 w-8 rounded-xl border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)] disabled:opacity-40 cursor-pointer shrink-0"
             aria-label="Go to last page"
           >
             <ChevronsRight className="h-4 w-4 shrink-0" />

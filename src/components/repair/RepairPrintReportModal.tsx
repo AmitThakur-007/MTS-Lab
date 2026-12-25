@@ -173,30 +173,30 @@ export function RepairPrintReportModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="mts-modal-surface w-[calc(100vw-16px)] max-w-6xl max-h-[92dvh] p-0 gap-0 flex flex-col overflow-hidden bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+      <DialogContent className="mts-modal-surface w-[calc(100vw-16px)] max-w-6xl max-h-[92dvh] p-0 gap-0 flex flex-col overflow-hidden bg-[var(--surface)] border-[var(--line)]">
         {/* Modal Controls Header (Hidden during print) */}
-        <DialogHeader className="mts-surface-secondary px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 shrink-0 print:hidden">
+        <DialogHeader className="mts-surface-secondary px-4 sm:px-6 py-4 border-b border-[var(--line)] bg-[var(--raised)] shrink-0 print:hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 pr-7">
             <div>
               <DialogTitle className="text-base sm:text-lg font-bold flex items-center gap-2">
-                <FileText className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                <FileText className="w-5 h-5 text-[var(--brand)]" />
                 Print & Export Repair Workorder Report
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <DialogDescription className="text-xs text-[var(--ink-2)] mt-0.5">
                 {filterSummary}
               </DialogDescription>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="mts-surface-card inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5">
+              <div className="mts-surface-card inline-flex rounded-lg border border-[var(--line)] bg-[var(--surface)] p-0.5">
                 <button
                   type="button"
                   onClick={() => setScope('CURRENT_PAGE')}
                   className={cn(
                     'px-2.5 py-1 rounded-md text-xs font-semibold transition-colors',
                     scope === 'CURRENT_PAGE'
-                      ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      ? 'bg-[var(--ink)] text-[var(--surface)]'
+                      : 'text-[var(--ink-2)] hover:bg-[var(--raised)]'
                   )}
                 >
                   Current Page ({currentPageRepairs.length})
@@ -207,8 +207,8 @@ export function RepairPrintReportModal({
                   className={cn(
                     'px-2.5 py-1 rounded-md text-xs font-semibold transition-colors',
                     scope === 'ALL_FILTERED'
-                      ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      ? 'bg-[var(--ink)] text-[var(--surface)]'
+                      : 'text-[var(--ink-2)] hover:bg-[var(--raised)]'
                   )}
                 >
                   All Filtered ({allRecords.length})
@@ -221,7 +221,7 @@ export function RepairPrintReportModal({
                 size="sm"
                 onClick={handleDownloadPdf}
                 disabled={loadingAll || rows.length === 0}
-                className="mts-btn-secondary h-9 px-3 rounded-lg text-xs font-semibold border-slate-200 dark:border-slate-700"
+                className="mts-btn-secondary h-9 px-3 rounded-lg text-xs font-semibold border-[var(--line)]"
               >
                 <Download className="w-3.5 h-3.5 mr-1.5" />
                 Download PDF
@@ -231,7 +231,7 @@ export function RepairPrintReportModal({
                 size="sm"
                 onClick={handleDirectPrint}
                 disabled={loadingAll || rows.length === 0}
-                className="mts-btn-primary h-9 px-3.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:hover:bg-slate-200 dark:text-slate-900"
+                className="mts-btn-primary h-9 px-3.5 rounded-lg text-xs font-semibold"
               >
                 <Printer className="w-3.5 h-3.5 mr-1.5" />
                 Print A4 Report
@@ -241,17 +241,17 @@ export function RepairPrintReportModal({
         </DialogHeader>
 
         {/* Scrollable A4 White Paper Preview */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-6 bg-slate-100 dark:bg-slate-950">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-6 bg-[var(--raised)]">
           {loadingAll ? (
-            <div className="flex flex-col items-center justify-center py-16 text-slate-500 dark:text-slate-400">
-              <Loader2 className="w-6 h-6 animate-spin mb-2 text-indigo-500" />
+            <div className="flex flex-col items-center justify-center py-16 text-[var(--ink-2)]">
+              <Loader2 className="w-6 h-6 animate-spin mb-2 text-[var(--brand)]" />
               <span className="text-xs font-medium">Loading all matching records for report...</span>
             </div>
           ) : rows.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center bg-white rounded-xl border border-slate-200 text-slate-600">
-              <AlertCircle className="w-8 h-8 text-slate-400 mb-2" />
+            <div className="flex flex-col items-center justify-center py-16 text-center bg-[var(--surface)] rounded-xl border border-[var(--line)] text-[var(--ink-2)]">
+              <AlertCircle className="w-8 h-8 text-[var(--ink-3)] mb-2" />
               <p className="text-sm font-semibold">No repair records match the active filters</p>
-              <p className="text-xs text-slate-500 mt-1">Adjust your status, date range, or search filters to print a report.</p>
+              <p className="text-xs text-[var(--ink-2)] mt-1">Adjust your status, date range, or search filters to print a report.</p>
             </div>
           ) : (
             <div

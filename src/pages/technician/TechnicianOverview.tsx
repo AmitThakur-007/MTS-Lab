@@ -421,10 +421,10 @@ export default function TechnicianOverview() {
           className="mts-surface-card p-4 rounded-2xl border text-left flex flex-col justify-between gap-3 shadow-xs hover:border-[var(--accent-border)] transition-all cursor-pointer group"
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="w-9 h-9 rounded-xl bg-[var(--accent-subtle)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] border border-[var(--accent-border)] flex items-center justify-center group-hover:scale-105 transition-transform">
+            <div className="w-9 h-9 rounded-xl bg-[var(--accent-subtle)] text-[var(--accent-primary)] border border-[var(--accent-border)] flex items-center justify-center group-hover:scale-105 transition-transform">
               <Wrench className="h-4 w-4" />
             </div>
-            <Badge variant="outline" className="text-[10px] font-semibold bg-[var(--accent-subtle)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] border-[var(--accent-border)]">
+            <Badge variant="outline" className="text-[10px] font-semibold bg-[var(--accent-subtle)] text-[var(--accent-primary)] border-[var(--accent-border)]">
               Active Bench
             </Badge>
           </div>
@@ -765,7 +765,7 @@ export default function TechnicianOverview() {
           <CardContent className="p-4 sm:p-5">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
               <div className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[var(--accent-light)] block">Today (NPT)</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary)] block">Today (NPT)</span>
                 <span className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tabular-nums block mt-1">
                   {metrics.completedToday}
                 </span>
@@ -803,7 +803,7 @@ export default function TechnicianOverview() {
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Active Workload by Device Category
                 </h4>
-                <span className="text-xs font-bold text-[var(--accent-primary)] dark:text-[var(--accent-light)] tabular-nums">
+                <span className="text-xs font-bold text-[var(--accent-primary)] tabular-nums">
                   {metrics.totalActive} Active Devices
                 </span>
               </div>
@@ -833,7 +833,7 @@ export default function TechnicianOverview() {
         <Card className="mts-surface-card rounded-2xl border shadow-xs overflow-hidden flex flex-col justify-between">
           <CardHeader className="p-4 sm:p-5 pb-3 border-b border-[var(--border-subtle)] flex flex-row items-center justify-between gap-3 space-y-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] flex items-center justify-center">
                 <Calendar className="h-4 w-4" />
               </div>
               <div>
@@ -911,12 +911,12 @@ export default function TechnicianOverview() {
 
                   <div className="p-3 rounded-2xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[var(--accent-light)] block">Monthly Rate</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)] block">Monthly Rate</span>
                       <span className="text-xs text-[var(--text-secondary)] tabular-nums">
                         {attendanceOverview.monthlyStats.presentDays} of {attendanceOverview.monthlyStats.totalDays} days
                       </span>
                     </div>
-                    <span className="text-xl font-black text-[var(--accent-primary)] dark:text-[var(--accent-light)] font-mono tabular-nums">
+                    <span className="text-xl font-black text-[var(--accent-primary)] font-mono tabular-nums">
                       {attendanceOverview.monthlyStats.attendanceRate}%
                     </span>
                   </div>

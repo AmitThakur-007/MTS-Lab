@@ -37,11 +37,11 @@ export interface PromotionalBannerSlideshowProps {
 const OVERLAY_GRADIENT_CLASS: Record<string, string> = {
   none: 'bg-transparent',
   subtle:
-    'bg-gradient-to-r from-slate-950/60 via-slate-950/25 to-transparent dark:from-black/70 dark:via-black/35',
+    'bg-gradient-to-r from-slate-950/60 via-slate-950/25 to-transparent',
   medium:
-    'bg-gradient-to-r from-slate-950/80 via-slate-950/45 to-slate-950/15 dark:from-black/85 dark:via-black/55 dark:to-black/20',
+    'bg-gradient-to-r from-slate-950/80 via-slate-950/45 to-slate-950/15',
   strong:
-    'bg-gradient-to-r from-slate-950/92 via-slate-950/72 to-slate-950/35 dark:from-black/95 dark:via-black/78 dark:to-black/40',
+    'bg-gradient-to-r from-slate-950/92 via-slate-950/72 to-slate-950/35',
 };
 
 export function PromotionalBannerSlideshow({
@@ -257,10 +257,10 @@ export function PromotionalBannerSlideshow({
       }}
       tabIndex={0}
       className={cn(
-        'relative mx-auto overflow-hidden rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] select-none',
-        forcedTheme === 'light' && 'bg-white text-slate-900',
-        forcedTheme === 'dark' && 'bg-slate-950 text-white',
-        forcedTheme === 'inherit' && 'bg-slate-900 text-white',
+        'relative mx-auto overflow-hidden rounded-2xl border border-[var(--line)] shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] select-none',
+        forcedTheme === 'light' && 'bg-[var(--surface)] text-[var(--ink)]',
+        forcedTheme === 'dark' && 'bg-[var(--brand-fill)] text-[var(--on-brand)]',
+        forcedTheme === 'inherit' && 'bg-[var(--brand-fill)] text-[var(--on-brand)]',
         className
       )}
       style={containerStyle}
@@ -355,8 +355,8 @@ export function PromotionalBannerSlideshow({
                   className={cn(
                     'h-2 rounded-full transition-all cursor-pointer',
                     idx === currentIndex
-                      ? 'w-7 bg-white shadow-sm'
-                      : 'w-2 bg-white/45 hover:bg-white/75'
+                      ? 'w-7 bg-[var(--surface)] shadow-sm'
+                      : 'w-2 bg-white/45 hover:bg-[var(--surface)]/75'
                   )}
                 />
               ))}
@@ -367,7 +367,7 @@ export function PromotionalBannerSlideshow({
               type="button"
               onClick={() => setIsPausedManually((p) => !p)}
               aria-label={isPausedManually ? 'Resume slideshow autoplay' : 'Pause slideshow autoplay'}
-              className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/70 px-2.5 py-1 text-[11px] font-semibold text-white border border-white/15 backdrop-blur-sm hover:bg-slate-900 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/70 px-2.5 py-1 text-[11px] font-semibold text-white border border-white/15 backdrop-blur-sm hover:bg-[var(--brand-fill-hover)] cursor-pointer"
             >
               {isPausedManually ? (
                 <>

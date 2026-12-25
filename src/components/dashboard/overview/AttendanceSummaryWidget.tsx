@@ -45,7 +45,7 @@ export const AttendanceSummaryWidget: React.FC<AttendanceSummaryWidgetProps> = (
             variant="ghost"
             size="sm"
             onClick={() => navigate('/dashboard/attendance')}
-            className="text-xs font-semibold text-[var(--accent-primary)] dark:text-[var(--accent-light)] hover:bg-[var(--accent-subtle)] h-8 px-2.5 shrink-0 rounded-xl"
+            className="text-xs font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-subtle)] h-8 px-2.5 shrink-0 rounded-xl"
           >
             <span>Roster</span>
             <ArrowRight className="w-3.5 h-3.5 ml-1" />

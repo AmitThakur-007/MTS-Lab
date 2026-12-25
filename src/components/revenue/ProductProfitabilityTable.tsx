@@ -217,15 +217,15 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
   const companySummary = calculation?.companySummary;
 
   return (
-    <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
-      <CardHeader className="p-4 sm:p-5 pb-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
+    <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] overflow-hidden">
+      <CardHeader className="p-4 sm:p-5 pb-4 border-b border-[var(--line)] bg-[var(--raised)]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
           <div className="min-w-0">
-            <CardTitle className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-              <Package className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <CardTitle className="text-base font-extrabold text-[var(--ink)] tracking-tight flex items-center gap-2">
+              <Package className="w-4 h-4 text-[var(--brand)] shrink-0" />
               <span>Product &amp; Service Profitability Analysis</span>
             </CardTitle>
-            <CardDescription className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+            <CardDescription className="text-xs text-[var(--ink-2)] font-medium mt-0.5">
               Allocated overhead, net profitability, and margins per product/service line for {reportingMonth}. Actual and projected lines are explicitly marked.
             </CardDescription>
           </div>
@@ -234,7 +234,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
             variant="outline"
             size="sm"
             onClick={fetchProfitability}
-            className="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold h-9 px-3 gap-1.5 cursor-pointer self-start lg:self-auto"
+            className="rounded-xl border-[var(--line)] bg-[var(--surface)] text-xs font-bold h-9 px-3 gap-1.5 cursor-pointer self-start lg:self-auto"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -244,7 +244,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
         {/* Filters */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2.5 pt-4 min-w-0">
           <div className="relative sm:col-span-2 xl:col-span-2 min-w-0">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <Input
               value={search}
               onChange={(e) => {
@@ -252,11 +252,11 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                 setPage(1);
               }}
               placeholder="Search product, SKU, category..."
-              className="h-9 pl-8 text-xs font-medium rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
+              className="h-9 pl-8 text-xs font-medium rounded-xl border-[var(--line)] bg-[var(--surface)]"
             />
           </div>
           <div className="flex items-center gap-2 min-w-0">
-            <Label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+            <Label className="text-[11px] font-bold text-[var(--ink-2)] whitespace-nowrap">
               Month:
             </Label>
             <Input
@@ -268,7 +268,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                   setPage(1);
                 }
               }}
-              className="h-9 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 dark:[color-scheme:dark]"
+              className="h-9 text-xs font-bold rounded-xl border-[var(--line)] bg-[var(--surface)] dark:[color-scheme:dark]"
             />
           </div>
           <Select
@@ -278,7 +278,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
               setPage(1);
             }}
           >
-            <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+            <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-[var(--line)] bg-[var(--surface)]">
               <SelectValue placeholder="Category" />
             </SelectTrigger>
             <SelectContent className="rounded-xl">
@@ -299,7 +299,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
               setPage(1);
             }}
           >
-            <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+            <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-[var(--line)] bg-[var(--surface)]">
               <SelectValue placeholder="Classification" />
             </SelectTrigger>
             <SelectContent className="rounded-xl">
@@ -319,39 +319,39 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
         {/* Portfolio Reconciliation Summary */}
         {companySummary && calculation && (
           <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-            <div className="p-2.5 rounded-xl bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
-              <span className="text-[10px] font-bold uppercase text-slate-400 block">
+            <div className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+              <span className="text-[10px] font-bold uppercase text-[var(--ink-3)] block">
                 Portfolio Revenue
               </span>
-              <span className="font-mono font-black text-slate-900 dark:text-white tabular-nums">
+              <span className="font-mono font-black text-[var(--ink)] tabular-nums">
                 {formatNPR(companySummary.totalRevenue)}
               </span>
             </div>
-            <div className="p-2.5 rounded-xl bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
-              <span className="text-[10px] font-bold uppercase text-slate-400 block">
+            <div className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+              <span className="text-[10px] font-bold uppercase text-[var(--ink-3)] block">
                 Contribution
               </span>
-              <span className="font-mono font-black text-slate-900 dark:text-white tabular-nums">
+              <span className="font-mono font-black text-[var(--ink)] tabular-nums">
                 {formatNPR(companySummary.totalContribution)}
               </span>
             </div>
-            <div className="p-2.5 rounded-xl bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
-              <span className="text-[10px] font-bold uppercase text-slate-400 block">
+            <div className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+              <span className="text-[10px] font-bold uppercase text-[var(--ink-3)] block">
                 Overhead ({calculation.method.replace(/_/g, ' ')})
               </span>
-              <span className="font-mono font-black text-indigo-600 dark:text-indigo-400 tabular-nums">
+              <span className="font-mono font-black text-[var(--brand)] tabular-nums">
                 {formatNPR(calculation.allocatedOverhead)} / {formatNPR(calculation.totalOverhead)}
               </span>
             </div>
-            <div className="p-2.5 rounded-xl bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
-              <span className="text-[10px] font-bold uppercase text-slate-400 block">
+            <div className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+              <span className="text-[10px] font-bold uppercase text-[var(--ink-3)] block">
                 Company Operating Profit
               </span>
               <span
                 className={`font-mono font-black tabular-nums ${
                   companySummary.companyOperatingProfit >= 0
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
+                    ? 'text-[var(--ok)]'
+                    : 'text-[var(--bad)]'
                 }`}
               >
                 {formatNPR(companySummary.companyOperatingProfit)}
@@ -368,8 +368,8 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
           </div>
         ) : loadError && !hasLoaded ? (
           <div className="py-12 px-4 text-center space-y-2.5">
-            <AlertCircle className="w-7 h-7 text-rose-500 mx-auto" />
-            <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{loadError}</p>
+            <AlertCircle className="w-7 h-7 text-[var(--bad)] mx-auto" />
+            <p className="text-sm font-bold text-[var(--ink)]">{loadError}</p>
             <Button
               type="button"
               size="sm"
@@ -382,10 +382,10 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
           </div>
         ) : paginated.data.length === 0 ? (
           <div className="py-12 px-4 text-center space-y-2">
-            <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
+            <p className="text-sm font-bold text-[var(--ink-2)]">
               No product or service lines match the selected period and filters
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+            <p className="text-xs text-[var(--ink-2)] max-w-md mx-auto">
               Add active Unit Economics lines in the Unit Economics tab for {reportingMonth} to review per-line profitability and overhead allocation.
             </p>
           </div>
@@ -396,14 +396,14 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
               {paginated.data.map((line) => (
                 <div
                   key={line.id}
-                  className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-2.5 text-xs"
+                  className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3.5 space-y-2.5 text-xs"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-extrabold text-slate-900 dark:text-white break-words">
+                      <div className="font-extrabold text-[var(--ink)] break-words">
                         {line.name}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="text-[11px] text-[var(--ink-2)]">
                         {line.sku || 'No SKU'} · {line.monthlyVolume.toLocaleString()} units ({line.volumeClassification})
                       </div>
                     </div>
@@ -411,35 +411,35 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                       variant="outline"
                       className={`text-[10px] font-bold shrink-0 ${
                         line.allocatedNetProfit >= 0
-                          ? 'text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800'
-                          : 'text-rose-600 dark:text-rose-400 border-rose-300 dark:border-rose-800'
+                          ? 'text-[var(--ok)] border-[var(--ok)]/30'
+                          : 'text-[var(--bad)] border-[var(--bad)]/30'
                       }`}
                     >
                       {formatPercent(line.netProfitMarginPct)}
                     </Badge>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 font-mono text-[11px]">
+                  <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-[var(--raised)] font-mono text-[11px]">
                     <div>
-                      <span className="font-sans text-[10px] text-slate-500 block">Price / Cost</span>
+                      <span className="font-sans text-[10px] text-[var(--ink-2)] block">Price / Cost</span>
                       <span className="font-bold tabular-nums">
                         {formatNPR(line.sellingPricePerUnit)} / {formatNPR(line.directCostPerUnit)}
                       </span>
                     </div>
                     <div className="text-right">
-                      <span className="font-sans text-[10px] text-slate-500 block">Revenue</span>
+                      <span className="font-sans text-[10px] text-[var(--ink-2)] block">Revenue</span>
                       <span className="font-bold tabular-nums">{formatNPR(line.monthlyRevenue)}</span>
                     </div>
                     <div>
-                      <span className="font-sans text-[10px] text-slate-500 block">Alloc. Overhead</span>
+                      <span className="font-sans text-[10px] text-[var(--ink-2)] block">Alloc. Overhead</span>
                       <span className="font-bold tabular-nums">{formatNPR(line.allocatedOverhead)}</span>
                     </div>
                     <div className="text-right">
-                      <span className="font-sans text-[10px] text-slate-500 block">Net Profit</span>
+                      <span className="font-sans text-[10px] text-[var(--ink-2)] block">Net Profit</span>
                       <span
                         className={`font-black tabular-nums ${
                           line.allocatedNetProfit >= 0
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
+                            ? 'text-[var(--ok)]'
+                            : 'text-[var(--bad)]'
                         }`}
                       >
                         {formatNPR(line.allocatedNetProfit)}
@@ -493,7 +493,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                   <col className="w-[11%]" />
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[9.5px] 2xl:text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[var(--line)] bg-[var(--raised)] text-[9.5px] 2xl:text-[10px] font-black uppercase tracking-wider text-[var(--ink-2)]">
                     <th className="px-2.5 2xl:px-4 py-3">Product / Service</th>
                     <th className="px-2 2xl:px-3 py-3">SKU / Ref</th>
                     <th className="px-2 2xl:px-3 py-3 text-right">Selling Price</th>
@@ -507,23 +507,23 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                     <th className="px-2.5 2xl:px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium text-slate-700 dark:text-slate-300">
+                <tbody className="divide-y divide-[var(--line)] font-medium text-[var(--ink-2)]">
                   {paginated.data.map((line) => (
                     <tr
                       key={line.id}
-                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                      className="hover:bg-[var(--raised)] transition-colors"
                     >
                       <td className="px-2.5 2xl:px-4 py-3 min-w-0">
-                        <div title={line.name} className="font-extrabold text-slate-900 dark:text-white truncate">
+                        <div title={line.name} className="font-extrabold text-[var(--ink)] truncate">
                           {line.name}
                         </div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                        <div className="text-[10px] text-[var(--ink-2)] truncate">
                           {line.category} ·{' '}
                           <span
                             className={
                               line.volumeClassification === 'ACTUAL'
-                                ? 'text-emerald-700 dark:text-emerald-400 font-bold'
-                                : 'text-amber-700 dark:text-amber-400 font-bold'
+                                ? 'text-[var(--ok)] font-bold'
+                                : 'text-[var(--warn)] font-bold'
                             }
                           >
                             {line.volumeClassification}
@@ -542,7 +542,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                       <td className="px-2 2xl:px-3 py-3 text-right font-mono font-bold tabular-nums whitespace-nowrap">
                         {line.monthlyVolume.toLocaleString()}
                       </td>
-                      <td className="px-2 2xl:px-3 py-3 text-right font-mono font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                      <td className="px-2 2xl:px-3 py-3 text-right font-mono font-bold text-[var(--ink)] tabular-nums whitespace-nowrap">
                         {formatNPR(line.monthlyRevenue)}
                       </td>
                       <td className="px-2 2xl:px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
@@ -550,15 +550,15 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                       </td>
                       <td className="px-2 2xl:px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
                         <span>{formatNPR(line.allocatedOverhead)}</span>
-                        <span className="block text-[10px] text-slate-400">
+                        <span className="block text-[10px] text-[var(--ink-3)]">
                           {line.allocationPercentage.toFixed(1)}%
                         </span>
                       </td>
                       <td
                         className={`px-2 2xl:px-3 py-3 text-right font-mono font-black tabular-nums whitespace-nowrap ${
                           line.allocatedNetProfit >= 0
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
+                            ? 'text-[var(--ok)]'
+                            : 'text-[var(--bad)]'
                         }`}
                       >
                         <span className="inline-flex items-center gap-1 justify-end">
@@ -573,8 +573,8 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                       <td
                         className={`px-2 2xl:px-3 py-3 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
                           (line.netProfitMarginPct ?? 0) >= 0
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
+                            ? 'text-[var(--ok)]'
+                            : 'text-[var(--bad)]'
                         }`}
                       >
                         {formatPercent(line.netProfitMarginPct)}
@@ -613,7 +613,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
               </table>
             </div>
 
-            <div className="p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800">
+            <div className="p-3 sm:p-4 border-t border-[var(--line)]">
               <Pagination
                 currentPage={paginated.meta.page}
                 totalItems={paginated.meta.total}
@@ -645,12 +645,12 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
 
       {/* Permission-Aware Quick Edit Modal */}
       <Dialog open={Boolean(editingRaw)} onOpenChange={(open) => !open && setEditingRaw(null)}>
-        <DialogContent className="mts-modal-surface sm:max-w-[460px] max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <DialogContent className="mts-modal-surface sm:max-w-[460px] max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 border-[var(--line)] bg-[var(--surface)]">
           <DialogHeader>
-            <DialogTitle className="text-base font-black text-slate-900 dark:text-white">
+            <DialogTitle className="text-base font-black text-[var(--ink)]">
               Edit {editingRaw?.name}
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Updates the saved unit economics record for {editingRaw?.reportingMonth}. Historical snapshots remain unchanged.
             </DialogDescription>
           </DialogHeader>
@@ -665,7 +665,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                   required
                   value={editPrice}
                   onChange={(e) => setEditPrice(e.target.value)}
-                  className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
+                  className="h-9 font-mono text-xs font-bold rounded-xl border-[var(--line)] bg-[var(--surface)]"
                 />
               </div>
               <div className="space-y-1">
@@ -678,10 +678,10 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                   disabled={editingRaw?.directCostMode === 'ITEMIZED'}
                   value={editDirectCost}
                   onChange={(e) => setEditDirectCost(e.target.value)}
-                  className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100 disabled:opacity-60"
+                  className="h-9 font-mono text-xs font-bold rounded-xl border-[var(--line)] bg-[var(--surface)] disabled:opacity-60"
                 />
                 {editingRaw?.directCostMode === 'ITEMIZED' && (
-                  <p className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
+                  <p className="text-[10px] text-[var(--warn)] font-semibold">
                     Itemized cost preserved — edit components in Unit Economics tab.
                   </p>
                 )}
@@ -697,7 +697,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                   required
                   value={editVolume}
                   onChange={(e) => setEditVolume(e.target.value)}
-                  className="h-9 font-mono text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
+                  className="h-9 font-mono text-xs font-bold rounded-xl border-[var(--line)] bg-[var(--surface)]"
                 />
               </div>
               <div className="space-y-1">
@@ -706,7 +706,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
                   value={editClassification}
                   onValueChange={(v) => setEditClassification(v as VolumeClassification)}
                 >
-                  <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+                  <SelectTrigger className="h-9 rounded-xl text-xs font-bold border-[var(--line)] bg-[var(--surface)]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
@@ -720,7 +720,7 @@ export const ProductProfitabilityTable: React.FC<ProductProfitabilityTableProps>
               <Button type="button" variant="outline" onClick={() => setEditingRaw(null)} className="rounded-xl text-xs font-bold h-9 cursor-pointer">
                 Cancel
               </Button>
-              <Button type="submit" disabled={savingEdit} className="rounded-xl bg-slate-950 dark:bg-indigo-600 text-white text-xs font-bold h-9 px-4 cursor-pointer">
+              <Button type="submit" disabled={savingEdit} className="rounded-xl bg-[var(--brand-fill)] text-[var(--on-brand)] text-xs font-bold h-9 px-4 cursor-pointer">
                 <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
                 {savingEdit ? 'Saving...' : 'Save Changes'}
               </Button>

@@ -34,7 +34,7 @@ export const InventoryAlertsWidget: React.FC<InventoryAlertsWidgetProps> = ({ su
           variant="ghost"
           size="sm"
           onClick={() => navigate('/dashboard/inventory')}
-          className="text-xs font-semibold text-[var(--accent-primary)] dark:text-[var(--accent-light)] hover:bg-[var(--accent-subtle)] h-8 px-2.5 rounded-xl shrink-0"
+          className="text-xs font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-subtle)] h-8 px-2.5 rounded-xl shrink-0"
         >
           <span>Inventory Hub</span>
           <ArrowRight className="w-3.5 h-3.5 ml-1" />

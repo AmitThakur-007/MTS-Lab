@@ -141,15 +141,15 @@ export const FinancialTransactionsJournal: React.FC = () => {
   const totalInflow = filteredTransactions.reduce((acc, t) => acc + (t.amount || 0), 0);
 
   return (
-    <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
-      <CardHeader className="p-4 sm:p-5 pb-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40">
+    <Card className="min-w-0 w-full py-0 gap-0 rounded-2xl border-[var(--line)] shadow-xs bg-[var(--surface)] overflow-hidden">
+      <CardHeader className="p-4 sm:p-5 pb-4 border-b border-[var(--line)] bg-[var(--raised)]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 min-w-0">
           <div className="min-w-0">
-            <CardTitle className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-              <Receipt className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <CardTitle className="text-base font-extrabold text-[var(--ink)] tracking-tight flex items-center gap-2">
+              <Receipt className="w-4 h-4 text-[var(--ok)] shrink-0" />
               <span className="truncate">Financial Transaction Journal &amp; Cash Inflow</span>
             </CardTitle>
-            <CardDescription className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+            <CardDescription className="text-xs text-[var(--ink-2)] font-medium mt-0.5">
               Real-time ledger of all intake advances, settlement balances, counter payments, and digital collections.
             </CardDescription>
           </div>
@@ -158,18 +158,18 @@ export const FinancialTransactionsJournal: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={handleExportCSV}
-              className="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold h-9 px-3 gap-1.5 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+              className="rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] text-xs font-bold h-9 px-3 gap-1.5 cursor-pointer hover:bg-[var(--raised)] shrink-0"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <FileSpreadsheet className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
               <span>Export Journal CSV</span>
             </Button>
             <Button
               variant="outline"
               size="sm"
               onClick={fetchTransactions}
-              className="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold h-9 px-3 gap-1.5 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+              className="rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] text-xs font-bold h-9 px-3 gap-1.5 cursor-pointer hover:bg-[var(--raised)] shrink-0"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-slate-600 dark:text-slate-300 shrink-0 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 text-[var(--ink-2)] shrink-0 ${loading ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
             </Button>
           </div>
@@ -178,18 +178,18 @@ export const FinancialTransactionsJournal: React.FC = () => {
         {/* Filter & Search Bar */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-3 min-w-0">
           <div className="relative md:col-span-2 min-w-0">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 shrink-0" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-3)] shrink-0" />
             <Input
               placeholder="Search by job#, customer, phone, ref..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-9 text-xs font-medium rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100"
+              className="pl-9 h-9 text-xs font-medium rounded-xl border-[var(--line)] bg-[var(--surface)]"
             />
           </div>
 
           <div className="min-w-0">
             <Select value={methodFilter} onValueChange={setMethodFilter}>
-              <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 dark:text-slate-100">
+              <SelectTrigger className="w-full h-9 rounded-xl text-xs font-bold border-[var(--line)] bg-[var(--surface)]">
                 <SelectValue placeholder="Payment Method" />
               </SelectTrigger>
               <SelectContent className="rounded-xl shadow-xl">
@@ -204,8 +204,8 @@ export const FinancialTransactionsJournal: React.FC = () => {
           </div>
 
           <div className="flex items-center sm:justify-end min-w-0">
-            <div className="bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 rounded-xl border border-emerald-100 dark:border-emerald-800/80 text-xs font-extrabold text-emerald-800 dark:text-emerald-300 truncate max-w-full">
-              Filtered Inflow: <span className="font-mono text-emerald-900 dark:text-emerald-200 tabular-nums">{formatNPR(totalInflow)}</span>
+            <div className="bg-[var(--ok-soft)] px-3 py-1.5 rounded-xl border border-[var(--ok)]/30 text-xs font-extrabold text-[var(--ok)] truncate max-w-full">
+              Filtered Inflow: <span className="font-mono text-[var(--ok)] tabular-nums">{formatNPR(totalInflow)}</span>
             </div>
           </div>
         </div>
@@ -216,7 +216,7 @@ export const FinancialTransactionsJournal: React.FC = () => {
           <FinancialTransactionsJournalSkeleton rows={6} isCollapsed={isCollapsed} />
         ) : loadError && !hasLoaded ? (
           <div className="p-6 text-center space-y-3">
-            <p className="text-xs font-bold text-rose-600 dark:text-rose-400">{loadError}</p>
+            <p className="text-xs font-bold text-[var(--bad)]">{loadError}</p>
             <Button
               type="button"
               size="sm"
@@ -228,41 +228,41 @@ export const FinancialTransactionsJournal: React.FC = () => {
             </Button>
           </div>
         ) : paginatedTransactions.data.length === 0 ? (
-          <div className="py-12 text-center text-slate-400 dark:text-slate-500 text-xs">
+          <div className="py-12 text-center text-[var(--ink-3)] text-xs">
             No transactions recorded in journal.
           </div>
         ) : (
           <>
             {/* Portrait Tablet & Mobile Stacked Cards (< lg / 1024px) */}
-            <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-3 md:p-4 divide-slate-100 dark:divide-slate-800 min-w-0">
+            <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-3 md:p-4 divide-[var(--line)] min-w-0">
               {paginatedTransactions.data.map((tx, idx) => (
-                <div key={tx.id || idx} className="p-4 md:rounded-xl md:border md:border-slate-200/80 dark:md:border-slate-800 space-y-2 text-xs min-w-0">
+                <div key={tx.id || idx} className="p-4 md:rounded-xl md:border md:border-[var(--line)] space-y-2 text-xs min-w-0">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-mono font-black text-slate-900 dark:text-white">{tx.repairNumber}</div>
-                      <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 break-words">{tx.customerName}</div>
+                      <div className="font-mono font-black text-[var(--ink)]">{tx.repairNumber}</div>
+                      <div className="text-[11px] font-semibold text-[var(--ink-2)] break-words">{tx.customerName}</div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className={`font-mono font-black text-sm tabular-nums whitespace-nowrap ${tx.amount < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                      <div className={`font-mono font-black text-sm tabular-nums whitespace-nowrap ${tx.amount < 0 ? 'text-[var(--bad)]' : 'text-[var(--ok)]'}`}>
                         {tx.amount < 0 ? formatNPR(tx.amount) : `+${formatNPR(tx.amount)}`}
                       </div>
-                      <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
+                      <div className="text-[10px] text-[var(--ink-3)] font-mono">
                         {tx.nepalDate || tx.date?.slice(0, 10)}
                       </div>
                     </div>
                   </div>
-                  <p className="text-slate-700 dark:text-slate-300 font-medium break-words">{tx.description}</p>
+                  <p className="text-[var(--ink-2)] font-medium break-words">{tx.description}</p>
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <div className="flex items-center gap-1.5">
-                      <Badge className="h-auto min-h-5 bg-slate-900 dark:bg-slate-800 text-white font-bold text-[10px] uppercase border-none px-2 py-0.5 shadow-none">
+                      <Badge className="h-auto min-h-5 bg-[var(--brand-fill)] text-[var(--on-brand)] font-bold text-[10px] uppercase border-none px-2 py-0.5 shadow-none">
                         {tx.method}
                       </Badge>
                       <Badge
                         variant="outline"
                         className={`h-auto text-[9px] font-bold px-1.5 py-0 ${
                           tx.type === 'PAYMENT_ADJUSTMENT'
-                            ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                            : 'bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                            ? 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30'
+                            : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
                         }`}
                       >
                         {tx.type}
@@ -270,7 +270,7 @@ export const FinancialTransactionsJournal: React.FC = () => {
                     </div>
                     {tx.reference && (
                       <Tooltip content={tx.reference} side="top">
-                        <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[160px]">
+                        <span className="font-mono text-[10px] text-[var(--ink-2)] truncate max-w-[160px]">
                           Ref: {tx.reference}
                         </span>
                       </Tooltip>
@@ -292,7 +292,7 @@ export const FinancialTransactionsJournal: React.FC = () => {
                   <col className="w-[14%]" />
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[var(--line)] bg-[var(--raised)] text-[10px] font-black uppercase tracking-wider text-[var(--ink-2)]">
                     <th className={`${isCollapsed ? 'px-3.5 xl:px-5' : 'px-2.5 xl:px-4'} py-3.5 whitespace-nowrap`}>Date &amp; Time</th>
                     <th className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5`}>Job / Customer</th>
                     <th className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5`}>Description</th>
@@ -301,47 +301,47 @@ export const FinancialTransactionsJournal: React.FC = () => {
                     <th className={`${isCollapsed ? 'px-3.5 xl:px-5' : 'px-2.5 xl:px-4'} py-3.5 text-right whitespace-nowrap`}>Inflow Amount</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium text-slate-700 dark:text-slate-300">
+                <tbody className="divide-y divide-[var(--line)] font-medium text-[var(--ink-2)]">
                   {paginatedTransactions.data.map((tx, idx) => (
-                    <tr key={tx.id || idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                    <tr key={tx.id || idx} className="hover:bg-[var(--raised)] transition-colors">
                       <td className={`${isCollapsed ? 'px-3.5 xl:px-5' : 'px-2.5 xl:px-4'} py-3.5 whitespace-nowrap`}>
-                        <div className="font-mono font-bold text-slate-900 dark:text-white">{tx.nepalDate || tx.date?.slice(0, 10)}</div>
-                        <div className="text-[10px] text-slate-400 dark:text-slate-500">{tx.date ? formatNepalTime(tx.date) : ''}</div>
+                        <div className="font-mono font-bold text-[var(--ink)]">{tx.nepalDate || tx.date?.slice(0, 10)}</div>
+                        <div className="text-[10px] text-[var(--ink-3)]">{tx.date ? formatNepalTime(tx.date) : ''}</div>
                       </td>
                       <td className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5 min-w-0`}>
                         <Tooltip content={tx.repairNumber} side="top">
-                          <div className="font-mono font-black text-slate-900 dark:text-white truncate">{tx.repairNumber}</div>
+                          <div className="font-mono font-black text-[var(--ink)] truncate">{tx.repairNumber}</div>
                         </Tooltip>
                         <Tooltip content={tx.customerName} side="top">
-                          <div className="text-slate-600 dark:text-slate-300 font-semibold truncate">{tx.customerName}</div>
+                          <div className="text-[var(--ink-2)] font-semibold truncate">{tx.customerName}</div>
                         </Tooltip>
                       </td>
                       <td className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5 min-w-0`}>
                         <Tooltip content={tx.description} side="top" maxWidth="320px">
-                          <p className="text-slate-800 dark:text-slate-200 font-medium truncate">{tx.description}</p>
+                          <p className="text-[var(--ink)] font-medium truncate">{tx.description}</p>
                         </Tooltip>
                         <Badge
                           variant="outline"
                           className={`h-auto text-[9px] font-bold px-1.5 py-0 mt-0.5 ${
                             tx.type === 'PAYMENT_ADJUSTMENT'
-                              ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                              : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                              ? 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30'
+                              : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
                           }`}
                         >
                           {tx.type}
                         </Badge>
                       </td>
                       <td className={`${isCollapsed ? 'px-2.5 xl:px-4' : 'px-2 xl:px-3'} py-3.5 text-center whitespace-nowrap`}>
-                        <Badge className="h-auto min-h-5 bg-slate-900 dark:bg-slate-800 text-white font-bold text-[10px] uppercase border-none px-2 py-0.5 shadow-none">
+                        <Badge className="h-auto min-h-5 bg-[var(--brand-fill)] text-[var(--on-brand)] font-bold text-[10px] uppercase border-none px-2 py-0.5 shadow-none">
                           {tx.method}
                         </Badge>
                       </td>
-                      <td className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 min-w-0`}>
+                      <td className={`${isCollapsed ? 'px-3 xl:px-4' : 'px-2 xl:px-3.5'} py-3.5 font-mono text-[11px] text-[var(--ink-2)] min-w-0`}>
                         <Tooltip content={tx.reference || ''} disabled={!tx.reference} side="top">
                           <span className="block truncate">{tx.reference || '—'}</span>
                         </Tooltip>
                       </td>
-                      <td className={`${isCollapsed ? 'px-3.5 xl:px-5' : 'px-2.5 xl:px-4'} py-3.5 text-right font-mono font-black text-sm whitespace-nowrap tabular-nums ${tx.amount < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                      <td className={`${isCollapsed ? 'px-3.5 xl:px-5' : 'px-2.5 xl:px-4'} py-3.5 text-right font-mono font-black text-sm whitespace-nowrap tabular-nums ${tx.amount < 0 ? 'text-[var(--bad)]' : 'text-[var(--ok)]'}`}>
                         {tx.amount < 0 ? formatNPR(tx.amount) : `+${formatNPR(tx.amount)}`}
                       </td>
                     </tr>
@@ -363,7 +363,7 @@ export const FinancialTransactionsJournal: React.FC = () => {
             itemLabel="transaction"
             itemsLabel="transactions"
             hideNavigationOnSinglePage
-            className="rounded-none border-x-0 border-b-0 border-t border-slate-100 dark:border-slate-800 shadow-none"
+            className="rounded-none border-x-0 border-b-0 border-t border-[var(--line)] shadow-none"
           />
         )}
       </CardContent>

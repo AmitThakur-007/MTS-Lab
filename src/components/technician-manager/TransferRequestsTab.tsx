@@ -262,31 +262,31 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
       case 'PENDING':
         return {
           label: 'Pending Approval',
-          class: 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800 font-extrabold',
+          class: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30 font-extrabold',
           icon: Clock
         };
       case 'ACCEPTED':
         return {
           label: 'Transfer Approved',
-          class: 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 font-bold',
+          class: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 font-bold',
           icon: CheckCircle2
         };
       case 'REJECTED':
         return {
           label: 'Declined / Rejected',
-          class: 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 font-semibold',
+          class: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 font-semibold',
           icon: XCircle
         };
       case 'CANCELLED':
         return {
           label: 'Cancelled',
-          class: 'bg-slate-100 text-slate-500 border-slate-300 dark:bg-slate-800 dark:text-slate-400 font-medium',
+          class: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line-strong)] font-medium',
           icon: RotateCcw
         };
       default:
         return {
           label: status,
-          class: 'bg-slate-100 text-slate-700 border-slate-200',
+          class: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]',
           icon: HelpCircle
         };
     }
@@ -297,9 +297,9 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
       {/* ====================================================================
           1. HEADER WITH ACTIONS & STATUS PILLS
          ==================================================================== */}
-      <div className="mts-surface-card bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="mts-surface-card bg-[var(--surface)] p-5 rounded-2xl border border-[var(--line)] shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <h3 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2.5">
+          <h3 className="font-extrabold text-base sm:text-lg text-[var(--ink)] flex items-center gap-2.5">
             <ArrowRightLeft className="w-5 h-5 text-[var(--accent-primary)]" />
             <span>Repair Job Transfer Requests</span>
             {pendingCount > 0 && (
@@ -308,7 +308,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
               </Badge>
             )}
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs text-[var(--ink-2)] mt-1">
             Review, approve, or reject technician repair transfers, or execute immediate management reassignments across technician benches.
           </p>
         </div>
@@ -328,16 +328,16 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
       {/* ====================================================================
           2. SEARCH & FILTER CONTROLS
          ==================================================================== */}
-      <div className="mts-surface-card bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
+      <div className="mts-surface-card bg-[var(--surface)] p-4 sm:p-5 rounded-2xl border border-[var(--line)] shadow-xs space-y-3">
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
           {/* Search */}
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-3)]" />
             <Input
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search by repair #, customer, model, technician, reason..."
-              className="mts-input-surface pl-9 h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-xs sm:text-sm"
+              className="mts-input-surface pl-9 h-10 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs sm:text-sm"
             />
           </div>
 
@@ -356,7 +356,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   statusFilter === chip.key
                     ? 'mts-btn-primary shadow-xs'
-                    : 'mts-surface-secondary text-slate-700 dark:text-slate-300'
+                    : 'mts-surface-secondary text-[var(--ink-2)]'
                 }`}
               >
                 {chip.label}
@@ -372,9 +372,9 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
       {loading && transfers.length === 0 ? (
         <TechnicianManagerTransfersSkeleton isCollapsed={isCollapsed} />
       ) : filteredTransfers.length === 0 ? (
-        <Card className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 p-8 sm:p-12 text-center bg-white dark:bg-slate-900 shadow-xs">
-          <ArrowRightLeft className="w-8 h-8 mx-auto mb-2 opacity-40 text-slate-400" />
-          <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">No transfer requests found matching filter criteria.</p>
+        <Card className="mts-surface-card rounded-2xl border border-[var(--line)] p-8 sm:p-12 text-center bg-[var(--surface)] shadow-xs">
+          <ArrowRightLeft className="w-8 h-8 mx-auto mb-2 opacity-40 text-[var(--ink-3)]" />
+          <p className="text-sm font-semibold text-[var(--ink-2)]">No transfer requests found matching filter criteria.</p>
         </Card>
       ) : (
         <div className="w-full min-w-0 space-y-3">
@@ -385,7 +385,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
               const StatusIcon = statusMeta.icon;
 
               return (
-                <Card key={t.id} className="mts-surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+                <Card key={t.id} className="mts-surface-card rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-xs overflow-hidden">
                   <CardContent className="p-4 space-y-3">
                     {/* Header: Ticket & Status */}
                     <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -400,37 +400,37 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
 
                     {/* Device & Customer */}
                     <div className="space-y-0.5 pt-1 border-t border-[var(--border-subtle)]">
-                      <span className="font-extrabold text-xs text-slate-900 dark:text-white block">
+                      <span className="font-extrabold text-xs text-[var(--ink)] block">
                         {formatDeviceName(t.deviceBrand, t.deviceModel).fullName}
                       </span>
-                      <span className="text-[11px] text-slate-400 block">
+                      <span className="text-[11px] text-[var(--ink-3)] block">
                         {t.customerName} {t.customerPhone ? `(${t.customerPhone})` : ''}
                       </span>
                     </div>
 
                     {/* Sender -> Target Technicians */}
-                    <div className="mts-surface-secondary p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs gap-2">
+                    <div className="mts-surface-secondary p-2.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] flex items-center justify-between text-xs gap-2">
                       <div className="min-w-0">
-                        <span className="text-[10px] text-slate-400 block uppercase font-bold">From</span>
-                        <span className="font-bold text-slate-800 dark:text-slate-200 truncate block">{t.senderTechnicianName}</span>
+                        <span className="text-[10px] text-[var(--ink-3)] block uppercase font-bold">From</span>
+                        <span className="font-bold text-[var(--ink)] truncate block">{t.senderTechnicianName}</span>
                       </div>
                       <ArrowRightLeft className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0 mx-1" />
                       <div className="min-w-0 text-right">
-                        <span className="text-[10px] text-slate-400 block uppercase font-bold">To</span>
+                        <span className="text-[10px] text-[var(--ink-3)] block uppercase font-bold">To</span>
                         <span className="font-bold text-[var(--accent-primary)] truncate block">{t.targetTechnicianName}</span>
                       </div>
                     </div>
 
                     {/* Reason */}
                     {t.reason && (
-                      <p className="text-xs text-slate-600 dark:text-slate-300 italic bg-muted/40 p-2 rounded-lg">
+                      <p className="text-xs text-[var(--ink-2)] italic bg-muted/40 p-2 rounded-lg">
                         "{t.reason}"
                       </p>
                     )}
 
                     {/* Timestamp & Actions */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-[11px]">
-                      <span className="text-slate-400">
+                      <span className="text-[var(--ink-3)]">
                         {formatTimeAgo(t.createdAt)}
                       </span>
 
@@ -454,14 +454,14 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                               setRejectingTransfer(t);
                               setRejectionReason('');
                             }}
-                            className="flex-1 sm:flex-none h-8.5 rounded-xl px-3 text-xs font-bold text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/50 dark:hover:bg-rose-950/40 cursor-pointer"
+                            className="flex-1 sm:flex-none h-8.5 rounded-xl px-3 text-xs font-bold text-[var(--bad)] border-[var(--bad)]/30 hover:bg-[var(--bad-soft)] cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5 mr-1" />
                             <span>Reject</span>
                           </Button>
                         </div>
                       ) : (
-                        <span className="text-slate-400 italic">Completed</span>
+                        <span className="text-[var(--ink-3)] italic">Completed</span>
                       )}
                     </div>
                   </CardContent>
@@ -471,11 +471,11 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           </div>
 
           {/* Desktop Table View */}
-          <div className="mts-surface-card hidden lg:block min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+          <div className="mts-surface-card hidden lg:block min-w-0 bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-xs overflow-hidden">
             <div className="mts-table-scroll w-full">
               <table className={`w-full text-left border-collapse text-xs ${isCollapsed ? 'min-w-[820px] lg:min-w-0' : 'min-w-[900px] xl:min-w-0'}`}>
                 <thead>
-                  <tr className="mts-table-header-row bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">
+                  <tr className="mts-table-header-row bg-[var(--raised)] border-b border-[var(--line)] text-[var(--ink-2)] font-bold uppercase text-[10px] tracking-wider">
                     <th className="py-3 px-4 whitespace-nowrap">Repair Workorder</th>
                     <th className="py-3 px-3 whitespace-nowrap">Current Technician</th>
                     <th className="py-3 px-3 whitespace-nowrap">Target Technician</th>
@@ -493,21 +493,21 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                     return (
                       <tr
                         key={t.id}
-                        className="mts-table-body-row hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                        className="mts-table-body-row hover:bg-[var(--raised)] transition-colors"
                       >
                         {/* Repair Workorder info */}
                         <td className="py-3.5 px-4">
                           <div className="space-y-0.5">
-                            <span className="font-mono font-black text-xs text-indigo-600 dark:text-indigo-400 block">
+                            <span className="font-mono font-black text-xs text-[var(--brand)] block">
                               #{t.repairNumber}
                             </span>
                             <Tooltip content={formatDeviceName(t.deviceBrand, t.deviceModel).fullName} side="top">
-                              <span className="font-extrabold text-slate-900 dark:text-white truncate block max-w-[180px]">
+                              <span className="font-extrabold text-[var(--ink)] truncate block max-w-[180px]">
                                 {formatDeviceName(t.deviceBrand, t.deviceModel).fullName}
                               </span>
                             </Tooltip>
                             <Tooltip content={`${t.customerName || ''} ${t.customerPhone ? `(${t.customerPhone})` : ''}`.trim()} side="top">
-                              <span className="text-[11px] text-slate-400 truncate block max-w-[180px]">
+                              <span className="text-[11px] text-[var(--ink-3)] truncate block max-w-[180px]">
                                 {t.customerName} {t.customerPhone ? `(${t.customerPhone})` : ''}
                               </span>
                             </Tooltip>
@@ -516,15 +516,15 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
 
                         {/* Current Technician */}
                         <td className="py-3.5 px-3">
-                          <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200">
-                            <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <div className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
+                            <User className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0" />
                             <span className="truncate max-w-[130px]">{t.senderTechnicianName}</span>
                           </div>
                         </td>
 
                         {/* Target Technician */}
                         <td className="py-3.5 px-3">
-                          <div className="flex items-center gap-1.5 font-bold text-indigo-600 dark:text-indigo-400">
+                          <div className="flex items-center gap-1.5 font-bold text-[var(--brand)]">
                             <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate max-w-[130px]">{t.targetTechnicianName}</span>
                           </div>
@@ -532,11 +532,11 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
 
                         {/* Reason */}
                         <td className="py-3.5 px-3 max-w-[220px]">
-                          <p className="text-slate-700 dark:text-slate-300 font-medium line-clamp-2">
+                          <p className="text-[var(--ink-2)] font-medium line-clamp-2">
                             "{t.reason}"
                           </p>
                           {t.responseNote && (
-                            <p className="text-[10px] text-slate-400 italic mt-0.5 line-clamp-1">
+                            <p className="text-[10px] text-[var(--ink-3)] italic mt-0.5 line-clamp-1">
                               Response: {t.responseNote}
                             </p>
                           )}
@@ -551,9 +551,9 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                         </td>
 
                         {/* Timestamp */}
-                        <td className="py-3.5 px-3 text-slate-500 dark:text-slate-400 text-[11px] whitespace-nowrap">
+                        <td className="py-3.5 px-3 text-[var(--ink-2)] text-[11px] whitespace-nowrap">
                           <span>{formatTimeAgo(t.createdAt)}</span>
-                          <span className="block text-[10px] text-slate-400 font-mono">
+                          <span className="block text-[10px] text-[var(--ink-3)] font-mono">
                             {format(new Date(t.createdAt), 'yyyy-MM-dd HH:mm')}
                           </span>
                         </td>
@@ -581,14 +581,14 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                                   setRejectingTransfer(t);
                                   setRejectionReason('');
                                 }}
-                                className="h-8 rounded-xl px-2.5 text-xs font-bold text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/50 dark:hover:bg-rose-950/40 cursor-pointer"
+                                className="h-8 rounded-xl px-2.5 text-xs font-bold text-[var(--bad)] border-[var(--bad)]/30 hover:bg-[var(--bad-soft)] cursor-pointer"
                               >
                                 <X className="w-3.5 h-3.5 mr-1" />
                                 <span>Reject</span>
                               </Button>
                             </div>
                           ) : (
-                            <span className="text-[11px] text-slate-400 italic">
+                            <span className="text-[11px] text-[var(--ink-3)] italic">
                               Completed
                             </span>
                           )}
@@ -617,46 +617,46 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           4. APPROVE CONFIRMATION MODAL
          ==================================================================== */}
       <Dialog open={!!approvingTransfer} onOpenChange={(open) => !open && setApprovingTransfer(null)}>
-        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-4 sm:p-6 bg-[var(--surface)] border-[var(--line)]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+            <DialogTitle className="text-lg font-black text-[var(--ink)] flex items-center gap-2 text-[var(--ok)]">
               <CheckCircle2 className="w-5 h-5" />
               <span>Approve Repair Transfer</span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Reassign repair workorder to destination technician and notify both parties.
             </DialogDescription>
           </DialogHeader>
 
           {approvingTransfer && (
             <div className="space-y-4 py-2 text-xs">
-              <div className="mts-surface-secondary p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
+              <div className="mts-surface-secondary p-3.5 rounded-2xl bg-[var(--raised)] border border-[var(--line)] space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="font-mono font-bold text-[var(--accent-primary)]">
                     #{approvingTransfer.repairNumber}
                   </span>
-                  <span className="text-slate-500 font-semibold">
+                  <span className="text-[var(--ink-2)] font-semibold">
                     {formatDeviceName(approvingTransfer.deviceBrand, approvingTransfer.deviceModel).fullName}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-bold pt-1 border-t border-[var(--border-subtle)]">
+                <div className="flex items-center justify-between text-[var(--ink-2)] font-bold pt-1 border-t border-[var(--border-subtle)]">
                   <span>From: {approvingTransfer.senderTechnicianName}</span>
-                  <span className="text-emerald-600 dark:text-emerald-400">To: {approvingTransfer.targetTechnicianName}</span>
+                  <span className="text-[var(--ok)]">To: {approvingTransfer.targetTechnicianName}</span>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 italic pt-1">
+                <p className="text-[11px] text-[var(--ink-2)] italic pt-1">
                   Reason: "{approvingTransfer.reason}"
                 </p>
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                <label className="text-[11px] font-bold text-[var(--ink-2)] block mb-1">
                   Manager Approval Note (Optional):
                 </label>
                 <Input
                   value={approvalNote}
                   onChange={(e) => setApprovalNote(e.target.value)}
                   placeholder="e.g. Approved. Priority parts already sourced."
-                  className="mts-input-surface rounded-xl h-10 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs"
+                  className="mts-input-surface rounded-xl h-10 bg-[var(--raised)] border-[var(--line)] text-xs"
                 />
               </div>
             </div>
@@ -666,7 +666,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
             <Button
               variant="outline"
               onClick={() => setApprovingTransfer(null)}
-              className="mts-btn-secondary rounded-xl text-xs font-bold border-slate-200"
+              className="mts-btn-secondary rounded-xl text-xs font-bold border-[var(--line)]"
             >
               Cancel
             </Button>
@@ -685,30 +685,30 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           5. REJECT MODAL (MANDATORY REASON)
          ==================================================================== */}
       <Dialog open={!!rejectingTransfer} onOpenChange={(open) => !open && setRejectingTransfer(null)}>
-        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl p-4 sm:p-6 bg-[var(--surface)] border-[var(--line)]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-black text-rose-600 dark:text-rose-400 flex items-center gap-2">
+            <DialogTitle className="text-lg font-black text-[var(--bad)] flex items-center gap-2">
               <XCircle className="w-5 h-5" />
               <span>Reject Transfer Request</span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               The repair will remain in the current technician's active queue. A reason is required.
             </DialogDescription>
           </DialogHeader>
 
           {rejectingTransfer && (
             <div className="space-y-4 py-2 text-xs">
-              <div className="p-3.5 rounded-2xl bg-rose-50/50 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/60 space-y-1">
-                <span className="font-mono font-bold text-rose-700 dark:text-rose-300">
+              <div className="p-3.5 rounded-2xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 space-y-1">
+                <span className="font-mono font-bold text-[var(--bad)]">
                   #{rejectingTransfer.repairNumber} • {formatDeviceName(rejectingTransfer.deviceBrand, rejectingTransfer.deviceModel).fullName}
                 </span>
-                <p className="text-slate-600 dark:text-slate-400 text-[11px]">
+                <p className="text-[var(--ink-2)] text-[11px]">
                   Requested from: <strong>{rejectingTransfer.senderTechnicianName}</strong> to <strong>{rejectingTransfer.targetTechnicianName}</strong>
                 </p>
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                <label className="text-[11px] font-bold text-[var(--ink-2)] block mb-1">
                   Reason for Rejection (Mandatory):
                 </label>
                 <Textarea
@@ -716,7 +716,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
                   placeholder="State why this transfer is not approved (e.g. Target technician is currently overloaded)..."
-                  className="mts-input-surface rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs"
+                  className="mts-input-surface rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs"
                 />
               </div>
             </div>
@@ -726,7 +726,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
             <Button
               variant="outline"
               onClick={() => setRejectingTransfer(null)}
-              className="mts-btn-secondary rounded-xl text-xs font-bold border-slate-200"
+              className="mts-btn-secondary rounded-xl text-xs font-bold border-[var(--line)]"
             >
               Cancel
             </Button>
@@ -745,13 +745,13 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           6. DIRECT MANAGEMENT TRANSFER MODAL
          ==================================================================== */}
       <Dialog open={isDirectTransferOpen} onOpenChange={setIsDirectTransferOpen}>
-        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-lg max-h-[88dvh] overflow-y-auto rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="mts-modal-surface w-[calc(100vw-1rem)] sm:w-full max-w-lg max-h-[88dvh] overflow-y-auto rounded-3xl p-4 sm:p-6 bg-[var(--surface)] border-[var(--line)]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <DialogTitle className="text-lg font-black text-[var(--ink)] flex items-center gap-2">
               <ArrowRightLeft className="w-5 h-5 text-[var(--accent-primary)]" />
               <span>Direct Management Transfer</span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-[var(--ink-2)]">
               Immediately reassign any device workorder to another technician bench with instructions.
             </DialogDescription>
           </DialogHeader>
@@ -759,7 +759,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
           <div className="space-y-4 py-2 text-xs">
             {/* Step 1: Select Repair */}
             <div>
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label className="text-[11px] font-bold text-[var(--ink-2)] block mb-1">
                 1. Select Repair Workorder:
               </label>
 
@@ -769,10 +769,10 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                     <span className="font-mono font-black text-[var(--accent-primary)]">
                       #{selectedDirectRepair.repairNumber}
                     </span>
-                    <p className="font-bold text-slate-900 dark:text-white text-xs">
+                    <p className="font-bold text-[var(--ink)] text-xs">
                       {formatDeviceName(selectedDirectRepair.deviceBrand, selectedDirectRepair.deviceModel).fullName}
                     </p>
-                    <p className="text-[10px] text-slate-500">
+                    <p className="text-[10px] text-[var(--ink-2)]">
                       Current Tech: {selectedDirectRepair.assignedByName || 'Unassigned'} • Customer: {selectedDirectRepair.customerName}
                     </p>
                   </div>
@@ -780,23 +780,23 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                     variant="ghost"
                     size="sm"
                     onClick={() => setSelectedDirectRepair(null)}
-                    className="h-7 text-xs text-slate-500 hover:text-rose-600 cursor-pointer"
+                    className="h-7 text-xs text-[var(--ink-2)] hover:text-[var(--bad)] cursor-pointer"
                   >
                     Change
                   </Button>
                 </div>
               ) : (
                 <div className="relative">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-3)]" />
                   <Input
                     value={directRepairSearch}
                     onChange={(e) => searchRepairsForDirect(e.target.value)}
                     placeholder="Search repair by ticket #, customer, or phone..."
-                    className="mts-input-surface pl-9 h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs"
+                    className="mts-input-surface pl-9 h-10 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs"
                   />
                   {/* Results Dropdown */}
                   {directRepairSearchResults.length > 0 && (
-                    <div className="mts-modal-surface absolute z-20 left-0 right-0 top-full mt-1 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden max-h-48 overflow-y-auto divide-y divide-[var(--border-subtle)]">
+                    <div className="mts-modal-surface absolute z-20 left-0 right-0 top-full mt-1 bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-xl overflow-hidden max-h-48 overflow-y-auto divide-y divide-[var(--border-subtle)]">
                       {directRepairSearchResults.map((r) => (
                         <div
                           key={r.id}
@@ -810,14 +810,14 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                             <span className="font-mono font-bold text-[var(--accent-primary)] text-xs">
                               #{r.repairNumber}
                             </span>
-                            <span className="ml-2 font-semibold text-slate-900 dark:text-white">
+                            <span className="ml-2 font-semibold text-[var(--ink)]">
                               {formatDeviceName(r.deviceBrand, r.deviceModel).fullName}
                             </span>
-                            <span className="block text-[10px] text-slate-400">
+                            <span className="block text-[10px] text-[var(--ink-3)]">
                               Customer: {r.customerName} • Current: {r.assignedByName || 'Unassigned'}
                             </span>
                           </div>
-                          <ChevronRight className="w-4 h-4 text-slate-400" />
+                          <ChevronRight className="w-4 h-4 text-[var(--ink-3)]" />
                         </div>
                       ))}
                     </div>
@@ -828,14 +828,14 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
 
             {/* Step 2: Target Technician */}
             <div>
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label className="text-[11px] font-bold text-[var(--ink-2)] block mb-1">
                 2. Destination Technician:
               </label>
               <Select value={selectedTargetTechId} onValueChange={setSelectedTargetTechId}>
-                <SelectTrigger className="mts-input-surface h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs">
+                <SelectTrigger className="mts-input-surface h-10 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs">
                   <SelectValue placeholder="Choose eligible destination technician..." />
                 </SelectTrigger>
-                <SelectContent className="mts-modal-surface rounded-2xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+                <SelectContent className="mts-modal-surface rounded-2xl bg-[var(--surface)] border-[var(--line)]">
                   {technicians.map((tech) => {
                     const wMeta = getWorkloadMeta(tech.workloadStatus);
                     const WIcon = wMeta.icon;
@@ -857,25 +857,25 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
 
             {/* Step 3: Priority Update (Optional) */}
             <div>
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label className="text-[11px] font-bold text-[var(--ink-2)] block mb-1">
                 3. Update Priority (Optional):
               </label>
               <Select value={directPriority} onValueChange={setDirectPriority}>
-                <SelectTrigger className="mts-input-surface h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs">
+                <SelectTrigger className="mts-input-surface h-10 rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs">
                   <SelectValue placeholder="Keep existing priority or select new..." />
                 </SelectTrigger>
-                <SelectContent className="mts-modal-surface rounded-2xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
-                  <SelectItem value="URGENT" className="text-xs font-bold text-rose-600">
-                    <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-rose-500 shrink-0" />URGENT Priority</span>
+                <SelectContent className="mts-modal-surface rounded-2xl bg-[var(--surface)] border-[var(--line)]">
+                  <SelectItem value="URGENT" className="text-xs font-bold text-[var(--bad)]">
+                    <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-[var(--bad)] shrink-0" />URGENT Priority</span>
                   </SelectItem>
-                  <SelectItem value="HIGH" className="text-xs font-bold text-amber-600">
-                    <span className="inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />HIGH Priority</span>
+                  <SelectItem value="HIGH" className="text-xs font-bold text-[var(--warn)]">
+                    <span className="inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-[var(--warn)] shrink-0" />HIGH Priority</span>
                   </SelectItem>
                   <SelectItem value="NORMAL" className="text-xs font-semibold">
-                    <span className="inline-flex items-center gap-1.5"><Gauge className="w-3.5 h-3.5 text-blue-500 shrink-0" />NORMAL Priority</span>
+                    <span className="inline-flex items-center gap-1.5"><Gauge className="w-3.5 h-3.5 text-[var(--info)] shrink-0" />NORMAL Priority</span>
                   </SelectItem>
                   <SelectItem value="LOW" className="text-xs">
-                    <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />LOW Priority</span>
+                    <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0" />LOW Priority</span>
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -883,7 +883,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
 
             {/* Step 4: Transfer Instructions */}
             <div>
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label className="text-[11px] font-bold text-[var(--ink-2)] block mb-1">
                 4. Instructions / Reason for Transfer:
               </label>
               <Textarea
@@ -891,7 +891,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
                 value={directTransferReason}
                 onChange={(e) => setDirectTransferReason(e.target.value)}
                 placeholder="e.g. Workload rebalancing; requires chip-level soldering microscope..."
-                className="mts-input-surface rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs"
+                className="mts-input-surface rounded-xl bg-[var(--raised)] border-[var(--line)] text-xs"
               />
             </div>
           </div>
@@ -900,7 +900,7 @@ export const TransferRequestsTab: React.FC<TransferRequestsTabProps> = ({
             <Button
               variant="outline"
               onClick={() => setIsDirectTransferOpen(false)}
-              className="mts-btn-secondary rounded-xl text-xs font-bold border-slate-200"
+              className="mts-btn-secondary rounded-xl text-xs font-bold border-[var(--line)]"
             >
               Cancel
             </Button>

@@ -74,21 +74,21 @@ const NEPAL_DISTRICTS = [
 ];
 
 const STATUS_META: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
-  DELIVERED: { label: 'Delivered', color: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70', icon: <Check className="w-3 h-3 shrink-0" /> },
-  REPAIRED: { label: 'Repaired', color: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70', icon: <Check className="w-3 h-3 shrink-0" /> },
-  IN_PROCESS: { label: 'In Process', color: 'bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800/70', icon: <Loader2 className="w-3 h-3 animate-spin shrink-0" /> },
-  RECEIVED: { label: 'Received', color: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700', icon: <Clock className="w-3 h-3 shrink-0" /> },
-  DIAGNOSING: { label: 'Diagnosing', color: 'bg-violet-100 dark:bg-violet-950/60 text-violet-800 dark:text-violet-300 border-violet-200 dark:border-violet-800/70', icon: <Smartphone className="w-3 h-3 shrink-0" /> },
-  WAITING_FOR_PARTS: { label: 'Waiting Parts', color: 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/70', icon: <Clock className="w-3 h-3 shrink-0" /> },
-  TESTING: { label: 'Testing', color: 'bg-cyan-100 dark:bg-cyan-950/60 text-cyan-800 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800/70', icon: <Check className="w-3 h-3 shrink-0" /> },
-  READY_FOR_PICKUP: { label: 'Ready', color: 'bg-lime-100 dark:bg-lime-950/60 text-lime-800 dark:text-lime-300 border-lime-200 dark:border-lime-800/70', icon: <Check className="w-3 h-3 shrink-0" /> },
-  CANCELLED: { label: 'Cancelled', color: 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/70', icon: <X className="w-3 h-3 shrink-0" /> },
-  CANNOT_REPAIR: { label: 'Cannot Repair', color: 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/70', icon: <X className="w-3 h-3 shrink-0" /> },
-  RE_PROBLEM: { label: 'Re-Problem', color: 'bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 border-orange-200 dark:border-orange-800/70', icon: <AlertCircle className="w-3 h-3 shrink-0" /> },
+  DELIVERED: { label: 'Delivered', color: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', icon: <Check className="w-3 h-3 shrink-0" /> },
+  REPAIRED: { label: 'Repaired', color: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', icon: <Check className="w-3 h-3 shrink-0" /> },
+  IN_PROCESS: { label: 'In Process', color: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30', icon: <Loader2 className="w-3 h-3 animate-spin shrink-0" /> },
+  RECEIVED: { label: 'Received', color: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]', icon: <Clock className="w-3 h-3 shrink-0" /> },
+  DIAGNOSING: { label: 'Diagnosing', color: 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand)]/30', icon: <Smartphone className="w-3 h-3 shrink-0" /> },
+  WAITING_FOR_PARTS: { label: 'Waiting Parts', color: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', icon: <Clock className="w-3 h-3 shrink-0" /> },
+  TESTING: { label: 'Testing', color: 'bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30', icon: <Check className="w-3 h-3 shrink-0" /> },
+  READY_FOR_PICKUP: { label: 'Ready', color: 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30', icon: <Check className="w-3 h-3 shrink-0" /> },
+  CANCELLED: { label: 'Cancelled', color: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30', icon: <X className="w-3 h-3 shrink-0" /> },
+  CANNOT_REPAIR: { label: 'Cannot Repair', color: 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30', icon: <X className="w-3 h-3 shrink-0" /> },
+  RE_PROBLEM: { label: 'Re-Problem', color: 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30', icon: <AlertCircle className="w-3 h-3 shrink-0" /> },
 };
 
 function RepairStatusBadge({ status }: { status: string }) {
-  const meta = STATUS_META[status] || { label: status?.replace(/_/g, ' '), color: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700', icon: null };
+  const meta = STATUS_META[status] || { label: status?.replace(/_/g, ' '), color: 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]', icon: null };
   return (
     <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border whitespace-nowrap shrink-0', meta.color)}>
       {meta.icon}
@@ -427,34 +427,34 @@ export default function CustomerProfile() {
             variant="outline"
             size="icon"
             onClick={() => navigate('/dashboard/customers')}
-            className="mts-btn-secondary rounded-full h-10 w-10 border-slate-200 dark:border-slate-800 shrink-0 cursor-pointer"
+            className="mts-btn-secondary rounded-full h-10 w-10 border-[var(--line)] shrink-0 cursor-pointer"
             aria-label="Back to customers"
           >
             <ChevronLeft className="h-4 w-4 shrink-0" />
           </Button>
           <Link
             to="/dashboard/customers"
-            className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+            className="text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] transition-colors"
           >
             Back to Customer Hub
           </Link>
         </div>
 
-        <Card className="mts-surface-card rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm max-w-lg mx-auto">
+        <Card className="mts-surface-card rounded-3xl border border-[var(--line)] bg-[var(--surface)] shadow-sm max-w-lg mx-auto">
           <CardContent className="p-6 sm:p-8 text-center space-y-4">
             <div className={cn(
               'w-12 h-12 rounded-2xl mx-auto flex items-center justify-center',
               isNotFound
-                ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                : 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400'
+                ? 'bg-[var(--raised)] text-[var(--ink-2)]'
+                : 'bg-[var(--bad-soft)] text-[var(--bad)]'
             )}>
               <AlertTriangle className="w-6 h-6 shrink-0" />
             </div>
             <div className="space-y-1.5">
-              <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-extrabold text-[var(--ink)]">
                 {isNotFound ? 'Customer record not found' : 'Unable to load customer profile'}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 break-words">
+              <p className="text-xs sm:text-sm text-[var(--ink-2)] break-words">
                 {errorState?.message || 'This customer record may have been permanently removed or the ID is invalid.'}
               </p>
             </div>
@@ -502,17 +502,17 @@ export default function CustomerProfile() {
             variant="outline"
             size="icon"
             onClick={() => navigate('/dashboard/customers')}
-            className="mts-btn-secondary rounded-full h-10 w-10 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
+            className="mts-btn-secondary rounded-full h-10 w-10 border-[var(--line)] hover:bg-[var(--raised)] shrink-0 cursor-pointer"
             aria-label="Back to customers"
           >
             <ChevronLeft className="h-4 w-4 shrink-0" />
           </Button>
         </Tooltip>
-        <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium flex-wrap min-w-0">
-          <Link to="/dashboard/customers" className="hover:text-slate-700 dark:hover:text-slate-200 transition-colors whitespace-nowrap">Customers</Link>
+        <div className="flex items-center gap-1.5 text-xs text-[var(--ink-2)] font-medium flex-wrap min-w-0">
+          <Link to="/dashboard/customers" className="hover:text-[var(--ink-2)] transition-colors whitespace-nowrap">Customers</Link>
           <ChevronRight className="h-3 w-3 shrink-0" />
           <Tooltip content={customer.name} side="bottom" maxWidth={240}>
-            <span className="text-slate-800 dark:text-slate-100 font-bold truncate max-w-[160px] min-[420px]:max-w-[220px] sm:max-w-xs">{customer.name}</span>
+            <span className="text-[var(--ink)] font-bold truncate max-w-[160px] min-[420px]:max-w-[220px] sm:max-w-xs">{customer.name}</span>
           </Tooltip>
         </div>
         <div className="ml-auto flex items-center gap-2 flex-wrap justify-end">
@@ -521,7 +521,7 @@ export default function CustomerProfile() {
               variant="outline"
               size="sm"
               onClick={() => setIsArchiveOpen(true)}
-              className="mts-btn-secondary h-9 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
+              className="mts-btn-secondary h-9 rounded-xl text-xs font-bold border-[var(--line)] hover:bg-[var(--raised)] text-[var(--ink-2)] cursor-pointer shrink-0"
             >
               <Archive className="w-3.5 h-3.5 mr-1.5 shrink-0" />
               <span className="truncate">Archive</span>
@@ -558,25 +558,25 @@ export default function CustomerProfile() {
         {/* LEFT — Customer Profile Card */}
         <div className="space-y-4 min-w-0">
           {/* Profile Card */}
-          <Card className="mts-surface-card rounded-3xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+          <Card className="mts-surface-card rounded-3xl border-[var(--line)] bg-[var(--surface)] shadow-sm overflow-hidden">
             {/* Dark header */}
-            <div className="bg-slate-950 text-white p-5 sm:p-6 border-b border-slate-900 dark:border-slate-800">
+            <div className="bg-[var(--raised)] text-[var(--ink)] p-5 sm:p-6 border-b border-[var(--line)]">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-4 min-w-0">
-                  <div className="w-14 h-14 rounded-2xl bg-white/10 text-white flex items-center justify-center font-black text-2xl shrink-0 border border-white/10">
+                  <div className="w-14 h-14 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center font-black text-2xl shrink-0 border border-[var(--brand)]/25">
                     {customer.name?.charAt(0)?.toUpperCase() || 'C'}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h2 className="text-lg sm:text-xl font-extrabold tracking-tight break-words">{customer.name}</h2>
+                    <h2 className="text-lg sm:text-xl font-extrabold tracking-tight break-words text-[var(--ink)]">{customer.name}</h2>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      <span className="text-xs font-mono text-slate-300/80">{customer.customerId}</span>
+                      <span className="text-xs font-mono text-[var(--ink-2)]">{customer.customerId}</span>
                       {isReturning && (
-                        <Badge className="text-[9px] px-1.5 py-0.5 bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 font-bold">
+                        <Badge className="text-[9px] px-1.5 py-0.5 bg-[var(--brand-soft)] text-[var(--brand)] border border-[var(--brand)]/30 font-bold">
                           Returning Customer
                         </Badge>
                       )}
                       {customer.archived && (
-                        <Badge className="text-[9px] px-1.5 py-0.5 bg-rose-500/25 text-rose-200 border border-rose-400/30 font-bold">
+                        <Badge className="text-[9px] px-1.5 py-0.5 bg-[var(--bad-soft)] text-[var(--bad)] border border-[var(--bad)]/30 font-bold">
                           Archived
                         </Badge>
                       )}
@@ -590,7 +590,7 @@ export default function CustomerProfile() {
                       size="icon"
                       onClick={openEdit}
                       aria-label="Edit customer profile"
-                      className="h-9 w-9 rounded-xl text-white/70 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
+                      className="h-9 w-9 rounded-xl text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--line)] shrink-0 cursor-pointer"
                     >
                       <Edit3 className="h-4 w-4 shrink-0" />
                     </Button>
@@ -603,91 +603,91 @@ export default function CustomerProfile() {
               {/* Contact Info */}
               <div className="space-y-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
-                    <Phone className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
+                  <div className="w-8 h-8 rounded-lg bg-[var(--raised)] flex items-center justify-center shrink-0">
+                    <Phone className="h-3.5 w-3.5 text-[var(--ink-2)] shrink-0" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Phone</p>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white font-mono tabular-nums">{customer.phone}</p>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-[var(--ink-2)]">Phone</p>
+                    <p className="text-sm font-bold text-[var(--ink)] font-mono tabular-nums">{customer.phone}</p>
                   </div>
                 </div>
                 {customer.alternativePhone && (
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
-                      <Phone className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                    <div className="w-8 h-8 rounded-lg bg-[var(--raised)] flex items-center justify-center shrink-0">
+                      <Phone className="h-3.5 w-3.5 text-[var(--ink-2)] shrink-0" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Alt. Phone</p>
-                      <p className="text-sm font-bold text-slate-700 dark:text-slate-200 font-mono tabular-nums">{customer.alternativePhone}</p>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-[var(--ink-2)]">Alt. Phone</p>
+                      <p className="text-sm font-bold text-[var(--ink-2)] font-mono tabular-nums">{customer.alternativePhone}</p>
                     </div>
                   </div>
                 )}
                 {customer.email && (
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
-                      <Mail className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
+                    <div className="w-8 h-8 rounded-lg bg-[var(--raised)] flex items-center justify-center shrink-0">
+                      <Mail className="h-3.5 w-3.5 text-[var(--ink-2)] shrink-0" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Email</p>
-                      <p className="text-sm font-bold text-slate-700 dark:text-slate-200 break-all">{customer.email}</p>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-[var(--ink-2)]">Email</p>
+                      <p className="text-sm font-bold text-[var(--ink-2)] break-all">{customer.email}</p>
                     </div>
                   </div>
                 )}
                 {(customer.address || customer.district || customer.municipality) && (
                   <div className="flex items-start gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 mt-0.5">
-                      <MapPin className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
+                    <div className="w-8 h-8 rounded-lg bg-[var(--raised)] flex items-center justify-center shrink-0 mt-0.5">
+                      <MapPin className="h-3.5 w-3.5 text-[var(--ink-2)] shrink-0" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Location</p>
-                      <p className="text-sm font-bold text-slate-700 dark:text-slate-200 break-words">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-[var(--ink-2)]">Location</p>
+                      <p className="text-sm font-bold text-[var(--ink-2)] break-words">
                         {[customer.address, customer.municipality, customer.district].filter(Boolean).join(', ')}
                       </p>
                       {customer.landmark && (
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 break-words">Near: {customer.landmark}</p>
+                        <p className="text-[11px] text-[var(--ink-2)] mt-0.5 break-words">Near: {customer.landmark}</p>
                       )}
                     </div>
                   </div>
                 )}
               </div>
 
-              <Separator className="dark:bg-slate-800" />
+              <Separator className="" />
 
               {/* Stats */}
               <div className="grid grid-cols-2 gap-3">
-                <div className="mts-surface-secondary p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-800 text-center min-w-0 overflow-hidden">
-                  <p className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">{customer.totalRepairs || 0}</p>
-                  <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide leading-tight mt-0.5 truncate">Total Repairs</p>
+                <div className="mts-surface-secondary p-3 bg-[var(--raised)] rounded-2xl border border-[var(--line)] text-center min-w-0 overflow-hidden">
+                  <p className="text-2xl font-black text-[var(--ink)] tabular-nums">{customer.totalRepairs || 0}</p>
+                  <p className="text-xs font-bold text-[var(--ink-2)] uppercase tracking-wide leading-tight mt-0.5 truncate">Total Repairs</p>
                 </div>
-                <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-2xl border border-amber-100 dark:border-amber-900/60 text-center min-w-0 overflow-hidden">
-                  <p className="text-2xl font-black text-amber-700 dark:text-amber-300 tabular-nums">{customer.activeRepairsCount || 0}</p>
-                  <p className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wide leading-tight mt-0.5 truncate">Active</p>
+                <div className="p-3 bg-[var(--warn-soft)] rounded-2xl border border-[var(--warn)]/30 text-center min-w-0 overflow-hidden">
+                  <p className="text-2xl font-black text-[var(--warn)] tabular-nums">{customer.activeRepairsCount || 0}</p>
+                  <p className="text-xs font-bold text-[var(--warn)] uppercase tracking-wide leading-tight mt-0.5 truncate">Active</p>
                 </div>
-                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl border border-emerald-100 dark:border-emerald-900/60 text-center min-w-0 overflow-hidden">
-                  <p className="text-2xl font-black text-emerald-700 dark:text-emerald-300 tabular-nums">{customer.completedRepairs || 0}</p>
-                  <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wide leading-tight mt-0.5 truncate">Completed</p>
+                <div className="p-3 bg-[var(--ok-soft)] rounded-2xl border border-[var(--ok)]/30 text-center min-w-0 overflow-hidden">
+                  <p className="text-2xl font-black text-[var(--ok)] tabular-nums">{customer.completedRepairs || 0}</p>
+                  <p className="text-xs font-bold text-[var(--ok)] uppercase tracking-wide leading-tight mt-0.5 truncate">Completed</p>
                 </div>
-                <div className="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-2xl border border-rose-100 dark:border-rose-900/60 text-center min-w-0 overflow-hidden">
-                  <p className="text-2xl font-black text-rose-600 dark:text-rose-300 tabular-nums">{customer.cancelledRepairs || 0}</p>
-                  <p className="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wide leading-tight mt-0.5 truncate">Cancelled</p>
+                <div className="p-3 bg-[var(--bad-soft)] rounded-2xl border border-[var(--bad)]/30 text-center min-w-0 overflow-hidden">
+                  <p className="text-2xl font-black text-[var(--bad)] tabular-nums">{customer.cancelledRepairs || 0}</p>
+                  <p className="text-xs font-bold text-[var(--bad)] uppercase tracking-wide leading-tight mt-0.5 truncate">Cancelled</p>
                 </div>
               </div>
 
               {/* Last Visit */}
-              <div className="mts-surface-secondary flex items-center justify-between gap-2 flex-wrap text-xs p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800 min-w-0">
-                <span className="font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <div className="mts-surface-secondary flex items-center justify-between gap-2 flex-wrap text-xs p-3 bg-[var(--raised)] rounded-xl border border-[var(--line)] min-w-0">
+                <span className="font-bold text-[var(--ink-2)] flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 shrink-0" />
                   Last Visit
                 </span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">{lastVisitStr}</span>
+                <span className="font-bold text-[var(--ink)]">{lastVisitStr}</span>
               </div>
 
-              <div className="mts-surface-secondary flex items-center justify-between gap-2 flex-wrap text-xs p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800 min-w-0">
-                <span className="font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <div className="mts-surface-secondary flex items-center justify-between gap-2 flex-wrap text-xs p-3 bg-[var(--raised)] rounded-xl border border-[var(--line)] min-w-0">
+                <span className="font-bold text-[var(--ink-2)] flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 shrink-0" />
                   Customer Since
                 </span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">
+                <span className="font-bold text-[var(--ink)]">
                   {customer.createdAt ? format(parseISO(customer.createdAt), 'dd MMM yyyy') : 'Unknown'}
                 </span>
               </div>
@@ -696,7 +696,7 @@ export default function CustomerProfile() {
               {canCreateRepair && (
                 <Button
                   onClick={handleNewRepair}
-                  className="mts-btn-primary w-full h-11 rounded-2xl bg-slate-950 dark:bg-cyan-500 hover:bg-slate-800 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-extrabold text-sm shadow-lg shadow-slate-900/15 transition-all cursor-pointer"
+                  className="mts-btn-primary w-full h-11 rounded-2xl font-extrabold text-sm shadow-lg shadow-slate-900/15 transition-all cursor-pointer"
                 >
                   <Plus className="w-4 h-4 mr-2 shrink-0" />
                   + New Repair
@@ -706,15 +706,15 @@ export default function CustomerProfile() {
           </Card>
 
           {/* Customer Notification Tracking Card (SMS & WhatsApp) */}
-          <Card className="mts-surface-card rounded-3xl border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900">
-            <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+          <Card className="mts-surface-card rounded-3xl border-[var(--line)] shadow-sm overflow-hidden bg-[var(--surface)]">
+            <div className="p-4 sm:p-5 border-b border-[var(--line)] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center font-bold shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[var(--ok-soft)] text-[var(--ok)] flex items-center justify-center font-bold shrink-0">
                   <MessageSquare className="w-4 h-4 shrink-0" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">Customer Notifications</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">SMS &amp; WhatsApp Dispatch Tracking</p>
+                  <h4 className="text-sm font-extrabold text-[var(--ink)] truncate">Customer Notifications</h4>
+                  <p className="text-[11px] text-[var(--ink-2)] font-medium truncate">SMS &amp; WhatsApp Dispatch Tracking</p>
                 </div>
               </div>
             </div>
@@ -723,55 +723,55 @@ export default function CustomerProfile() {
               {/* Separate Status Badges */}
               <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2">
                 {/* SMS Status */}
-                <div className="mts-surface-secondary p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1 min-w-0 overflow-hidden">
-                  <span className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400 tracking-wider block">SMS Status</span>
+                <div className="mts-surface-secondary p-2.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] space-y-1 min-w-0 overflow-hidden">
+                  <span className="text-[10px] font-black uppercase text-[var(--ink-2)] tracking-wider block">SMS Status</span>
                   {customer.notificationSummary?.smsStatus === 'SENT' ? (
-                    <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1 max-w-full">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <Badge variant="outline" className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 font-bold text-[10px] py-0.5 px-1.5 gap-1 max-w-full">
+                      <CheckCircle2 className="w-3 h-3 text-[var(--ok)] shrink-0" />
                       <span className="truncate">Sent</span>
                     </Badge>
                   ) : customer.notificationSummary?.smsStatus === 'OPENED' ? (
-                    <Badge variant="outline" className="bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1 max-w-full">
-                      <Clock className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" />
+                    <Badge variant="outline" className="bg-[var(--info-soft)] text-[var(--info)] border-[var(--info)]/30 font-bold text-[10px] py-0.5 px-1.5 gap-1 max-w-full">
+                      <Clock className="w-3 h-3 text-[var(--info)] shrink-0" />
                       <span className="truncate">Awaiting Conf.</span>
                     </Badge>
                   ) : customer.notificationSummary?.smsStatus === 'FAILED' ? (
-                    <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800/70 font-bold text-[10px] py-0.5 px-1.5 max-w-full">
+                    <Badge variant="outline" className="bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 font-bold text-[10px] py-0.5 px-1.5 max-w-full">
                       <span className="truncate">Failed</span>
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 font-bold text-[10px] py-0.5 px-1.5 max-w-full">
+                    <Badge variant="outline" className="bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)] font-bold text-[10px] py-0.5 px-1.5 max-w-full">
                       <span className="truncate">Not Sent</span>
                     </Badge>
                   )}
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
+                  <p className="text-[10px] text-[var(--ink-2)] font-medium">
                     Sent count: <strong>{customer.notificationSummary?.smsCount || 0}</strong>
                   </p>
                 </div>
 
                 {/* WhatsApp Status */}
-                <div className="mts-surface-secondary p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1 min-w-0 overflow-hidden">
-                  <span className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400 tracking-wider block">WhatsApp Status</span>
+                <div className="mts-surface-secondary p-2.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] space-y-1 min-w-0 overflow-hidden">
+                  <span className="text-[10px] font-black uppercase text-[var(--ink-2)] tracking-wider block">WhatsApp Status</span>
                   {customer.notificationSummary?.whatsappStatus === 'SENT' ? (
-                    <Badge variant="outline" className="bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1 max-w-full">
-                      <CheckCircle2 className="w-3 h-3 text-teal-600 dark:text-teal-400 shrink-0" />
+                    <Badge variant="outline" className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 font-bold text-[10px] py-0.5 px-1.5 gap-1 max-w-full">
+                      <CheckCircle2 className="w-3 h-3 text-[var(--ok)] shrink-0" />
                       <span className="truncate">Sent</span>
                     </Badge>
                   ) : customer.notificationSummary?.whatsappStatus === 'OPENED' ? (
-                    <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800/70 font-bold text-[10px] py-0.5 px-1.5 gap-1 max-w-full">
-                      <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <Badge variant="outline" className="bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30 font-bold text-[10px] py-0.5 px-1.5 gap-1 max-w-full">
+                      <Clock className="w-3 h-3 text-[var(--warn)] shrink-0" />
                       <span className="truncate">Awaiting Conf.</span>
                     </Badge>
                   ) : customer.notificationSummary?.whatsappStatus === 'FAILED' ? (
-                    <Badge variant="outline" className="bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800/70 font-bold text-[10px] py-0.5 px-1.5 max-w-full">
+                    <Badge variant="outline" className="bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30 font-bold text-[10px] py-0.5 px-1.5 max-w-full">
                       <span className="truncate">Failed</span>
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 font-bold text-[10px] py-0.5 px-1.5 max-w-full">
+                    <Badge variant="outline" className="bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)] font-bold text-[10px] py-0.5 px-1.5 max-w-full">
                       <span className="truncate">Not Sent</span>
                     </Badge>
                   )}
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
+                  <p className="text-[10px] text-[var(--ink-2)] font-medium">
                     Sent count: <strong>{customer.notificationSummary?.whatsappCount || 0}</strong>
                   </p>
                 </div>
@@ -779,9 +779,9 @@ export default function CustomerProfile() {
 
               {/* Last Notification Date */}
               {customer.notificationSummary?.lastContactedAt && (
-                <div className="mts-surface-secondary text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-1.5 flex-wrap p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/40">
+                <div className="mts-surface-secondary text-[11px] text-[var(--ink-2)] flex items-center justify-between gap-1.5 flex-wrap p-2.5 rounded-lg bg-[var(--raised)]">
                   <span>Last Message Sent:</span>
-                  <strong className="text-slate-800 dark:text-slate-200">
+                  <strong className="text-[var(--ink)]">
                     {format(parseISO(customer.notificationSummary.lastContactedAt), 'dd MMM yyyy, h:mm a')}
                   </strong>
                 </div>
@@ -789,12 +789,12 @@ export default function CustomerProfile() {
 
               {/* Notification History List */}
               <div className="space-y-2">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[var(--ink-2)] block">
                   Communication History ({notificationHistory.length})
                 </span>
 
                 {notificationHistory.length === 0 ? (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 italic text-center py-2">
+                  <p className="text-xs text-[var(--ink-2)] italic text-center py-2">
                     No SMS or WhatsApp messages dispatched to this customer yet.
                   </p>
                 ) : (
@@ -803,23 +803,23 @@ export default function CustomerProfile() {
                       {paginatedNotifHistory.map((item: any) => (
                         <div
                           key={item.id}
-                          className="mts-surface-secondary p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs space-y-1 min-w-0"
+                          className="mts-surface-secondary p-2.5 rounded-xl border border-[var(--line)] bg-[var(--raised)] text-xs space-y-1 min-w-0"
                         >
                           <div className="flex items-center justify-between gap-1 flex-wrap">
-                            <span className="font-bold text-[11px] text-slate-900 dark:text-slate-100 flex items-center gap-1">
+                            <span className="font-bold text-[11px] text-[var(--ink)] flex items-center gap-1">
                               {item.channel === 'WHATSAPP' ? 'WhatsApp' : 'SMS'}
-                              <span className="text-slate-500 dark:text-slate-400 font-normal">#{item.repairNumber || 'N/A'}</span>
+                              <span className="text-[var(--ink-2)] font-normal">#{item.repairNumber || 'N/A'}</span>
                             </span>
-                            <span className="text-[9px] font-mono text-slate-500 dark:text-slate-400">
+                            <span className="text-[9px] font-mono text-[var(--ink-2)]">
                               {item.createdAt ? format(parseISO(item.createdAt), 'dd MMM, h:mm a') : ''}
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2 italic break-words">
+                          <p className="text-[11px] text-[var(--ink-2)] line-clamp-2 italic break-words">
                             &ldquo;{item.messageContent}&rdquo;
                           </p>
-                          <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400 pt-0.5 flex-wrap">
+                          <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--ink-2)] pt-0.5 flex-wrap">
                             <span className="truncate">By: {item.senderStaffName || 'Staff'}</span>
-                            <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">
+                            <span className="font-semibold text-[var(--ink-2)] shrink-0">
                               {item.status?.replace(/_/g, ' ')}
                             </span>
                           </div>
@@ -865,11 +865,11 @@ export default function CustomerProfile() {
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <History className="w-5 h-5 text-slate-400 shrink-0" />
+              <h3 className="text-xl font-extrabold text-[var(--ink)] flex items-center gap-2">
+                <History className="w-5 h-5 text-[var(--ink-3)] shrink-0" />
                 <span>Repair History</span>
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+              <p className="text-xs text-[var(--ink-2)] font-medium mt-0.5">
                 {pagination.total || 0} total repair{(pagination.total || 0) !== 1 ? 's' : ''} on record
               </p>
             </div>
@@ -877,24 +877,24 @@ export default function CustomerProfile() {
             {/* Filters */}
             <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
               <Select value={statusFilter} onValueChange={handleStatusFilterChange}>
-                <SelectTrigger className="mts-input-surface h-9 rounded-xl border-slate-200 dark:border-slate-700 w-full sm:w-36 text-xs font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer">
+                <SelectTrigger className="mts-input-surface h-9 rounded-xl border-[var(--line)] w-full sm:w-36 text-xs font-bold bg-[var(--surface)] text-[var(--ink)] cursor-pointer">
                   <Filter className="w-3 h-3 mr-1.5 shrink-0" />
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl dark:border-slate-800">
+                <SelectContent className="rounded-xl">
                   <SelectItem value="ALL" className="text-xs font-bold">All Repairs</SelectItem>
-                  <SelectItem value="ACTIVE" className="text-xs font-bold text-amber-600 dark:text-amber-400">Active</SelectItem>
-                  <SelectItem value="COMPLETED" className="text-xs font-bold text-emerald-600 dark:text-emerald-400">Completed</SelectItem>
-                  <SelectItem value="CANCELLED" className="text-xs font-bold text-rose-600 dark:text-rose-400">Cancelled</SelectItem>
+                  <SelectItem value="ACTIVE" className="text-xs font-bold text-[var(--warn)]">Active</SelectItem>
+                  <SelectItem value="COMPLETED" className="text-xs font-bold text-[var(--ok)]">Completed</SelectItem>
+                  <SelectItem value="CANCELLED" className="text-xs font-bold text-[var(--bad)]">Cancelled</SelectItem>
                 </SelectContent>
               </Select>
 
               <Select value={dateFilter} onValueChange={handleDateFilterChange}>
-                <SelectTrigger className="mts-input-surface h-9 rounded-xl border-slate-200 dark:border-slate-700 w-full sm:w-36 text-xs font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer">
+                <SelectTrigger className="mts-input-surface h-9 rounded-xl border-[var(--line)] w-full sm:w-36 text-xs font-bold bg-[var(--surface)] text-[var(--ink)] cursor-pointer">
                   <Calendar className="w-3 h-3 mr-1.5 shrink-0" />
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl dark:border-slate-800">
+                <SelectContent className="rounded-xl">
                   <SelectItem value="ALL" className="text-xs font-bold">All Time</SelectItem>
                   <SelectItem value="TODAY" className="text-xs font-bold">Today</SelectItem>
                   <SelectItem value="THIS_MONTH" className="text-xs font-bold">This Month</SelectItem>
@@ -909,10 +909,10 @@ export default function CustomerProfile() {
           {repairsLoading ? (
             <CustomerProfileRepairListSkeleton count={3} />
           ) : repairs.length === 0 ? (
-            <div className="mts-surface-secondary flex flex-col items-center justify-center py-14 px-4 text-center gap-3 bg-slate-50 dark:bg-slate-900 rounded-3xl border border-dashed border-slate-200 dark:border-slate-800">
-              <Smartphone className="h-10 w-10 text-slate-300 dark:text-slate-600 shrink-0" />
-              <p className="text-sm font-bold text-slate-600 dark:text-slate-300">No repairs found</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="mts-surface-secondary flex flex-col items-center justify-center py-14 px-4 text-center gap-3 bg-[var(--raised)] rounded-3xl border border-dashed border-[var(--line)]">
+              <Smartphone className="h-10 w-10 text-[var(--ink-3)] shrink-0" />
+              <p className="text-sm font-bold text-[var(--ink-2)]">No repairs found</p>
+              <p className="text-xs text-[var(--ink-2)]">
                 {statusFilter !== 'ALL' || dateFilter !== 'ALL' ? 'Try changing the filters above.' : 'No repairs registered yet for this customer.'}
               </p>
             </div>
@@ -932,8 +932,8 @@ export default function CustomerProfile() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: idx * 0.04 }}
                     className={cn(
-                      'mts-surface-card bg-white dark:bg-slate-900 rounded-2xl border shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden cursor-pointer group',
-                      isActiveStatus(repair.status) ? 'border-amber-200 dark:border-amber-800 hover:border-amber-300 dark:hover:border-amber-700' : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                      'mts-surface-card bg-[var(--surface)] rounded-2xl border shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden cursor-pointer group',
+                      isActiveStatus(repair.status) ? 'border-[var(--warn)]/30 hover:border-[var(--warn)]/30' : 'border-[var(--line)] hover:border-[var(--line-strong)]'
                     )}
                     onClick={() => navigate(`/dashboard/repairs/${repair.id}`)}
                   >
@@ -942,7 +942,7 @@ export default function CustomerProfile() {
                         {/* Device Icon */}
                         <div className={cn(
                           'w-10 h-10 rounded-xl flex items-center justify-center shrink-0',
-                          isActiveStatus(repair.status) ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                          isActiveStatus(repair.status) ? 'bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]/30' : 'bg-[var(--raised)] text-[var(--ink-2)]'
                         )}>
                           <Smartphone className="w-5 h-5 shrink-0" />
                         </div>
@@ -952,7 +952,7 @@ export default function CustomerProfile() {
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-mono font-black text-xs text-slate-600 dark:text-slate-300">{repair.repairNumber}</span>
+                                <span className="font-mono font-black text-xs text-[var(--ink-2)]">{repair.repairNumber}</span>
                                 <RepairStatusBadge status={repair.status} />
                                 {repair.priority === 'URGENT' && (
                                   <Badge className="text-[9px] px-1.5 py-0.5 bg-rose-600 text-white font-bold motion-safe:animate-pulse">URGENT</Badge>
@@ -961,20 +961,20 @@ export default function CustomerProfile() {
                                   <Badge className="text-[9px] px-1.5 py-0.5 bg-amber-500 text-white font-bold">HIGH</Badge>
                                 )}
                               </div>
-                              <h4 className="font-extrabold text-slate-900 dark:text-white mt-1 break-words">
+                              <h4 className="font-extrabold text-[var(--ink)] mt-1 break-words">
                                 {formatDeviceName(repair.deviceBrand, repair.deviceModel).fullName}
                               </h4>
                               <Tooltip content={repair.problemDescription} side="top" maxWidth={280}>
-                                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 line-clamp-1">
+                                <p className="text-xs text-[var(--ink-2)] font-medium mt-0.5 line-clamp-1">
                                   {repair.problemDescription}
                                 </p>
                               </Tooltip>
                             </div>
-                            <ChevronRight className="w-4 h-4 text-slate-300 dark:text-slate-600 group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors shrink-0 mt-1" />
+                            <ChevronRight className="w-4 h-4 text-[var(--ink-3)] group-hover:text-[var(--ink-2)] transition-colors shrink-0 mt-1" />
                           </div>
 
                           {/* Meta row */}
-                          <div className="mt-3 flex items-center gap-3 flex-wrap text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                          <div className="mt-3 flex items-center gap-3 flex-wrap text-[11px] text-[var(--ink-2)] font-medium">
                             <span className="flex items-center gap-1">
                               <Calendar className="w-3 h-3 shrink-0" />
                               {repair.createdAt ? format(parseISO(repair.createdAt), 'dd MMM yyyy') : '—'}
@@ -986,7 +986,7 @@ export default function CustomerProfile() {
                               </span>
                             )}
                             {repair.estimatedCost && (
-                              <span className="font-bold text-slate-700 dark:text-slate-200 tabular-nums">
+                              <span className="font-bold text-[var(--ink-2)] tabular-nums">
                                 {formatNPR(repair.estimatedCost)}
                               </span>
                             )}
@@ -1002,10 +1002,10 @@ export default function CustomerProfile() {
                                 <div className={cn(
                                   'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold border max-w-full',
                                   repair.batteryWarranty.status === 'ACTIVE'
-                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70'
+                                    ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
                                     : repair.batteryWarranty.status === 'EXPIRED'
-                                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                                    : 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/70'
+                                    ? 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
+                                    : 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30'
                                 )}>
                                   <BatteryCharging className="w-3 h-3 shrink-0" />
                                   <span className="truncate">Battery Warranty</span>
@@ -1018,7 +1018,7 @@ export default function CustomerProfile() {
                                 </div>
                               )}
                               {(repair.isCourierIn || repair.isReturnCourierDispatched) && (
-                                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
+                                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]/30">
                                   <Truck className="w-3 h-3 shrink-0" />
                                   Courier
                                   {repair.courierCompany && (
@@ -1077,7 +1077,7 @@ export default function CustomerProfile() {
               // Layout — flex column so header/footer are fixed, body scrolls
               'flex flex-col',
               // Appearance
-              'mts-modal-surface bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden',
+              'mts-modal-surface bg-[var(--surface)] rounded-2xl sm:rounded-3xl border border-[var(--line)] shadow-2xl overflow-hidden',
               // Animation
               'outline-none duration-150',
               'data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95',
@@ -1085,17 +1085,17 @@ export default function CustomerProfile() {
             )}
           >
             {/* ── HEADER — never scrolls ── */}
-            <div className="flex items-center gap-3 px-5 sm:px-6 pt-5 sm:pt-6 pb-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
+            <div className="flex items-center gap-3 px-5 sm:px-6 pt-5 sm:pt-6 pb-4 border-b border-[var(--line)] shrink-0">
               {/* Icon */}
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-950 dark:bg-cyan-500 text-white dark:text-slate-950 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[var(--brand-fill)] text-[var(--on-brand)] flex items-center justify-center shrink-0">
                 <Edit3 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
               </div>
               {/* Title + description */}
               <div className="min-w-0 flex-1">
-                <DialogPrimitive.Title className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
+                <DialogPrimitive.Title className="text-sm sm:text-base font-extrabold text-[var(--ink)] leading-tight">
                   Edit Customer Profile
                 </DialogPrimitive.Title>
-                <DialogPrimitive.Description className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                <DialogPrimitive.Description className="text-[11px] sm:text-xs text-[var(--ink-2)] mt-0.5 leading-snug">
                   Update contact and address information.
                 </DialogPrimitive.Description>
               </div>
@@ -1105,9 +1105,9 @@ export default function CustomerProfile() {
                 className={cn(
                   'shrink-0 flex items-center justify-center',
                   'w-8 h-8 sm:w-9 sm:h-9 rounded-xl',
-                  'text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800',
+                  'text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--raised)]',
                   'transition-colors cursor-pointer outline-none',
-                  'focus-visible:ring-2 focus-visible:ring-slate-300',
+                  'focus-visible:ring-2 focus-visible:ring-[var(--line-strong)]',
                 )}
               >
                 <X className="w-4 h-4 shrink-0" />
@@ -1120,11 +1120,11 @@ export default function CustomerProfile() {
 
                 {/* Full Name */}
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Full Name *</Label>
+                  <Label className="text-xs font-bold text-[var(--ink-2)]">Full Name *</Label>
                   <Input
                     value={editForm.name || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, name: e.target.value }))}
-                    className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm w-full"
+                    className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-sm w-full"
                     placeholder="Customer full name"
                     autoComplete="off"
                   />
@@ -1132,11 +1132,11 @@ export default function CustomerProfile() {
 
                 {/* Phone */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Phone Number *</Label>
+                  <Label className="text-xs font-bold text-[var(--ink-2)]">Phone Number *</Label>
                   <Input
                     value={editForm.phone || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, phone: e.target.value }))}
-                    className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm font-mono w-full"
+                    className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-sm font-mono w-full"
                     placeholder="Primary phone"
                     inputMode="tel"
                   />
@@ -1144,11 +1144,11 @@ export default function CustomerProfile() {
 
                 {/* Alt Phone */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Alternative Phone</Label>
+                  <Label className="text-xs font-bold text-[var(--ink-2)]">Alternative Phone</Label>
                   <Input
                     value={editForm.alternativePhone || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, alternativePhone: e.target.value }))}
-                    className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm font-mono w-full"
+                    className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-sm font-mono w-full"
                     placeholder="Alternative phone"
                     inputMode="tel"
                   />
@@ -1156,12 +1156,12 @@ export default function CustomerProfile() {
 
                 {/* Email */}
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Email</Label>
+                  <Label className="text-xs font-bold text-[var(--ink-2)]">Email</Label>
                   <Input
                     type="email"
                     value={editForm.email || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, email: e.target.value }))}
-                    className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm w-full"
+                    className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-sm w-full"
                     placeholder="Email address"
                     autoComplete="off"
                   />
@@ -1169,12 +1169,12 @@ export default function CustomerProfile() {
 
                 {/* District */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">District</Label>
+                  <Label className="text-xs font-bold text-[var(--ink-2)]">District</Label>
                   <Select
                     value={editForm.district || 'Kathmandu'}
                     onValueChange={val => setEditForm((p: any) => ({ ...p, district: val }))}
                   >
-                    <SelectTrigger className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm cursor-pointer w-full">
+                    <SelectTrigger className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-sm cursor-pointer w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl max-h-52">
@@ -1187,44 +1187,44 @@ export default function CustomerProfile() {
 
                 {/* Municipality */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Municipality / Ward</Label>
+                  <Label className="text-xs font-bold text-[var(--ink-2)]">Municipality / Ward</Label>
                   <Input
                     value={editForm.municipality || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, municipality: e.target.value }))}
-                    className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm w-full"
+                    className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-sm w-full"
                     placeholder="e.g. Thamel, Ward 26"
                   />
                 </div>
 
                 {/* Street Address */}
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Street Address</Label>
+                  <Label className="text-xs font-bold text-[var(--ink-2)]">Street Address</Label>
                   <Input
                     value={editForm.address || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, address: e.target.value }))}
-                    className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm w-full"
+                    className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-sm w-full"
                     placeholder="Street / area address"
                   />
                 </div>
 
                 {/* Landmark */}
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Landmark</Label>
+                  <Label className="text-xs font-bold text-[var(--ink-2)]">Landmark</Label>
                   <Input
                     value={editForm.landmark || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, landmark: e.target.value }))}
-                    className="mts-input-surface h-10 rounded-xl border-slate-200 dark:border-slate-700 text-sm w-full"
+                    className="mts-input-surface h-10 rounded-xl border-[var(--line)] text-sm w-full"
                     placeholder="Near landmark"
                   />
                 </div>
 
                 {/* Notes */}
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">Notes</Label>
+                  <Label className="text-xs font-bold text-[var(--ink-2)]">Notes</Label>
                   <Textarea
                     value={editForm.notes || ''}
                     onChange={e => setEditForm((p: any) => ({ ...p, notes: e.target.value }))}
-                    className="mts-input-surface rounded-xl border-slate-200 dark:border-slate-700 text-sm min-h-[70px] w-full resize-none"
+                    className="mts-input-surface rounded-xl border-[var(--line)] text-sm min-h-[70px] w-full resize-none"
                     placeholder="Internal notes about this customer..."
                   />
                 </div>
@@ -1233,19 +1233,19 @@ export default function CustomerProfile() {
             </div>
 
             {/* ── FOOTER — never scrolls ── */}
-            <div className="mts-modal-surface flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-t border-slate-100 dark:border-slate-800 shrink-0 bg-white dark:bg-slate-900">
+            <div className="mts-modal-surface flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-t border-[var(--line)] shrink-0 bg-[var(--surface)]">
               <Button
                 variant="ghost"
                 onClick={requestCloseEdit}
                 disabled={editSaving}
-                className="rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                className="rounded-xl text-xs font-bold text-[var(--ink-2)] hover:text-[var(--ink-2)] cursor-pointer"
               >
                 Cancel
               </Button>
               <Button
                 onClick={handleSaveEdit}
                 disabled={editSaving}
-                className="mts-btn-primary h-10 px-5 sm:px-6 rounded-xl bg-slate-950 dark:bg-cyan-500 hover:bg-slate-800 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-bold text-xs shadow-sm cursor-pointer min-w-[120px] justify-center"
+                className="mts-btn-primary h-10 px-5 sm:px-6 rounded-xl font-bold text-xs shadow-sm cursor-pointer min-w-[120px] justify-center"
               >
                 {editSaving ? (
                   <><Loader2 className="h-4 w-4 animate-spin mr-1.5 shrink-0" />Saving...</>
@@ -1261,19 +1261,19 @@ export default function CustomerProfile() {
 
       {/* Archive / Restore confirmation */}
       <Dialog open={isArchiveOpen} onOpenChange={(open) => { if (!open) setIsArchiveOpen(false); }}>
-        <DialogContent showCloseButton={false} className="mts-modal-surface w-[calc(100vw-1.5rem)] sm:w-full max-w-md rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
+        <DialogContent showCloseButton={false} className="mts-modal-surface w-[calc(100vw-1.5rem)] sm:w-full max-w-md rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-[var(--surface)] border border-[var(--line)] shadow-2xl">
           <div className="flex items-start gap-4">
             <div className={cn(
               "w-11 h-11 rounded-2xl flex items-center justify-center shrink-0",
-              customer?.archived ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400" : "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400"
+              customer?.archived ? "bg-[var(--ok-soft)] text-[var(--ok)]" : "bg-[var(--bad-soft)] text-[var(--bad)]"
             )}>
               {customer?.archived ? <RotateCcw className="w-5 h-5 shrink-0" /> : <Archive className="w-5 h-5 shrink-0" />}
             </div>
             <div className="min-w-0">
-              <DialogTitle className="text-base font-extrabold text-slate-900 dark:text-white">
+              <DialogTitle className="text-base font-extrabold text-[var(--ink)]">
                 {customer?.archived ? 'Restore Customer?' : 'Archive Customer?'}
               </DialogTitle>
-              <DialogDescription className="text-sm text-slate-500 dark:text-slate-400 mt-1.5 break-words">
+              <DialogDescription className="text-sm text-[var(--ink-2)] mt-1.5 break-words">
                 {customer?.archived
                   ? `This will make ${customer?.name} visible in the Customer Hub again. All historical repair, warranty, and courier records remain intact.`
                   : `This will hide ${customer?.name} from the Customer Hub while keeping all repair, warranty, and courier history intact. You can restore it later from the "Archived" view.`}
@@ -1282,7 +1282,7 @@ export default function CustomerProfile() {
           </div>
 
           {!customer?.archived && canHardDelete && (customer?.totalRepairs || 0) === 0 && (
-            <div className="mt-4 flex items-start gap-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-100 dark:border-rose-900/60 p-3 text-xs text-rose-700 dark:text-rose-300">
+            <div className="mt-4 flex items-start gap-2 rounded-xl bg-[var(--bad-soft)] border border-[var(--bad)]/30 p-3 text-xs text-[var(--bad)]">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>This customer has no repair or warranty history, so it can also be permanently deleted. Archiving is recommended to avoid accidental data loss.</span>
             </div>
@@ -1292,7 +1292,7 @@ export default function CustomerProfile() {
             <Button
               variant="ghost"
               onClick={() => setIsArchiveOpen(false)}
-              className="rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 cursor-pointer"
+              className="rounded-xl text-xs font-bold text-[var(--ink-2)] cursor-pointer"
             >
               Cancel
             </Button>
@@ -1331,14 +1331,14 @@ export default function CustomerProfile() {
 
       {/* Discard unsaved changes */}
       <Dialog open={isDiscardOpen} onOpenChange={(open) => { if (!open) setIsDiscardOpen(false); }}>
-        <DialogContent showCloseButton={false} className="mts-modal-surface w-[calc(100vw-1.5rem)] sm:w-full max-w-sm rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
+        <DialogContent showCloseButton={false} className="mts-modal-surface w-[calc(100vw-1.5rem)] sm:w-full max-w-sm rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-[var(--surface)] border border-[var(--line)] shadow-2xl">
           <div className="flex items-start gap-4">
-            <div className="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-[var(--warn-soft)] text-[var(--warn)] flex items-center justify-center shrink-0">
               <AlertTriangle className="w-5 h-5 shrink-0" />
             </div>
             <div className="min-w-0">
-              <DialogTitle className="text-base font-extrabold text-slate-900 dark:text-white">Discard changes?</DialogTitle>
-              <DialogDescription className="text-sm text-slate-500 dark:text-slate-400 mt-1.5 break-words">
+              <DialogTitle className="text-base font-extrabold text-[var(--ink)]">Discard changes?</DialogTitle>
+              <DialogDescription className="text-sm text-[var(--ink-2)] mt-1.5 break-words">
                 You have unsaved changes to this customer. If you leave now, your changes will be lost.
               </DialogDescription>
             </div>
@@ -1347,7 +1347,7 @@ export default function CustomerProfile() {
             <Button
               variant="ghost"
               onClick={() => setIsDiscardOpen(false)}
-              className="rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
+              className="rounded-xl text-xs font-bold text-[var(--ink-2)] cursor-pointer"
             >
               Continue Editing
             </Button>

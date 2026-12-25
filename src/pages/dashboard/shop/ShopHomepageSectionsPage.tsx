@@ -217,7 +217,7 @@ export default function ShopHomepageSectionsPage() {
       {/* Summary & Permission Notice */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-default)] bg-[var(--surface-secondary)] px-4 py-3">
         <div className="flex items-center gap-2.5 text-xs text-[var(--text-secondary)]">
-          <LayoutTemplate className="w-4 h-4 text-cyan-500 shrink-0" />
+          <LayoutTemplate className="w-4 h-4 text-[var(--info)] shrink-0" />
           <span>
             <strong className="text-[var(--text-primary)]">{enabledCount}</strong> of{' '}
             <strong className="text-[var(--text-primary)]">{sections.length}</strong> storefront sections active
@@ -260,8 +260,8 @@ export default function ShopHomepageSectionsPage() {
                         className={cn(
                           'text-[10px] font-bold rounded-md px-2 py-0.5',
                           section.enabled
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                            : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                            ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
+                            : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
                         )}
                       >
                         {section.enabled ? 'Visible' : 'Hidden'}

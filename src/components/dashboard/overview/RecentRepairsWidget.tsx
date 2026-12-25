@@ -34,7 +34,7 @@ export const RecentRepairsWidget: React.FC<RecentRepairsWidgetProps> = ({ repair
           variant="ghost"
           size="sm"
           onClick={() => navigate('/dashboard/repairs')}
-          className="text-xs font-semibold text-[var(--accent-primary)] dark:text-[var(--accent-light)] hover:bg-[var(--accent-subtle)] h-8 px-2.5 rounded-xl shrink-0"
+          className="text-xs font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-subtle)] h-8 px-2.5 rounded-xl shrink-0"
         >
           <span>All Repairs</span>
           <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -66,7 +66,7 @@ export const RecentRepairsWidget: React.FC<RecentRepairsWidgetProps> = ({ repair
                   onClick={() => navigate(`/dashboard/repairs?search=${r.repairNumber}`)}
                   className="hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
                 >
-                  <td className="py-3 pr-2 font-mono font-bold text-[var(--accent-primary)] dark:text-[var(--accent-light)] whitespace-nowrap">
+                  <td className="py-3 pr-2 font-mono font-bold text-[var(--accent-primary)] whitespace-nowrap">
                     {r.repairNumber}
                   </td>
                   <td className="py-3 px-2">

@@ -76,7 +76,7 @@ export const TechnicianOverview: React.FC<TechnicianOverviewProps> = ({ data }) 
       {incomingTransfers.length > 0 && (
         <div className="p-4 rounded-2xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mts-shell-card">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-[var(--surface-primary)] border border-[var(--accent-border)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shrink-0">
+            <div className="p-2 rounded-xl bg-[var(--surface-primary)] border border-[var(--accent-border)] text-[var(--accent-primary)] shrink-0">
               <ArrowRightLeft className="w-4 h-4" />
             </div>
             <div>
@@ -121,7 +121,7 @@ export const TechnicianOverview: React.FC<TechnicianOverviewProps> = ({ data }) 
             variant="ghost"
             size="sm"
             onClick={() => navigate('/dashboard/repairs')}
-            className="text-xs font-semibold text-[var(--accent-primary)] dark:text-[var(--accent-light)] hover:bg-[var(--accent-subtle)] h-8 px-2.5 rounded-xl shrink-0"
+            className="text-xs font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-subtle)] h-8 px-2.5 rounded-xl shrink-0"
           >
             <span>View All</span>
             <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -146,7 +146,7 @@ export const TechnicianOverview: React.FC<TechnicianOverviewProps> = ({ data }) 
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <span className="font-mono text-xs font-bold text-[var(--accent-primary)] dark:text-[var(--accent-light)]">{repair.repairNumber}</span>
+                    <span className="font-mono text-xs font-bold text-[var(--accent-primary)]">{repair.repairNumber}</span>
                     {['URGENT', 'HIGH'].includes((repair.priority || '').toUpperCase()) && (
                       <StatusBadge status={repair.priority} kind="priority" />
                     )}

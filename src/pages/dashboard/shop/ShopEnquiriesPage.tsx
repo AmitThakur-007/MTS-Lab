@@ -199,9 +199,9 @@ export default function ShopEnquiriesPage() {
       </div>
 
       {/* Honest Tracking Scope Notice */}
-      <div className="rounded-2xl border border-cyan-200 dark:border-cyan-900/70 bg-cyan-50/70 dark:bg-cyan-950/30 px-4 py-3 flex items-start gap-2.5">
-        <Info className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0 mt-0.5" />
-        <p className="text-xs text-cyan-950 dark:text-cyan-200 leading-relaxed">
+      <div className="rounded-2xl border border-[var(--info)]/30 bg-[var(--info-soft)] px-4 py-3 flex items-start gap-2.5">
+        <Info className="w-4 h-4 text-[var(--info)] shrink-0 mt-0.5" />
+        <p className="text-xs text-[var(--info)] leading-relaxed">
           Records below capture customer <span className="font-bold">WhatsApp enquiry initiations</span> (button clicks with generated product context). Final messaging happens inside WhatsApp on{' '}
           <span className="font-mono font-bold">+977 9869276668</span>.
         </p>
@@ -421,7 +421,7 @@ export default function ShopEnquiriesPage() {
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label="Open WhatsApp follow-up"
-                            className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
+                            className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-[var(--ok)] hover:bg-[var(--ok-soft)]"
                           >
                             <MessageCircle className="w-3.5 h-3.5" />
                           </a>
@@ -527,7 +527,7 @@ export default function ShopEnquiriesPage() {
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label="Open WhatsApp reply"
-                            className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
+                            className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-[var(--ok)] hover:bg-[var(--ok-soft)]"
                           >
                             <MessageCircle className="w-3.5 h-3.5" />
                           </a>
@@ -553,7 +553,7 @@ export default function ShopEnquiriesPage() {
                               variant="ghost"
                               size="icon"
                               aria-label="Delete enquiry log"
-                              className="h-8 w-8 rounded-lg text-rose-500 hover:text-rose-600 cursor-pointer"
+                              className="h-8 w-8 rounded-lg text-[var(--bad)] hover:text-[var(--bad)] cursor-pointer"
                               onClick={() => setDeleteTarget(item)}
                             >
                               <Trash2 className="w-3.5 h-3.5" />

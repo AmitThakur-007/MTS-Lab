@@ -550,10 +550,10 @@ export default function Settings() {
     <div className="w-full max-w-6xl 2xl:max-w-[1440px] min-[1920px]:max-w-[1520px] mx-auto space-y-6 pb-20 min-w-0 overflow-x-clip">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div className="flex flex-col gap-1 min-w-0">
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)]">
             Account &amp; Workspace Settings
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
+          <p className="text-xs sm:text-sm text-[var(--ink-2)] font-medium">
             Manage your profile identity, display appearance, security credentials, and active terminals.
           </p>
         </div>
@@ -564,40 +564,40 @@ export default function Settings() {
         onValueChange={(val) => setActiveTab(val as SettingsTabSkeletonKey)}
         className="space-y-6 min-w-0"
       >
-        <TabsList className="bg-slate-100/90 dark:bg-slate-800/80 p-1.5 rounded-xl h-auto flex flex-wrap gap-1 border border-slate-200/70 dark:border-slate-700/70 w-full sm:w-fit">
+        <TabsList className="bg-[var(--raised)] p-1.5 rounded-xl h-auto flex flex-wrap gap-1 border border-[var(--line)] w-full sm:w-fit">
           <TabsTrigger
             value="profile"
-            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-[var(--ink-2)] data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] data-[state=active]:shadow-xs transition-all cursor-pointer"
           >
             <UserIcon className="h-4 w-4 mr-1.5 shrink-0" /> Identity
           </TabsTrigger>
           <TabsTrigger
             value="appearance"
-            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-[var(--ink-2)] data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] data-[state=active]:shadow-xs transition-all cursor-pointer"
           >
             <Palette className="h-4 w-4 mr-1.5 shrink-0" /> Display &amp; Theme
           </TabsTrigger>
           <TabsTrigger
             value="workspace"
-            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-[var(--ink-2)] data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] data-[state=active]:shadow-xs transition-all cursor-pointer"
           >
             <SlidersHorizontal className="h-4 w-4 mr-1.5 shrink-0" /> Shop &amp; Locale
           </TabsTrigger>
           <TabsTrigger
             value="security"
-            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-[var(--ink-2)] data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] data-[state=active]:shadow-xs transition-all cursor-pointer"
           >
             <Lock className="h-4 w-4 mr-1.5 shrink-0" /> Security
           </TabsTrigger>
           <TabsTrigger
             value="sessions"
-            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-[var(--ink-2)] data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] data-[state=active]:shadow-xs transition-all cursor-pointer"
           >
             <Monitor className="h-4 w-4 mr-1.5 shrink-0" /> Sessions
           </TabsTrigger>
           <TabsTrigger
             value="activity"
-            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+            className="min-h-[44px] sm:min-h-[38px] rounded-lg py-2 px-3.5 text-xs sm:text-sm font-semibold text-[var(--ink-2)] data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--ink)] data-[state=active]:shadow-xs transition-all cursor-pointer"
           >
             <History className="h-4 w-4 mr-1.5 shrink-0" /> Logs
           </TabsTrigger>
@@ -632,14 +632,14 @@ export default function Settings() {
             <div className="pt-14 pb-5 px-5 sm:px-8">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div className="min-w-0">
-                  <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight truncate">
+                  <h3 className="text-xl sm:text-2xl font-bold text-[var(--ink)] tracking-tight truncate">
                     {user?.name || 'Team Member'}
                   </h3>
                   <div className="flex flex-wrap items-center gap-2 mt-1.5">
                     <Badge className="bg-indigo-600 text-white font-semibold px-3 py-0.5 rounded-full text-[11px] tracking-wide">
                       {formatRoleLabel(user?.role)}
                     </Badge>
-                    <span className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1 text-xs">
+                    <span className="text-[var(--ink-2)] font-medium flex items-center gap-1 text-xs">
                       <MapPin className="h-3.5 w-3.5 shrink-0" /> {user?.address || 'Location Not Set'}
                     </span>
                   </div>
@@ -648,7 +648,7 @@ export default function Settings() {
                 {!isEditing ? (
                   <Button
                     onClick={() => setIsEditing(true)}
-                    className="rounded-xl h-10 px-5 font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 cursor-pointer shrink-0"
+                    className="rounded-xl h-10 px-5 font-semibold bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--ink)] cursor-pointer shrink-0"
                   >
                     <Edit2 className="h-4 w-4 mr-2" /> Update Profile
                   </Button>
@@ -658,7 +658,7 @@ export default function Settings() {
                       type="button"
                       variant="outline"
                       onClick={handleCancelEdit}
-                      className="rounded-xl h-10 px-4 font-semibold border-slate-200 dark:border-slate-700 cursor-pointer"
+                      className="rounded-xl h-10 px-4 font-semibold border-[var(--line)] cursor-pointer"
                     >
                       Cancel
                     </Button>
@@ -687,11 +687,11 @@ export default function Settings() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <div className="space-y-4">
                       <div className="space-y-1.5">
-                        <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                        <Label className="font-bold text-xs text-[var(--ink-2)]">
                           Full Name
                         </Label>
                         <Input
-                          className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                          className="h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] font-medium text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                           value={profileForm.name}
                           onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
                           required
@@ -699,28 +699,28 @@ export default function Settings() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                        <Label className="font-bold text-xs text-[var(--ink-2)]">
                           System Username
                         </Label>
                         <Input
-                          className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                          className="h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] font-medium text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                           value={profileForm.username}
                           onChange={(e) => setProfileForm({ ...profileForm, username: e.target.value })}
                         />
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                        <Label className="font-bold text-xs text-[var(--ink-2)]">
                           Registered Email (Verified)
                         </Label>
                         <Input
                           type="email"
                           readOnly
                           disabled
-                          className="h-11 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 font-medium text-slate-600 dark:text-slate-400 cursor-not-allowed"
+                          className="h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] font-medium text-[var(--ink-2)] cursor-not-allowed"
                           value={user?.email || ''}
                         />
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <p className="text-[11px] text-[var(--ink-2)]">
                           Email changes require verification under the Security tab or Super Admin approval.
                         </p>
                       </div>
@@ -728,11 +728,11 @@ export default function Settings() {
 
                     <div className="space-y-4">
                       <div className="space-y-1.5">
-                        <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                        <Label className="font-bold text-xs text-[var(--ink-2)]">
                           Phone Number
                         </Label>
                         <Input
-                          className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                          className="h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] font-medium text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                           placeholder="e.g. 98XXXXXXXX"
                           value={profileForm.phoneNumber}
                           onChange={(e) =>
@@ -742,11 +742,11 @@ export default function Settings() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                        <Label className="font-bold text-xs text-[var(--ink-2)]">
                           Department
                         </Label>
                         <Input
-                          className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                          className="h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] font-medium text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                           value={profileForm.department}
                           onChange={(e) =>
                             setProfileForm({ ...profileForm, department: e.target.value })
@@ -755,11 +755,11 @@ export default function Settings() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                        <Label className="font-bold text-xs text-[var(--ink-2)]">
                           Address
                         </Label>
                         <Input
-                          className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                          className="h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] font-medium text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                           value={profileForm.address}
                           onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
                         />
@@ -768,7 +768,7 @@ export default function Settings() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                    <Label className="font-bold text-xs text-[var(--ink-2)]">
                       Profile Photo
                     </Label>
                     <ImageUpload
@@ -780,86 +780,86 @@ export default function Settings() {
                 </form>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3.5 min-w-0">
-                    <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-700 border border-slate-200/60 dark:border-slate-600 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+                  <div className="p-4 sm:p-5 rounded-xl bg-[var(--raised)] border border-[var(--line)] flex items-start gap-3.5 min-w-0">
+                    <div className="h-10 w-10 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center text-[var(--brand)] shrink-0">
                       <Mail className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-bold text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">
+                      <p className="font-bold text-[11px] text-[var(--ink-2)] uppercase tracking-wider mb-0.5">
                         Electronic Mail
                       </p>
-                      <p className="font-semibold text-sm text-slate-900 dark:text-white break-all">
+                      <p className="font-semibold text-sm text-[var(--ink)] break-all">
                         {user?.email}
                       </p>
                     </div>
                   </div>
 
-                  <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3.5 min-w-0">
-                    <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-700 border border-slate-200/60 dark:border-slate-600 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                  <div className="p-4 sm:p-5 rounded-xl bg-[var(--raised)] border border-[var(--line)] flex items-start gap-3.5 min-w-0">
+                    <div className="h-10 w-10 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center text-[var(--ok)] shrink-0">
                       <Phone className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-bold text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">
+                      <p className="font-bold text-[11px] text-[var(--ink-2)] uppercase tracking-wider mb-0.5">
                         Phone Number
                       </p>
-                      <p className="font-semibold text-sm text-slate-900 dark:text-white">
+                      <p className="font-semibold text-sm text-[var(--ink)]">
                         {user?.phoneNumber || 'Unlinked'}
                       </p>
                     </div>
                   </div>
 
-                  <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3.5 min-w-0">
-                    <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-700 border border-slate-200/60 dark:border-slate-600 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+                  <div className="p-4 sm:p-5 rounded-xl bg-[var(--raised)] border border-[var(--line)] flex items-start gap-3.5 min-w-0">
+                    <div className="h-10 w-10 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center text-[var(--warn)] shrink-0">
                       <AtSign className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-bold text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">
+                      <p className="font-bold text-[11px] text-[var(--ink-2)] uppercase tracking-wider mb-0.5">
                         System Handle
                       </p>
-                      <p className="font-semibold text-sm text-slate-900 dark:text-white truncate">
+                      <p className="font-semibold text-sm text-[var(--ink)] truncate">
                         @{user?.username || user?.name?.toLowerCase().replace(/\s+/g, '') || 'staff'}
                       </p>
                     </div>
                   </div>
 
-                  <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3.5 min-w-0">
-                    <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-700 border border-slate-200/60 dark:border-slate-600 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+                  <div className="p-4 sm:p-5 rounded-xl bg-[var(--raised)] border border-[var(--line)] flex items-start gap-3.5 min-w-0">
+                    <div className="h-10 w-10 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center text-[var(--bad)] shrink-0">
                       <Building2 className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-bold text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">
+                      <p className="font-bold text-[11px] text-[var(--ink-2)] uppercase tracking-wider mb-0.5">
                         Department
                       </p>
-                      <p className="font-semibold text-sm text-slate-900 dark:text-white truncate">
+                      <p className="font-semibold text-sm text-[var(--ink)] truncate">
                         {user?.department || 'Operations'}
                       </p>
                     </div>
                   </div>
 
-                  <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3.5 min-w-0">
-                    <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-700 border border-slate-200/60 dark:border-slate-600 flex items-center justify-center text-slate-600 dark:text-slate-300 shrink-0">
+                  <div className="p-4 sm:p-5 rounded-xl bg-[var(--raised)] border border-[var(--line)] flex items-start gap-3.5 min-w-0">
+                    <div className="h-10 w-10 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center text-[var(--ink-2)] shrink-0">
                       <BadgeCheck className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-bold text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">
+                      <p className="font-bold text-[11px] text-[var(--ink-2)] uppercase tracking-wider mb-0.5">
                         Personnel ID
                       </p>
-                      <p className="font-mono text-xs font-semibold text-slate-900 dark:text-white truncate">
+                      <p className="font-mono text-xs font-semibold text-[var(--ink)] truncate">
                         {user?.id}
                       </p>
                     </div>
                   </div>
 
-                  <div className="bg-indigo-600 dark:bg-indigo-700 p-5 rounded-xl text-white flex flex-col justify-between">
+                  <div className="bg-[var(--brand-fill)] p-5 rounded-xl text-[var(--on-brand)] flex flex-col justify-between">
                     <div className="flex items-center justify-between">
                       <Shield className="h-6 w-6 opacity-85" />
-                      <Badge className="bg-white/15 text-white border-none text-[10px]">
+                      <Badge className="bg-[var(--surface)]/15 text-[var(--on-brand)] border-none text-[10px]">
                         VERIFIED ROLE
                       </Badge>
                     </div>
                     <div className="mt-3">
                       <h4 className="text-base font-bold tracking-tight">Access Clearance</h4>
-                      <p className="text-indigo-100/90 text-xs font-medium mt-0.5">
+                      <p className="text-[var(--on-brand)] opacity-90 text-xs font-medium mt-0.5">
                         Authorized for {formatRoleLabel(user?.role)} operations
                       </p>
                     </div>
@@ -903,13 +903,13 @@ export default function Settings() {
                   const festivalMeta = getFestivalBadgeMeta(globalTheme.activeFestival);
                   const FestivalIcon = festivalMeta.icon;
                   return (
-                    <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs sm:text-sm flex items-start gap-3">
-                      <FestivalIcon className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                    <div className="p-4 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/30 text-[var(--warn)] text-xs sm:text-sm flex items-start gap-3">
+                      <FestivalIcon className="h-4 w-4 shrink-0 mt-0.5 text-[var(--warn)]" aria-hidden="true" />
                       <div>
                         <p className="font-semibold">
                           Global Festival Mode Active ({festivalMeta.label.toUpperCase()})
                         </p>
-                        <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
+                        <p className="text-xs text-[var(--warn)] mt-0.5">
                           {globalTheme.festivalGreeting}.{' '}
                           {supportsAppearanceSwitch
                             ? 'You can switch between Light, Dark, Night, and System appearance below while keeping the seasonal theme active.'
@@ -938,7 +938,7 @@ export default function Settings() {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="p-2 rounded-lg bg-[var(--surface-primary)] border border-[var(--border-default)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shrink-0">
+                            <div className="p-2 rounded-lg bg-[var(--surface-primary)] border border-[var(--border-default)] text-[var(--accent-primary)] shrink-0">
                               <Icon className="h-4 w-4" />
                             </div>
                             <span className="font-semibold text-sm text-[var(--text-primary)] truncate">
@@ -1006,42 +1006,42 @@ export default function Settings() {
             </CardHeader>
             <CardContent className="p-5 sm:p-6 pt-3 space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div className="p-4 rounded-xl bg-[var(--raised)] border border-[var(--line)]">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
                     Service Lab Identity
                   </p>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1">
+                  <p className="text-sm font-semibold text-[var(--ink)] mt-1">
                     Mobile Technology Station — Kathmandu Central Lab
                   </p>
                 </div>
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div className="p-4 rounded-xl bg-[var(--raised)] border border-[var(--line)]">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
                     Billing Currency
                   </p>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1">
+                  <p className="text-sm font-semibold text-[var(--ink)] mt-1">
                     Nepalese Rupee — NPR (Rs.)
                   </p>
                 </div>
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div className="p-4 rounded-xl bg-[var(--raised)] border border-[var(--line)]">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
                     Operational Timezone
                   </p>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1">
+                  <p className="text-sm font-semibold text-[var(--ink)] mt-1">
                     Nepal Standard Time — Asia/Kathmandu (UTC+05:45)
                   </p>
                 </div>
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div className="p-4 rounded-xl bg-[var(--raised)] border border-[var(--line)]">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
                     Intake &amp; Logistics Channels
                   </p>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1">
+                  <p className="text-sm font-semibold text-[var(--ink)] mt-1">
                     Walk-In Desk &amp; Nationwide Courier Dispatch
                   </p>
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-100/70 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-start gap-3 text-xs text-slate-600 dark:text-slate-300">
-                <Info className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+              <div className="p-4 rounded-xl bg-[var(--raised)] border border-[var(--line)] flex items-start gap-3 text-xs text-[var(--ink-2)]">
+                <Info className="h-4 w-4 text-[var(--brand)] shrink-0 mt-0.5" />
                 <span>
                   Currency formatting, repair ticket prefixes, and NPT daily attendance cutoffs are centrally locked so reporting remains consistent across branches and shifts.
                 </span>
@@ -1052,17 +1052,17 @@ export default function Settings() {
 
         {/* 4. Security & Password Change */}
         <TabsContent value="security" className="space-y-6">
-          <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900">
+          <Card className="rounded-2xl border border-[var(--line)] shadow-xs overflow-hidden bg-[var(--surface)]">
             <CardHeader className="p-5 sm:p-6 pb-3">
               <div className="flex items-center gap-4">
-                <div className="h-12 w-12 bg-slate-900 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl flex items-center justify-center text-indigo-400 shrink-0">
+                <div className="h-12 w-12 bg-[var(--brand-soft)] border border-[var(--brand)]/25 rounded-xl flex items-center justify-center text-[var(--brand)] shrink-0">
                   <Key className="h-6 w-6" />
                 </div>
                 <div>
-                  <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                  <CardTitle className="text-lg sm:text-xl font-bold text-[var(--ink)]">
                     Password &amp; 2FA Verification
                   </CardTitle>
-                  <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                  <CardDescription className="text-xs sm:text-sm text-[var(--ink-2)]">
                     Password updates require your current password and a 6-digit email verification code.
                   </CardDescription>
                 </div>
@@ -1072,13 +1072,13 @@ export default function Settings() {
               {pwdStep === 'INPUT' ? (
                 <form onSubmit={handleRequestPasswordOtp} className="max-w-md space-y-4">
                   <div className="space-y-1.5">
-                    <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                    <Label className="font-bold text-xs text-[var(--ink-2)]">
                       Current Password
                     </Label>
                     <Input
                       type="password"
                       placeholder="Enter existing password"
-                      className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-white"
+                      className="h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] font-medium text-[var(--ink)]"
                       value={passForm.currentPassword}
                       onChange={(e) =>
                         setPassForm({ ...passForm, currentPassword: e.target.value })
@@ -1087,26 +1087,26 @@ export default function Settings() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                    <Label className="font-bold text-xs text-[var(--ink-2)]">
                       New Password
                     </Label>
                     <Input
                       type="password"
                       placeholder="Minimum 8 characters"
-                      className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-white"
+                      className="h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] font-medium text-[var(--ink)]"
                       value={passForm.newPassword}
                       onChange={(e) => setPassForm({ ...passForm, newPassword: e.target.value })}
                       required
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                    <Label className="font-bold text-xs text-[var(--ink-2)]">
                       Confirm New Password
                     </Label>
                     <Input
                       type="password"
                       placeholder="Re-enter new password"
-                      className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-white"
+                      className="h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] font-medium text-[var(--ink)]"
                       value={passForm.confirmPassword}
                       onChange={(e) =>
                         setPassForm({ ...passForm, confirmPassword: e.target.value })
@@ -1117,7 +1117,7 @@ export default function Settings() {
                   <Button
                     type="submit"
                     disabled={pwdLoading}
-                    className="h-11 w-full sm:w-auto px-6 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold text-sm cursor-pointer"
+                    className="h-11 w-full sm:w-auto px-6 rounded-xl bg-[var(--ink)] text-[var(--surface)] font-semibold text-sm cursor-pointer"
                   >
                     {pwdLoading ? (
                       <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -1129,19 +1129,19 @@ export default function Settings() {
                 </form>
               ) : (
                 <form onSubmit={handleConfirmPasswordChange} className="max-w-md space-y-4">
-                  <div className="p-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200 text-xs font-medium">
+                  <div className="p-4 rounded-xl bg-[var(--brand-soft)] border border-[var(--brand)]/30 text-[var(--brand)] text-xs font-medium">
                     A 6-digit verification code was sent to <b>{pwdEmailMasked}</b>. Enter it below to finalize your password change.
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                    <Label className="font-bold text-xs text-[var(--ink-2)]">
                       6-Digit Email Code
                     </Label>
                     <Input
                       type="text"
                       maxLength={6}
                       placeholder="000000"
-                      className="h-12 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-center text-xl tracking-widest text-slate-900 dark:text-white"
+                      className="h-12 rounded-xl bg-[var(--raised)] border border-[var(--line)] font-bold text-center text-xl tracking-widest text-[var(--ink)]"
                       value={passForm.code}
                       onChange={(e) =>
                         setPassForm({ ...passForm, code: e.target.value.replace(/\D/g, '') })
@@ -1168,7 +1168,7 @@ export default function Settings() {
                       type="button"
                       variant="outline"
                       onClick={() => setPwdStep('INPUT')}
-                      className="h-11 rounded-xl font-semibold px-4 border-slate-200 dark:border-slate-700"
+                      className="h-11 rounded-xl font-semibold px-4 border-[var(--line)]"
                     >
                       Cancel
                     </Button>
@@ -1180,19 +1180,19 @@ export default function Settings() {
 
           {/* Super Admin Email Change Section (Exclusive to SUPER_ADMIN) */}
           {isSuperAdmin && (
-            <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900">
+            <Card className="rounded-2xl border border-[var(--line)] shadow-xs overflow-hidden bg-[var(--surface)]">
               <CardHeader className="p-5 sm:p-6 pb-3">
                 <div className="flex items-center gap-4">
-                  <div className="h-12 w-12 bg-slate-900 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl flex items-center justify-center text-amber-400 shrink-0">
+                  <div className="h-12 w-12 bg-[var(--warn-soft)] border border-[var(--warn)]/25 rounded-xl flex items-center justify-center text-[var(--warn)] shrink-0">
                     <Mail className="h-6 w-6" />
                   </div>
                   <div>
-                    <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                    <CardTitle className="text-lg sm:text-xl font-bold text-[var(--ink)]">
                       Primary Super Admin Email
                     </CardTitle>
-                    <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                    <CardDescription className="text-xs sm:text-sm text-[var(--ink-2)]">
                       Current Primary:{' '}
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      <span className="font-semibold text-[var(--ink)]">
                         {user?.email}
                       </span>
                     </CardDescription>
@@ -1202,17 +1202,17 @@ export default function Settings() {
               <CardContent className="p-5 sm:p-6 pt-3">
                 {emailChangeStep === 'IDLE' && (
                   <form onSubmit={handleEmailChangeRequest} className="max-w-md space-y-4">
-                    <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                    <p className="text-xs text-[var(--ink-2)] font-medium">
                       Changing the primary Super Admin email requires two-step OTP verification on both your current and new email addresses.
                     </p>
                     <div className="space-y-1.5">
-                      <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                      <Label className="font-bold text-xs text-[var(--ink-2)]">
                         Verify Super Admin Password
                       </Label>
                       <Input
                         type="password"
                         placeholder="Current password"
-                        className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-white"
+                        className="h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] font-medium text-[var(--ink)]"
                         value={emailChangeCurrentPass}
                         onChange={(e) => setEmailChangeCurrentPass(e.target.value)}
                         required
@@ -1221,7 +1221,7 @@ export default function Settings() {
                     <Button
                       type="submit"
                       disabled={emailChangeLoading || !emailChangeCurrentPass}
-                      className="h-11 w-full sm:w-auto px-6 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold text-sm cursor-pointer"
+                      className="h-11 w-full sm:w-auto px-6 rounded-xl bg-[var(--ink)] text-[var(--surface)] font-semibold text-sm cursor-pointer"
                     >
                       {emailChangeLoading ? (
                         <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -1235,19 +1235,19 @@ export default function Settings() {
 
                 {emailChangeStep === 'STEP1_OTP' && (
                   <form onSubmit={handleEmailChangeVerifyCurrent} className="max-w-md space-y-4">
-                    <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-medium">
+                    <div className="p-4 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/30 text-[var(--warn)] text-xs font-medium">
                       Step 1 of 2: Enter the 6-digit code sent to <b>{user?.email}</b> and specify the new email address.
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                      <Label className="font-bold text-xs text-[var(--ink-2)]">
                         Current Email Code
                       </Label>
                       <Input
                         type="text"
                         maxLength={6}
                         placeholder="000000"
-                        className="h-12 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-center text-xl tracking-widest text-slate-900 dark:text-white"
+                        className="h-12 rounded-xl bg-[var(--raised)] border border-[var(--line)] font-bold text-center text-xl tracking-widest text-[var(--ink)]"
                         value={emailChangeCurrentOtp}
                         onChange={(e) =>
                           setEmailChangeCurrentOtp(e.target.value.replace(/\D/g, ''))
@@ -1258,13 +1258,13 @@ export default function Settings() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                      <Label className="font-bold text-xs text-[var(--ink-2)]">
                         New Super Admin Email Address
                       </Label>
                       <Input
                         type="email"
                         placeholder="e.g. newadmin@mtslab.com"
-                        className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-sm text-slate-900 dark:text-white"
+                        className="h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] font-medium text-sm text-[var(--ink)]"
                         value={emailChangeNewEmail}
                         onChange={(e) => setEmailChangeNewEmail(e.target.value)}
                         required
@@ -1279,7 +1279,7 @@ export default function Settings() {
                           emailChangeCurrentOtp.length !== 6 ||
                           !emailChangeNewEmail
                         }
-                        className="h-11 flex-1 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold text-sm cursor-pointer"
+                        className="h-11 flex-1 rounded-xl bg-[var(--ink)] text-[var(--surface)] font-semibold text-sm cursor-pointer"
                       >
                         {emailChangeLoading ? (
                           <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -1292,7 +1292,7 @@ export default function Settings() {
                         type="button"
                         variant="outline"
                         onClick={() => setEmailChangeStep('IDLE')}
-                        className="h-11 rounded-xl font-semibold px-4 border-slate-200 dark:border-slate-700"
+                        className="h-11 rounded-xl font-semibold px-4 border-[var(--line)]"
                       >
                         Cancel
                       </Button>
@@ -1302,19 +1302,19 @@ export default function Settings() {
 
                 {emailChangeStep === 'STEP3_CONFIRM_OTP' && (
                   <form onSubmit={handleEmailChangeConfirm} className="max-w-md space-y-4">
-                    <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-xs font-medium">
+                    <div className="p-4 rounded-xl bg-[var(--ok-soft)] border border-[var(--ok)]/30 text-[var(--ok)] text-xs font-medium">
                       Step 2 of 2: Enter the 6-digit confirmation code sent to <b>{emailChangeNewEmail}</b>.
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label className="font-bold text-xs text-slate-600 dark:text-slate-300">
+                      <Label className="font-bold text-xs text-[var(--ink-2)]">
                         New Email Confirmation Code
                       </Label>
                       <Input
                         type="text"
                         maxLength={6}
                         placeholder="000000"
-                        className="h-12 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-center text-xl tracking-widest text-slate-900 dark:text-white"
+                        className="h-12 rounded-xl bg-[var(--raised)] border border-[var(--line)] font-bold text-center text-xl tracking-widest text-[var(--ink)]"
                         value={emailChangeNewOtp}
                         onChange={(e) => setEmailChangeNewOtp(e.target.value.replace(/\D/g, ''))}
                         required
@@ -1339,7 +1339,7 @@ export default function Settings() {
                         type="button"
                         variant="outline"
                         onClick={() => setEmailChangeStep('IDLE')}
-                        className="h-11 rounded-xl font-semibold px-4 border-slate-200 dark:border-slate-700"
+                        className="h-11 rounded-xl font-semibold px-4 border-[var(--line)]"
                       >
                         Cancel
                       </Button>
@@ -1350,17 +1350,17 @@ export default function Settings() {
             </Card>
           )}
 
-          <Card className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20 p-5 sm:p-6">
+          <Card className="rounded-2xl border border-[var(--bad)]/30 bg-[var(--bad-soft)] p-5 sm:p-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-start gap-3.5 max-w-xl">
                 <div className="p-2.5 bg-rose-600 rounded-xl text-white shrink-0">
                   <ShieldAlert className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-base sm:text-lg font-bold text-[var(--ink)]">
                     Terminate All Active Sessions
                   </h3>
-                  <p className="mt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                  <p className="mt-1 text-xs sm:text-sm text-[var(--ink-2)]">
                     Suspect unauthorized account usage? Sign out immediately across all terminals and browsers linked to your account.
                   </p>
                 </div>
@@ -1379,13 +1379,13 @@ export default function Settings() {
 
         {/* 5. Active Sessions */}
         <TabsContent value="sessions" className="space-y-6">
-          <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900">
+          <Card className="rounded-2xl border border-[var(--line)] shadow-xs overflow-hidden bg-[var(--surface)]">
             <CardHeader className="p-5 sm:p-6 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                <CardTitle className="text-lg sm:text-xl font-bold text-[var(--ink)]">
                   Active Device Sessions
                 </CardTitle>
-                <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                <CardDescription className="text-xs sm:text-sm text-[var(--ink-2)]">
                   Terminals currently signed in with your MTS Lab account.
                 </CardDescription>
               </div>
@@ -1396,7 +1396,7 @@ export default function Settings() {
                   size="sm"
                   onClick={() => fetchSessions({ background: sessions.length > 0 })}
                   disabled={sessionsLoading || sessionsRefreshing}
-                  className="min-h-[40px] sm:min-h-[34px] rounded-xl font-semibold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="min-h-[40px] sm:min-h-[34px] rounded-xl font-semibold border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)] cursor-pointer"
                 >
                   <RefreshCw className={cn('h-3.5 w-3.5 mr-1.5', sessionsRefreshing && 'animate-spin')} />
                   Refresh
@@ -1407,7 +1407,7 @@ export default function Settings() {
                     variant="outline"
                     size="sm"
                     onClick={handleRevokeOtherSessions}
-                    className="min-h-[40px] sm:min-h-[34px] rounded-xl font-semibold border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                    className="min-h-[40px] sm:min-h-[34px] rounded-xl font-semibold border-[var(--bad)]/30 text-[var(--bad)] hover:bg-[var(--bad-soft)] cursor-pointer"
                   >
                     Revoke Other Devices
                   </Button>
@@ -1426,26 +1426,26 @@ export default function Settings() {
                   isRetrying={sessionsLoading}
                 />
               ) : sessions.length === 0 ? (
-                <div className="py-10 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
-                  <Monitor className="h-8 w-8 mx-auto text-slate-400 mb-2" />
-                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                <div className="py-10 text-center rounded-xl border border-dashed border-[var(--line)] bg-[var(--raised)]">
+                  <Monitor className="h-8 w-8 mx-auto text-[var(--ink-3)] mb-2" />
+                  <p className="text-sm font-semibold text-[var(--ink-2)]">
                     No active session records found
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  <p className="text-xs text-[var(--ink-2)] mt-1">
                     Your current session will appear here after authentication sync completes.
                   </p>
                 </div>
               ) : (
                 <>
                   {sessionsError && (
-                    <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-300">
+                    <div className="p-3 rounded-xl border border-[var(--warn)]/30 bg-[var(--warn-soft)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--warn)]">
                       <span>Latest session refresh failed: {sessionsError}</span>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => fetchSessions({ background: true })}
-                        className="h-7 rounded-lg text-xs border-amber-300 dark:border-amber-700"
+                        className="h-7 rounded-lg text-xs border-[var(--warn)]/30"
                       >
                         Retry
                       </Button>
@@ -1455,23 +1455,23 @@ export default function Settings() {
                   {paginatedSessions.data.map((sess) => (
                     <div
                       key={sess.id}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 gap-3"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl bg-[var(--raised)] border border-[var(--line)] gap-3"
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="w-11 h-11 bg-white dark:bg-slate-700 rounded-xl flex items-center justify-center border border-slate-200/70 dark:border-slate-600 shrink-0">
+                        <div className="w-11 h-11 bg-[var(--surface)] rounded-xl flex items-center justify-center border border-[var(--line)] shrink-0">
                           {sess.deviceType === 'SMARTPHONE' || sess.userAgent?.includes('Mobile') ? (
-                            <Smartphone className="h-5 w-5 text-indigo-500" />
+                            <Smartphone className="h-5 w-5 text-[var(--brand)]" />
                           ) : sess.deviceType === 'TABLET' ? (
-                            <Tablet className="h-5 w-5 text-indigo-500" />
+                            <Tablet className="h-5 w-5 text-[var(--brand)]" />
                           ) : sess.deviceType === 'LAPTOP' ? (
-                            <Laptop className="h-5 w-5 text-indigo-500" />
+                            <Laptop className="h-5 w-5 text-[var(--brand)]" />
                           ) : (
-                            <Monitor className="h-5 w-5 text-slate-500 dark:text-slate-300" />
+                            <Monitor className="h-5 w-5 text-[var(--ink-2)]" />
                           )}
                         </div>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="font-bold text-slate-900 dark:text-white text-sm sm:text-base truncate">
+                            <p className="font-bold text-[var(--ink)] text-sm sm:text-base truncate">
                               {sess.deviceName ||
                                 (sess.browser ? `${sess.browser} on ${sess.os}` : 'Work Terminal')}
                             </p>
@@ -1481,9 +1481,9 @@ export default function Settings() {
                               </Badge>
                             )}
                           </div>
-                          <div className="flex flex-wrap items-center gap-2.5 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          <div className="flex flex-wrap items-center gap-2.5 mt-1 text-xs text-[var(--ink-2)]">
                             {sess.deviceType && (
-                              <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded uppercase">
+                              <span className="text-[10px] font-bold text-[var(--brand)] bg-[var(--brand-soft)] px-2 py-0.5 rounded uppercase">
                                 {sess.deviceType}
                               </span>
                             )}
@@ -1503,7 +1503,7 @@ export default function Settings() {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleRevokeSession(sess.id)}
-                          className="min-h-[40px] sm:min-h-[34px] rounded-lg text-slate-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 self-end sm:self-center font-semibold text-xs cursor-pointer shrink-0"
+                          className="min-h-[40px] sm:min-h-[34px] rounded-lg text-[var(--ink-2)] hover:text-[var(--bad)] hover:bg-[var(--bad-soft)] self-end sm:self-center font-semibold text-xs cursor-pointer shrink-0"
                         >
                           <Trash2 className="h-4 w-4 mr-1.5" /> End Session
                         </Button>
@@ -1528,13 +1528,13 @@ export default function Settings() {
 
         {/* 6. Authentication Logs */}
         <TabsContent value="activity">
-          <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden bg-white dark:bg-slate-900 min-w-0">
+          <Card className="rounded-2xl border border-[var(--line)] shadow-xs overflow-hidden bg-[var(--surface)] min-w-0">
             <CardHeader className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <CardTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                <CardTitle className="text-lg sm:text-xl font-bold text-[var(--ink)]">
                   Authentication Activity Logs
                 </CardTitle>
-                <CardDescription className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                <CardDescription className="text-xs sm:text-sm text-[var(--ink-2)]">
                   Chronological sign-in attempts and device verification records.
                 </CardDescription>
               </div>
@@ -1544,7 +1544,7 @@ export default function Settings() {
                 size="sm"
                 onClick={() => fetchActivities({ background: activities.length > 0 })}
                 disabled={activitiesLoading || activitiesRefreshing}
-                className="min-h-[40px] sm:min-h-[34px] rounded-xl font-semibold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 self-start sm:self-auto cursor-pointer"
+                className="min-h-[40px] sm:min-h-[34px] rounded-xl font-semibold border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)] self-start sm:self-auto cursor-pointer"
               >
                 <RefreshCw className={cn('h-3.5 w-3.5 mr-1.5', activitiesRefreshing && 'animate-spin')} />
                 Refresh
@@ -1565,9 +1565,9 @@ export default function Settings() {
               </div>
             ) : activities.length === 0 ? (
               <div className="px-5 sm:px-6 pb-8">
-                <div className="py-10 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
-                  <History className="h-8 w-8 mx-auto text-slate-400 mb-2" />
-                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                <div className="py-10 text-center rounded-xl border border-dashed border-[var(--line)] bg-[var(--raised)]">
+                  <History className="h-8 w-8 mx-auto text-[var(--ink-3)] mb-2" />
+                  <p className="text-sm font-semibold text-[var(--ink-2)]">
                     No login activity recorded yet
                   </p>
                 </div>
@@ -1575,14 +1575,14 @@ export default function Settings() {
             ) : (
               <>
                 {activitiesError && (
-                  <div className="mx-5 sm:mx-6 mb-3 p-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-300">
+                  <div className="mx-5 sm:mx-6 mb-3 p-3 rounded-xl border border-[var(--warn)]/30 bg-[var(--warn-soft)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--warn)]">
                     <span>Latest activity sync failed: {activitiesError}</span>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => fetchActivities({ background: true })}
-                      className="h-7 rounded-lg text-xs border-amber-300 dark:border-amber-700"
+                      className="h-7 rounded-lg text-xs border-[var(--warn)]/30"
                     >
                       Retry
                     </Button>
@@ -1594,39 +1594,39 @@ export default function Settings() {
                   {paginatedActivities.data.map((act) => (
                     <div
                       key={act.id}
-                      className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5"
+                      className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--raised)] space-y-2.5"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="font-semibold text-slate-900 dark:text-white text-xs">
+                          <p className="font-semibold text-[var(--ink)] text-xs">
                             {new Date(act.createdAt).toLocaleDateString()}
                           </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                          <p className="text-[11px] text-[var(--ink-2)] tabular-nums">
                             {new Date(act.createdAt).toLocaleTimeString()}
                           </p>
                         </div>
                         {act.status === 'SUCCESS' ? (
-                          <div className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full font-semibold text-[11px] shrink-0">
+                          <div className="inline-flex items-center gap-1 text-[var(--ok)] bg-[var(--ok-soft)] border border-[var(--ok)]/30 px-2 py-0.5 rounded-full font-semibold text-[11px] shrink-0">
                             <CheckCircle2 className="h-3.5 w-3.5" /> Verified
                           </div>
                         ) : (
-                          <div className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-2 py-0.5 rounded-full font-semibold text-[11px] shrink-0">
+                          <div className="inline-flex items-center gap-1 text-[var(--bad)] bg-[var(--bad-soft)] border border-[var(--bad)]/30 px-2 py-0.5 rounded-full font-semibold text-[11px] shrink-0">
                             <AlertCircle className="h-3.5 w-3.5" /> Denied
                           </div>
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
                         <div className="min-w-0">
-                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
+                          <p className="text-xs font-semibold text-[var(--ink)] truncate">
                             {act.deviceName ||
                               (act.browser ? `${act.browser} on ${act.os}` : 'Device')}
                           </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <p className="text-[11px] text-[var(--ink-2)]">
                             {act.deviceType || 'DESKTOP'}
                           </p>
                         </div>
-                        <span className="font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 shrink-0">
+                        <span className="font-mono text-[11px] font-semibold text-[var(--ink-2)] bg-[var(--raised)] px-2 py-1 rounded-md border border-[var(--line)] shrink-0">
                           {act.ipAddress || 'LOCAL'}
                         </span>
                       </div>
@@ -1639,61 +1639,61 @@ export default function Settings() {
                   <div className="mts-table-scroll">
                     <table className="w-full min-w-[600px] md:min-w-0 text-left">
                       <thead>
-                        <tr className="bg-slate-50 dark:bg-slate-800/60 border-y border-slate-200/70 dark:border-slate-800">
-                          <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <tr className="bg-[var(--raised)] border-y border-[var(--line)]">
+                          <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-[var(--ink-2)]">
                             Timestamp
                           </th>
-                          <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-[var(--ink-2)]">
                             Status
                           </th>
-                          <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-[var(--ink-2)]">
                             Device / Terminal
                           </th>
-                          <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          <th className="px-4 sm:px-6 py-3.5 font-bold text-[11px] uppercase tracking-wider text-[var(--ink-2)]">
                             IP Address
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      <tbody className="divide-y divide-[var(--line)]">
                         {paginatedActivities.data.map((act) => (
                           <tr
                             key={act.id}
-                            className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                            className="hover:bg-[var(--raised)] transition-colors"
                           >
                             <td className="px-4 sm:px-6 py-3.5">
                               <div className="flex flex-col">
-                                <span className="font-semibold text-slate-900 dark:text-white text-xs sm:text-sm">
+                                <span className="font-semibold text-[var(--ink)] text-xs sm:text-sm">
                                   {new Date(act.createdAt).toLocaleDateString()}
                                 </span>
-                                <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                <span className="text-[11px] text-[var(--ink-2)] tabular-nums">
                                   {new Date(act.createdAt).toLocaleTimeString()}
                                 </span>
                               </div>
                             </td>
                             <td className="px-4 sm:px-6 py-3.5">
                               {act.status === 'SUCCESS' ? (
-                                <div className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold text-xs">
+                                <div className="inline-flex items-center gap-1.5 text-[var(--ok)] font-semibold text-xs">
                                   <CheckCircle2 className="h-4 w-4" /> Verified
                                 </div>
                               ) : (
-                                <div className="inline-flex items-center gap-1.5 text-rose-700 dark:text-rose-400 font-semibold text-xs">
+                                <div className="inline-flex items-center gap-1.5 text-[var(--bad)] font-semibold text-xs">
                                   <AlertCircle className="h-4 w-4" /> Denied
                                 </div>
                               )}
                             </td>
                             <td className="px-4 sm:px-6 py-3.5">
                               <div className="flex flex-col">
-                                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                <span className="text-xs font-semibold text-[var(--ink)]">
                                   {act.deviceName ||
                                     (act.browser ? `${act.browser} on ${act.os}` : 'Device')}
                                 </span>
-                                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                <span className="text-[11px] text-[var(--ink-2)]">
                                   {act.deviceType || 'DESKTOP'}
                                 </span>
                               </div>
                             </td>
                             <td className="px-4 sm:px-6 py-3.5">
-                              <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700">
+                              <span className="font-mono text-xs font-semibold text-[var(--ink-2)] bg-[var(--raised)] px-2.5 py-1 rounded-md border border-[var(--line)]">
                                 {act.ipAddress || 'LOCAL'}
                               </span>
                             </td>
@@ -1704,7 +1704,7 @@ export default function Settings() {
                   </div>
                 </div>
 
-                <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 dark:border-slate-800">
+                <div className="px-4 sm:px-6 py-3.5 border-t border-[var(--line)]">
                   <Pagination
                     currentPage={activitiesPage}
                     totalItems={activities.length}

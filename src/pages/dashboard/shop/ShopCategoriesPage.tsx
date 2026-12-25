@@ -249,10 +249,10 @@ export default function ShopCategoriesPage() {
   const renderStatusBadge = (cat: ShopCategoryRecord) => {
     const cls =
       cat.status === 'ACTIVE'
-        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+        ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30'
         : cat.status === 'INACTIVE'
-        ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
-        : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800';
+        ? 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30'
+        : 'bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad)]/30';
     return (
       <Badge variant="outline" className={cn('text-[10px] font-bold rounded-md px-2 py-0.5 whitespace-nowrap', cls)}>
         {SHOP_CATEGORY_STATUS_LABELS[cat.status]}
@@ -301,7 +301,7 @@ export default function ShopCategoriesPage() {
                 setReassignTargetId('');
               }}
               aria-label={`Delete ${cat.name}`}
-              className="h-8 w-8 rounded-lg cursor-pointer text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+              className="h-8 w-8 rounded-lg cursor-pointer text-[var(--bad)] hover:bg-[var(--bad-soft)]"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </Button>
@@ -596,7 +596,7 @@ export default function ShopCategoriesPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor="cat-name" className="text-xs font-bold">
-                    Category Name <span className="text-rose-500">*</span>
+                    Category Name <span className="text-[var(--bad)]">*</span>
                   </Label>
                   <Input
                     id="cat-name"
@@ -711,7 +711,7 @@ export default function ShopCategoriesPage() {
                           variant="ghost"
                           size="sm"
                           onClick={() => setImageUrl('')}
-                          className="h-7 px-2 text-[11px] text-rose-600 rounded-lg cursor-pointer"
+                          className="h-7 px-2 text-[11px] text-[var(--bad)] rounded-lg cursor-pointer"
                         >
                           Clear
                         </Button>

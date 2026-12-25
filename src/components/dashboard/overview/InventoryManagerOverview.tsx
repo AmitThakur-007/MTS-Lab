@@ -176,7 +176,7 @@ export const InventoryManagerOverview: React.FC<InventoryManagerOverviewProps> =
         <div className="space-y-6 min-w-0">
           <div className="bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-2xl p-4 sm:p-5 mts-shell-card">
             <div className="flex items-center gap-2.5 mb-4 pb-3 border-b border-[var(--border-subtle)]">
-              <div className="p-2 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] dark:text-[var(--accent-light)] shrink-0">
+              <div className="p-2 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] shrink-0">
                 <Layers className="w-4 h-4" />
               </div>
               <div className="min-w-0">
