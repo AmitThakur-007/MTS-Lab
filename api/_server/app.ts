@@ -30,7 +30,7 @@ import smsRoutes from './routes/sms';
 import technicianManagerRoutes from './routes/technicianManager';
 import jobsRoutes from './routes/jobs';
 import { getSystemThemeConfigAsync } from './services/systemThemeService';
-import { supabaseAdmin } from './config/supabase';
+import { config, supabaseAdmin } from './config/supabase';
 import { telemetryMiddleware } from './services/telemetryService';
 import { createCompressionMiddleware } from './middleware/compression';
 import { csrfProtectionMiddleware } from './utils/securityHelpers';
@@ -166,12 +166,14 @@ export function createApp() {
 
   // Operational System Health Check
   app.get('/api/health', async (_req, res) => {
-    let dbStatus = 'connected';
-    try {
-      const { error } = await supabaseAdmin.from('User').select('id').limit(1);
-      if (error) dbStatus = 'degraded';
-    } catch (_) {
-      dbStatus = 'unavailable';
+    let dbStatus = config.isSupabaseConfigured ? 'connected' : 'unconfigured';
+    if (config.isSupabaseConfigured) {
+      try {
+        const { error } = await supabaseAdmin.from('User').select('id').limit(1);
+        if (error) dbStatus = 'degraded';
+      } catch (_) {
+        dbStatus = 'unavailable';
+      }
     }
 
     const isHealthy = dbStatus === 'connected';

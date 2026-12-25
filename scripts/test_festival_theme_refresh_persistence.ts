@@ -9,10 +9,12 @@ import {
   GlobalThemeId 
 } from '../api/_server/services/systemThemeService';
 import { supabaseAdmin } from '../api/_server/config/supabase';
+import { assertNotProductionScript, requireJwtSecret } from './_securityGuard';
+assertNotProductionScript("scripts/test_festival_theme_refresh_persistence.ts");
 
 const PORT = 3000;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
-const JWT_SECRET = process.env.JWT_SECRET || 'mts-lab-super-secret-key-2026';
+const JWT_SECRET = requireJwtSecret("scripts/test_festival_theme_refresh_persistence.ts");
 
 function generateSuperAdminToken() {
   return jwt.sign(

@@ -1,8 +1,10 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
+import { assertNotProductionScript, requireEnvVar } from '../scripts/_securityGuard';
 
 dotenv.config();
+assertNotProductionScript("prisma/seed.ts");
 
 const prisma = new PrismaClient();
 
@@ -34,7 +36,7 @@ async function main() {
   });
 
   // Create Users
-  const hashedPassword = await bcrypt.hash('admin123', 10);
+  const hashedPassword = await bcrypt.hash(requireEnvVar('SEED_ADMIN_PASSWORD', 'prisma/seed.ts'), 10);
   
   await prisma.user.create({
     data: {
@@ -46,7 +48,7 @@ async function main() {
     },
   });
 
-  const techPassword = await bcrypt.hash('tech123', 10);
+  const techPassword = await bcrypt.hash(requireEnvVar('SEED_TECH_PASSWORD', 'prisma/seed.ts'), 10);
   const tech = await prisma.user.create({
     data: {
       email: 'tech@mtslab.com',
@@ -57,7 +59,7 @@ async function main() {
     },
   });
 
-  const receptionistPassword = await bcrypt.hash('recep123', 10);
+  const receptionistPassword = await bcrypt.hash(requireEnvVar('SEED_RECEP_PASSWORD', 'prisma/seed.ts'), 10);
   const recep = await prisma.user.create({
     data: {
       email: 'recep@mtslab.com',

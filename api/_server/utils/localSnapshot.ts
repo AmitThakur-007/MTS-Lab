@@ -69,6 +69,7 @@ export function isDevPermissionFallbackError(err: unknown): boolean {
   const msg = String(record.message || record.details || '').toLowerCase();
   return (
     code === '42501' ||
+    code === 'CONFIG_MISSING' ||
     msg.includes('permission denied for table') ||
     msg.includes('permission denied for relation') ||
     msg.includes('row-level security policy')

@@ -285,7 +285,12 @@ export async function broadcastServerChange(
   activeBroadcastCount += 1;
 
   try {
-    channel = supabaseAdmin.channel(targetChannel);
+    channel = supabaseAdmin.channel(targetChannel, {
+      config: {
+        private: true,
+        broadcast: { self: false },
+      },
+    });
     const result = await channel.httpSend(REALTIME_EVENT_NAME, payload, {
       timeout: HTTP_SEND_TIMEOUT_MS,
     });

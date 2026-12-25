@@ -1,9 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 import jwt from 'jsonwebtoken';
 import { buildWarrantyCertificatePdf } from '../src/services/warrantyCertificateService';
+import { assertNotProductionScript, requireJwtSecret } from './_securityGuard';
+assertNotProductionScript("scripts/test_battery_warranty.ts");
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || 'mts-lab-super-secret-key';
+const JWT_SECRET = requireJwtSecret("scripts/test_battery_warranty.ts");
 const BASE_URL = 'http://localhost:3000';
 
 async function runBatteryWarrantyTests() {

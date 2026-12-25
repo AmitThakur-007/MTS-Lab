@@ -1,8 +1,10 @@
 import jwt from 'jsonwebtoken';
 import { PrismaClient } from '@prisma/client';
+import { assertNotProductionScript, requireJwtSecret, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_attendance_system.ts");
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || "mts-lab-super-secret-key";
+const JWT_SECRET = requireJwtSecret("scripts/test_attendance_system.ts");
 const API_BASE = "http://127.0.0.1:3000/api";
 
 function generateTestToken(role: string, name: string, email: string, id: string) {
@@ -51,7 +53,7 @@ async function runAttendanceVerificationTests() {
       email: `test_sa_${timestamp}@mtslab.com`,
       name: "Attendance SuperAdmin",
       role: "SUPER_ADMIN",
-      password: "hashedpassword",
+      password: randomTestPassword(),
       branchId: testBranch.id
     }
   });
@@ -61,7 +63,7 @@ async function runAttendanceVerificationTests() {
       email: `test_adm_${timestamp}@mtslab.com`,
       name: "Attendance Admin",
       role: "ADMIN",
-      password: "hashedpassword",
+      password: randomTestPassword(),
       branchId: testBranch.id
     }
   });
@@ -71,7 +73,7 @@ async function runAttendanceVerificationTests() {
       email: `test_mgr_${timestamp}@mtslab.com`,
       name: "Attendance Manager",
       role: "MANAGER",
-      password: "hashedpassword",
+      password: randomTestPassword(),
       branchId: testBranch.id
     }
   });
@@ -81,7 +83,7 @@ async function runAttendanceVerificationTests() {
       email: `test_tech_${timestamp}@mtslab.com`,
       name: "Attendance Technician",
       role: "TECHNICIAN",
-      password: "hashedpassword",
+      password: randomTestPassword(),
       branchId: testBranch.id
     }
   });
@@ -91,7 +93,7 @@ async function runAttendanceVerificationTests() {
       email: `test_recep_${timestamp}@mtslab.com`,
       name: "Attendance Receptionist",
       role: "RECEPTIONIST",
-      password: "hashedpassword",
+      password: randomTestPassword(),
       branchId: testBranch.id
     }
   });
@@ -101,7 +103,7 @@ async function runAttendanceVerificationTests() {
       email: `test_cust_${timestamp}@mtslab.com`,
       name: "Attendance Customer",
       role: "CUSTOMER",
-      password: "hashedpassword"
+      password: randomTestPassword()
     }
   });
 

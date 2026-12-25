@@ -4,10 +4,12 @@ import jwt from 'jsonwebtoken';
 import ExcelJS from 'exceljs';
 import { PrismaClient } from '@prisma/client';
 import { parseExcelBuffer } from '../api/_server/services/excelService';
+import { assertNotProductionScript, requireJwtSecret, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_battery_warranty_excel.ts");
 
 const prisma = new PrismaClient();
 const BASE_URL = 'http://localhost:3000';
-const JWT_SECRET = process.env.JWT_SECRET || 'mts-lab-super-secret-key';
+const JWT_SECRET = requireJwtSecret("scripts/test_battery_warranty_excel.ts");
 
 // Helper to generate auth tokens
 function generateToken(role: string, email: string, name: string, id: string) {
@@ -52,7 +54,7 @@ async function runBatteryWarrantyExcelTests() {
     create: {
       email: 'test_superadmin@mtslab.com',
       username: 'test_superadmin',
-      password: 'password123',
+      password: randomTestPassword(),
       name: 'Super Admin Tester',
       role: 'SUPER_ADMIN',
       accountStatus: 'ACTIVE',
@@ -67,7 +69,7 @@ async function runBatteryWarrantyExcelTests() {
     create: {
       email: 'test_admin@mtslab.com',
       username: 'test_admin',
-      password: 'password123',
+      password: randomTestPassword(),
       name: 'Admin Tester',
       role: 'ADMIN',
       accountStatus: 'ACTIVE',
@@ -82,7 +84,7 @@ async function runBatteryWarrantyExcelTests() {
     create: {
       email: 'test_receptionist@mtslab.com',
       username: 'test_receptionist',
-      password: 'password123',
+      password: randomTestPassword(),
       name: 'Receptionist Tester',
       role: 'RECEPTIONIST',
       accountStatus: 'ACTIVE',
@@ -97,7 +99,7 @@ async function runBatteryWarrantyExcelTests() {
     create: {
       email: 'test_technician@mtslab.com',
       username: 'test_technician',
-      password: 'password123',
+      password: randomTestPassword(),
       name: 'Technician Tester',
       role: 'TECHNICIAN',
       accountStatus: 'ACTIVE',

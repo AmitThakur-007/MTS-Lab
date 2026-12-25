@@ -12,6 +12,8 @@ import { supabaseAdmin } from '../src/server/config/supabase';
 import jwt from 'jsonwebtoken';
 import { config } from '../src/server/config/supabase';
 import http from 'http';
+import { assertNotProductionScript, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_auth_fixes.ts");
 
 async function testAuthFixes() {
   const app = createApp();
@@ -44,7 +46,7 @@ async function testAuthFixes() {
     const res = await fetch(`${BASE}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identity: 'fake@test.com', password: 'wrongpassword' }),
+      body: JSON.stringify({ identity: 'fake@test.com', password: randomTestPassword() }),
     });
     const json = await res.json() as any;
     // Before fix: would return 400 "Email and password are required" because identity was ignored
@@ -60,7 +62,7 @@ async function testAuthFixes() {
     const res = await fetch(`${BASE}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'fake@test.com', password: 'wrongpassword' }),
+      body: JSON.stringify({ email: 'fake@test.com', password: randomTestPassword() }),
     });
     const json = await res.json() as any;
     if (res.status !== 401) throw new Error(`Expected 401, got ${res.status}: ${json.error}`);

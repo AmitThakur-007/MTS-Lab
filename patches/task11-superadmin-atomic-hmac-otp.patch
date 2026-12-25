@@ -1,0 +1,239 @@
+--- a/api/_server/routes/superAdmin.ts
++++ b/api/_server/routes/superAdmin.ts
+@@ -24,6 +24,7 @@
+ import { getProtectedAuditEvidence } from '../services/protectedAuditStorage';
+ import { getPerformanceSummary } from '../services/telemetryService';
+ import { escapeHtml, sanitizePostgrestLikeTerm } from '../utils/securityHelpers';
++import { hashOtpCode, legacyOtpHashIfTransitioning } from '../utils/otpHash';
+ import { deleteAuthSessionsByUserId } from '../services/sessionSecurity';
+ import {
+   isCloudinaryConfigured,
+@@ -1011,6 +1012,25 @@
+       return res.status(401).json({ error: 'Current password is incorrect.' });
+     }
+ 
++    const { data: issueRows, error: issueErr } = await supabaseAdmin.rpc('check_and_record_otp_issue', {
++      p_user_id: user.id,
++      p_purpose: 'SUPERADMIN_EMAIL_CHANGE_CURRENT',
++      p_max_issues: 5,
++      p_max_user_attempts: 10,
++      p_window_minutes: 15,
++    });
++    if (issueErr) {
++      console.error('[SUPERADMIN CHANGE EMAIL OTP LIMIT ERROR]', issueErr);
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
++    const issueState = Array.isArray(issueRows) ? issueRows[0] : issueRows;
++    if (!issueState?.allowed) {
++      if (issueState?.retry_after_seconds) {
++        res.setHeader('Retry-After', String(Math.max(1, Number(issueState.retry_after_seconds))));
++      }
++      return res.status(429).json({ error: 'Too many verification code requests. Please wait before trying again.' });
++    }
++
+     await supabaseAdmin
+       .from('OTPVerification')
+       .update({ isUsed: true })
+@@ -1019,7 +1039,7 @@
+       .eq('isUsed', false);
+ 
+     const code = crypto.randomInt(100000, 1000000).toString();
+-    const codeHash = crypto.createHash('sha256').update(code).digest('hex');
++    const codeHash = hashOtpCode(code, 'SUPERADMIN_EMAIL_CHANGE_CURRENT');
+     const ticketId = uuidv4();
+     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+ 
+@@ -1089,39 +1109,16 @@
+     }
+ 
+     const cleanCode = String(code).trim();
++    if (!/^\d{6}$/.test(cleanCode)) {
++      return res.status(400).json({ error: 'Please provide a valid 6-digit verification code.' });
++    }
+     const normalizedNewEmail = String(newEmail).trim().toLowerCase();
+     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+     if (!emailRegex.test(normalizedNewEmail)) {
+       return res.status(400).json({ error: 'Please provide a valid new email address.' });
+     }
+ 
+-    const { data: otp } = await supabaseAdmin
+-      .from('OTPVerification')
+-      .select('*')
+-      .eq('id', currentTicket)
+-      .eq('userId', req.user!.id)
+-      .eq('purpose', 'SUPERADMIN_EMAIL_CHANGE_CURRENT')
+-      .maybeSingle();
+-
+-    if (!otp || otp.isUsed) {
+-      return res.status(400).json({ error: 'Invalid or already used verification session.' });
+-    }
+-    if (new Date(otp.expiresAt).getTime() < Date.now()) {
+-      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+-      return res.status(400).json({ error: 'Verification code has expired.' });
+-    }
+-
+-    const inputHash = crypto.createHash('sha256').update(cleanCode).digest('hex');
+-    if (otp.codeHash !== inputHash) {
+-      const nextAttempts = (otp.attempts || 0) + 1;
+-      await supabaseAdmin
+-        .from('OTPVerification')
+-        .update({ attempts: nextAttempts, ...(nextAttempts >= 5 ? { isUsed: true } : {}) })
+-        .eq('id', otp.id);
+-      return res.status(400).json({ error: 'Incorrect verification code for current email.' });
+-    }
+-
+-    // Check email uniqueness
++    // Check email uniqueness before consuming Step 1 ticket
+     const { data: existingWithNew } = await supabaseAdmin
+       .from('User')
+       .select('id')
+@@ -1134,10 +1131,68 @@
+       return res.status(409).json({ error: 'Another staff account already uses this email address.' });
+     }
+ 
+-    await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
++    const inputHash = hashOtpCode(cleanCode, 'SUPERADMIN_EMAIL_CHANGE_CURRENT');
++    const legacyHash = legacyOtpHashIfTransitioning(cleanCode);
++    const { data: verifyRows, error: verifyErr } = await supabaseAdmin.rpc('verify_and_consume_otp', {
++      p_otp_id: String(currentTicket).trim(),
++      p_purpose: 'SUPERADMIN_EMAIL_CHANGE_CURRENT',
++      p_user_id: req.user!.id,
++      p_expected_hash: inputHash,
++      p_legacy_hash: legacyHash,
++      p_max_attempts: 5,
++      p_max_user_attempts: 10,
++      p_window_minutes: 15,
++    });
++    if (verifyErr) {
++      console.error('[SUPERADMIN VERIFY CURRENT OTP RPC ERROR]', verifyErr);
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
++    const vResult = Array.isArray(verifyRows) ? verifyRows[0] : verifyRows;
++    const outcome = vResult?.outcome;
++    if (!vResult || outcome === 'NOT_FOUND' || outcome === 'ALREADY_USED') {
++      return res.status(400).json({ error: 'Invalid or already used verification session.' });
++    }
++    if (outcome === 'EXPIRED') {
++      return res.status(400).json({ error: 'Verification code has expired.' });
++    }
++    if (outcome === 'USER_LIMIT_EXCEEDED' || outcome === 'MAX_ATTEMPTS') {
++      if (vResult.retry_after_seconds) {
++        res.setHeader('Retry-After', String(Math.max(1, Number(vResult.retry_after_seconds))));
++      }
++      return res.status(429).json({ error: 'Too many failed verification attempts. Please request a new code later.' });
++    }
++    if (outcome !== 'OK') {
++      return res.status(400).json({ error: 'Incorrect verification code for current email.' });
++    }
++
++    const { data: issueNewRows, error: issueNewErr } = await supabaseAdmin.rpc('check_and_record_otp_issue', {
++      p_user_id: req.user!.id,
++      p_purpose: 'SUPERADMIN_EMAIL_CHANGE_NEW',
++      p_max_issues: 5,
++      p_max_user_attempts: 10,
++      p_window_minutes: 15,
++    });
++    if (issueNewErr) {
++      console.error('[SUPERADMIN NEW EMAIL OTP LIMIT ERROR]', issueNewErr);
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
++    const issueNewState = Array.isArray(issueNewRows) ? issueNewRows[0] : issueNewRows;
++    if (!issueNewState?.allowed) {
++      if (issueNewState?.retry_after_seconds) {
++        res.setHeader('Retry-After', String(Math.max(1, Number(issueNewState.retry_after_seconds))));
++      }
++      return res.status(429).json({ error: 'Too many confirmation code requests. Please wait before trying again.' });
++    }
++
++    await supabaseAdmin
++      .from('OTPVerification')
++      .update({ isUsed: true })
++      .eq('userId', req.user!.id)
++      .eq('purpose', 'SUPERADMIN_EMAIL_CHANGE_NEW')
++      .eq('isUsed', false);
+ 
+     const newCode = crypto.randomInt(100000, 1000000).toString();
+-    const newCodeHash = crypto.createHash('sha256').update(newCode).digest('hex');
++    const newCodeHash = hashOtpCode(newCode, 'SUPERADMIN_EMAIL_CHANGE_NEW');
+     const newTicket = uuidv4();
+     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+ 
+@@ -1203,29 +1258,42 @@
+       return res.status(400).json({ error: 'Confirmation ticket and 6-digit code are required.' });
+     }
+ 
+-    const { data: otp } = await supabaseAdmin
+-      .from('OTPVerification')
+-      .select('*')
+-      .eq('id', newEmailTicket)
+-      .eq('userId', req.user!.id)
+-      .eq('purpose', 'SUPERADMIN_EMAIL_CHANGE_NEW')
+-      .maybeSingle();
++    const cleanCode = String(code).trim();
++    if (!/^\d{6}$/.test(cleanCode)) {
++      return res.status(400).json({ error: 'Please provide a valid 6-digit confirmation code.' });
++    }
+ 
+-    if (!otp || otp.isUsed) {
++    const inputHash = hashOtpCode(cleanCode, 'SUPERADMIN_EMAIL_CHANGE_NEW');
++    const legacyHash = legacyOtpHashIfTransitioning(cleanCode);
++    const { data: verifyRows, error: verifyErr } = await supabaseAdmin.rpc('verify_and_consume_otp', {
++      p_otp_id: String(newEmailTicket).trim(),
++      p_purpose: 'SUPERADMIN_EMAIL_CHANGE_NEW',
++      p_user_id: req.user!.id,
++      p_expected_hash: inputHash,
++      p_legacy_hash: legacyHash,
++      p_max_attempts: 5,
++      p_max_user_attempts: 10,
++      p_window_minutes: 15,
++    });
++    if (verifyErr) {
++      console.error('[SUPERADMIN CONFIRM OTP RPC ERROR]', verifyErr);
++      return res.status(503).json({ error: 'Verification service is temporarily unavailable. Please try again.' });
++    }
++    const vResult = Array.isArray(verifyRows) ? verifyRows[0] : verifyRows;
++    const outcome = vResult?.outcome;
++    if (!vResult || outcome === 'NOT_FOUND' || outcome === 'ALREADY_USED') {
+       return res.status(400).json({ error: 'Invalid or expired confirmation session.' });
+     }
+-    if (new Date(otp.expiresAt).getTime() < Date.now()) {
+-      await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
++    if (outcome === 'EXPIRED') {
+       return res.status(400).json({ error: 'Confirmation code has expired.' });
+     }
+-
+-    const inputHash = crypto.createHash('sha256').update(String(code).trim()).digest('hex');
+-    if (otp.codeHash !== inputHash) {
+-      const nextAttempts = (otp.attempts || 0) + 1;
+-      await supabaseAdmin
+-        .from('OTPVerification')
+-        .update({ attempts: nextAttempts, ...(nextAttempts >= 5 ? { isUsed: true } : {}) })
+-        .eq('id', otp.id);
++    if (outcome === 'USER_LIMIT_EXCEEDED' || outcome === 'MAX_ATTEMPTS') {
++      if (vResult.retry_after_seconds) {
++        res.setHeader('Retry-After', String(Math.max(1, Number(vResult.retry_after_seconds))));
++      }
++      return res.status(429).json({ error: 'Too many failed confirmation attempts. Please request a new code later.' });
++    }
++    if (outcome !== 'OK') {
+       return res.status(400).json({ error: 'Incorrect confirmation code for new email.' });
+     }
+ 
+@@ -1239,7 +1307,7 @@
+       return res.status(404).json({ error: 'Super Admin account not found.' });
+     }
+ 
+-    const nextEmail = String(user.emailChangePending || otp.email || '').trim().toLowerCase();
++    const nextEmail = String(user.emailChangePending || vResult.email || '').trim().toLowerCase();
+     if (!nextEmail) {
+       return res.status(400).json({ error: 'No pending email change found.' });
+     }
+@@ -1260,8 +1328,6 @@
+       return res.status(500).json({ error: 'Failed to update primary email.' });
+     }
+ 
+-    await supabaseAdmin.from('OTPVerification').update({ isUsed: true }).eq('id', otp.id);
+-
+     if (user.supabaseUid) {
+       try {
+         await supabaseAdmin.auth.admin.updateUserById(user.supabaseUid, {

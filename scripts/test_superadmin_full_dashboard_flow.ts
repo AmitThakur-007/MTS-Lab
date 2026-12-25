@@ -1,6 +1,8 @@
 import { PrismaClient } from '@prisma/client';
 import fetch from 'node-fetch';
 import crypto from 'crypto';
+import { assertNotProductionScript } from './_securityGuard';
+assertNotProductionScript("scripts/test_superadmin_full_dashboard_flow.ts");
 
 const prisma = new PrismaClient();
 const BASE_URL = 'http://localhost:3000';

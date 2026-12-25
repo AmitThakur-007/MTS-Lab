@@ -1,0 +1,561 @@
+--- a/src/lib/supabase.ts
++++ b/src/lib/supabase.ts
+@@ -185,101 +185,63 @@
+ }
+ 
+ /**
+- * Broadcast an entity update or sync to Supabase Realtime Channel
++ * Dispatches a same-tab UI refresh event after a server mutation has already succeeded.
++ * Cross-client Supabase Realtime broadcasts on `mts_app_db_changes` are strictly server-only
++ * via the backend realtime sync service (`broadcastServerChange` using `service_role`).
++ * Browsers are receive-only and never publish Realtime broadcast messages.
+  */
+-let sharedBroadcastChannel: ReturnType<SupabaseClient['channel']> | null = null;
+-
+-function getSharedBroadcastChannel() {
+-  if (!sharedBroadcastChannel && supabase) {
+-    sharedBroadcastChannel = supabase.channel('mts_app_db_changes');
+-  }
+-  return sharedBroadcastChannel;
+-}
+-
+-async function broadcastClientChannelEvent(
+-  event: string,
+-  payload: Record<string, unknown>
+-): Promise<void> {
+-  const channel = getSharedBroadcastChannel();
+-  if (!channel) return;
+-
+-  // Use WebSocket delivery only when socket is actively connected AND channel is joined;
+-  // otherwise use explicit REST httpSend() so we never trigger the deprecated send() fallback.
+-  const canUseWebSocket = Boolean(
+-    supabase?.realtime?.isConnected() && channel.state === 'joined'
++function dispatchLocalRealtimeUpdate(
++  entity: string,
++  action: 'UPDATE' | 'DELETE',
++  id: string,
++  data?: unknown
++): void {
++  if (typeof window === 'undefined') return;
++  window.dispatchEvent(
++    new CustomEvent('mts-realtime-update', {
++      detail: {
++        entity: entity.toLowerCase(),
++        action,
++        id: String(id),
++        ...(data !== undefined ? { data } : {}),
++        timestamp: Date.now(),
++      },
++    })
+   );
+-
+-  if (canUseWebSocket) {
+-    const status = await channel.send({
+-      type: 'broadcast',
+-      event,
+-      payload,
+-    });
+-    if (status === 'ok') {
+-      return;
+-    }
+-  }
+-
+-  const result = await channel.httpSend(event, payload, { timeout: 5000 });
+-  if ('error' in result) {
+-    console.warn(`[SUPABASE REALTIME] httpSend failed for ${event}:`, result.error);
+-  }
+ }
+ 
+ export async function syncRepairToSupabase(repair: any) {
+   if (!repair || !repair.id) return;
+   try {
+     const sanitized = sanitizeRepairForSupabase(repair);
+-    if (typeof window !== 'undefined') {
+-      window.dispatchEvent(
+-        new CustomEvent('mts-realtime-update', {
+-          detail: {
+-            entity: 'repair',
+-            action: 'UPDATE',
+-            id: String(repair.id),
+-            data: sanitized,
+-            timestamp: Date.now()
+-          }
+-        })
+-      );
+-    }
+-    await broadcastClientChannelEvent('repair_sync', {
+-      entity: 'repair',
+-      action: 'UPDATE',
+-      id: String(repair.id),
+-      data: sanitized,
+-    });
++    dispatchLocalRealtimeUpdate('repair', 'UPDATE', String(repair.id), sanitized);
+   } catch (err) {
+     console.warn('[SUPABASE REALTIME] Sync repair notice:', err);
+   }
+ }
+ 
+ /**
+- * Broadcast repair deletion to Supabase Realtime Channel
++ * Local UI refresh notification after a server-side repair deletion completes.
+  */
+ export async function deleteRepairFromSupabase(repairId: string) {
+   if (!repairId) return;
+   try {
+-    await broadcastClientChannelEvent('repair_delete', {
+-      id: repairId,
+-      timestamp: Date.now()
+-    });
++    dispatchLocalRealtimeUpdate('repair', 'DELETE', String(repairId));
+   } catch (err) {
+     console.warn('[SUPABASE REALTIME] Delete repair notice:', err);
+   }
+ }
+ 
+ /**
+- * Broadcast minimal non-PII entity sync signal to Supabase Realtime Channel
++ * Local UI refresh notification after a server-side entity mutation completes.
+  */
+ export async function syncEntityToSupabase(entityName: string, id: string, data: any) {
+   if (!entityName || !id || !data) return;
+   try {
+-    await broadcastClientChannelEvent(`${entityName.toLowerCase()}_sync`, {
+-      entity: entityName.toLowerCase(),
++    dispatchLocalRealtimeUpdate(entityName, 'UPDATE', String(id), {
+       id: String(id),
+       updatedAt: data.updatedAt ? new Date(data.updatedAt).toISOString() : new Date().toISOString(),
+-      lastSyncTimestamp: Date.now()
++      lastSyncTimestamp: Date.now(),
+     });
+   } catch (err) {
+     console.warn(`[SUPABASE REALTIME] Sync ${entityName} notice:`, err);
+@@ -287,16 +249,12 @@
+ }
+ 
+ /**
+- * Broadcast general entity deletion to Supabase Realtime Channel
++ * Local UI refresh notification after a server-side entity deletion completes.
+  */
+ export async function deleteEntityFromSupabase(entityName: string, id: string) {
+   if (!entityName || !id) return;
+   try {
+-    await broadcastClientChannelEvent(`${entityName.toLowerCase()}_delete`, {
+-      entity: entityName.toLowerCase(),
+-      id: String(id),
+-      timestamp: Date.now()
+-    });
++    dispatchLocalRealtimeUpdate(entityName, 'DELETE', String(id));
+   } catch (err) {
+     console.warn(`[SUPABASE REALTIME] Delete ${entityName} notice:`, err);
+   }
+--- a/src/services/realtime.ts
++++ b/src/services/realtime.ts
+@@ -113,7 +113,10 @@
+       for (const name of desiredChannels) {
+         if (this.authorizedChannels.has(name)) continue;
+         const ch = supabase.channel(name, {
+-          config: { broadcast: { self: true } },
++          config: {
++            private: true,
++            broadcast: { self: false },
++          },
+         });
+         ch.on('broadcast', { event: 'db_event' }, ({ payload }: { payload: any }) => {
+           if (payload && payload.entity) {
+@@ -136,7 +139,8 @@
+       // Public catalog/theme channel only (private/staff/admin entities use authorized channels)
+       this.supabaseChannel = supabase.channel('mts_app_db_changes', {
+         config: {
+-          broadcast: { self: true },
++          private: true,
++          broadcast: { self: false },
+         },
+       });
+ 
+--- a/api/_server/services/realtimeSync.ts
++++ b/api/_server/services/realtimeSync.ts
+@@ -285,7 +285,12 @@
+   activeBroadcastCount += 1;
+ 
+   try {
+-    channel = supabaseAdmin.channel(targetChannel);
++    channel = supabaseAdmin.channel(targetChannel, {
++      config: {
++        private: true,
++        broadcast: { self: false },
++      },
++    });
+     const result = await channel.httpSend(REALTIME_EVENT_NAME, payload, {
+       timeout: HTTP_SEND_TIMEOUT_MS,
+     });
+--- a/tests/realtimeHttpSend.test.ts
++++ b/tests/realtimeHttpSend.test.ts
+@@ -47,13 +47,13 @@
+       'utf-8'
+     );
+     assert.ok(
+-      clientSupabaseSource.includes('.httpSend('),
+-      'src/lib/supabase.ts must use explicit channel.httpSend() when socket/channel is not joined'
++      !clientSupabaseSource.includes('channel.httpSend(') &&
++        !clientSupabaseSource.includes('channel.send('),
++      'src/lib/supabase.ts must be receive-only and must never call channel.send() or channel.httpSend()'
+     );
+     assert.ok(
+-      clientSupabaseSource.includes('isConnected()') &&
+-        clientSupabaseSource.includes("channel.state === 'joined'"),
+-      'src/lib/supabase.ts must only call channel.send() when WebSocket is connected and channel is joined'
++      clientSupabaseSource.includes("new CustomEvent('mts-realtime-update'"),
++      'src/lib/supabase.ts must continue dispatching local same-tab mts-realtime-update events'
+     );
+ 
+     const realtimeListenerSource = fs.readFileSync(
+@@ -65,6 +65,115 @@
+         realtimeListenerSource.includes("event: 'db_event'"),
+       'Client RealtimeService must remain subscribed to mts_app_db_changes and db_event'
+     );
++    assert.ok(
++      realtimeListenerSource.includes('broadcast: { self: false }'),
++      'Client RealtimeService must configure receive-only self: false'
++    );
++    const privateTrueCount = (realtimeListenerSource.match(/private:\s*true/g) || []).length;
++    assert.ok(
++      privateTrueCount >= 2,
++      `Client RealtimeService must set private: true on both mts_app_db_changes and authorized channels (found ${privateTrueCount})`
++    );
++    assert.ok(
++      realtimeSyncSource.includes('private: true'),
++      'realtimeSync.ts must set private: true on server broadcasts so httpSend appends ?private=true'
++    );
++
++    // Verify Task 9 RLS migration & rollback cover all 3 Realtime channels with receive-only browser access
++    const migrationSql = fs.readFileSync(
++      path.join(projectRoot, 'supabase/migrations/20261225_task9_realtime_receive_only.sql'),
++      'utf-8'
++    );
++    const rollbackSql = fs.readFileSync(
++      path.join(projectRoot, 'supabase/migrations/ROLLBACK_20261225_task9_realtime_receive_only.sql'),
++      'utf-8'
++    );
++    assert.ok(migrationSql.includes('ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;'));
++    for (const pattern of [
++      "mts_app_db_changes",
++      "^mts_staff_[0-9a-f]{24}$",
++      "^mts_admin_[0-9a-f]{24}$",
++    ]) {
++      assert.ok(migrationSql.includes(pattern), `Migration SQL must cover topic pattern ${pattern}`);
++    }
++    const insertPolicies = migrationSql.match(/FOR INSERT[\s\S]*?;/g) || [];
++    assert.equal(insertPolicies.length, 3, 'Expected 3 INSERT policies (one per channel pattern)');
++    for (const pol of insertPolicies) {
++      assert.ok(/TO\s+service_role\b/.test(pol), 'INSERT policy must be restricted to service_role only');
++      assert.ok(!/\banon\b|\bauthenticated\b/.test(pol), 'INSERT policy must never allow anon or authenticated');
++    }
++    assert.ok(!/FOR\s+(?:UPDATE|DELETE|ALL)\b/i.test(migrationSql), 'Migration must not grant UPDATE/DELETE/ALL policies');
++    const createdPolicies = Array.from(migrationSql.matchAll(/CREATE POLICY "([^"]+)"/g)).map((m) => m[1]);
++    assert.equal(createdPolicies.length, 6, 'Expected 6 policies (SELECT + INSERT for each of 3 channels)');
++    for (const name of createdPolicies) {
++      assert.ok(
++        rollbackSql.includes(`DROP POLICY IF EXISTS "${name}" ON realtime.messages;`),
++        `Rollback SQL must drop policy "${name}"`
++      );
++    }
++  });
++
++  await t.test('Private channel wiring: broadcastServerChange passes private: true and real httpSend appends ?private=true', async () => {
++    const { getAuthorizedChannelName } = await import('../api/_server/services/realtimeSync');
++    const publicTopic = getAuthorizedChannelName('public');
++    const staffTopic = getAuthorizedChannelName('staff');
++    const adminTopic = getAuthorizedChannelName('admin');
++
++    // Verify generated topics match the exact SQL RLS predicates
++    assert.equal(publicTopic, 'mts_app_db_changes');
++    assert.match(staffTopic, /^mts_staff_[0-9a-f]{24}$/);
++    assert.match(adminTopic, /^mts_admin_[0-9a-f]{24}$/);
++    assert.doesNotMatch('mts_other_0123456789abcdef01234567', /^mts_(?:staff|admin)_[0-9a-f]{24}$/);
++
++    // Verify broadcastServerChange forwards config.private = true to supabaseAdmin.channel()
++    const origChannel = supabaseAdmin.channel.bind(supabaseAdmin);
++    const origRemove = supabaseAdmin.removeChannel.bind(supabaseAdmin);
++    const observedCalls: Array<{ topic: string; opts: any }> = [];
++    (supabaseAdmin as any).channel = (topic: string, opts?: any) => {
++      observedCalls.push({ topic, opts });
++      return {
++        httpSend: async () => ({ success: true }),
++      };
++    };
++    (supabaseAdmin as any).removeChannel = async () => 'ok';
++    try {
++      await broadcastServerChange('RepairPrice', 'UPDATE', 'p-1', { id: 'p-1' });
++      await broadcastServerChange('Repair', 'UPDATE', 'r-1', { id: 'r-1' });
++      await broadcastServerChange('AuditLog', 'CREATE', 'a-1', { id: 'a-1' });
++    } finally {
++      (supabaseAdmin as any).channel = origChannel;
++      (supabaseAdmin as any).removeChannel = origRemove;
++    }
++
++    assert.equal(observedCalls.length, 3);
++    assert.equal(observedCalls[0].topic, publicTopic);
++    assert.equal(observedCalls[1].topic, staffTopic);
++    assert.equal(observedCalls[2].topic, adminTopic);
++    for (const call of observedCalls) {
++      assert.equal(call.opts?.config?.private, true, `Expected private: true for ${call.topic}`);
++      assert.equal(call.opts?.config?.broadcast?.self, false, `Expected self: false for ${call.topic}`);
++    }
++
++    // Verify the real @supabase/realtime-js RealtimeChannel.httpSend() appends ?private=true
++    const origFetch = globalThis.fetch;
++    const requestedUrls: string[] = [];
++    globalThis.fetch = (async (input: any) => {
++      requestedUrls.push(String(input instanceof URL ? input.toString() : input?.url || input));
++      return new Response('', { status: 202 });
++    }) as typeof fetch;
++    try {
++      const ch = supabaseAdmin.channel('mts_app_db_changes', {
++        config: { private: true, broadcast: { self: false } },
++      });
++      const res = await ch.httpSend('db_event', { entity: 'repairprice', action: 'UPDATE', id: 'p-1', timestamp: Date.now() });
++      assert.deepEqual(res, { success: true });
++      await supabaseAdmin.removeChannel(ch);
++    } finally {
++      globalThis.fetch = origFetch;
++    }
++    assert.equal(requestedUrls.length, 1);
++    const parsedUrl = new URL(requestedUrls[0]);
++    assert.equal(parsedUrl.searchParams.get('private'), 'true', `Expected ?private=true on ${requestedUrls[0]}`);
+   });
+ 
+   await t.test('Serverless broadcastServerChange: uses explicit httpSend(), cleans up channel, and never throws on failure', async () => {
+@@ -123,77 +232,34 @@
+     }
+   });
+ 
+-  await t.test('Client helpers: route to explicit httpSend() when not joined and preserve WebSocket send() when joined', async () => {
+-    const capturedWarnings: string[] = [];
+-    const originalWarn = console.warn;
+-    console.warn = (...args: unknown[]) => {
+-      capturedWarnings.push(args.map((a) => String(a)).join(' '));
+-    };
+-
++  await t.test('Client helpers: are receive-only (never call channel.send or httpSend) and still dispatch local mts-realtime-update events', async () => {
++    const dispatchedEvents: Array<{ entity: string; action: string; id: string }> = [];
+     const originalWindow = (globalThis as any).window;
+-    (globalThis as any).window = undefined;
++    (globalThis as any).window = {
++      dispatchEvent: (ev: any) => {
++        dispatchedEvents.push({
++          entity: ev?.detail?.entity,
++          action: ev?.detail?.action,
++          id: ev?.detail?.id,
++        });
++        return true;
++      },
++    };
+ 
+     try {
+-      const channel = supabase.channel('mts_app_db_changes');
+-      const httpCalls: Array<{ event: string; payload: unknown }> = [];
+-      const sendCalls: Array<unknown> = [];
+-
+-      const origHttpSend = channel.httpSend.bind(channel);
+-      const origSend = channel.send.bind(channel);
+-
+-      (channel as any).httpSend = async (event: string, payload: unknown) => {
+-        httpCalls.push({ event, payload });
+-        return { success: true };
+-      };
+-      (channel as any).send = async (args: unknown) => {
+-        sendCalls.push(args);
+-        return 'ok';
+-      };
+-
+-      try {
+-        // 1. Disconnected / unjoined state -> must use httpSend() (not send())
+-        await syncRepairToSupabase({ id: 'rep-1', repairNumber: 'MTS-101', status: 'RECEIVED' });
+-        await deleteRepairFromSupabase('rep-1');
+-        await syncEntityToSupabase('Inventory', 'inv-1', { name: 'Screen' });
+-        await deleteEntityFromSupabase('Inventory', 'inv-1');
+-
+-        assert.equal(sendCalls.length, 0, 'Must NOT call send() when channel is not joined');
+-        assert.deepEqual(
+-          httpCalls.map((c) => c.event),
+-          ['repair_sync', 'repair_delete', 'inventory_sync', 'inventory_delete']
+-        );
+-
+-        // 2. Connected + joined state -> must intentionally use WebSocket send()
+-        const origIsConnected = supabase.realtime.isConnected.bind(supabase.realtime);
+-        (supabase.realtime as any).isConnected = () => true;
+-        const origStateDescriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(channel), 'state');
+-        Object.defineProperty(channel, 'state', { configurable: true, get: () => 'joined' });
+-
+-        try {
+-          await syncRepairToSupabase({ id: 'rep-2', repairNumber: 'MTS-102', status: 'REPAIRED' });
+-          assert.equal(sendCalls.length, 1, 'Must intentionally call WebSocket send() when connected and joined');
+-          assert.equal(httpCalls.length, 4, 'Must not use httpSend() when WebSocket send() succeeds');
+-        } finally {
+-          (supabase.realtime as any).isConnected = origIsConnected;
+-          if (origStateDescriptor) {
+-            Object.defineProperty(channel, 'state', origStateDescriptor);
+-          } else {
+-            delete (channel as any).state;
+-          }
+-        }
+-      } finally {
+-        (channel as any).httpSend = origHttpSend;
+-        (channel as any).send = origSend;
+-        await supabase.removeChannel(channel).catch(() => {});
+-      }
+-
+-      const hasDeprecationWarn = capturedWarnings.some((msg) =>
+-        msg.includes(DEPRECATION_WARNING_SUBSTRING)
+-      );
+-      assert.equal(hasDeprecationWarn, false, 'Client helpers must never emit REST fallback deprecation warning');
++      await syncRepairToSupabase({ id: 'rep-1', repairNumber: 'MTS-101', status: 'RECEIVED' });
++      await deleteRepairFromSupabase('rep-1');
++      await syncEntityToSupabase('Inventory', 'inv-1', { name: 'Screen' });
++      await deleteEntityFromSupabase('Inventory', 'inv-1');
++
++      assert.deepEqual(dispatchedEvents, [
++        { entity: 'repair', action: 'UPDATE', id: 'rep-1' },
++        { entity: 'repair', action: 'DELETE', id: 'rep-1' },
++        { entity: 'inventory', action: 'UPDATE', id: 'inv-1' },
++        { entity: 'inventory', action: 'DELETE', id: 'inv-1' },
++      ]);
+     } finally {
+       (globalThis as any).window = originalWindow;
+-      console.warn = originalWarn;
+     }
+   });
+ 
+--- a/supabase/migrations/20261225_task9_realtime_receive_only.sql
++++ b/supabase/migrations/20261225_task9_realtime_receive_only.sql
+@@ -0,0 +1,102 @@
++-- Migration: 20261225_task9_realtime_receive_only.sql
++-- Purpose: Enforce receive-only browser access and private-channel RLS policies on
++--          ALL Supabase Realtime broadcast channels used by MTS Lab:
++--            1. mts_app_db_changes          (public catalog/theme invalidation)
++--            2. mts_staff_<24-hex HMAC>     (staff operational invalidation)
++--            3. mts_admin_<24-hex HMAC>     (admin/security/revenue invalidation)
++--
++-- IMPORTANT NOTES:
++-- 1. Both browser subscriptions (src/services/realtime.ts) and server broadcasts
++--    (api/_server/services/realtimeSync.ts) MUST set `config: { private: true }`
++--    so Supabase Realtime evaluates these `realtime.messages` policies and
++--    appends `?private=true` on server REST `httpSend()` requests.
++-- 2. All authoritative broadcasts are sent server-side using SUPABASE_SERVICE_ROLE_KEY.
++--    Only `service_role` gets INSERT; `anon` and `authenticated` only get SELECT
++--    (no INSERT, UPDATE, or DELETE policies -> browser sends are denied by RLS).
++-- 3. Auth-model caveat for staff/admin channels:
++--    The browser currently authenticates with the app's custom JWT and does NOT
++--    call `supabase.auth.setSession()` or `supabase.realtime.setAuth()`.
++--    Therefore ALL browser Realtime sockets connect as Postgres role `anon`.
++--    The staff/admin SELECT policies allow `anon, authenticated` scoped strictly
++--    to valid 24-hex HMAC topic names (`^mts_staff_[0-9a-f]{24}$` and
++--    `^mts_admin_[0-9a-f]{24}$`) so disabling "Allow public access" will NOT
++--    break dashboard live updates. Those two channels rely on their unguessable
++--    96-bit HMAC names (issued only by authenticated GET /api/events/channels)
++--    and carry only minimal non-PII invalidation IDs. Upgrading them to
++--    DB-verified `TO authenticated` role checks requires passing a Supabase Auth
++--    JWT to the browser (separate auth-flow task).
++-- 4. Apply this migration and deploy the `private: true` client+server code
++--    BEFORE disabling "Allow public access" in
++--    Supabase Dashboard -> Realtime -> Settings.
++
++BEGIN;
++
++ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
++
++-- Clean up any previous policy names (idempotent)
++DROP POLICY IF EXISTS "Allow public receive on mts_app_db_changes" ON realtime.messages;
++DROP POLICY IF EXISTS "Allow service_role broadcast on mts_app_db_changes" ON realtime.messages;
++DROP POLICY IF EXISTS "Deny browser send on mts_app_db_changes" ON realtime.messages;
++DROP POLICY IF EXISTS "Allow receive on mts_staff hmac channels" ON realtime.messages;
++DROP POLICY IF EXISTS "Allow service_role broadcast on mts_staff hmac channels" ON realtime.messages;
++DROP POLICY IF EXISTS "Allow receive on mts_admin hmac channels" ON realtime.messages;
++DROP POLICY IF EXISTS "Allow service_role broadcast on mts_admin hmac channels" ON realtime.messages;
++
++-- 1. Public catalog/theme invalidation channel: mts_app_db_changes (receive-only for browsers)
++CREATE POLICY "Allow public receive on mts_app_db_changes"
++  ON realtime.messages
++  FOR SELECT
++  TO anon, authenticated
++  USING (
++    extension = 'broadcast'
++    AND (SELECT realtime.topic()) = 'mts_app_db_changes'
++  );
++
++CREATE POLICY "Allow service_role broadcast on mts_app_db_changes"
++  ON realtime.messages
++  FOR INSERT
++  TO service_role
++  WITH CHECK (
++    extension = 'broadcast'
++    AND (SELECT realtime.topic()) = 'mts_app_db_changes'
++  );
++
++-- 2. Staff operational channel: mts_staff_<24-hex HMAC> (receive-only for browsers)
++CREATE POLICY "Allow receive on mts_staff hmac channels"
++  ON realtime.messages
++  FOR SELECT
++  TO anon, authenticated
++  USING (
++    extension = 'broadcast'
++    AND (SELECT realtime.topic()) ~ '^mts_staff_[0-9a-f]{24}$'
++  );
++
++CREATE POLICY "Allow service_role broadcast on mts_staff hmac channels"
++  ON realtime.messages
++  FOR INSERT
++  TO service_role
++  WITH CHECK (
++    extension = 'broadcast'
++    AND (SELECT realtime.topic()) ~ '^mts_staff_[0-9a-f]{24}$'
++  );
++
++-- 3. Admin/security/revenue channel: mts_admin_<24-hex HMAC> (receive-only for browsers)
++CREATE POLICY "Allow receive on mts_admin hmac channels"
++  ON realtime.messages
++  FOR SELECT
++  TO anon, authenticated
++  USING (
++    extension = 'broadcast'
++    AND (SELECT realtime.topic()) ~ '^mts_admin_[0-9a-f]{24}$'
++  );
++
++CREATE POLICY "Allow service_role broadcast on mts_admin hmac channels"
++  ON realtime.messages
++  FOR INSERT
++  TO service_role
++  WITH CHECK (
++    extension = 'broadcast'
++    AND (SELECT realtime.topic()) ~ '^mts_admin_[0-9a-f]{24}$'
++  );
++
++COMMIT;
+--- a/supabase/migrations/ROLLBACK_20261225_task9_realtime_receive_only.sql
++++ b/supabase/migrations/ROLLBACK_20261225_task9_realtime_receive_only.sql
+@@ -0,0 +1,25 @@
++-- Rollback: ROLLBACK_20261225_task9_realtime_receive_only.sql
++-- Purpose: Revert receive-only RLS policies created by 20261225_task9_realtime_receive_only.sql
++--          for all three MTS Lab Realtime broadcast channels.
++--
++-- IMPORTANT ROLLBACK ORDER:
++-- Private channels (`config: { private: true }`) enforce `realtime.messages` RLS policies
++-- EVEN when "Allow public access" is enabled. Do NOT run this SQL while client or server
++-- code with `private: true` is still deployed, or Realtime subscriptions/broadcasts will fail.
++--
++-- Safe rollback sequence:
++--   1. Re-enable "Allow public access" in Supabase Dashboard -> Realtime -> Settings (if disabled).
++--   2. Restore and deploy the previous client + server code (without `private: true`).
++--   3. Confirm live clients have reloaded the previous code, THEN run this rollback SQL.
++
++BEGIN;
++
++DROP POLICY IF EXISTS "Allow public receive on mts_app_db_changes" ON realtime.messages;
++DROP POLICY IF EXISTS "Allow service_role broadcast on mts_app_db_changes" ON realtime.messages;
++DROP POLICY IF EXISTS "Deny browser send on mts_app_db_changes" ON realtime.messages;
++DROP POLICY IF EXISTS "Allow receive on mts_staff hmac channels" ON realtime.messages;
++DROP POLICY IF EXISTS "Allow service_role broadcast on mts_staff hmac channels" ON realtime.messages;
++DROP POLICY IF EXISTS "Allow receive on mts_admin hmac channels" ON realtime.messages;
++DROP POLICY IF EXISTS "Allow service_role broadcast on mts_admin hmac channels" ON realtime.messages;
++
++COMMIT;

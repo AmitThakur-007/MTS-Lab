@@ -1,10 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
+import { assertNotProductionScript, requireEnvVar } from './_securityGuard';
 
 dotenv.config();
+assertNotProductionScript("scripts/test_amit_superadmin_login.ts");
 
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://pirynpugkiurjobrqiqg.supabase.co';
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w';
+const SUPABASE_URL = requireEnvVar('SUPABASE_URL', 'scripts/test_amit_superadmin_login.ts');
+const SUPABASE_ANON_KEY = requireEnvVar('SUPABASE_ANON_KEY', 'scripts/test_amit_superadmin_login.ts');
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const EMAIL = process.env.TEST_SUPERADMIN_EMAIL || '';

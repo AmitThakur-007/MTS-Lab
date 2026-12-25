@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import { supabaseAdmin } from '../api/_server/config/supabase';
+import { assertNotProductionScript } from './_securityGuard';
+assertNotProductionScript("scripts/migrate-legacy-json-to-supabase.ts");
 
 export interface MigrationSummary {
   file: string;

@@ -1,5 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { PrismaClient } from '@prisma/client';
+import { assertNotProductionScript, requireJwtSecret, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_staff_operations.ts");
 
 const BASE_URL = 'http://localhost:3000/api';
 
@@ -31,7 +33,7 @@ async function runTests() {
 
     const token = jwt.sign(
       { id: superAdmin!.id, role: superAdmin!.role, email: superAdmin!.email, name: superAdmin!.name },
-      process.env.JWT_SECRET || 'mts-lab-super-secret-key',
+      requireJwtSecret("scripts/test_staff_operations.ts"),
       { expiresIn: '1h' }
     );
 
@@ -62,7 +64,7 @@ async function runTests() {
       name: 'Rohan Sharma Test Tech',
       username: testUsername,
       email: testEmail,
-      password: 'password123',
+      password: randomTestPassword(),
       role: 'TECHNICIAN',
       phoneNumber: '9841000001',
       department: 'Display & OCA Lamination',
@@ -127,7 +129,7 @@ async function runTests() {
     const roleRes = await fetch(`${BASE_URL}/users/${createdId}`, {
       method: 'PATCH',
       headers: authHeaders,
-      body: JSON.stringify({ role: 'LEAD_TECHNICIAN', password: 'newPassword456' })
+      body: JSON.stringify({ role: 'LEAD_TECHNICIAN', password: randomTestPassword() })
     });
     const roleData: any = await roleRes.json();
     assert(roleRes.status === 200, 'Role change & password update returns HTTP 200');
@@ -157,7 +159,7 @@ async function runTests() {
     console.log('\n--- 9. Testing Unauthorized Access Enforcement ---');
     const techToken = jwt.sign(
       { id: createdId, role: 'TECHNICIAN', email: testEmail, name: 'Tech User' },
-      process.env.JWT_SECRET || 'mts-lab-super-secret-key',
+      requireJwtSecret("scripts/test_staff_operations.ts"),
       { expiresIn: '1h' }
     );
     const unauthorizedRes = await fetch(`${BASE_URL}/users`, {

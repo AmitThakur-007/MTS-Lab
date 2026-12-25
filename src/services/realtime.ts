@@ -113,7 +113,10 @@ class RealtimeService {
       for (const name of desiredChannels) {
         if (this.authorizedChannels.has(name)) continue;
         const ch = supabase.channel(name, {
-          config: { broadcast: { self: true } },
+          config: {
+            private: true,
+            broadcast: { self: false },
+          },
         });
         ch.on('broadcast', { event: 'db_event' }, ({ payload }: { payload: any }) => {
           if (payload && payload.entity) {
@@ -136,7 +139,8 @@ class RealtimeService {
       // Public catalog/theme channel only (private/staff/admin entities use authorized channels)
       this.supabaseChannel = supabase.channel('mts_app_db_changes', {
         config: {
-          broadcast: { self: true },
+          private: true,
+          broadcast: { self: false },
         },
       });
 

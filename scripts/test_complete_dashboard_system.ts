@@ -1,5 +1,7 @@
 import fetch from 'node-fetch';
 import { PrismaClient } from '@prisma/client';
+import { assertNotProductionScript, requireJwtSecret, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_complete_dashboard_system.ts");
 
 const prisma = new PrismaClient();
 const API_URL = 'http://localhost:3000/api';
@@ -37,7 +39,7 @@ async function main() {
       data: {
         email: 'qa.admin@mtslab.com',
         username: 'qa_admin',
-        password: 'QAUserSecurePassword123!',
+        password: randomTestPassword(),
         name: 'QA Admin Specialist',
         role: 'ADMIN',
         accountStatus: 'ACTIVE',
@@ -54,7 +56,7 @@ async function main() {
       data: {
         email: 'qa.manager@mtslab.com',
         username: 'qa_manager',
-        password: 'QAUserSecurePassword123!',
+        password: randomTestPassword(),
         name: 'QA Operations Manager',
         role: 'MANAGER',
         accountStatus: 'ACTIVE',
@@ -71,7 +73,7 @@ async function main() {
       data: {
         email: 'qa.receptionist@mtslab.com',
         username: 'qa_receptionist',
-        password: 'QAUserSecurePassword123!',
+        password: randomTestPassword(),
         name: 'QA Front Receptionist',
         role: 'RECEPTIONIST',
         accountStatus: 'ACTIVE',
@@ -94,7 +96,7 @@ async function main() {
       data: {
         email: 'qa.tech1@mtslab.com',
         username: 'qa_tech1',
-        password: 'QAUserSecurePassword123!',
+        password: randomTestPassword(),
         name: 'QA Senior Technician Alpha',
         role: 'TECHNICIAN',
         accountStatus: 'ACTIVE',
@@ -108,7 +110,7 @@ async function main() {
       data: {
         email: 'qa.tech2@mtslab.com',
         username: 'qa_tech2',
-        password: 'QAUserSecurePassword123!',
+        password: randomTestPassword(),
         name: 'QA Diagnostic Specialist Beta',
         role: 'TECHNICIAN',
         accountStatus: 'ACTIVE',
@@ -121,7 +123,7 @@ async function main() {
 
   // Issue tokens for API verification
   const jwt = await import('jsonwebtoken');
-  const jwtSecret = process.env.JWT_SECRET || 'mts-lab-super-secret-key';
+  const jwtSecret = requireJwtSecret("scripts/test_complete_dashboard_system.ts");
   
   const superAdminToken = jwt.default.sign({ id: superAdminUser!.id, email: superAdminUser!.email, role: 'SUPER_ADMIN' }, jwtSecret);
   const managerToken = jwt.default.sign({ id: managerUser!.id, email: managerUser!.email, role: 'MANAGER' }, jwtSecret);

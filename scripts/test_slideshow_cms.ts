@@ -1,9 +1,11 @@
 import jwt from 'jsonwebtoken';
 import fs from 'fs';
 import path from 'path';
+import { assertNotProductionScript, requireJwtSecret } from './_securityGuard';
+assertNotProductionScript("scripts/test_slideshow_cms.ts");
 
 const BASE_URL = 'http://localhost:3000/api';
-const JWT_SECRET = process.env.JWT_SECRET || 'mts-lab-super-secret-key-2026';
+const JWT_SECRET = requireJwtSecret("scripts/test_slideshow_cms.ts");
 
 async function runTests() {
   console.log('=== STARTING MTS LAB SLIDESHOW CMS & IMAGE UPLOAD VERIFICATION ===\n');

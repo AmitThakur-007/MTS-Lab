@@ -3,8 +3,10 @@ import { createClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import { v4 as uuidv4 } from 'uuid';
+import { assertNotProductionScript } from './_securityGuard';
 
 dotenv.config();
+assertNotProductionScript("scripts/create_superadmin_amit.ts");
 
 const prisma = new PrismaClient();
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -90,7 +92,7 @@ async function createSuperAdminAccount() {
 
   // 4. Upsert into Supabase Auth (auth.users & auth.identities via SQL)
   console.log('\nSyncing to Supabase auth.users and auth.identities...');
-  return { userId, hashedPassword };
+  return { userId };
 }
 
 createSuperAdminAccount()

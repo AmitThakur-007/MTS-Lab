@@ -1,9 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { assertNotProductionScript, requireJwtSecret, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_2fa_system.ts");
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || 'mts-lab-super-secret-key';
+const JWT_SECRET = requireJwtSecret("scripts/test_2fa_system.ts");
 const BASE_URL = 'http://localhost:3000';
 
 async function run2FASuite() {
@@ -11,7 +13,7 @@ async function run2FASuite() {
   console.log("MTS LAB — 2FA ENABLE / DISABLE AUTOMATED TEST SUITE FOR ALL USER ROLES");
   console.log("================================================================================");
 
-  const testPassword = "Password123!";
+  const testPassword = randomTestPassword();
   const hashedPassword = await bcrypt.hash(testPassword, 10);
 
   // 1. Ensure test users exist for all roles

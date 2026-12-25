@@ -39,10 +39,6 @@ const TRACKING_ERROR_MESSAGES = {
 const isProductionRuntime =
   process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
 
-const DEV_PUBLIC_SUPABASE_URL = 'https://pirynpugkiurjobrqiqg.supabase.co';
-const DEV_PUBLIC_SUPABASE_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w';
-
 const NEW_SECRET_KEY_RE = /^sb_secret_[A-Za-z0-9_-]{20,}$/;
 const NEW_PUBLISHABLE_KEY_RE = /^sb_publishable_[A-Za-z0-9_-]{20,}$/;
 const JWT_SEGMENT_RE = /^[A-Za-z0-9_-]+$/;
@@ -102,9 +98,7 @@ const rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '')
 const SUPABASE_URL =
   rawUrl && !isPlaceholderValue(rawUrl) && rawUrl.startsWith('http')
     ? rawUrl
-    : isProductionRuntime
-      ? ''
-      : DEV_PUBLIC_SUPABASE_URL;
+    : '';
 
 const rawServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 const SUPABASE_SERVICE_ROLE_KEY = isValidSupabaseServerKey(rawServiceRoleKey)
@@ -118,9 +112,7 @@ const rawAnonKey = (
 ).trim();
 const SUPABASE_ANON_KEY = isValidSupabasePublicKey(rawAnonKey)
   ? rawAnonKey
-  : isProductionRuntime
-    ? ''
-    : DEV_PUBLIC_SUPABASE_ANON_KEY;
+  : '';
 
 const isTrackConfigValid = Boolean(
   SUPABASE_URL && (SUPABASE_SERVICE_ROLE_KEY || (!isProductionRuntime && SUPABASE_ANON_KEY))

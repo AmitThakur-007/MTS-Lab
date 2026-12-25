@@ -2,8 +2,10 @@ import { PrismaClient } from '@prisma/client';
 import { createClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
 import fetch from 'node-fetch';
+import { assertNotProductionScript } from './_securityGuard';
 
 dotenv.config();
+assertNotProductionScript("scripts/enable_direct_admin_login.ts");
 
 const prisma = new PrismaClient();
 const SUPABASE_URL = process.env.SUPABASE_URL || '';

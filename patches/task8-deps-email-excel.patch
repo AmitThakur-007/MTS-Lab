@@ -1,0 +1,65 @@
+--- a/package.json
++++ b/package.json
+@@ -51,7 +51,7 @@
+     "motion": "^12.23.24",
+     "multer": "^2.1.1",
+     "next-themes": "^0.4.6",
+-    "nodemailer": "^9.0.5",
++    "nodemailer": "^11.1.0",
+     "react": "^19.0.1",
+     "react-day-picker": "^10.0.0",
+     "react-dom": "^19.0.1",
+@@ -75,5 +75,12 @@
+     "@types/react": "^19.2.18",
+     "@types/react-dom": "^19.2.4",
+     "esbuild": "^0.28.2"
++  },
++  "overrides": {
++    "unzipper": "^0.12.5",
++    "exceljs": {
++      "unzipper": "^0.12.5",
++      "uuid": "^11.1.1"
++    }
+   }
+ }
+--- a/api/_server/services/emailService.ts
++++ b/api/_server/services/emailService.ts
+@@ -1,5 +1,5 @@
+ import { Resend } from 'resend';
+-import nodemailer from 'nodemailer';
++import nodemailer, { type Transporter } from 'nodemailer';
+ import { withTimeout } from './resilientClient';
+ 
+ export interface EmailOptions {
+@@ -24,10 +24,10 @@
+ let cachedResendKey: string | null = null;
+ let cachedResendClient: Resend | null = null;
+ let cachedSmtpKey: string | null = null;
+-let cachedSmtpTransporter: nodemailer.Transporter | null = null;
++let cachedSmtpTransporter: Transporter | null = null;
+ let cachedGmailKey: string | null = null;
+-let cachedGmailTransporter: nodemailer.Transporter | null = null;
+-let cachedTestTransporter: nodemailer.Transporter | null = null;
++let cachedGmailTransporter: Transporter | null = null;
++let cachedTestTransporter: Transporter | null = null;
+ 
+ function getResendClient(apiKey: string): Resend {
+   if (!cachedResendClient || cachedResendKey !== apiKey) {
+@@ -37,7 +37,7 @@
+   return cachedResendClient;
+ }
+ 
+-function getSmtpTransporter(): nodemailer.Transporter {
++function getSmtpTransporter(): Transporter {
+   const host = process.env.SMTP_HOST || '';
+   const port = process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT, 10) : 587;
+   const secure = process.env.SMTP_SECURE === 'true' || port === 465;
+@@ -60,7 +60,7 @@
+   return cachedSmtpTransporter;
+ }
+ 
+-function getGmailTransporter(): nodemailer.Transporter {
++function getGmailTransporter(): Transporter {
+   const user = process.env.GMAIL_USER || '';
+   const pass = process.env.GMAIL_APP_PASSWORD || '';
+   const key = `${user}:${pass.length}`;

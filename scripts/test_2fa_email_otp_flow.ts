@@ -2,10 +2,12 @@ import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
+import { assertNotProductionScript, requireJwtSecret, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_2fa_email_otp_flow.ts");
 
 const prisma = new PrismaClient();
 const BASE_URL = 'http://localhost:3000';
-const JWT_SECRET = process.env.JWT_SECRET || 'mts-lab-super-secret-key';
+const JWT_SECRET = requireJwtSecret("scripts/test_2fa_email_otp_flow.ts");
 const OTP_SALT = process.env.OTP_SALT || 'mts-lab-otp-secure-salt-2026';
 
 function hashOtp(otp: string): string {
@@ -34,7 +36,7 @@ async function run2faOtpTests() {
 
   try {
     // 1. Setup Test Users
-    const passwordRaw = 'MTSPassword2026!';
+    const passwordRaw = randomTestPassword();
     const passwordHash = await bcrypt.hash(passwordRaw, 10);
 
     // Super Admin

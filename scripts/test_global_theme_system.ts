@@ -1,9 +1,11 @@
 import jwt from 'jsonwebtoken';
 import { getSystemThemeConfig, updateSystemThemeConfig, VALID_THEMES } from '../api/_server/services/systemThemeService';
+import { assertNotProductionScript, requireJwtSecret } from './_securityGuard';
+assertNotProductionScript("scripts/test_global_theme_system.ts");
 
 const PORT = 3000;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
-const JWT_SECRET = process.env.JWT_SECRET || 'mts-lab-super-secret-key-2026';
+const JWT_SECRET = requireJwtSecret("scripts/test_global_theme_system.ts");
 
 function generateTestToken(role: string, name: string = 'Test User', email: string = 'test@mtslab.com') {
   return jwt.sign(

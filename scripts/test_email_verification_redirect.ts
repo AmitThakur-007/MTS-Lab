@@ -1,5 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { assertNotProductionScript, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_email_verification_redirect.ts");
 
 const prisma = new PrismaClient();
 const BASE_URL = "http://localhost:3000";
@@ -21,7 +23,7 @@ async function runEmailVerificationTests() {
 
   // --- GROUP 1: Provision Test Accounts (Unverified & Verified) ---
   console.log("\n--- GROUP 1: Provisioning Test Accounts ---");
-  const testPassword = "MtsSecurePassword2026!";
+  const testPassword = randomTestPassword();
   const passwordHash = await bcrypt.hash(testPassword, 10);
 
   const unverifiedEmail = "unverified_staff@mtslab.com";

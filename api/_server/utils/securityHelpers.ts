@@ -99,6 +99,7 @@ export interface SharedRateLimitResult {
 }
 
 const rateLimitStore = new Map<string, RateLimitBucketEntry>();
+const defaultSupabaseAdminRpc = supabaseAdmin?.rpc;
 let lastPublicDegradedWarnAt = 0;
 let devRateLimitFallbackWarned = false;
 
@@ -274,6 +275,36 @@ export async function checkSharedRateLimit(options: SharedRateLimitOptions): Pro
   const dupWindowMs = Math.max(0, Number(options.dupWindowMs) || 0);
   const client = options.supabaseClient === undefined ? supabaseAdmin : options.supabaseClient;
 
+  const useDirectDevFallback =
+    options.supabaseClient === undefined &&
+    !isServerlessRuntime() &&
+    canUseDevSessionFallback() &&
+    client === supabaseAdmin &&
+    client?.rpc === defaultSupabaseAdminRpc;
+
+  if (useDirectDevFallback) {
+    if (!devRateLimitFallbackWarned) {
+      devRateLimitFallbackWarned = true;
+      console.warn(
+        '[DEV RATE LIMIT FALLBACK] SUPABASE_SERVICE_ROLE_KEY is not configured in non-production dev; enforcing bounded in-memory rate limits.'
+      );
+    }
+    const mem = checkRateLimit(bucket, key, maxRequests, windowMs, {
+      checkOnly,
+      nowMs: options.nowMs,
+      dupHash,
+      dupWindowMs,
+    });
+    return {
+      allowed: mem.allowed,
+      retryAfterSeconds: mem.retryAfterSeconds,
+      remaining: mem.remaining,
+      isDuplicate: Boolean(mem.isDuplicate),
+      storeUnavailable: false,
+      source: options.policy === 'fail_closed' ? 'dev_fallback' : 'memory_fallback',
+    };
+  }
+
   let rpcFailure: unknown = null;
 
   if (client && typeof client.rpc === 'function') {
@@ -319,7 +350,10 @@ export async function checkSharedRateLimit(options: SharedRateLimitOptions): Pro
     if (!isServerlessRuntime() && canUseDevSessionFallback() && isMissingRateLimitRpcError(rpcFailure)) {
       if (!devRateLimitFallbackWarned) {
         devRateLimitFallbackWarned = true;
-        console.warn('[DEV RATE LIMIT FALLBACK]', { bucket, ...formatSafeRateLimitError(rpcFailure) });
+        console.warn('[DEV RATE LIMIT FALLBACK]', {
+          bucket,
+          code: formatSafeRateLimitError(rpcFailure).code,
+        });
       }
       const mem = checkRateLimit(bucket, key, maxRequests, windowMs, {
         checkOnly,
@@ -353,10 +387,19 @@ export async function checkSharedRateLimit(options: SharedRateLimitOptions): Pro
   const now = Date.now();
   if (now - lastPublicDegradedWarnAt >= 60_000) {
     lastPublicDegradedWarnAt = now;
-    console.warn('[PUBLIC RATE LIMIT DEGRADED FALLBACK]', {
-      bucket,
-      ...formatSafeRateLimitError(rpcFailure),
-    });
+    const isExpectedDevMissingRpc =
+      !isServerlessRuntime() && canUseDevSessionFallback() && isMissingRateLimitRpcError(rpcFailure);
+    if (isExpectedDevMissingRpc) {
+      console.warn('[DEV RATE LIMIT FALLBACK]', {
+        bucket,
+        code: formatSafeRateLimitError(rpcFailure).code,
+      });
+    } else {
+      console.warn('[PUBLIC RATE LIMIT DEGRADED FALLBACK]', {
+        bucket,
+        ...formatSafeRateLimitError(rpcFailure),
+      });
+    }
   }
   const mem = checkRateLimit(bucket, key, maxRequests, windowMs, {
     checkOnly,

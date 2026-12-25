@@ -11,7 +11,7 @@ import { logAuditFromRequest } from '../services/auditService';
 import { serverCache, sendJsonWithEtag } from '../services/serverCache';
 import { sanitizeServiceDescription } from '../../../src/lib/warrantyPolicy';
 import { sanitizePostgrestLikeTerm } from '../utils/securityHelpers';
-import { isLocalSnapshotEnabled } from '../utils/localSnapshot';
+import { isDevPermissionFallbackError, isLocalSnapshotEnabled } from '../utils/localSnapshot';
 import { registerRepairServicesLoaderForShowcase } from '../services/shopStorage';
 import {
   IMPORT_MAX_FILE_SIZE_BYTES,
@@ -1132,11 +1132,12 @@ const handleGetPrices = async (req: Request, res: Response) => {
         }
       }
 
-      const { data: rawPrices, error } = await query.order('brand', { ascending: true }).order('model', { ascending: true });
+      const { data: queriedPrices, error } = await query.order('brand', { ascending: true }).order('model', { ascending: true });
 
-      if (error) {
+      if (error && !isDevPermissionFallbackError(error)) {
         throw error;
       }
+      const rawPrices = error ? [] : queriedPrices;
 
       // Merge in-memory overlay excluding permanently deleted IDs
       const existingMap = new Map<string, any>();

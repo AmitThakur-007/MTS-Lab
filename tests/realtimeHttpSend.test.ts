@@ -47,13 +47,13 @@ test('Supabase Realtime httpSend Migration & Route Verification', async (t) => {
       'utf-8'
     );
     assert.ok(
-      clientSupabaseSource.includes('.httpSend('),
-      'src/lib/supabase.ts must use explicit channel.httpSend() when socket/channel is not joined'
+      !clientSupabaseSource.includes('channel.httpSend(') &&
+        !clientSupabaseSource.includes('channel.send('),
+      'src/lib/supabase.ts must be receive-only and must never call channel.send() or channel.httpSend()'
     );
     assert.ok(
-      clientSupabaseSource.includes('isConnected()') &&
-        clientSupabaseSource.includes("channel.state === 'joined'"),
-      'src/lib/supabase.ts must only call channel.send() when WebSocket is connected and channel is joined'
+      clientSupabaseSource.includes("new CustomEvent('mts-realtime-update'"),
+      'src/lib/supabase.ts must continue dispatching local same-tab mts-realtime-update events'
     );
 
     const realtimeListenerSource = fs.readFileSync(
@@ -65,6 +65,115 @@ test('Supabase Realtime httpSend Migration & Route Verification', async (t) => {
         realtimeListenerSource.includes("event: 'db_event'"),
       'Client RealtimeService must remain subscribed to mts_app_db_changes and db_event'
     );
+    assert.ok(
+      realtimeListenerSource.includes('broadcast: { self: false }'),
+      'Client RealtimeService must configure receive-only self: false'
+    );
+    const privateTrueCount = (realtimeListenerSource.match(/private:\s*true/g) || []).length;
+    assert.ok(
+      privateTrueCount >= 2,
+      `Client RealtimeService must set private: true on both mts_app_db_changes and authorized channels (found ${privateTrueCount})`
+    );
+    assert.ok(
+      realtimeSyncSource.includes('private: true'),
+      'realtimeSync.ts must set private: true on server broadcasts so httpSend appends ?private=true'
+    );
+
+    // Verify Task 9 RLS migration & rollback cover all 3 Realtime channels with receive-only browser access
+    const migrationSql = fs.readFileSync(
+      path.join(projectRoot, 'supabase/migrations/20261225_task9_realtime_receive_only.sql'),
+      'utf-8'
+    );
+    const rollbackSql = fs.readFileSync(
+      path.join(projectRoot, 'supabase/migrations/ROLLBACK_20261225_task9_realtime_receive_only.sql'),
+      'utf-8'
+    );
+    assert.ok(migrationSql.includes('ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;'));
+    for (const pattern of [
+      "mts_app_db_changes",
+      "^mts_staff_[0-9a-f]{24}$",
+      "^mts_admin_[0-9a-f]{24}$",
+    ]) {
+      assert.ok(migrationSql.includes(pattern), `Migration SQL must cover topic pattern ${pattern}`);
+    }
+    const insertPolicies = migrationSql.match(/FOR INSERT[\s\S]*?;/g) || [];
+    assert.equal(insertPolicies.length, 3, 'Expected 3 INSERT policies (one per channel pattern)');
+    for (const pol of insertPolicies) {
+      assert.ok(/TO\s+service_role\b/.test(pol), 'INSERT policy must be restricted to service_role only');
+      assert.ok(!/\banon\b|\bauthenticated\b/.test(pol), 'INSERT policy must never allow anon or authenticated');
+    }
+    assert.ok(!/FOR\s+(?:UPDATE|DELETE|ALL)\b/i.test(migrationSql), 'Migration must not grant UPDATE/DELETE/ALL policies');
+    const createdPolicies = Array.from(migrationSql.matchAll(/CREATE POLICY "([^"]+)"/g)).map((m) => m[1]);
+    assert.equal(createdPolicies.length, 6, 'Expected 6 policies (SELECT + INSERT for each of 3 channels)');
+    for (const name of createdPolicies) {
+      assert.ok(
+        rollbackSql.includes(`DROP POLICY IF EXISTS "${name}" ON realtime.messages;`),
+        `Rollback SQL must drop policy "${name}"`
+      );
+    }
+  });
+
+  await t.test('Private channel wiring: broadcastServerChange passes private: true and real httpSend appends ?private=true', async () => {
+    const { getAuthorizedChannelName } = await import('../api/_server/services/realtimeSync');
+    const publicTopic = getAuthorizedChannelName('public');
+    const staffTopic = getAuthorizedChannelName('staff');
+    const adminTopic = getAuthorizedChannelName('admin');
+
+    // Verify generated topics match the exact SQL RLS predicates
+    assert.equal(publicTopic, 'mts_app_db_changes');
+    assert.match(staffTopic, /^mts_staff_[0-9a-f]{24}$/);
+    assert.match(adminTopic, /^mts_admin_[0-9a-f]{24}$/);
+    assert.doesNotMatch('mts_other_0123456789abcdef01234567', /^mts_(?:staff|admin)_[0-9a-f]{24}$/);
+
+    // Verify broadcastServerChange forwards config.private = true to supabaseAdmin.channel()
+    const origChannel = supabaseAdmin.channel.bind(supabaseAdmin);
+    const origRemove = supabaseAdmin.removeChannel.bind(supabaseAdmin);
+    const observedCalls: Array<{ topic: string; opts: any }> = [];
+    (supabaseAdmin as any).channel = (topic: string, opts?: any) => {
+      observedCalls.push({ topic, opts });
+      return {
+        httpSend: async () => ({ success: true }),
+      };
+    };
+    (supabaseAdmin as any).removeChannel = async () => 'ok';
+    try {
+      await broadcastServerChange('RepairPrice', 'UPDATE', 'p-1', { id: 'p-1' });
+      await broadcastServerChange('Repair', 'UPDATE', 'r-1', { id: 'r-1' });
+      await broadcastServerChange('AuditLog', 'CREATE', 'a-1', { id: 'a-1' });
+    } finally {
+      (supabaseAdmin as any).channel = origChannel;
+      (supabaseAdmin as any).removeChannel = origRemove;
+    }
+
+    assert.equal(observedCalls.length, 3);
+    assert.equal(observedCalls[0].topic, publicTopic);
+    assert.equal(observedCalls[1].topic, staffTopic);
+    assert.equal(observedCalls[2].topic, adminTopic);
+    for (const call of observedCalls) {
+      assert.equal(call.opts?.config?.private, true, `Expected private: true for ${call.topic}`);
+      assert.equal(call.opts?.config?.broadcast?.self, false, `Expected self: false for ${call.topic}`);
+    }
+
+    // Verify the real @supabase/realtime-js RealtimeChannel.httpSend() appends ?private=true
+    const origFetch = globalThis.fetch;
+    const requestedUrls: string[] = [];
+    globalThis.fetch = (async (input: any) => {
+      requestedUrls.push(String(input instanceof URL ? input.toString() : input?.url || input));
+      return new Response('', { status: 202 });
+    }) as typeof fetch;
+    try {
+      const ch = supabaseAdmin.channel('mts_app_db_changes', {
+        config: { private: true, broadcast: { self: false } },
+      });
+      const res = await ch.httpSend('db_event', { entity: 'repairprice', action: 'UPDATE', id: 'p-1', timestamp: Date.now() });
+      assert.deepEqual(res, { success: true });
+      await supabaseAdmin.removeChannel(ch);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+    assert.equal(requestedUrls.length, 1);
+    const parsedUrl = new URL(requestedUrls[0]);
+    assert.equal(parsedUrl.searchParams.get('private'), 'true', `Expected ?private=true on ${requestedUrls[0]}`);
   });
 
   await t.test('Serverless broadcastServerChange: uses explicit httpSend(), cleans up channel, and never throws on failure', async () => {
@@ -123,77 +232,34 @@ test('Supabase Realtime httpSend Migration & Route Verification', async (t) => {
     }
   });
 
-  await t.test('Client helpers: route to explicit httpSend() when not joined and preserve WebSocket send() when joined', async () => {
-    const capturedWarnings: string[] = [];
-    const originalWarn = console.warn;
-    console.warn = (...args: unknown[]) => {
-      capturedWarnings.push(args.map((a) => String(a)).join(' '));
+  await t.test('Client helpers: are receive-only (never call channel.send or httpSend) and still dispatch local mts-realtime-update events', async () => {
+    const dispatchedEvents: Array<{ entity: string; action: string; id: string }> = [];
+    const originalWindow = (globalThis as any).window;
+    (globalThis as any).window = {
+      dispatchEvent: (ev: any) => {
+        dispatchedEvents.push({
+          entity: ev?.detail?.entity,
+          action: ev?.detail?.action,
+          id: ev?.detail?.id,
+        });
+        return true;
+      },
     };
 
-    const originalWindow = (globalThis as any).window;
-    (globalThis as any).window = undefined;
-
     try {
-      const channel = supabase.channel('mts_app_db_changes');
-      const httpCalls: Array<{ event: string; payload: unknown }> = [];
-      const sendCalls: Array<unknown> = [];
+      await syncRepairToSupabase({ id: 'rep-1', repairNumber: 'MTS-101', status: 'RECEIVED' });
+      await deleteRepairFromSupabase('rep-1');
+      await syncEntityToSupabase('Inventory', 'inv-1', { name: 'Screen' });
+      await deleteEntityFromSupabase('Inventory', 'inv-1');
 
-      const origHttpSend = channel.httpSend.bind(channel);
-      const origSend = channel.send.bind(channel);
-
-      (channel as any).httpSend = async (event: string, payload: unknown) => {
-        httpCalls.push({ event, payload });
-        return { success: true };
-      };
-      (channel as any).send = async (args: unknown) => {
-        sendCalls.push(args);
-        return 'ok';
-      };
-
-      try {
-        // 1. Disconnected / unjoined state -> must use httpSend() (not send())
-        await syncRepairToSupabase({ id: 'rep-1', repairNumber: 'MTS-101', status: 'RECEIVED' });
-        await deleteRepairFromSupabase('rep-1');
-        await syncEntityToSupabase('Inventory', 'inv-1', { name: 'Screen' });
-        await deleteEntityFromSupabase('Inventory', 'inv-1');
-
-        assert.equal(sendCalls.length, 0, 'Must NOT call send() when channel is not joined');
-        assert.deepEqual(
-          httpCalls.map((c) => c.event),
-          ['repair_sync', 'repair_delete', 'inventory_sync', 'inventory_delete']
-        );
-
-        // 2. Connected + joined state -> must intentionally use WebSocket send()
-        const origIsConnected = supabase.realtime.isConnected.bind(supabase.realtime);
-        (supabase.realtime as any).isConnected = () => true;
-        const origStateDescriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(channel), 'state');
-        Object.defineProperty(channel, 'state', { configurable: true, get: () => 'joined' });
-
-        try {
-          await syncRepairToSupabase({ id: 'rep-2', repairNumber: 'MTS-102', status: 'REPAIRED' });
-          assert.equal(sendCalls.length, 1, 'Must intentionally call WebSocket send() when connected and joined');
-          assert.equal(httpCalls.length, 4, 'Must not use httpSend() when WebSocket send() succeeds');
-        } finally {
-          (supabase.realtime as any).isConnected = origIsConnected;
-          if (origStateDescriptor) {
-            Object.defineProperty(channel, 'state', origStateDescriptor);
-          } else {
-            delete (channel as any).state;
-          }
-        }
-      } finally {
-        (channel as any).httpSend = origHttpSend;
-        (channel as any).send = origSend;
-        await supabase.removeChannel(channel).catch(() => {});
-      }
-
-      const hasDeprecationWarn = capturedWarnings.some((msg) =>
-        msg.includes(DEPRECATION_WARNING_SUBSTRING)
-      );
-      assert.equal(hasDeprecationWarn, false, 'Client helpers must never emit REST fallback deprecation warning');
+      assert.deepEqual(dispatchedEvents, [
+        { entity: 'repair', action: 'UPDATE', id: 'rep-1' },
+        { entity: 'repair', action: 'DELETE', id: 'rep-1' },
+        { entity: 'inventory', action: 'UPDATE', id: 'inv-1' },
+        { entity: 'inventory', action: 'DELETE', id: 'inv-1' },
+      ]);
     } finally {
       (globalThis as any).window = originalWindow;
-      console.warn = originalWarn;
     }
   });
 

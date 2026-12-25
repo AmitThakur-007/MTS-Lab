@@ -1,5 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { formatTimeAgo, formatShortTimeAgo, formatFullDateTime, parseSafeDate } from '../src/lib/timeUtils';
+import { assertNotProductionScript, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_technician_repair_alerts.ts");
 
 const prisma = new PrismaClient();
 
@@ -76,7 +78,7 @@ async function runTestSuite() {
         data: {
           email: 'qa.tech.alert@mtslab.com',
           name: 'QA Alert Technician',
-          password: 'hashed-qa-password',
+          password: randomTestPassword(),
           role: 'TECHNICIAN',
           accountStatus: 'ACTIVE',
           isActive: true
@@ -90,7 +92,7 @@ async function runTestSuite() {
         data: {
           email: 'qa.manager.alert@mtslab.com',
           name: 'QA Alert Manager',
-          password: 'hashed-qa-password',
+          password: randomTestPassword(),
           role: 'MANAGER',
           accountStatus: 'ACTIVE',
           isActive: true

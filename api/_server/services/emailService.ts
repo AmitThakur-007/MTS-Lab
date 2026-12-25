@@ -1,5 +1,5 @@
 import { Resend } from 'resend';
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import { withTimeout } from './resilientClient';
 
 export interface EmailOptions {
@@ -24,10 +24,10 @@ const EMAIL_TIMEOUT_MS = 10_000;
 let cachedResendKey: string | null = null;
 let cachedResendClient: Resend | null = null;
 let cachedSmtpKey: string | null = null;
-let cachedSmtpTransporter: nodemailer.Transporter | null = null;
+let cachedSmtpTransporter: Transporter | null = null;
 let cachedGmailKey: string | null = null;
-let cachedGmailTransporter: nodemailer.Transporter | null = null;
-let cachedTestTransporter: nodemailer.Transporter | null = null;
+let cachedGmailTransporter: Transporter | null = null;
+let cachedTestTransporter: Transporter | null = null;
 
 function getResendClient(apiKey: string): Resend {
   if (!cachedResendClient || cachedResendKey !== apiKey) {
@@ -37,7 +37,7 @@ function getResendClient(apiKey: string): Resend {
   return cachedResendClient;
 }
 
-function getSmtpTransporter(): nodemailer.Transporter {
+function getSmtpTransporter(): Transporter {
   const host = process.env.SMTP_HOST || '';
   const port = process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT, 10) : 587;
   const secure = process.env.SMTP_SECURE === 'true' || port === 465;
@@ -60,7 +60,7 @@ function getSmtpTransporter(): nodemailer.Transporter {
   return cachedSmtpTransporter;
 }
 
-function getGmailTransporter(): nodemailer.Transporter {
+function getGmailTransporter(): Transporter {
   const user = process.env.GMAIL_USER || '';
   const pass = process.env.GMAIL_APP_PASSWORD || '';
   const key = `${user}:${pass.length}`;

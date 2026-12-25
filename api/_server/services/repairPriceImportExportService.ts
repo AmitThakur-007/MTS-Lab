@@ -973,7 +973,10 @@ export async function loadAllRepairPricesSnapshot(overlay?: RepairPriceOverlayCo
     .order('model', { ascending: true });
 
   if (error) {
-    throw new Error(`Failed to load repair price catalog: ${error.message}`);
+    throw Object.assign(new Error(`Failed to load repair price catalog: ${error.message}`), {
+      code: error.code,
+      details: error.details,
+    });
   }
 
   const existingMap = new Map<string, any>();

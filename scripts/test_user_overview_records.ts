@@ -3,9 +3,11 @@ import jwt from 'jsonwebtoken';
 import { PrismaClient } from '@prisma/client';
 import fs from 'fs';
 import path from 'path';
+import { assertNotProductionScript, requireJwtSecret } from './_securityGuard';
+assertNotProductionScript("scripts/test_user_overview_records.ts");
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || "mts-lab-super-secret-key";
+const JWT_SECRET = requireJwtSecret("scripts/test_user_overview_records.ts");
 const API_BASE = "http://127.0.0.1:3000/api";
 
 async function runOverviewVerification() {

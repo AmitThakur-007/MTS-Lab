@@ -1,9 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { assertNotProductionScript, requireJwtSecret, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_live_api_2fa.ts");
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || 'mts-lab-super-secret-key';
+const JWT_SECRET = requireJwtSecret("scripts/test_live_api_2fa.ts");
 const BASE_URL = 'http://localhost:3000';
 
 async function testLiveApi() {
@@ -12,7 +14,8 @@ async function testLiveApi() {
   console.log("==================================================");
 
   // 1. Setup Admin & Test User
-  const hashedPassword = await bcrypt.hash("Password123!", 10);
+  const testPassword = randomTestPassword();
+  const hashedPassword = await bcrypt.hash(testPassword, 10);
   
   let admin = await prisma.user.findFirst({ where: { role: 'SUPER_ADMIN', deletedAt: null } });
   if (!admin) {
@@ -188,7 +191,7 @@ async function testLiveApi() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       email: tech.email,
-      password: "Password123!"
+      password: testPassword
     })
   });
   const loginData = await loginRes.json();

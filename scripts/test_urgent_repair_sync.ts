@@ -1,9 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { assertNotProductionScript, requireJwtSecret, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_urgent_repair_sync.ts");
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || "mts-lab-super-secret-key";
+const JWT_SECRET = requireJwtSecret("scripts/test_urgent_repair_sync.ts");
 const BASE_URL = "http://localhost:3000";
 
 function createToken(user: any) {
@@ -35,7 +37,7 @@ async function runTests() {
     });
   }
 
-  const hashedPassword = await bcrypt.hash("Password123!", 10);
+  const hashedPassword = await bcrypt.hash(randomTestPassword(), 10);
 
   // Clean old fixtures if any
   const oldTestRepairs = await prisma.repair.findMany({ where: { repairNumber: { startsWith: "URG-TEST-" } }, select: { id: true } });

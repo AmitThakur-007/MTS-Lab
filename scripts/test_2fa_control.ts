@@ -1,9 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { assertNotProductionScript, requireJwtSecret, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_2fa_control.ts");
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || 'mts-lab-super-secure-jwt-secret-2025';
+const JWT_SECRET = requireJwtSecret("scripts/test_2fa_control.ts");
 
 async function runTests() {
   console.log("==================================================");
@@ -11,7 +13,7 @@ async function runTests() {
   console.log("==================================================");
 
   // 1. Setup Test Users
-  const testPassword = "TestPassword123!";
+  const testPassword = randomTestPassword();
   const hashedPassword = await bcrypt.hash(testPassword, 10);
 
   let superAdmin = await prisma.user.findFirst({ where: { role: 'SUPER_ADMIN', deletedAt: null } });

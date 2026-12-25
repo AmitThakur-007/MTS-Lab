@@ -9,7 +9,6 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt2 from "jsonwebtoken";
 import crypto8 from "crypto";
-import net from "node:net";
 import { v4 as uuidv42 } from "uuid";
 import { waitUntil } from "@vercel/functions";
 
@@ -402,21 +401,97 @@ function getPerformanceSummary() {
   };
 }
 
-// api/_server/config/supabase.ts
-dotenv.config();
-var isProductionRuntime = process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
-function isPlaceholderValue(val) {
+// api/_server/utils/supabaseKeys.ts
+var NEW_SECRET_KEY_RE = /^sb_secret_[A-Za-z0-9_-]{20,}$/;
+var NEW_PUBLISHABLE_KEY_RE = /^sb_publishable_[A-Za-z0-9_-]{20,}$/;
+var JWT_SEGMENT_RE = /^[A-Za-z0-9_-]+$/;
+function isPlaceholderConfigValue(val) {
   if (!val) return true;
   const lower = val.toLowerCase();
   return lower.includes("your-project") || lower.includes("example.com") || lower.includes("placeholder") || lower.includes("changeme") || lower.includes("dev-secret") || lower.startsWith("mts-lab-") && lower.includes("secret") || val.includes("...");
 }
+function decodeSupabaseJwtRole(token) {
+  if (!token || token.startsWith("sb_")) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  if (!parts.every((p) => p.length > 0 && JWT_SEGMENT_RE.test(p))) return null;
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+    const payload = JSON.parse(Buffer.from(padded, "base64").toString("utf-8"));
+    return typeof payload?.role === "string" ? payload.role : null;
+  } catch {
+    return null;
+  }
+}
+function isLegacySupabaseJwt(val) {
+  if (!val || val.length <= 50 || val.startsWith("sb_")) return false;
+  const parts = val.split(".");
+  if (parts.length !== 3) return false;
+  return parts.every((p) => p.length > 0 && JWT_SEGMENT_RE.test(p));
+}
+function isValidSupabaseSecretKeyFormat(val) {
+  return NEW_SECRET_KEY_RE.test(val);
+}
+function isValidSupabasePublishableKeyFormat(val) {
+  return NEW_PUBLISHABLE_KEY_RE.test(val);
+}
+function isPrivilegedSupabaseKey(val) {
+  const trimmed = String(val || "").trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("sb_secret_")) return true;
+  return decodeSupabaseJwtRole(trimmed) === "service_role";
+}
+function isValidSupabaseServerKey(raw) {
+  const val = String(raw || "").trim();
+  if (!val || isPlaceholderConfigValue(val)) return false;
+  if (isValidSupabaseSecretKeyFormat(val)) return true;
+  if (isLegacySupabaseJwt(val)) {
+    return decodeSupabaseJwtRole(val) === "service_role";
+  }
+  return false;
+}
+function isValidSupabasePublicKey(raw) {
+  const val = String(raw || "").trim();
+  if (!val || isPlaceholderConfigValue(val)) return false;
+  if (isPrivilegedSupabaseKey(val)) return false;
+  if (isValidSupabasePublishableKeyFormat(val)) return true;
+  if (isLegacySupabaseJwt(val)) {
+    return decodeSupabaseJwtRole(val) === "anon";
+  }
+  return false;
+}
+function stripNewApiKeyBearerHeader(options = {}) {
+  if (!options?.headers) return options;
+  const headers = new Headers(options.headers);
+  const auth = headers.get("authorization");
+  if (auth && /^Bearer\s+sb_(?:publishable|secret)_/i.test(auth.trim())) {
+    headers.delete("authorization");
+    return { ...options, headers };
+  }
+  return options;
+}
+function findPrivilegedKeysInViteEnv(env = process.env) {
+  const offenders = [];
+  for (const [name, value] of Object.entries(env)) {
+    if (!name.startsWith("VITE_") || !value) continue;
+    if (isPrivilegedSupabaseKey(value)) {
+      offenders.push(name);
+    }
+  }
+  return offenders;
+}
+
+// api/_server/config/supabase.ts
+dotenv.config();
+var isProductionRuntime = process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
 var ephemeralGlobal = globalThis;
 var productionConfigErrors = [];
 function resolveRequiredSecret(envName) {
   const raw = (process.env[envName] || "").trim();
   const isMissing = !raw;
   const isShort = raw.length > 0 && raw.length < 32;
-  const isPlaceholder = raw.length > 0 && isPlaceholderValue(raw);
+  const isPlaceholder = raw.length > 0 && isPlaceholderConfigValue(raw);
   const isWeakOrMissing = isMissing || isShort || isPlaceholder;
   if (isProductionRuntime) {
     if (isWeakOrMissing) {
@@ -450,26 +525,36 @@ if (isProductionRuntime && resolvedJwtSecret && resolvedRefreshSecret && resolve
 var DEV_PUBLIC_SUPABASE_URL = "https://pirynpugkiurjobrqiqg.supabase.co";
 var DEV_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w";
 var rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
-if (isProductionRuntime && (!rawUrl || isPlaceholderValue(rawUrl) || !rawUrl.startsWith("http"))) {
+if (isProductionRuntime && (!rawUrl || isPlaceholderConfigValue(rawUrl) || !rawUrl.startsWith("http"))) {
   productionConfigErrors.push(
     !rawUrl ? "SUPABASE_URL (missing; also checked VITE_SUPABASE_URL)" : "SUPABASE_URL (invalid or placeholder URL)"
   );
 }
-var SUPABASE_URL = rawUrl && !isPlaceholderValue(rawUrl) && rawUrl.startsWith("http") ? rawUrl : DEV_PUBLIC_SUPABASE_URL;
+var SUPABASE_URL = rawUrl && !isPlaceholderConfigValue(rawUrl) && rawUrl.startsWith("http") ? rawUrl : DEV_PUBLIC_SUPABASE_URL;
 var rawServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-var SUPABASE_SERVICE_ROLE_KEY = rawServiceRoleKey && !isPlaceholderValue(rawServiceRoleKey) && rawServiceRoleKey.length > 50 ? rawServiceRoleKey : void 0;
+var SUPABASE_SERVICE_ROLE_KEY = isValidSupabaseServerKey(rawServiceRoleKey) ? rawServiceRoleKey : void 0;
 if (isProductionRuntime && !SUPABASE_SERVICE_ROLE_KEY) {
   productionConfigErrors.push(
-    !rawServiceRoleKey ? "SUPABASE_SERVICE_ROLE_KEY (missing)" : "SUPABASE_SERVICE_ROLE_KEY (placeholder or invalid length)"
+    !rawServiceRoleKey ? "SUPABASE_SERVICE_ROLE_KEY (missing)" : "SUPABASE_SERVICE_ROLE_KEY (placeholder or invalid key format; expected sb_secret_ or legacy service_role JWT)"
   );
 }
 var rawAnonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
-if (isProductionRuntime && (!rawAnonKey || isPlaceholderValue(rawAnonKey) || rawAnonKey.length < 50)) {
+var isAnonKeyValid = isValidSupabasePublicKey(rawAnonKey);
+if (isProductionRuntime && !isAnonKeyValid) {
   productionConfigErrors.push(
-    !rawAnonKey ? "SUPABASE_ANON_KEY (missing; also checked VITE_SUPABASE_ANON_KEY)" : "SUPABASE_ANON_KEY (placeholder or invalid length)"
+    !rawAnonKey ? "SUPABASE_ANON_KEY (missing; also checked VITE_SUPABASE_ANON_KEY)" : "SUPABASE_ANON_KEY (placeholder or invalid key format; expected sb_publishable_ or legacy anon JWT)"
   );
 }
-var SUPABASE_ANON_KEY = rawAnonKey && !isPlaceholderValue(rawAnonKey) && rawAnonKey.length >= 50 ? rawAnonKey : DEV_PUBLIC_SUPABASE_ANON_KEY;
+var SUPABASE_ANON_KEY = isAnonKeyValid ? rawAnonKey : DEV_PUBLIC_SUPABASE_ANON_KEY;
+var privilegedViteEnvNames = findPrivilegedKeysInViteEnv(process.env);
+if (privilegedViteEnvNames.length > 0) {
+  const message = `Privileged Supabase secret key detected in client-exposed env var(s): ${privilegedViteEnvNames.join(", ")}`;
+  if (isProductionRuntime) {
+    productionConfigErrors.push(message);
+  } else {
+    throw new Error(`[FATAL SECURITY CONFIG] ${message}`);
+  }
+}
 if (isProductionRuntime && productionConfigErrors.length > 0) {
   const diagnosticPayload = {
     runtime: process.env.VERCEL === "1" ? "vercel" : "node-production",
@@ -485,9 +570,10 @@ if (isProductionRuntime && productionConfigErrors.length > 0) {
 var SUPABASE_QUERY_TIMEOUT_MS = 12e3;
 async function timedSupabaseFetch(url, options = {}) {
   const startedAt = performance.now();
+  const safeOptions = stripNewApiKeyBearerHeader(options);
   try {
     return await fetchWithResilience(url, {
-      ...options,
+      ...safeOptions,
       timeoutMs: SUPABASE_QUERY_TIMEOUT_MS,
       retries: 2,
       retryDelayMs: 120,
@@ -572,6 +658,9 @@ var config = {
 // api/_server/middleware/auth.ts
 import jwt from "jsonwebtoken";
 
+// api/_server/utils/securityHelpers.ts
+import net from "node:net";
+
 // src/lib/urlValidation.ts
 var DANGEROUS_BROWSER_FILE_EXT_RE = /\.(svg|svgz|html?|xhtml|xml|m?js)(?:$|[?#])/i;
 var CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
@@ -641,194 +730,6 @@ function sanitizeSafeCtaUrl(raw, maxLength = 1e3) {
   } catch {
     return null;
   }
-}
-
-// api/_server/utils/securityHelpers.ts
-var SAFE_UPLOAD_MIME_EXTENSIONS = {
-  "image/jpeg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
-  "image/gif": ".gif",
-  "application/pdf": ".pdf"
-};
-var UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function isValidUuid(value) {
-  return typeof value === "string" && UUID_REGEX.test(value.trim());
-}
-function sanitizePostgrestTerm(raw, maxLength = 120) {
-  return String(raw ?? "").replace(/[\0\r\n,;()'"\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLength);
-}
-function sanitizePostgrestLikeTerm(raw, maxLength = 160) {
-  return sanitizePostgrestTerm(raw, maxLength).replace(/[*%]/g, "").trim();
-}
-function isSafeHttpOrUploadUrl2(raw) {
-  return isSafeHttpOrUploadUrl(raw);
-}
-function sanitizeSafeMediaUrl2(raw) {
-  return sanitizeSafeMediaUrl(raw);
-}
-function sanitizeSafeCtaUrl2(raw) {
-  return sanitizeSafeCtaUrl(raw);
-}
-var rateLimitStore = /* @__PURE__ */ new Map();
-function checkRateLimit(bucket, key, maxRequests, windowMs) {
-  const now = Date.now();
-  const compositeKey = `${bucket}:${key || "anonymous"}`;
-  const cutoff = now - windowMs;
-  const existing = rateLimitStore.get(compositeKey);
-  const recent = existing ? existing.timestamps.filter((ts) => ts > cutoff) : [];
-  if (recent.length >= maxRequests) {
-    const oldest = recent[0] || now;
-    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - now) / 1e3));
-    rateLimitStore.set(compositeKey, { timestamps: recent });
-    return { allowed: false, retryAfterSeconds, remaining: 0 };
-  }
-  recent.push(now);
-  rateLimitStore.set(compositeKey, { timestamps: recent });
-  if (rateLimitStore.size > 5e3) {
-    for (const [k, entry] of rateLimitStore.entries()) {
-      if (entry.timestamps.every((ts) => ts <= cutoff)) {
-        rateLimitStore.delete(k);
-      }
-    }
-  }
-  return {
-    allowed: true,
-    retryAfterSeconds: 0,
-    remaining: Math.max(0, maxRequests - recent.length)
-  };
-}
-function escapeHtml(raw) {
-  return String(raw ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-function sanitizeSpreadsheetCell(value) {
-  if (typeof value !== "string") {
-    return value;
-  }
-  const trimmedStart = value.replace(/^[\s\uFEFF\xA0]+/, "");
-  if (trimmedStart.length > 0 && (trimmedStart.startsWith("=") || trimmedStart.startsWith("+") || trimmedStart.startsWith("-") || trimmedStart.startsWith("@") || value.startsWith("	") || value.startsWith("\r"))) {
-    return `'${value}`;
-  }
-  return value;
-}
-function detectSafeFileSignature(buffer) {
-  if (!buffer || buffer.length < 4) return null;
-  if (buffer.length >= 5 && buffer[0] === 37 && buffer[1] === 80 && buffer[2] === 68 && buffer[3] === 70 && buffer[4] === 45) {
-    return { mime: "application/pdf", ext: ".pdf" };
-  }
-  if (buffer.length >= 8 && buffer[0] === 137 && buffer[1] === 80 && buffer[2] === 78 && buffer[3] === 71 && buffer[4] === 13 && buffer[5] === 10 && buffer[6] === 26 && buffer[7] === 10) {
-    return { mime: "image/png", ext: ".png" };
-  }
-  if (buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255) {
-    return { mime: "image/jpeg", ext: ".jpg" };
-  }
-  if (buffer.length >= 6) {
-    const sig = buffer.subarray(0, 6).toString("ascii");
-    if (sig === "GIF87a" || sig === "GIF89a") {
-      return { mime: "image/gif", ext: ".gif" };
-    }
-  }
-  if (buffer.length >= 12 && buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP") {
-    return { mime: "image/webp", ext: ".webp" };
-  }
-  return null;
-}
-function validateSafeUploadedBuffer(buffer, claimedMime, allowedMimes = new Set(Object.keys(SAFE_UPLOAD_MIME_EXTENSIONS))) {
-  const detected = detectSafeFileSignature(buffer);
-  if (!detected || !allowedMimes.has(detected.mime)) {
-    return {
-      valid: false,
-      error: "Unsupported or invalid file content. Only verified JPEG, PNG, WebP, GIF, or PDF files are allowed."
-    };
-  }
-  if (claimedMime) {
-    const normalizedClaimed = claimedMime.toLowerCase().trim();
-    const equivalentJpeg = (normalizedClaimed === "image/jpg" || normalizedClaimed === "image/pjpeg") && detected.mime === "image/jpeg";
-    if (!equivalentJpeg && normalizedClaimed !== detected.mime) {
-      return {
-        valid: false,
-        error: "Uploaded file signature does not match declared MIME type."
-      };
-    }
-  }
-  return { valid: true, mime: detected.mime, ext: detected.ext };
-}
-function extractHostFromOriginOrUrl(raw) {
-  if (!raw || typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed === "null") return null;
-  try {
-    return new URL(trimmed).host.toLowerCase();
-  } catch {
-    return null;
-  }
-}
-function getAllowedRequestHosts(req) {
-  const allowed = /* @__PURE__ */ new Set();
-  const forwardedHost = req.headers?.["x-forwarded-host"];
-  const hostHeader = typeof req.get === "function" ? req.get("host") : req.headers?.host;
-  for (const candidate of [forwardedHost, hostHeader]) {
-    if (typeof candidate === "string" && candidate.trim()) {
-      for (const part of candidate.split(",")) {
-        const clean = part.trim().toLowerCase();
-        if (clean) allowed.add(clean);
-      }
-    }
-  }
-  for (const envUrl of [process.env.APP_URL, process.env.NEXT_PUBLIC_APP_URL]) {
-    const h = extractHostFromOriginOrUrl(envUrl);
-    if (h) allowed.add(h);
-  }
-  if (process.env.VERCEL_URL) {
-    allowed.add(String(process.env.VERCEL_URL).trim().toLowerCase());
-  }
-  return allowed;
-}
-function verifyCsrfProtection(req) {
-  const method = String(req?.method || "GET").toUpperCase();
-  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
-    return { allowed: true };
-  }
-  const secFetchSite = String(req?.headers?.["sec-fetch-site"] || "").toLowerCase().trim();
-  if (secFetchSite === "cross-site") {
-    return { allowed: false, reason: "Cross-site requests are prohibited by CSRF policy." };
-  }
-  const allowedHosts = getAllowedRequestHosts(req);
-  const originHeader = req?.headers?.origin;
-  const refererHeader = req?.headers?.referer;
-  let hasVerifiedSameOrigin = false;
-  if (originHeader !== void 0) {
-    const originHost = extractHostFromOriginOrUrl(originHeader);
-    if (!originHost || !allowedHosts.has(originHost)) {
-      return { allowed: false, reason: "Origin header does not match allowed application host." };
-    }
-    hasVerifiedSameOrigin = true;
-  } else if (refererHeader !== void 0) {
-    const refererHost = extractHostFromOriginOrUrl(refererHeader);
-    if (!refererHost || !allowedHosts.has(refererHost)) {
-      return { allowed: false, reason: "Referer header does not match allowed application host." };
-    }
-    hasVerifiedSameOrigin = true;
-  }
-  const authHeader = String(req?.headers?.authorization || "");
-  const hasBearer = authHeader.startsWith("Bearer ") && authHeader.length > 7;
-  const hasExplicitRefresh = Boolean(req?.headers?.["x-refresh-token"] || req?.body?.refreshToken);
-  const usesAuthCookie = Boolean(req?.cookies?.token || req?.cookies?.refreshToken);
-  const hasCustomHeader = Boolean(req?.headers?.["x-requested-with"] || req?.headers?.["x-csrf-token"]);
-  if (usesAuthCookie && !hasBearer && !hasExplicitRefresh && !hasVerifiedSameOrigin && !hasCustomHeader) {
-    return { allowed: false, reason: "Missing same-origin or anti-CSRF header for cookie-authenticated request." };
-  }
-  return { allowed: true };
-}
-function csrfProtectionMiddleware(req, res, next) {
-  const result = verifyCsrfProtection(req);
-  if (result.allowed === false) {
-    return res.status(403).json({
-      error: "CsrfForbidden",
-      message: result.reason
-    });
-  }
-  return next();
 }
 
 // api/_server/services/sessionSecurity.ts
@@ -1232,6 +1133,494 @@ async function revokeSessionsForDevice(userId, deviceIdentifier) {
   } catch (err) {
     console.warn("[DEVICE SESSION REVOKE EXCEPTION]", err);
   }
+}
+
+// api/_server/utils/localSnapshot.ts
+import fs from "fs";
+import path from "path";
+function isServerlessRuntime() {
+  return Boolean(
+    process.env.VERCEL === "1" || process.env.VERCEL === "true" || Boolean(process.env.VERCEL_ENV) || Boolean(process.env.VERCEL_URL) || Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME) || Boolean(process.env.LAMBDA_TASK_ROOT) || process.cwd().startsWith("/var/task")
+  );
+}
+function isLocalSnapshotEnabled() {
+  if (isServerlessRuntime()) return false;
+  if (process.env.NODE_ENV === "production") return false;
+  return true;
+}
+function isMissingSchemaError(err) {
+  if (!err || typeof err !== "object") return false;
+  const record = err;
+  const code = String(record.code || "").toUpperCase();
+  const msg = String(record.message || record.details || "").toLowerCase();
+  return code === "42P01" || code === "42703" || code === "PGRST205" || code === "PGRST204" || msg.includes("could not find the table") || msg.includes("relation") && msg.includes("does not exist") || msg.includes("column") && msg.includes("does not exist");
+}
+function isDevPermissionFallbackError(err) {
+  if (!isLocalSnapshotEnabled()) return false;
+  const rawServiceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  const hasValidServiceKey = isValidSupabaseServerKey(rawServiceKey);
+  if (hasValidServiceKey) return false;
+  if (!err || typeof err !== "object") return false;
+  const record = err;
+  const code = String(record.code || "").toUpperCase();
+  const msg = String(record.message || record.details || "").toLowerCase();
+  return code === "42501" || msg.includes("permission denied for table") || msg.includes("permission denied for relation") || msg.includes("row-level security policy");
+}
+function isSchemaOrDevPermissionUnavailableError(err) {
+  return isMissingSchemaError(err) || isDevPermissionFallbackError(err);
+}
+function readLocalSnapshotJson(filePath, fallback, logContext = "LOCAL_SNAPSHOT_READ") {
+  if (!isLocalSnapshotEnabled()) {
+    return fallback();
+  }
+  try {
+    if (fs.existsSync(filePath)) {
+      const raw = fs.readFileSync(filePath, "utf-8");
+      return JSON.parse(raw);
+    }
+  } catch (err) {
+    const e = err;
+    console.warn(`[${logContext}] Failed to read local snapshot`, {
+      file: path.basename(filePath),
+      code: e?.code || "PARSE_ERROR",
+      message: e?.message || "Unknown read error"
+    });
+  }
+  return fallback();
+}
+function writeLocalSnapshotJson(filePath, payload, logContext = "LOCAL_SNAPSHOT_WRITE") {
+  if (!isLocalSnapshotEnabled()) {
+    return false;
+  }
+  const dir = path.dirname(filePath);
+  const tmpPath = `${filePath}.${process.pid}.tmp`;
+  try {
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), "utf-8");
+    fs.renameSync(tmpPath, filePath);
+    return true;
+  } catch (err) {
+    const e = err;
+    try {
+      if (fs.existsSync(tmpPath)) {
+        fs.unlinkSync(tmpPath);
+      }
+    } catch {
+    }
+    console.warn(`[${logContext}] Failed to persist local snapshot`, {
+      file: path.basename(filePath),
+      code: e?.code || "WRITE_ERROR",
+      message: e?.message || "Unknown write error"
+    });
+    return false;
+  }
+}
+
+// api/_server/utils/securityHelpers.ts
+var SAFE_UPLOAD_MIME_EXTENSIONS = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+  "application/pdf": ".pdf"
+};
+var UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isValidUuid(value) {
+  return typeof value === "string" && UUID_REGEX.test(value.trim());
+}
+function sanitizePostgrestTerm(raw, maxLength = 120) {
+  return String(raw ?? "").replace(/[\0\r\n,;()'"\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLength);
+}
+function sanitizePostgrestLikeTerm(raw, maxLength = 160) {
+  return sanitizePostgrestTerm(raw, maxLength).replace(/[*%]/g, "").trim();
+}
+function isSafeHttpOrUploadUrl2(raw) {
+  return isSafeHttpOrUploadUrl(raw);
+}
+function sanitizeSafeMediaUrl2(raw) {
+  return sanitizeSafeMediaUrl(raw);
+}
+function sanitizeSafeCtaUrl2(raw) {
+  return sanitizeSafeCtaUrl(raw);
+}
+var rateLimitStore = /* @__PURE__ */ new Map();
+var defaultSupabaseAdminRpc = supabaseAdmin?.rpc;
+var lastPublicDegradedWarnAt = 0;
+var devRateLimitFallbackWarned = false;
+function normalizeIpCandidate(raw) {
+  const cleaned = String(raw || "").trim().replace(/%[^%]+$/, "");
+  return cleaned.toLowerCase().startsWith("::ffff:") ? cleaned.slice(7) : cleaned;
+}
+function extractTrustedClientIp(req, fallbackIp) {
+  const trustProxy = process.env.TRUST_PROXY === "1" || process.env.TRUST_PROXY === "true";
+  if (process.env.VERCEL === "1") {
+    const vercelForwarded = req?.headers?.["x-vercel-forwarded-for"];
+    const rawVercel = Array.isArray(vercelForwarded) ? vercelForwarded[0] : vercelForwarded;
+    if (typeof rawVercel === "string" && rawVercel.trim()) {
+      const edgeIp = normalizeIpCandidate(rawVercel.split(",")[0] || "");
+      if (net.isIP(edgeIp) !== 0) return edgeIp.slice(0, 64);
+    }
+    const realIpHeader = req?.headers?.["x-real-ip"];
+    const rawRealIp = Array.isArray(realIpHeader) ? realIpHeader[0] : realIpHeader;
+    if (typeof rawRealIp === "string" && rawRealIp.trim()) {
+      const edgeRealIp = normalizeIpCandidate(rawRealIp);
+      if (net.isIP(edgeRealIp) !== 0) return edgeRealIp.slice(0, 64);
+    }
+  }
+  let safeReqIp = req?.ip;
+  if (safeReqIp && process.env.VERCEL !== "1" && !trustProxy) {
+    const rawXff = req?.headers?.["x-forwarded-for"];
+    const xffList = (Array.isArray(rawXff) ? rawXff.join(",") : String(rawXff || "")).split(",").map((s) => normalizeIpCandidate(s)).filter(Boolean);
+    const normReqIp = normalizeIpCandidate(safeReqIp);
+    if (xffList.includes(normReqIp) && req?.socket?.remoteAddress) {
+      safeReqIp = void 0;
+    }
+  }
+  for (const candidate of [safeReqIp, req?.socket?.remoteAddress, fallbackIp]) {
+    if (typeof candidate === "string" && candidate.trim()) {
+      const normalized = normalizeIpCandidate(candidate);
+      if (net.isIP(normalized) !== 0) return normalized.slice(0, 64);
+    }
+  }
+  return "unknown";
+}
+function checkRateLimit(bucket, key, maxRequests, windowMs, options) {
+  const now = typeof options?.nowMs === "number" && Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
+  const safeMax = Math.max(1, Number(maxRequests) || 1);
+  const safeWindowMs = Math.max(1e3, Number(windowMs) || 6e4);
+  const compositeKey = `${bucket}:${key || "anonymous"}`;
+  const cutoff = now - safeWindowMs;
+  const existing = rateLimitStore.get(compositeKey);
+  const recent = existing ? existing.timestamps.filter((ts) => ts > cutoff) : [];
+  const dupHash = options?.dupHash ? String(options.dupHash).trim().slice(0, 128) : "";
+  const dupWindowMs = Math.max(0, Number(options?.dupWindowMs) || 0);
+  if (dupHash && dupWindowMs > 0 && existing?.lastMeta === dupHash && typeof existing.lastMetaAtMs === "number" && now - existing.lastMetaAtMs < dupWindowMs) {
+    const retryAfterSeconds = Math.max(1, Math.ceil((existing.lastMetaAtMs + dupWindowMs - now) / 1e3));
+    return {
+      allowed: false,
+      retryAfterSeconds,
+      remaining: Math.max(0, safeMax - recent.length),
+      isDuplicate: true
+    };
+  }
+  if (recent.length >= safeMax) {
+    const oldest = recent[0] || now;
+    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + safeWindowMs - now) / 1e3));
+    if (existing) {
+      rateLimitStore.set(compositeKey, { ...existing, timestamps: recent });
+    }
+    return { allowed: false, retryAfterSeconds, remaining: 0, isDuplicate: false };
+  }
+  if (options?.checkOnly) {
+    return {
+      allowed: true,
+      retryAfterSeconds: 0,
+      remaining: Math.max(0, safeMax - recent.length),
+      isDuplicate: false
+    };
+  }
+  recent.push(now);
+  rateLimitStore.set(compositeKey, {
+    timestamps: recent,
+    lastMeta: dupHash || existing?.lastMeta,
+    lastMetaAtMs: dupHash ? now : existing?.lastMetaAtMs
+  });
+  if (rateLimitStore.size > 5e3) {
+    for (const [k, entry] of rateLimitStore.entries()) {
+      const metaExpired = !entry.lastMetaAtMs || now - entry.lastMetaAtMs > 12e4;
+      if (entry.timestamps.every((ts) => ts <= cutoff) && metaExpired) {
+        rateLimitStore.delete(k);
+      }
+    }
+  }
+  return {
+    allowed: true,
+    retryAfterSeconds: 0,
+    remaining: Math.max(0, safeMax - recent.length),
+    isDuplicate: false
+  };
+}
+function isMissingRateLimitRpcError(err) {
+  if (!err || typeof err !== "object") return false;
+  const rec = err;
+  const code = String(rec.code || "").toUpperCase();
+  const msg = String(rec.message || rec.details || "").toLowerCase();
+  return code === "PGRST202" || code === "42883" || code === "42501" || msg.includes("could not find the function") || msg.includes("function") && msg.includes("does not exist") || msg.includes("permission denied for function");
+}
+function formatSafeRateLimitError(err) {
+  if (!err || typeof err !== "object") {
+    return { code: "UNKNOWN", message: String(err || "Unknown rate limit store error").slice(0, 200) };
+  }
+  const rec = err;
+  return {
+    code: String(rec.code || "UNKNOWN").slice(0, 40),
+    message: String(rec.message || "Shared rate limit store error").slice(0, 240)
+  };
+}
+async function checkSharedRateLimit(options) {
+  const bucket = String(options.bucket || "default").trim().slice(0, 120) || "default";
+  const key = String(options.key || "anonymous").trim().slice(0, 256) || "anonymous";
+  const maxRequests = Math.max(1, Number(options.maxRequests) || 1);
+  const windowMs = Math.max(1e3, Number(options.windowMs) || 6e4);
+  const checkOnly = Boolean(options.checkOnly);
+  const dupHash = options.dupHash ? String(options.dupHash).trim().slice(0, 128) : void 0;
+  const dupWindowMs = Math.max(0, Number(options.dupWindowMs) || 0);
+  const client = options.supabaseClient === void 0 ? supabaseAdmin : options.supabaseClient;
+  const useDirectDevFallback = options.supabaseClient === void 0 && !isServerlessRuntime() && canUseDevSessionFallback() && client === supabaseAdmin && client?.rpc === defaultSupabaseAdminRpc;
+  if (useDirectDevFallback) {
+    if (!devRateLimitFallbackWarned) {
+      devRateLimitFallbackWarned = true;
+      console.warn(
+        "[DEV RATE LIMIT FALLBACK] SUPABASE_SERVICE_ROLE_KEY is not configured in non-production dev; enforcing bounded in-memory rate limits."
+      );
+    }
+    const mem2 = checkRateLimit(bucket, key, maxRequests, windowMs, {
+      checkOnly,
+      nowMs: options.nowMs,
+      dupHash,
+      dupWindowMs
+    });
+    return {
+      allowed: mem2.allowed,
+      retryAfterSeconds: mem2.retryAfterSeconds,
+      remaining: mem2.remaining,
+      isDuplicate: Boolean(mem2.isDuplicate),
+      storeUnavailable: false,
+      source: options.policy === "fail_closed" ? "dev_fallback" : "memory_fallback"
+    };
+  }
+  let rpcFailure = null;
+  if (client && typeof client.rpc === "function") {
+    try {
+      const { data, error } = await client.rpc("consume_shared_rate_limit", {
+        p_bucket: bucket,
+        p_key: key,
+        p_max_requests: maxRequests,
+        p_window_ms: windowMs,
+        p_check_only: checkOnly,
+        p_dup_hash: dupHash || null,
+        p_dup_window_ms: dupWindowMs
+      });
+      if (!error && data) {
+        const row = Array.isArray(data) ? data[0] : data;
+        if (row && typeof row.allowed === "boolean") {
+          return {
+            allowed: row.allowed,
+            retryAfterSeconds: Math.max(0, Number(row.retry_after_seconds) || 0),
+            remaining: Math.max(0, Number(row.remaining) || 0),
+            isDuplicate: Boolean(row.is_duplicate),
+            storeUnavailable: false,
+            source: "postgres"
+          };
+        }
+        rpcFailure = { code: "INVALID_RESPONSE", message: "Empty or invalid response from consume_shared_rate_limit" };
+      } else {
+        rpcFailure = error || { code: "EMPTY_RESPONSE", message: "No data returned from consume_shared_rate_limit" };
+      }
+    } catch (ex) {
+      rpcFailure = ex;
+    }
+  } else {
+    rpcFailure = { code: "NO_RPC_CLIENT", message: "Supabase RPC client unavailable" };
+  }
+  if (options.policy === "fail_closed") {
+    if (!isServerlessRuntime() && canUseDevSessionFallback() && isMissingRateLimitRpcError(rpcFailure)) {
+      if (!devRateLimitFallbackWarned) {
+        devRateLimitFallbackWarned = true;
+        console.warn("[DEV RATE LIMIT FALLBACK]", {
+          bucket,
+          code: formatSafeRateLimitError(rpcFailure).code
+        });
+      }
+      const mem2 = checkRateLimit(bucket, key, maxRequests, windowMs, {
+        checkOnly,
+        nowMs: options.nowMs,
+        dupHash,
+        dupWindowMs
+      });
+      return {
+        allowed: mem2.allowed,
+        retryAfterSeconds: mem2.retryAfterSeconds,
+        remaining: mem2.remaining,
+        isDuplicate: Boolean(mem2.isDuplicate),
+        storeUnavailable: false,
+        source: "dev_fallback"
+      };
+    }
+    console.error("[SHARED RATE LIMIT ERROR]", { bucket, ...formatSafeRateLimitError(rpcFailure) });
+    return {
+      allowed: false,
+      retryAfterSeconds: 30,
+      remaining: 0,
+      isDuplicate: false,
+      storeUnavailable: true,
+      source: "store_unavailable"
+    };
+  }
+  const now = Date.now();
+  if (now - lastPublicDegradedWarnAt >= 6e4) {
+    lastPublicDegradedWarnAt = now;
+    const isExpectedDevMissingRpc = !isServerlessRuntime() && canUseDevSessionFallback() && isMissingRateLimitRpcError(rpcFailure);
+    if (isExpectedDevMissingRpc) {
+      console.warn("[DEV RATE LIMIT FALLBACK]", {
+        bucket,
+        code: formatSafeRateLimitError(rpcFailure).code
+      });
+    } else {
+      console.warn("[PUBLIC RATE LIMIT DEGRADED FALLBACK]", {
+        bucket,
+        ...formatSafeRateLimitError(rpcFailure)
+      });
+    }
+  }
+  const mem = checkRateLimit(bucket, key, maxRequests, windowMs, {
+    checkOnly,
+    nowMs: options.nowMs,
+    dupHash,
+    dupWindowMs
+  });
+  return {
+    allowed: mem.allowed,
+    retryAfterSeconds: mem.retryAfterSeconds,
+    remaining: mem.remaining,
+    isDuplicate: Boolean(mem.isDuplicate),
+    storeUnavailable: false,
+    source: "memory_fallback"
+  };
+}
+function escapeHtml(raw) {
+  return String(raw ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function sanitizeSpreadsheetCell(value) {
+  if (typeof value !== "string") {
+    return value;
+  }
+  const trimmedStart = value.replace(/^[\s\uFEFF\xA0]+/, "");
+  if (trimmedStart.length > 0 && (trimmedStart.startsWith("=") || trimmedStart.startsWith("+") || trimmedStart.startsWith("-") || trimmedStart.startsWith("@") || value.startsWith("	") || value.startsWith("\r"))) {
+    return `'${value}`;
+  }
+  return value;
+}
+function detectSafeFileSignature(buffer) {
+  if (!buffer || buffer.length < 4) return null;
+  if (buffer.length >= 5 && buffer[0] === 37 && buffer[1] === 80 && buffer[2] === 68 && buffer[3] === 70 && buffer[4] === 45) {
+    return { mime: "application/pdf", ext: ".pdf" };
+  }
+  if (buffer.length >= 8 && buffer[0] === 137 && buffer[1] === 80 && buffer[2] === 78 && buffer[3] === 71 && buffer[4] === 13 && buffer[5] === 10 && buffer[6] === 26 && buffer[7] === 10) {
+    return { mime: "image/png", ext: ".png" };
+  }
+  if (buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255) {
+    return { mime: "image/jpeg", ext: ".jpg" };
+  }
+  if (buffer.length >= 6) {
+    const sig = buffer.subarray(0, 6).toString("ascii");
+    if (sig === "GIF87a" || sig === "GIF89a") {
+      return { mime: "image/gif", ext: ".gif" };
+    }
+  }
+  if (buffer.length >= 12 && buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP") {
+    return { mime: "image/webp", ext: ".webp" };
+  }
+  return null;
+}
+function validateSafeUploadedBuffer(buffer, claimedMime, allowedMimes = new Set(Object.keys(SAFE_UPLOAD_MIME_EXTENSIONS))) {
+  const detected = detectSafeFileSignature(buffer);
+  if (!detected || !allowedMimes.has(detected.mime)) {
+    return {
+      valid: false,
+      error: "Unsupported or invalid file content. Only verified JPEG, PNG, WebP, GIF, or PDF files are allowed."
+    };
+  }
+  if (claimedMime) {
+    const normalizedClaimed = claimedMime.toLowerCase().trim();
+    const equivalentJpeg = (normalizedClaimed === "image/jpg" || normalizedClaimed === "image/pjpeg") && detected.mime === "image/jpeg";
+    if (!equivalentJpeg && normalizedClaimed !== detected.mime) {
+      return {
+        valid: false,
+        error: "Uploaded file signature does not match declared MIME type."
+      };
+    }
+  }
+  return { valid: true, mime: detected.mime, ext: detected.ext };
+}
+function extractHostFromOriginOrUrl(raw) {
+  if (!raw || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === "null") return null;
+  try {
+    return new URL(trimmed).host.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+function getAllowedRequestHosts(req) {
+  const allowed = /* @__PURE__ */ new Set();
+  const forwardedHost = req.headers?.["x-forwarded-host"];
+  const hostHeader = typeof req.get === "function" ? req.get("host") : req.headers?.host;
+  for (const candidate of [forwardedHost, hostHeader]) {
+    if (typeof candidate === "string" && candidate.trim()) {
+      for (const part of candidate.split(",")) {
+        const clean = part.trim().toLowerCase();
+        if (clean) allowed.add(clean);
+      }
+    }
+  }
+  for (const envUrl of [process.env.APP_URL, process.env.NEXT_PUBLIC_APP_URL]) {
+    const h = extractHostFromOriginOrUrl(envUrl);
+    if (h) allowed.add(h);
+  }
+  if (process.env.VERCEL_URL) {
+    allowed.add(String(process.env.VERCEL_URL).trim().toLowerCase());
+  }
+  return allowed;
+}
+function verifyCsrfProtection(req) {
+  const method = String(req?.method || "GET").toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return { allowed: true };
+  }
+  const secFetchSite = String(req?.headers?.["sec-fetch-site"] || "").toLowerCase().trim();
+  if (secFetchSite === "cross-site") {
+    return { allowed: false, reason: "Cross-site requests are prohibited by CSRF policy." };
+  }
+  const allowedHosts = getAllowedRequestHosts(req);
+  const originHeader = req?.headers?.origin;
+  const refererHeader = req?.headers?.referer;
+  let hasVerifiedSameOrigin = false;
+  if (originHeader !== void 0) {
+    const originHost = extractHostFromOriginOrUrl(originHeader);
+    if (!originHost || !allowedHosts.has(originHost)) {
+      return { allowed: false, reason: "Origin header does not match allowed application host." };
+    }
+    hasVerifiedSameOrigin = true;
+  } else if (refererHeader !== void 0) {
+    const refererHost = extractHostFromOriginOrUrl(refererHeader);
+    if (!refererHost || !allowedHosts.has(refererHost)) {
+      return { allowed: false, reason: "Referer header does not match allowed application host." };
+    }
+    hasVerifiedSameOrigin = true;
+  }
+  const authHeader = String(req?.headers?.authorization || "");
+  const hasBearer = authHeader.startsWith("Bearer ") && authHeader.length > 7;
+  const hasExplicitRefresh = Boolean(req?.headers?.["x-refresh-token"] || req?.body?.refreshToken);
+  const usesAuthCookie = Boolean(req?.cookies?.token || req?.cookies?.refreshToken);
+  const hasCustomHeader = Boolean(req?.headers?.["x-requested-with"] || req?.headers?.["x-csrf-token"]);
+  if (usesAuthCookie && !hasBearer && !hasExplicitRefresh && !hasVerifiedSameOrigin && !hasCustomHeader) {
+    return { allowed: false, reason: "Missing same-origin or anti-CSRF header for cookie-authenticated request." };
+  }
+  return { allowed: true };
+}
+function csrfProtectionMiddleware(req, res, next) {
+  const result = verifyCsrfProtection(req);
+  if (result.allowed === false) {
+    return res.status(403).json({
+      error: "CsrfForbidden",
+      message: result.reason
+    });
+  }
+  return next();
 }
 
 // api/_server/middleware/auth.ts
@@ -2140,33 +2529,291 @@ function legacyOtpHashIfTransitioning(code) {
   return crypto7.createHash("sha256").update(String(code).trim()).digest("hex");
 }
 
+// api/_server/services/loginLockoutFallback.ts
+var lockoutGlobal = globalThis;
+function getStore() {
+  if (!lockoutGlobal.__mtsDevLoginLockoutStore) {
+    lockoutGlobal.__mtsDevLoginLockoutStore = {
+      ipAttempts: /* @__PURE__ */ new Map(),
+      acctAttempts: /* @__PURE__ */ new Map(),
+      reservations: /* @__PURE__ */ new Map(),
+      warned: false
+    };
+  }
+  return lockoutGlobal.__mtsDevLoginLockoutStore;
+}
+function normalizeIp(ipAddress) {
+  return String(ipAddress || "unknown").trim().slice(0, 128) || "unknown";
+}
+function pruneExpiredReservations(store, userId, now) {
+  for (const [id, r] of store.reservations.entries()) {
+    if (r.expiresAt <= now && (r.userId === userId || store.reservations.size > 500)) {
+      store.reservations.delete(id);
+    }
+  }
+}
+function isMissingLockoutRpcOrPermissionError(err) {
+  if (!err || typeof err !== "object") return false;
+  const record = err;
+  const code = String(record.code || "").toUpperCase();
+  const msg = String(record.message || record.details || "").toLowerCase();
+  return code === "PGRST202" || code === "42883" || code === "42501" || msg.includes("could not find the function") || msg.includes("function") && msg.includes("does not exist") || msg.includes("permission denied for function");
+}
+function canUseDevLockoutFallback(err) {
+  if (isServerlessRuntime()) return false;
+  if (!canUseDevSessionFallback()) return false;
+  return isMissingLockoutRpcOrPermissionError(err);
+}
+function warnDevLockoutFallbackOnce(err) {
+  const store = getStore();
+  if (store.warned) return;
+  store.warned = true;
+  const meta = formatSafeRpcError(err);
+  console.warn(
+    `[DEV AUTH FALLBACK] Login lockout RPC unavailable in non-production dev (${meta.code}); enforcing identical in-memory 10/IP and 50/account-wide lockout limits.`
+  );
+}
+function formatSafeRpcError(err) {
+  if (!err || typeof err !== "object") {
+    return { code: "UNKNOWN", message: String(err || "Unknown RPC error").slice(0, 200) };
+  }
+  const record = err;
+  return {
+    code: String(record.code || "UNKNOWN").slice(0, 40),
+    message: String(record.message || "Database RPC error").slice(0, 240)
+  };
+}
+function devReserveLoginAttempt(params) {
+  const store = getStore();
+  const now = Date.now();
+  const userId = String(params.userId || "");
+  const ip = normalizeIp(params.ipAddress);
+  const maxIp = Math.max(1, Number(params.maxAttempts) || 10);
+  const maxAcct = Math.max(maxIp, Number(params.accountMaxAttempts) || 50);
+  const winAcctMs = Math.max(1, Number(params.accountWindowMinutes) || 15) * 6e4;
+  const leaseSecs = Math.max(5, Math.min(120, Number(params.leaseSeconds) || 30));
+  pruneExpiredReservations(store, userId, now);
+  const ipKey = `${userId}:${ip}`;
+  const ipRec = store.ipAttempts.get(ipKey);
+  let ipLocked = false;
+  let ipRetry = 0;
+  let ipCount = 0;
+  let ipUntil = null;
+  if (ipRec) {
+    if (ipRec.lockoutUntil && ipRec.lockoutUntil <= now) {
+      store.ipAttempts.delete(ipKey);
+    } else if (ipRec.lockoutUntil && ipRec.lockoutUntil > now) {
+      ipLocked = true;
+      ipRetry = Math.max(1, Math.ceil((ipRec.lockoutUntil - now) / 1e3));
+      ipCount = ipRec.failedAttempts;
+      ipUntil = new Date(ipRec.lockoutUntil).toISOString();
+    } else {
+      ipCount = ipRec.failedAttempts;
+    }
+  }
+  const acctRec = store.acctAttempts.get(userId);
+  let acctLocked = false;
+  let acctRetry = 0;
+  let acctCount = 0;
+  let acctUntil = null;
+  if (acctRec) {
+    if (acctRec.lockoutUntil && acctRec.lockoutUntil <= now || !acctRec.lockoutUntil && acctRec.windowStart + winAcctMs <= now) {
+      store.acctAttempts.delete(userId);
+    } else if (acctRec.lockoutUntil && acctRec.lockoutUntil > now) {
+      acctLocked = true;
+      acctRetry = Math.max(1, Math.ceil((acctRec.lockoutUntil - now) / 1e3));
+      acctCount = acctRec.failedAttempts;
+      acctUntil = new Date(acctRec.lockoutUntil).toISOString();
+    } else {
+      acctCount = acctRec.failedAttempts;
+    }
+  }
+  let ipReserved = 0;
+  let acctReserved = 0;
+  let earliestIpExp = null;
+  let earliestAcctExp = null;
+  for (const r of store.reservations.values()) {
+    if (r.userId === userId && r.expiresAt > now) {
+      acctReserved += 1;
+      if (earliestAcctExp === null || r.expiresAt < earliestAcctExp) earliestAcctExp = r.expiresAt;
+      if (r.ipAddress === ip) {
+        ipReserved += 1;
+        if (earliestIpExp === null || r.expiresAt < earliestIpExp) earliestIpExp = r.expiresAt;
+      }
+    }
+  }
+  if (acctLocked && (!ipLocked || acctRetry > ipRetry)) {
+    return {
+      allowed: false,
+      lock_scope: "account_wide",
+      reason: "LOCKED",
+      retry_after_seconds: acctRetry,
+      lockout_until: acctUntil,
+      failed_attempts: ipCount,
+      account_failed_attempts: acctCount,
+      in_flight_ip: ipReserved,
+      in_flight_account: acctReserved
+    };
+  }
+  if (ipLocked) {
+    return {
+      allowed: false,
+      lock_scope: "ip_and_account",
+      reason: "LOCKED",
+      retry_after_seconds: ipRetry,
+      lockout_until: ipUntil,
+      failed_attempts: ipCount,
+      account_failed_attempts: acctCount,
+      in_flight_ip: ipReserved,
+      in_flight_account: acctReserved
+    };
+  }
+  if (acctCount + acctReserved >= maxAcct) {
+    const retry = earliestAcctExp !== null ? Math.max(1, Math.ceil((earliestAcctExp - now) / 1e3)) : leaseSecs;
+    return {
+      allowed: false,
+      lock_scope: "account_wide",
+      reason: "IN_FLIGHT_LIMIT",
+      retry_after_seconds: retry,
+      lockout_until: null,
+      failed_attempts: ipCount,
+      account_failed_attempts: acctCount,
+      in_flight_ip: ipReserved,
+      in_flight_account: acctReserved
+    };
+  }
+  if (ipCount + ipReserved >= maxIp) {
+    const retry = earliestIpExp !== null ? Math.max(1, Math.ceil((earliestIpExp - now) / 1e3)) : leaseSecs;
+    return {
+      allowed: false,
+      lock_scope: "ip_and_account",
+      reason: "IN_FLIGHT_LIMIT",
+      retry_after_seconds: retry,
+      lockout_until: null,
+      failed_attempts: ipCount,
+      account_failed_attempts: acctCount,
+      in_flight_ip: ipReserved,
+      in_flight_account: acctReserved
+    };
+  }
+  store.reservations.set(params.reservationId, {
+    id: params.reservationId,
+    userId,
+    ipAddress: ip,
+    expiresAt: now + leaseSecs * 1e3,
+    createdAt: now
+  });
+  return {
+    allowed: true,
+    lock_scope: null,
+    reason: null,
+    retry_after_seconds: 0,
+    lockout_until: null,
+    failed_attempts: ipCount,
+    account_failed_attempts: acctCount,
+    in_flight_ip: ipReserved + 1,
+    in_flight_account: acctReserved + 1
+  };
+}
+function devReleaseLoginReservation(userId, reservationId) {
+  const store = getStore();
+  if (reservationId) store.reservations.delete(reservationId);
+  if (userId) pruneExpiredReservations(store, userId, Date.now());
+}
+function devCompleteLoginFailure(params) {
+  const store = getStore();
+  const now = Date.now();
+  const userId = String(params.userId || "");
+  const ip = normalizeIp(params.ipAddress);
+  const maxIp = Math.max(1, Number(params.maxAttempts) || 10);
+  const minsIp = Math.max(1, Number(params.lockoutMinutes) || 15);
+  const maxAcct = Math.max(maxIp, Number(params.accountMaxAttempts) || 50);
+  const minsAcct = Math.max(1, Number(params.accountLockoutMinutes) || 5);
+  const winAcctMs = Math.max(1, Number(params.accountWindowMinutes) || 15) * 6e4;
+  if (params.reservationId) store.reservations.delete(params.reservationId);
+  pruneExpiredReservations(store, userId, now);
+  const ipKey = `${userId}:${ip}`;
+  let ipRec = store.ipAttempts.get(ipKey);
+  if (!ipRec || ipRec.lockoutUntil && ipRec.lockoutUntil <= now) {
+    ipRec = { failedAttempts: 1, lockoutUntil: 1 >= maxIp ? now + minsIp * 6e4 : null };
+  } else if (!ipRec.lockoutUntil) {
+    ipRec.failedAttempts += 1;
+    if (ipRec.failedAttempts >= maxIp) ipRec.lockoutUntil = now + minsIp * 6e4;
+  }
+  store.ipAttempts.set(ipKey, ipRec);
+  let acctRec = store.acctAttempts.get(userId);
+  if (!acctRec || acctRec.lockoutUntil && acctRec.lockoutUntil <= now || !acctRec.lockoutUntil && acctRec.windowStart + winAcctMs <= now) {
+    acctRec = { windowStart: now, failedAttempts: 1, lockoutUntil: 1 >= maxAcct ? now + minsAcct * 6e4 : null };
+  } else if (!acctRec.lockoutUntil) {
+    acctRec.failedAttempts += 1;
+    if (acctRec.failedAttempts >= maxAcct) acctRec.lockoutUntil = now + minsAcct * 6e4;
+  }
+  store.acctAttempts.set(userId, acctRec);
+  const ipLocked = Boolean(ipRec.lockoutUntil && ipRec.lockoutUntil > now);
+  const acctLocked = Boolean(acctRec.lockoutUntil && acctRec.lockoutUntil > now);
+  const ipRetry = ipLocked ? Math.max(1, Math.ceil((ipRec.lockoutUntil - now) / 1e3)) : 0;
+  const acctRetry = acctLocked ? Math.max(1, Math.ceil((acctRec.lockoutUntil - now) / 1e3)) : 0;
+  if (acctLocked && (!ipLocked || acctRetry > ipRetry)) {
+    return {
+      failed_attempts: ipRec.failedAttempts,
+      account_failed_attempts: acctRec.failedAttempts,
+      is_locked: true,
+      lock_scope: "account_wide",
+      lockout_until: new Date(acctRec.lockoutUntil).toISOString(),
+      retry_after_seconds: acctRetry
+    };
+  }
+  if (ipLocked) {
+    return {
+      failed_attempts: ipRec.failedAttempts,
+      account_failed_attempts: acctRec.failedAttempts,
+      is_locked: true,
+      lock_scope: "ip_and_account",
+      lockout_until: new Date(ipRec.lockoutUntil).toISOString(),
+      retry_after_seconds: ipRetry
+    };
+  }
+  return {
+    failed_attempts: ipRec.failedAttempts,
+    account_failed_attempts: acctRec.failedAttempts,
+    is_locked: false,
+    lock_scope: null,
+    lockout_until: null,
+    retry_after_seconds: 0
+  };
+}
+function devResetLoginLockout(userId, ipAddress) {
+  const store = getStore();
+  store.ipAttempts.delete(`${String(userId || "")}:${normalizeIp(ipAddress)}`);
+}
+function devClearLoginLockoutForUser(userId) {
+  const store = getStore();
+  const prefix = `${String(userId || "")}:`;
+  for (const key of Array.from(store.ipAttempts.keys())) {
+    if (key.startsWith(prefix)) store.ipAttempts.delete(key);
+  }
+  store.acctAttempts.delete(String(userId || ""));
+  for (const [id, r] of store.reservations.entries()) {
+    if (r.userId === userId) store.reservations.delete(id);
+  }
+}
+
 // api/_server/routes/auth.ts
 var router = Router();
 function hashRefreshToken(rawToken) {
   return crypto8.createHash("sha256").update(rawToken).digest("hex");
 }
 function getClientIp(req) {
-  const normalize = (raw) => {
-    const trimmed = raw.trim();
-    return trimmed.toLowerCase().startsWith("::ffff:") ? trimmed.slice(7) : trimmed;
-  };
-  const isValidIp = (candidate) => net.isIP(candidate) !== 0;
-  if (process.env.VERCEL === "1") {
-    const vercelForwarded = req.headers?.["x-vercel-forwarded-for"];
-    const rawVercel = Array.isArray(vercelForwarded) ? vercelForwarded[0] : vercelForwarded;
-    if (typeof rawVercel === "string" && rawVercel.trim()) {
-      const edgeIp = normalize(rawVercel.split(",")[0] || "");
-      if (isValidIp(edgeIp)) return edgeIp;
-    }
-    const realIpHeader = req.headers?.["x-real-ip"];
-    const rawRealIp = Array.isArray(realIpHeader) ? realIpHeader[0] : realIpHeader;
-    if (typeof rawRealIp === "string" && rawRealIp.trim()) {
-      const edgeRealIp = normalize(rawRealIp);
-      if (isValidIp(edgeRealIp)) return edgeRealIp;
-    }
-  }
-  const fallback = normalize(String(req.ip || req.socket?.remoteAddress || ""));
-  return fallback || "unknown";
+  return extractTrustedClientIp(req);
+}
+async function checkRateLimitShared(bucket, key, maxRequests, windowMs) {
+  return checkSharedRateLimit({
+    bucket,
+    key,
+    maxRequests,
+    windowMs,
+    policy: "fail_closed"
+  });
 }
 function getCookieBaseOptions(path20 = "/api", req) {
   const host = String(req?.headers?.["x-forwarded-host"] || req?.headers?.host || "").toLowerCase();
@@ -2256,7 +2903,7 @@ async function evaluateOrQueueAuthenticatedDevice(params) {
   const nowIso = (/* @__PURE__ */ new Date()).toISOString();
   const { data: devRecord, error: devLookupErr } = await supabaseAdmin.from("ApprovedDevice").select("id, status, deviceName").eq("userId", user.id).eq("deviceIdentifier", deviceIdentifier).maybeSingle();
   if (devLookupErr) {
-    console.error("[DEVICE LOOKUP ERROR]", devLookupErr);
+    console.error("[DEVICE LOOKUP ERROR]", formatSafeRpcError(devLookupErr));
     return {
       status: "error",
       httpStatus: 503,
@@ -2323,7 +2970,21 @@ async function evaluateOrQueueAuthenticatedDevice(params) {
     if (insertErr) {
       const { data: raced } = await supabaseAdmin.from("ApprovedDevice").select("id, status").eq("userId", user.id).eq("deviceIdentifier", deviceIdentifier).maybeSingle();
       if (!raced) {
-        console.error("[DEVICE PENDING INSERT ERROR]", insertErr);
+        if (!isServerlessRuntime() && canUseDevSessionFallback() && isRlsPolicyError(insertErr)) {
+          const meta = formatSafeRpcError(insertErr);
+          console.warn(
+            `[DEV AUTH FALLBACK] ApprovedDevice insert blocked by RLS (${meta.code}); configure SUPABASE_SERVICE_ROLE_KEY on the server to enable device registration.`
+          );
+          return {
+            status: "error",
+            httpStatus: 503,
+            body: {
+              error: "ServiceUnavailable",
+              message: "We couldn't complete your sign-in right now. Please try again later or contact your administrator."
+            }
+          };
+        }
+        console.error("[DEVICE PENDING INSERT ERROR]", formatSafeRpcError(insertErr));
         return {
           status: "error",
           httpStatus: 500,
@@ -2410,7 +3071,7 @@ async function evaluateOrQueueAuthenticatedDevice(params) {
       p_window_minutes: 15
     });
     if (issueErr) {
-      console.error("[DEVICE APPROVAL OTP LIMIT ERROR]", issueErr);
+      console.error("[DEVICE APPROVAL OTP LIMIT ERROR]", formatSafeRpcError(issueErr));
       return {
         status: "error",
         httpStatus: 503,
@@ -2513,7 +3174,14 @@ async function evaluateOrQueueAuthenticatedDevice(params) {
 router.post("/login", async (req, res) => {
   try {
     const clientIp = getClientIp(req);
-    const ipLimit = checkRateLimit("login-ip", clientIp, 30, 15 * 60 * 1e3);
+    const ipLimit = await checkRateLimitShared("login-ip", clientIp, 30, 15 * 60 * 1e3);
+    if (ipLimit.storeUnavailable) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds || 30));
+      return res.status(503).json({
+        error: "ServiceUnavailable",
+        message: "We couldn't complete your sign-in right now. Please try again later or contact your administrator."
+      });
+    }
     if (!ipLimit.allowed) {
       res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
       return res.status(429).json({
@@ -2568,25 +3236,45 @@ router.post("/login", async (req, res) => {
     }
     const user = users[0];
     const reservationId = uuidv42();
+    const lockoutParams = {
+      userId: user.id,
+      ipAddress: ipAddress || "unknown",
+      reservationId,
+      maxAttempts: 10,
+      lockoutMinutes: 15,
+      accountMaxAttempts: 50,
+      accountLockoutMinutes: 5,
+      accountWindowMinutes: 15,
+      leaseSeconds: 30
+    };
+    let usedDevLockoutFallback = false;
+    let reserveState = null;
     const { data: reserveRows, error: reserveErr } = await supabaseAdmin.rpc("reserve_login_attempt", {
-      p_user_id: user.id,
-      p_ip_address: ipAddress || "unknown",
-      p_reservation_id: reservationId,
-      p_max_attempts: 10,
-      p_lockout_minutes: 15,
-      p_account_max_attempts: 50,
-      p_account_lockout_minutes: 5,
-      p_account_window_minutes: 15,
-      p_lease_seconds: 30
+      p_user_id: lockoutParams.userId,
+      p_ip_address: lockoutParams.ipAddress,
+      p_reservation_id: lockoutParams.reservationId,
+      p_max_attempts: lockoutParams.maxAttempts,
+      p_lockout_minutes: lockoutParams.lockoutMinutes,
+      p_account_max_attempts: lockoutParams.accountMaxAttempts,
+      p_account_lockout_minutes: lockoutParams.accountLockoutMinutes,
+      p_account_window_minutes: lockoutParams.accountWindowMinutes,
+      p_lease_seconds: lockoutParams.leaseSeconds
     });
     if (reserveErr) {
-      console.error("[LOGIN LOCKOUT CHECK ERROR]", reserveErr);
-      return res.status(503).json({
-        error: "ServiceUnavailable",
-        message: "Authentication service is temporarily unavailable. Please try again shortly."
-      });
+      if (canUseDevLockoutFallback(reserveErr)) {
+        warnDevLockoutFallbackOnce(reserveErr);
+        usedDevLockoutFallback = true;
+        reserveState = devReserveLoginAttempt(lockoutParams);
+      } else {
+        console.error("[LOGIN LOCKOUT CHECK ERROR]", formatSafeRpcError(reserveErr));
+        return res.status(503).json({
+          error: "ServiceUnavailable",
+          message: "Authentication service is temporarily unavailable. Please try again shortly."
+        });
+      }
+    } else {
+      reserveState = Array.isArray(reserveRows) ? reserveRows[0] : reserveRows;
     }
-    const reserveState = Array.isArray(reserveRows) ? reserveRows[0] : reserveRows;
     if (!reserveState?.allowed) {
       const lockScope = reserveState?.lock_scope === "account_wide" ? "account_wide" : "ip_and_account";
       const retrySeconds = Math.max(
@@ -2622,16 +3310,20 @@ router.post("/login", async (req, res) => {
     const releaseReservationSafely = async () => {
       if (!reservationHeld) return;
       reservationHeld = false;
+      if (usedDevLockoutFallback) {
+        devReleaseLoginReservation(user.id, reservationId);
+        return;
+      }
       try {
         const { error: relErr } = await supabaseAdmin.rpc("release_login_reservation", {
           p_user_id: user.id,
           p_reservation_id: reservationId
         });
         if (relErr) {
-          console.error("[LOGIN RESERVATION RELEASE ERROR]", relErr);
+          console.error("[LOGIN RESERVATION RELEASE ERROR]", formatSafeRpcError(relErr));
         }
       } catch (relEx) {
-        console.error("[LOGIN RESERVATION RELEASE ERROR]", relEx);
+        console.error("[LOGIN RESERVATION RELEASE ERROR]", formatSafeRpcError(relEx));
       }
     };
     try {
@@ -2695,25 +3387,30 @@ router.post("/login", async (req, res) => {
         }
       }
       if (!passwordMatches) {
-        const { data: failRows, error: failErr } = await supabaseAdmin.rpc("complete_login_failure", {
-          p_user_id: user.id,
-          p_ip_address: ipAddress || "unknown",
-          p_reservation_id: reservationId,
-          p_max_attempts: 10,
-          p_lockout_minutes: 15,
-          p_account_max_attempts: 50,
-          p_account_lockout_minutes: 5,
-          p_account_window_minutes: 15
-        });
-        if (failErr) {
-          console.error("[LOGIN LOCKOUT RECORD ERROR]", failErr);
-          return res.status(503).json({
-            error: "ServiceUnavailable",
-            message: "Authentication service is temporarily unavailable. Please try again shortly."
+        let failState = null;
+        if (usedDevLockoutFallback) {
+          failState = devCompleteLoginFailure(lockoutParams);
+        } else {
+          const { data: failRows, error: failErr } = await supabaseAdmin.rpc("complete_login_failure", {
+            p_user_id: lockoutParams.userId,
+            p_ip_address: lockoutParams.ipAddress,
+            p_reservation_id: lockoutParams.reservationId,
+            p_max_attempts: lockoutParams.maxAttempts,
+            p_lockout_minutes: lockoutParams.lockoutMinutes,
+            p_account_max_attempts: lockoutParams.accountMaxAttempts,
+            p_account_lockout_minutes: lockoutParams.accountLockoutMinutes,
+            p_account_window_minutes: lockoutParams.accountWindowMinutes
           });
+          if (failErr) {
+            console.error("[LOGIN LOCKOUT RECORD ERROR]", formatSafeRpcError(failErr));
+            return res.status(503).json({
+              error: "ServiceUnavailable",
+              message: "Authentication service is temporarily unavailable. Please try again shortly."
+            });
+          }
+          failState = Array.isArray(failRows) ? failRows[0] : failRows;
         }
         reservationHeld = false;
-        const failState = Array.isArray(failRows) ? failRows[0] : failRows;
         const attempts = Number(failState?.failed_attempts) || 1;
         const accountAttempts = Number(failState?.account_failed_attempts) || 1;
         const shouldLock = Boolean(failState?.is_locked);
@@ -2754,12 +3451,21 @@ router.post("/login", async (req, res) => {
       await releaseReservationSafely();
     }
     const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-    const { error: resetLockoutErr } = await supabaseAdmin.rpc("reset_login_lockout", {
-      p_user_id: user.id,
-      p_ip_address: ipAddress || "unknown"
-    });
-    if (resetLockoutErr) {
-      console.error("[LOGIN LOCKOUT RESET ERROR]", resetLockoutErr);
+    if (usedDevLockoutFallback) {
+      devResetLoginLockout(lockoutParams.userId, lockoutParams.ipAddress);
+    } else {
+      const { error: resetLockoutErr } = await supabaseAdmin.rpc("reset_login_lockout", {
+        p_user_id: lockoutParams.userId,
+        p_ip_address: lockoutParams.ipAddress
+      });
+      if (resetLockoutErr) {
+        if (canUseDevLockoutFallback(resetLockoutErr)) {
+          warnDevLockoutFallbackOnce(resetLockoutErr);
+          devResetLoginLockout(lockoutParams.userId, lockoutParams.ipAddress);
+        } else {
+          console.error("[LOGIN LOCKOUT RESET ERROR]", formatSafeRpcError(resetLockoutErr));
+        }
+      }
     }
     await supabaseAdmin.from("User").update({
       failedLoginAttempts: 0,
@@ -2932,7 +3638,11 @@ router.post("/login", async (req, res) => {
 router.post("/2fa/verify", async (req, res) => {
   try {
     const clientIp = getClientIp(req);
-    const ipLimit = checkRateLimit("2fa-verify", clientIp, 20, 15 * 60 * 1e3);
+    const ipLimit = await checkRateLimitShared("2fa-verify", clientIp, 20, 15 * 60 * 1e3);
+    if (ipLimit.storeUnavailable) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds || 30));
+      return res.status(503).json({ error: "Verification service is temporarily unavailable. Please try again." });
+    }
     if (!ipLimit.allowed) {
       res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
       return res.status(429).json({ error: "Too many 2FA verification attempts. Please wait and try again." });
@@ -3116,7 +3826,11 @@ router.post("/2fa/verify", async (req, res) => {
 router.post("/2fa/resend", async (req, res) => {
   try {
     const clientIp = getClientIp(req);
-    const ipLimit = checkRateLimit("2fa-resend", clientIp, 10, 15 * 60 * 1e3);
+    const ipLimit = await checkRateLimitShared("2fa-resend", clientIp, 10, 15 * 60 * 1e3);
+    if (ipLimit.storeUnavailable) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds || 30));
+      return res.status(503).json({ error: "Verification service is temporarily unavailable. Please try again." });
+    }
     if (!ipLimit.allowed) {
       res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
       return res.status(429).json({ error: "Too many resend attempts. Please wait and try again." });
@@ -3201,7 +3915,11 @@ router.post("/2fa/resend", async (req, res) => {
 router.post("/device-approval/verify", async (req, res) => {
   try {
     const clientIp = getClientIp(req);
-    const ipLimit = checkRateLimit("device-approval-verify", clientIp, 15, 15 * 60 * 1e3);
+    const ipLimit = await checkRateLimitShared("device-approval-verify", clientIp, 15, 15 * 60 * 1e3);
+    if (ipLimit.storeUnavailable) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds || 30));
+      return res.status(503).json({ error: "Verification service is temporarily unavailable. Please try again." });
+    }
     if (!ipLimit.allowed) {
       res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
       return res.status(429).json({ error: "Too many verification attempts. Please wait and try again." });
@@ -3357,7 +4075,11 @@ router.post("/device-approval/verify", async (req, res) => {
 router.post("/device-approval/resend", async (req, res) => {
   try {
     const clientIp = getClientIp(req);
-    const ipLimit = checkRateLimit("device-approval-resend", clientIp, 10, 15 * 60 * 1e3);
+    const ipLimit = await checkRateLimitShared("device-approval-resend", clientIp, 10, 15 * 60 * 1e3);
+    if (ipLimit.storeUnavailable) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds || 30));
+      return res.status(503).json({ error: "Verification service is temporarily unavailable. Please try again." });
+    }
     if (!ipLimit.allowed) {
       res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
       return res.status(429).json({ error: "Too many resend attempts. Please wait and try again." });
@@ -3638,7 +4360,11 @@ router.patch("/profile", authenticate, async (req, res) => {
 });
 router.post("/password-change/request", authenticate, async (req, res) => {
   try {
-    const rateCheck = checkRateLimit("pwd-change-req", req.user.id, 5, 15 * 60 * 1e3);
+    const rateCheck = await checkRateLimitShared("pwd-change-req", req.user.id, 5, 15 * 60 * 1e3);
+    if (rateCheck.storeUnavailable) {
+      res.setHeader("Retry-After", String(rateCheck.retryAfterSeconds || 30));
+      return res.status(503).json({ error: "Verification service is temporarily unavailable. Please try again." });
+    }
     if (!rateCheck.allowed) {
       res.setHeader("Retry-After", String(rateCheck.retryAfterSeconds));
       return res.status(429).json({ error: "Too many password change requests. Please try again later." });
@@ -3949,7 +4675,11 @@ router.post("/forgot-password", async (req, res) => {
   };
   try {
     const clientIp = getClientIp(req);
-    const ipLimit = checkRateLimit("forgot-password-ip", clientIp, 15, 15 * 60 * 1e3);
+    const ipLimit = await checkRateLimitShared("forgot-password-ip", clientIp, 15, 15 * 60 * 1e3);
+    if (ipLimit.storeUnavailable) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds || 30));
+      return res.status(503).json({ error: "Verification service is temporarily unavailable. Please try again." });
+    }
     if (!ipLimit.allowed) {
       res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
       return res.status(429).json({ error: "Please wait a moment before requesting another recovery code." });
@@ -3975,7 +4705,7 @@ router.post("/forgot-password", async (req, res) => {
         action: "PASSWORD_RESET_ATTEMPT_UNREGISTERED",
         resource: "Auth",
         status: "DENIED",
-        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+        ipAddress: clientIp,
         userAgent: req.headers["user-agent"] || null,
         details: {
           reason: "Email not registered in staff management database",
@@ -3993,7 +4723,7 @@ router.post("/forgot-password", async (req, res) => {
         action: "PASSWORD_RESET_ATTEMPT_NON_STAFF",
         resource: "Auth",
         status: "DENIED",
-        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+        ipAddress: clientIp,
         userAgent: req.headers["user-agent"] || null,
         details: {
           reason: "Non-staff account attempted staff password recovery",
@@ -4009,7 +4739,7 @@ router.post("/forgot-password", async (req, res) => {
         action: "PASSWORD_RESET_ATTEMPT_INACTIVE_STAFF",
         resource: "Auth",
         status: "DENIED",
-        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+        ipAddress: clientIp,
         userAgent: req.headers["user-agent"] || null,
         details: {
           reason: "Staff account inactive, disabled, or pending",
@@ -4030,7 +4760,7 @@ router.post("/forgot-password", async (req, res) => {
           action: "OTP_REQUEST_COOLDOWN",
           resource: "Auth",
           status: "DENIED",
-          ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+          ipAddress: clientIp,
           userAgent: req.headers["user-agent"] || null,
           details: { purpose: "PASSWORD_RESET", elapsedMs }
         });
@@ -4056,7 +4786,7 @@ router.post("/forgot-password", async (req, res) => {
         action: "OTP_REQUEST_RATE_LIMITED",
         resource: "Auth",
         status: "DENIED",
-        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+        ipAddress: clientIp,
         userAgent: req.headers["user-agent"] || null,
         details: { purpose: "PASSWORD_RESET", reason: resetIssueState?.reason }
       });
@@ -4081,7 +4811,7 @@ router.post("/forgot-password", async (req, res) => {
         createdAt: (/* @__PURE__ */ new Date()).toISOString()
       }
     ]);
-    const requestIp = req.ip || req.headers["x-forwarded-for"] || null;
+    const requestIp = clientIp;
     const requestUserAgent = req.headers["user-agent"] || null;
     const emailDispatchTask = (async () => {
       const emailResult = await sendEmail({
@@ -4166,7 +4896,11 @@ router.post("/verify-otp", async (req, res) => {
   };
   try {
     const clientIp = getClientIp(req);
-    const ipLimit = checkRateLimit("verify-otp-ip", clientIp, 20, 15 * 60 * 1e3);
+    const ipLimit = await checkRateLimitShared("verify-otp-ip", clientIp, 20, 15 * 60 * 1e3);
+    if (ipLimit.storeUnavailable) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds || 30));
+      return res.status(503).json({ error: "Verification service is temporarily unavailable. Please try again." });
+    }
     if (!ipLimit.allowed) {
       res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
       return res.status(429).json({ error: "Too many verification attempts. Please try again shortly." });
@@ -4283,7 +5017,11 @@ router.post("/verify-otp", async (req, res) => {
 router.post("/reset-password", async (req, res) => {
   try {
     const clientIp = getClientIp(req);
-    const ipLimit = checkRateLimit("reset-password-ip", clientIp, 15, 15 * 60 * 1e3);
+    const ipLimit = await checkRateLimitShared("reset-password-ip", clientIp, 15, 15 * 60 * 1e3);
+    if (ipLimit.storeUnavailable) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds || 30));
+      return res.status(503).json({ error: "Verification service is temporarily unavailable. Please try again." });
+    }
     if (!ipLimit.allowed) {
       res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
       return res.status(429).json({ error: "Too many password reset attempts. Please try again later." });
@@ -4362,11 +5100,12 @@ router.post("/reset-password", async (req, res) => {
       }
     }
     await incrementUserTokenVersion(user.id);
+    devClearLoginLockoutForUser(user.id);
     const { error: clearLockoutErr } = await supabaseAdmin.rpc("clear_login_lockout_for_user", {
       p_user_id: user.id
     });
-    if (clearLockoutErr) {
-      console.error("[RESET PASSWORD LOCKOUT CLEAR ERROR]", clearLockoutErr);
+    if (clearLockoutErr && !canUseDevLockoutFallback(clearLockoutErr)) {
+      console.error("[RESET PASSWORD LOCKOUT CLEAR ERROR]", formatSafeRpcError(clearLockoutErr));
     }
     const { error: sessDelErr } = await supabaseAdmin.from("Session").delete().eq("userId", user.id);
     clearDevSessionsForUser(user.id);
@@ -4401,7 +5140,11 @@ router.post("/reset-password", async (req, res) => {
 router.post("/verify-email-status", async (req, res) => {
   try {
     const clientIp = getClientIp(req);
-    const ipLimit = checkRateLimit("verify-email-status", clientIp, 20, 15 * 60 * 1e3);
+    const ipLimit = await checkRateLimitShared("verify-email-status", clientIp, 20, 15 * 60 * 1e3);
+    if (ipLimit.storeUnavailable) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds || 30));
+      return res.status(503).json({ error: "Verification service is temporarily unavailable. Please try again." });
+    }
     if (!ipLimit.allowed) {
       res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
       return res.status(429).json({ error: "Too many requests. Please wait a moment." });
@@ -4459,12 +5202,21 @@ router.post("/verify-email-status", async (req, res) => {
   }
 });
 router.post("/resend-verification", async (req, res) => {
-  const clientIp = getClientIp(req);
-  const ipLimit = checkRateLimit("resend-verif", clientIp, 10, 15 * 60 * 1e3);
-  if (!ipLimit.allowed) {
-    return res.status(429).json({ error: "Please wait before requesting another verification email." });
+  try {
+    const clientIp = getClientIp(req);
+    const ipLimit = await checkRateLimitShared("resend-verif", clientIp, 10, 15 * 60 * 1e3);
+    if (ipLimit.storeUnavailable) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds || 30));
+      return res.status(503).json({ error: "Verification service is temporarily unavailable. Please try again." });
+    }
+    if (!ipLimit.allowed) {
+      res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
+      return res.status(429).json({ error: "Please wait before requesting another verification email." });
+    }
+    return res.json({ success: true, message: "If the account requires verification, instructions will be sent to your email." });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to process verification email request." });
   }
-  return res.json({ success: true, message: "If the account requires verification, instructions will be sent to your email." });
 });
 router.get("/activity", authenticate, async (req, res) => {
   try {
@@ -4583,7 +5335,7 @@ router.post("/logout-all", authenticate, async (req, res) => {
         action: "LOGOUT",
         resource: "Auth",
         status: "SUCCESS",
-        ipAddress: req.ip || req.headers["x-forwarded-for"] || null,
+        ipAddress: getClientIp(req),
         userAgent: req.headers["user-agent"] || null,
         details: { message: "User terminated sessions on all devices" }
       });
@@ -6768,8 +7520,8 @@ async function computeRepairDashboardStats(params) {
 }
 
 // api/_server/services/smsStorage.ts
-import fs from "fs";
-import path from "path";
+import fs2 from "fs";
+import path2 from "path";
 import { v4 as uuidv46 } from "uuid";
 var GSM_7_BASIC = /* @__PURE__ */ new Set([
   "@",
@@ -6957,11 +7709,11 @@ function analyzeSmsEncodingServer(text) {
     isSingleSegment: charCount <= 70
   };
 }
-var DATA_DIR = path.join(process.cwd(), "data");
-var SMS_FILE = path.join(DATA_DIR, "sms_notifications.json");
-if (!fs.existsSync(DATA_DIR)) {
+var DATA_DIR = path2.join(process.cwd(), "data");
+var SMS_FILE = path2.join(DATA_DIR, "sms_notifications.json");
+if (!fs2.existsSync(DATA_DIR)) {
   try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs2.mkdirSync(DATA_DIR, { recursive: true });
   } catch (e) {
     console.warn("[SMS STORAGE DIR WARN]", e);
   }
@@ -6971,8 +7723,8 @@ var isInitialized = false;
 var isSyncingPromise = null;
 function loadLocalFile() {
   try {
-    if (fs.existsSync(SMS_FILE)) {
-      const content = fs.readFileSync(SMS_FILE, "utf-8");
+    if (fs2.existsSync(SMS_FILE)) {
+      const content = fs2.readFileSync(SMS_FILE, "utf-8");
       const parsed = JSON.parse(content);
       if (Array.isArray(parsed)) {
         return parsed;
@@ -6987,8 +7739,8 @@ function saveLocalFile(data) {
   if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) return;
   try {
     const tempPath = `${SMS_FILE}.tmp.${Date.now()}`;
-    fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), "utf-8");
-    fs.renameSync(tempPath, SMS_FILE);
+    fs2.writeFileSync(tempPath, JSON.stringify(data, null, 2), "utf-8");
+    fs2.renameSync(tempPath, SMS_FILE);
   } catch (err) {
     console.warn(`[SMS LOCAL WRITE WARN: ${SMS_FILE}]`, err?.message || err);
   }
@@ -8150,8 +8902,8 @@ var formatNPR = (amount, options = {}) => {
 import { v4 as uuidv48 } from "uuid";
 
 // api/_server/services/financialStorage.ts
-import fs2 from "fs";
-import path2 from "path";
+import fs3 from "fs";
+import path3 from "path";
 import { v4 as uuidv47 } from "uuid";
 
 // src/lib/financialEngine.ts
@@ -8562,7 +9314,7 @@ function summarizePortfolioKPIs(allocation) {
 }
 
 // api/_server/services/financialStorage.ts
-var DEFAULT_DATA_FILE = path2.join(process.cwd(), "data", "finance_foundation.json");
+var DEFAULT_DATA_FILE = path3.join(process.cwd(), "data", "finance_foundation.json");
 function getCurrentNepalMonth() {
   const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kathmandu",
@@ -8616,15 +9368,15 @@ function createFinancialStorage(options = {}) {
     auditEvents: []
   };
   function ensureDir() {
-    const dir = path2.dirname(storageFilePath);
-    if (!fs2.existsSync(dir)) {
-      fs2.mkdirSync(dir, { recursive: true });
+    const dir = path3.dirname(storageFilePath);
+    if (!fs3.existsSync(dir)) {
+      fs3.mkdirSync(dir, { recursive: true });
     }
   }
   function loadLocal() {
     try {
-      if (fs2.existsSync(storageFilePath)) {
-        const raw = fs2.readFileSync(storageFilePath, "utf-8");
+      if (fs3.existsSync(storageFilePath)) {
+        const raw = fs3.readFileSync(storageFilePath, "utf-8");
         const parsed = JSON.parse(raw);
         return {
           unitEconomics: Array.isArray(parsed.unitEconomics) ? parsed.unitEconomics : [],
@@ -8650,8 +9402,8 @@ function createFinancialStorage(options = {}) {
     try {
       ensureDir();
       const tempPath = `${storageFilePath}.tmp.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
-      fs2.writeFileSync(tempPath, JSON.stringify(store, null, 2), "utf-8");
-      fs2.renameSync(tempPath, storageFilePath);
+      fs3.writeFileSync(tempPath, JSON.stringify(store, null, 2), "utf-8");
+      fs3.renameSync(tempPath, storageFilePath);
     } catch (err) {
       console.warn("[FINANCIAL STORAGE WRITE WARN]", err?.message || err);
     }
@@ -13752,6 +14504,49 @@ var INVENTORY_MANAGERS = ["SUPER_ADMIN", "ADMIN", "MANAGER", "INVENTORY_MANAGER"
 var INVENTORY_DESTRUCTIVE_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "INVENTORY_MANAGER"];
 var INVENTORY_STOCK_OUT_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "INVENTORY_MANAGER", "LEAD_TECHNICIAN", "TECHNICIAN", "RECEPTIONIST"];
 var ALLOWED_INVENTORY_STATUSES = /* @__PURE__ */ new Set(["ACTIVE", "ARCHIVED", "INACTIVE", "OUT_OF_STOCK"]);
+var MAX_IDEMPOTENCY_KEY_LENGTH = 128;
+function extractIdempotencyKey(req) {
+  const headerVal = req.headers["idempotency-key"];
+  const bodyVal = req.body && typeof req.body === "object" ? req.body.idempotencyKey : void 0;
+  const raw = headerVal !== void 0 ? headerVal : bodyVal;
+  if (raw === void 0 || raw === null || raw === "") {
+    return { ok: true, key: null };
+  }
+  if (typeof raw !== "string") {
+    return { ok: false, key: null, error: "Invalid idempotency key." };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: true, key: null };
+  }
+  if (trimmed.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+    return { ok: false, key: null, error: "Idempotency key is too long." };
+  }
+  return { ok: true, key: trimmed };
+}
+function parseStrictInteger(raw) {
+  if (typeof raw === "number") {
+    return Number.isSafeInteger(raw) ? raw : null;
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!/^-?\d+$/.test(trimmed)) return null;
+    const parsed = Number(trimmed);
+    return Number.isSafeInteger(parsed) ? parsed : null;
+  }
+  return null;
+}
+function firstRpcRow(data) {
+  if (Array.isArray(data)) return data.length > 0 ? data[0] : null;
+  return data ?? null;
+}
+function formatSafeRpcError2(err) {
+  if (!err || typeof err !== "object") return { message: "Unknown RPC error" };
+  return {
+    code: typeof err.code === "string" ? err.code : void 0,
+    message: typeof err.message === "string" ? err.message : void 0
+  };
+}
 var customFoldersRegistry = /* @__PURE__ */ new Map();
 function getFolderKey(brand, model, category) {
   return `${(brand || "").trim().toLowerCase()}|${(model || "").trim().toLowerCase()}|${(category || "").trim().toLowerCase()}`;
@@ -14188,8 +14983,13 @@ router6.post("/delete-folder", authenticate, authorize(INVENTORY_MANAGERS), asyn
     const itemIds = (itemsToDelete || []).map((i) => i.id);
     if (itemIds.length > 0) {
       if (permanent) {
-        await supabaseAdmin.from("InventoryTransaction").delete().in("itemId", itemIds);
-        await supabaseAdmin.from("InventoryItem").delete().in("id", itemIds);
+        const { error: deleteRpcError } = await supabaseAdmin.rpc("delete_inventory_items_locked", {
+          p_item_ids: itemIds
+        });
+        if (deleteRpcError) {
+          console.error("[INVENTORY DELETE-FOLDER RPC ERROR]", formatSafeRpcError2(deleteRpcError));
+          return res.status(503).json({ error: "Unable to delete folder right now. Please try again." });
+        }
         for (const id of itemIds) {
           await broadcastServerChange("inventory", "DELETE", id);
         }
@@ -14593,9 +15393,13 @@ router6.post("/bulk-delete", authenticate, authorize(INVENTORY_DESTRUCTIVE_ROLES
     if (!ids || !Array.isArray(ids) || ids.length === 0) {
       return res.status(400).json({ error: "No item IDs provided." });
     }
-    await supabaseAdmin.from("InventoryTransaction").delete().in("itemId", ids);
-    const { error } = await supabaseAdmin.from("InventoryItem").delete().in("id", ids);
-    if (error) return res.status(500).json({ error: "Failed to delete inventory items." });
+    const { error } = await supabaseAdmin.rpc("delete_inventory_items_locked", {
+      p_item_ids: ids
+    });
+    if (error) {
+      console.error("[INVENTORY BULK DELETE RPC ERROR]", formatSafeRpcError2(error));
+      return res.status(503).json({ error: "Unable to delete inventory items right now. Please try again." });
+    }
     for (const id of ids) {
       await broadcastServerChange("InventoryItem", "DELETE", id);
     }
@@ -14864,7 +15668,16 @@ router6.post("/", authenticate, authorize(INVENTORY_MANAGERS), async (req, res) 
       }
       safeImageUrl = String(imageUrl).trim();
     }
-    const initialStock = parseInt(currentStock || "0", 10) || 0;
+    const idem = extractIdempotencyKey(req);
+    if (!idem.ok) {
+      return res.status(400).json({ error: idem.error });
+    }
+    const rawInitialStock = currentStock === void 0 || currentStock === null || currentStock === "" ? 0 : currentStock;
+    const initialStock = parseStrictInteger(rawInitialStock);
+    if (initialStock === null || initialStock < 0) {
+      return res.status(400).json({ error: "Valid non-negative initial stock count required." });
+    }
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
     const newItem = {
       id: uuidv411(),
       name: name.trim(),
@@ -14887,41 +15700,48 @@ router6.post("/", authenticate, authorize(INVENTORY_MANAGERS), async (req, res) 
       imageUrl: safeImageUrl,
       status: status || "ACTIVE",
       createdById: req.user.id,
-      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      createdAt: nowIso,
+      updatedAt: nowIso
     };
-    const { data: created, error } = await supabaseAdmin.from("InventoryItem").insert([newItem]).select("*").single();
+    const { data: rpcData, error } = await supabaseAdmin.rpc("create_inventory_item_with_stock", {
+      p_item: newItem,
+      p_tx_id: uuidv411(),
+      p_performed_by_id: req.user.id,
+      p_performed_by_name: req.user.name,
+      p_idempotency_key: idem.key
+    });
     if (error) {
-      console.error("[INVENTORY CREATE ERROR]", error);
-      return res.status(500).json({ error: "Failed to create inventory item." });
+      console.error("[INVENTORY CREATE RPC ERROR]", formatSafeRpcError2(error));
+      return res.status(503).json({ error: "Unable to save inventory item right now. Please try again." });
     }
-    if (newItem.brand) {
-      const fKey = getFolderKey(newItem.brand, newItem.model, newItem.category);
+    const result = firstRpcRow(rpcData);
+    if (!result) {
+      console.error("[INVENTORY CREATE RPC EMPTY]");
+      return res.status(503).json({ error: "Unable to save inventory item right now. Please try again." });
+    }
+    if (result.outcome === "INVALID_INPUT") {
+      return res.status(400).json({ error: "Invalid inventory item details or stock quantity." });
+    }
+    if (result.outcome === "DUPLICATE_SKU") {
+      return res.status(409).json({ error: "An inventory item with this SKU already exists." });
+    }
+    if (result.outcome === "IDEMPOTENCY_CONFLICT") {
+      return res.status(409).json({ error: "Idempotency key was already used for a different inventory item." });
+    }
+    const created = result.item;
+    if (!created) {
+      return res.status(503).json({ error: "Unable to save inventory item right now. Please try again." });
+    }
+    if (created.brand) {
+      const fKey = getFolderKey(created.brand, created.model, created.category);
       customFoldersRegistry.set(fKey, {
-        brand: newItem.brand,
-        model: newItem.model,
-        category: newItem.category
+        brand: created.brand,
+        model: created.model,
+        category: created.category
       });
     }
-    if (initialStock > 0) {
-      try {
-        await supabaseAdmin.from("InventoryTransaction").insert([
-          {
-            id: uuidv411(),
-            itemId: created.id,
-            type: "STOCK_IN",
-            quantity: initialStock,
-            previousStock: 0,
-            newStock: initialStock,
-            reason: "Initial Stock Setup",
-            performedById: req.user.id,
-            performedByName: req.user.name,
-            createdAt: (/* @__PURE__ */ new Date()).toISOString()
-          }
-        ]);
-      } catch (txErr) {
-        console.warn("[INVENTORY TX WARN]", txErr);
-      }
+    if (result.outcome === "IDEMPOTENT_REPLAY") {
+      return res.status(200).json(created);
     }
     await logAudit({
       userId: req.user.id,
@@ -14974,8 +15794,18 @@ router6.patch("/:id", authenticate, authorize(INVENTORY_MANAGERS), async (req, r
       }
       updateData.status = normalizedStatus;
     }
+    const idem = extractIdempotencyKey(req);
+    if (!idem.ok) {
+      return res.status(400).json({ error: idem.error });
+    }
+    let hasStockChange = false;
+    let parsedCurrentStock = null;
     if (rawBody.currentStock !== void 0) {
-      updateData.currentStock = Math.max(0, parseInt(rawBody.currentStock, 10) || 0);
+      parsedCurrentStock = parseStrictInteger(rawBody.currentStock);
+      if (parsedCurrentStock === null || parsedCurrentStock < 0) {
+        return res.status(400).json({ error: "Valid non-negative stock count required." });
+      }
+      hasStockChange = true;
     }
     if (rawBody.minStockLevel !== void 0) {
       updateData.minStockLevel = Math.max(0, parseInt(rawBody.minStockLevel, 10) || 5);
@@ -14995,16 +15825,49 @@ router6.patch("/:id", authenticate, authorize(INVENTORY_MANAGERS), async (req, r
         updateData.sellingPrice = parsedSelling;
       }
     }
-    const { data: updated, error } = await supabaseAdmin.from("InventoryItem").update(updateData).eq("id", id).select("*").single();
+    const { data: rpcData, error } = await supabaseAdmin.rpc("update_inventory_item_locked", {
+      p_item_id: id,
+      p_updates: updateData,
+      p_has_stock_change: hasStockChange,
+      p_new_stock: parsedCurrentStock,
+      p_tx_id: hasStockChange ? uuidv411() : null,
+      p_performed_by_id: req.user.id,
+      p_performed_by_name: req.user.name,
+      p_idempotency_key: idem.key,
+      p_reason: "Updated via Item Edit"
+    });
     if (error) {
-      return res.status(500).json({ error: "Failed to update inventory item." });
+      console.error("[INVENTORY UPDATE RPC ERROR]", formatSafeRpcError2(error));
+      return res.status(503).json({ error: "Unable to update inventory item right now. Please try again." });
     }
+    const result = firstRpcRow(rpcData);
+    if (!result) {
+      console.error("[INVENTORY UPDATE RPC EMPTY]");
+      return res.status(503).json({ error: "Unable to update inventory item right now. Please try again." });
+    }
+    if (result.outcome === "INVALID_INPUT") {
+      return res.status(400).json({ error: "Invalid inventory update values." });
+    }
+    if (result.outcome === "NOT_FOUND") {
+      return res.status(404).json({ error: "Inventory item not found." });
+    }
+    if (result.outcome === "IDEMPOTENCY_CONFLICT") {
+      return res.status(409).json({ error: "Idempotency key was already used for a different stock change." });
+    }
+    const updated = result.item;
+    if (!updated) {
+      return res.status(503).json({ error: "Unable to update inventory item right now. Please try again." });
+    }
+    if (result.outcome === "IDEMPOTENT_REPLAY") {
+      return res.json(updated);
+    }
+    const updatedFields = hasStockChange ? [...Object.keys(updateData), "currentStock"] : Object.keys(updateData);
     await logAudit({
       userId: req.user.id,
       action: "INVENTORY_ITEM_UPDATED",
       resource: "InventoryItem",
       resourceId: id,
-      details: { updatedFields: Object.keys(updateData) }
+      details: { updatedFields }
     });
     await broadcastServerChange("InventoryItem", "UPDATE", id, updated);
     return res.json(updated);
@@ -15042,35 +15905,52 @@ router6.post("/:id/restore", authenticate, authorize(INVENTORY_MANAGERS), async 
 router6.post("/:id/stock-in", authenticate, authorize(INVENTORY_MANAGERS), async (req, res) => {
   try {
     const { id } = req.params;
-    const { quantity, reason = "Stock replenishment", notes, supplier, reference } = req.body;
-    const qty = parseInt(quantity, 10);
-    if (!qty || qty <= 0) {
+    const { quantity, reason = "Stock replenishment", notes, supplier, reference } = req.body || {};
+    const idem = extractIdempotencyKey(req);
+    if (!idem.ok) {
+      return res.status(400).json({ error: idem.error });
+    }
+    const qty = parseStrictInteger(quantity);
+    if (qty === null || qty <= 0) {
       return res.status(400).json({ error: "Valid positive quantity required." });
     }
-    const { data: item } = await supabaseAdmin.from("InventoryItem").select("*").eq("id", id).single();
-    if (!item) return res.status(404).json({ error: "Item not found." });
-    const prevStock = item.currentStock || 0;
-    const newStock = prevStock + qty;
-    const { data: updated, error } = await supabaseAdmin.from("InventoryItem").update({ currentStock: newStock, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", id).select("*").single();
-    if (error) return res.status(500).json({ error: "Failed to update stock." });
-    try {
-      await supabaseAdmin.from("InventoryTransaction").insert([
-        {
-          id: uuidv411(),
-          itemId: id,
-          type: "STOCK_IN",
-          quantity: qty,
-          previousStock: prevStock,
-          newStock,
-          reason: reference ? `${reason} (Ref: ${reference})` : reason,
-          notes: supplier ? `Supplier: ${supplier}. ${notes || ""}` : notes,
-          performedById: req.user.id,
-          performedByName: req.user.name,
-          createdAt: (/* @__PURE__ */ new Date()).toISOString()
-        }
-      ]);
-    } catch (txErr) {
-      console.warn("[STOCK IN TX WARN]", txErr);
+    const { data: rpcData, error } = await supabaseAdmin.rpc("record_inventory_stock_change", {
+      p_item_id: id,
+      p_tx_id: uuidv411(),
+      p_mode: "STOCK_IN",
+      p_quantity: qty,
+      p_reason: reference ? `${reason} (Ref: ${reference})` : reason,
+      p_notes: supplier ? `Supplier: ${supplier}. ${notes || ""}` : notes ?? null,
+      p_repair_number: null,
+      p_repair_id: null,
+      p_performed_by_id: req.user.id,
+      p_performed_by_name: req.user.name,
+      p_idempotency_key: idem.key,
+      p_created_at: (/* @__PURE__ */ new Date()).toISOString()
+    });
+    if (error) {
+      console.error("[STOCK IN RPC ERROR]", formatSafeRpcError2(error));
+      return res.status(503).json({ error: "Unable to update stock right now. Please try again." });
+    }
+    const result = firstRpcRow(rpcData);
+    if (!result) {
+      console.error("[STOCK IN RPC EMPTY]");
+      return res.status(503).json({ error: "Unable to update stock right now. Please try again." });
+    }
+    if (result.outcome === "INVALID_INPUT") {
+      return res.status(400).json({ error: "Valid positive quantity required." });
+    }
+    if (result.outcome === "NOT_FOUND") {
+      return res.status(404).json({ error: "Item not found." });
+    }
+    if (result.outcome === "IDEMPOTENCY_CONFLICT") {
+      return res.status(409).json({ error: "Idempotency key was already used for a different stock change." });
+    }
+    const updated = result.item;
+    const prevStock = result.previous_stock ?? 0;
+    const newStock = result.new_stock ?? (updated?.currentStock ?? 0);
+    if (result.outcome === "IDEMPOTENT_REPLAY") {
+      return res.json({ success: true, item: updated, newStock });
     }
     await logAudit({
       userId: req.user.id,
@@ -15088,39 +15968,56 @@ router6.post("/:id/stock-in", authenticate, authorize(INVENTORY_MANAGERS), async
 router6.post("/:id/stock-out", authenticate, authorize(INVENTORY_STOCK_OUT_ROLES), async (req, res) => {
   try {
     const { id } = req.params;
-    const { quantity, reason = "Used for Repair", repairNumber, notes } = req.body;
-    const qty = parseInt(quantity, 10);
-    if (!qty || qty <= 0) {
+    const { quantity, reason = "Used for Repair", repairNumber, notes } = req.body || {};
+    const idem = extractIdempotencyKey(req);
+    if (!idem.ok) {
+      return res.status(400).json({ error: idem.error });
+    }
+    const qty = parseStrictInteger(quantity);
+    if (qty === null || qty <= 0) {
       return res.status(400).json({ error: "Valid positive quantity required." });
     }
-    const { data: item } = await supabaseAdmin.from("InventoryItem").select("*").eq("id", id).single();
-    if (!item) return res.status(404).json({ error: "Item not found." });
-    const prevStock = item.currentStock || 0;
-    if (prevStock < qty) {
-      return res.status(400).json({ error: `Insufficient stock. Current stock is only ${prevStock}.` });
+    const { data: rpcData, error } = await supabaseAdmin.rpc("record_inventory_stock_change", {
+      p_item_id: id,
+      p_tx_id: uuidv411(),
+      p_mode: "STOCK_OUT",
+      p_quantity: qty,
+      p_reason: reason,
+      p_notes: notes ?? null,
+      p_repair_number: repairNumber || null,
+      p_repair_id: null,
+      p_performed_by_id: req.user.id,
+      p_performed_by_name: req.user.name,
+      p_idempotency_key: idem.key,
+      p_created_at: (/* @__PURE__ */ new Date()).toISOString()
+    });
+    if (error) {
+      console.error("[STOCK OUT RPC ERROR]", formatSafeRpcError2(error));
+      return res.status(503).json({ error: "Unable to deduct stock right now. Please try again." });
     }
-    const newStock = Math.max(0, prevStock - qty);
-    const { data: updated, error } = await supabaseAdmin.from("InventoryItem").update({ currentStock: newStock, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", id).select("*").single();
-    if (error) return res.status(500).json({ error: "Failed to deduct stock." });
-    try {
-      await supabaseAdmin.from("InventoryTransaction").insert([
-        {
-          id: uuidv411(),
-          itemId: id,
-          type: "STOCK_OUT",
-          quantity: qty,
-          previousStock: prevStock,
-          newStock,
-          reason,
-          repairNumber: repairNumber || null,
-          notes,
-          performedById: req.user.id,
-          performedByName: req.user.name,
-          createdAt: (/* @__PURE__ */ new Date()).toISOString()
-        }
-      ]);
-    } catch (txErr) {
-      console.warn("[STOCK OUT TX WARN]", txErr);
+    const result = firstRpcRow(rpcData);
+    if (!result) {
+      console.error("[STOCK OUT RPC EMPTY]");
+      return res.status(503).json({ error: "Unable to deduct stock right now. Please try again." });
+    }
+    if (result.outcome === "INVALID_INPUT") {
+      return res.status(400).json({ error: "Valid positive quantity required." });
+    }
+    if (result.outcome === "NOT_FOUND") {
+      return res.status(404).json({ error: "Item not found." });
+    }
+    if (result.outcome === "INSUFFICIENT_STOCK") {
+      const prevStock2 = result.previous_stock ?? 0;
+      return res.status(400).json({ error: `Insufficient stock. Current stock is only ${prevStock2}.` });
+    }
+    if (result.outcome === "IDEMPOTENCY_CONFLICT") {
+      return res.status(409).json({ error: "Idempotency key was already used for a different stock change." });
+    }
+    const updated = result.item;
+    const prevStock = result.previous_stock ?? 0;
+    const newStock = result.new_stock ?? (updated?.currentStock ?? 0);
+    if (result.outcome === "IDEMPOTENT_REPLAY") {
+      return res.json({ success: true, item: updated, newStock });
     }
     await logAudit({
       userId: req.user.id,
@@ -15138,45 +16035,63 @@ router6.post("/:id/stock-out", authenticate, authorize(INVENTORY_STOCK_OUT_ROLES
 router6.post("/:id/adjust-stock", authenticate, authorize(INVENTORY_MANAGERS), async (req, res) => {
   try {
     const { id } = req.params;
-    const { newStock: targetStock, reason = "Audit Correction", notes } = req.body;
-    const newStock = parseInt(targetStock, 10);
-    if (isNaN(newStock) || newStock < 0) {
+    const { newStock: targetStock, reason = "Audit Correction", notes } = req.body || {};
+    const idem = extractIdempotencyKey(req);
+    if (!idem.ok) {
+      return res.status(400).json({ error: idem.error });
+    }
+    const newStock = parseStrictInteger(targetStock);
+    if (newStock === null || newStock < 0) {
       return res.status(400).json({ error: "Valid non-negative stock count required." });
     }
-    const { data: item } = await supabaseAdmin.from("InventoryItem").select("*").eq("id", id).single();
-    if (!item) return res.status(404).json({ error: "Item not found." });
-    const prevStock = item.currentStock || 0;
-    const diff = newStock - prevStock;
-    const { data: updated, error } = await supabaseAdmin.from("InventoryItem").update({ currentStock: newStock, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", id).select("*").single();
-    if (error) return res.status(500).json({ error: "Failed to adjust stock." });
-    try {
-      await supabaseAdmin.from("InventoryTransaction").insert([
-        {
-          id: uuidv411(),
-          itemId: id,
-          type: "STOCK_ADJUSTMENT",
-          quantity: Math.abs(diff),
-          previousStock: prevStock,
-          newStock,
-          reason,
-          notes,
-          performedById: req.user.id,
-          performedByName: req.user.name,
-          createdAt: (/* @__PURE__ */ new Date()).toISOString()
-        }
-      ]);
-    } catch (txErr) {
-      console.warn("[ADJUST TX WARN]", txErr);
+    const { data: rpcData, error } = await supabaseAdmin.rpc("record_inventory_stock_change", {
+      p_item_id: id,
+      p_tx_id: uuidv411(),
+      p_mode: "STOCK_ADJUSTMENT",
+      p_quantity: newStock,
+      p_reason: reason,
+      p_notes: notes ?? null,
+      p_repair_number: null,
+      p_repair_id: null,
+      p_performed_by_id: req.user.id,
+      p_performed_by_name: req.user.name,
+      p_idempotency_key: idem.key,
+      p_created_at: (/* @__PURE__ */ new Date()).toISOString()
+    });
+    if (error) {
+      console.error("[ADJUST STOCK RPC ERROR]", formatSafeRpcError2(error));
+      return res.status(503).json({ error: "Unable to adjust stock right now. Please try again." });
+    }
+    const result = firstRpcRow(rpcData);
+    if (!result) {
+      console.error("[ADJUST STOCK RPC EMPTY]");
+      return res.status(503).json({ error: "Unable to adjust stock right now. Please try again." });
+    }
+    if (result.outcome === "INVALID_INPUT") {
+      return res.status(400).json({ error: "Valid non-negative stock count required." });
+    }
+    if (result.outcome === "NOT_FOUND") {
+      return res.status(404).json({ error: "Item not found." });
+    }
+    if (result.outcome === "IDEMPOTENCY_CONFLICT") {
+      return res.status(409).json({ error: "Idempotency key was already used for a different stock change." });
+    }
+    const updated = result.item;
+    const prevStock = result.previous_stock ?? 0;
+    const appliedNewStock = result.new_stock ?? newStock;
+    const diff = appliedNewStock - prevStock;
+    if (result.outcome === "IDEMPOTENT_REPLAY") {
+      return res.json({ success: true, item: updated, newStock: appliedNewStock });
     }
     await logAudit({
       userId: req.user.id,
       action: "INVENTORY_STOCK_ADJUSTMENT",
       resource: "InventoryItem",
       resourceId: id,
-      details: { previousStock: prevStock, newStock, diff, reason }
+      details: { previousStock: prevStock, newStock: appliedNewStock, diff, reason }
     });
     await broadcastServerChange("InventoryItem", "UPDATE", id, updated);
-    return res.json({ success: true, item: updated, newStock });
+    return res.json({ success: true, item: updated, newStock: appliedNewStock });
   } catch (err) {
     return res.status(500).json({ error: "Failed to adjust stock quantity." });
   }
@@ -15191,9 +16106,13 @@ router6.delete("/:id", authenticate, authorize(INVENTORY_MANAGERS), async (req, 
           error: "Forbidden: Only Super Admin, Admin, Manager, or Inventory Manager can permanently delete inventory items."
         });
       }
-      await supabaseAdmin.from("InventoryTransaction").delete().eq("itemId", id);
-      const { error } = await supabaseAdmin.from("InventoryItem").delete().eq("id", id);
-      if (error) return res.status(500).json({ error: "Failed to delete inventory item." });
+      const { error } = await supabaseAdmin.rpc("delete_inventory_items_locked", {
+        p_item_ids: [id]
+      });
+      if (error) {
+        console.error("[INVENTORY PERMANENT DELETE RPC ERROR]", formatSafeRpcError2(error));
+        return res.status(503).json({ error: "Unable to delete inventory item right now. Please try again." });
+      }
       await logAudit({
         userId: req.user.id,
         action: "INVENTORY_ITEM_DELETED_PERMANENT",
@@ -19451,15 +20370,15 @@ var attendance_default = router9;
 import { Router as Router10 } from "express";
 
 // api/_server/services/damageStorage.ts
-import fs3 from "fs";
-import path3 from "path";
+import fs4 from "fs";
+import path4 from "path";
 import { v4 as uuidv415 } from "uuid";
-var DATA_DIR2 = path3.join(process.cwd(), "data");
-var DAMAGE_FILE = path3.join(DATA_DIR2, "repair_damage_records.json");
-var AUDIT_FILE = path3.join(DATA_DIR2, "repair_damage_audit_logs.json");
-if (!fs3.existsSync(DATA_DIR2)) {
+var DATA_DIR2 = path4.join(process.cwd(), "data");
+var DAMAGE_FILE = path4.join(DATA_DIR2, "repair_damage_records.json");
+var AUDIT_FILE = path4.join(DATA_DIR2, "repair_damage_audit_logs.json");
+if (!fs4.existsSync(DATA_DIR2)) {
   try {
-    fs3.mkdirSync(DATA_DIR2, { recursive: true });
+    fs4.mkdirSync(DATA_DIR2, { recursive: true });
   } catch (e) {
     console.warn("[STORAGE DIR INIT WARN]", e);
   }
@@ -19469,8 +20388,8 @@ var auditCache = [];
 var isInitialized2 = false;
 function loadLocalFile2(filePath, defaultValue) {
   try {
-    if (fs3.existsSync(filePath)) {
-      const content = fs3.readFileSync(filePath, "utf-8");
+    if (fs4.existsSync(filePath)) {
+      const content = fs4.readFileSync(filePath, "utf-8");
       return JSON.parse(content);
     }
   } catch (err) {
@@ -19482,8 +20401,8 @@ function saveLocalFile2(filePath, data) {
   if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) return;
   try {
     const tempPath = `${filePath}.tmp.${Date.now()}`;
-    fs3.writeFileSync(tempPath, JSON.stringify(data, null, 2), "utf-8");
-    fs3.renameSync(tempPath, filePath);
+    fs4.writeFileSync(tempPath, JSON.stringify(data, null, 2), "utf-8");
+    fs4.renameSync(tempPath, filePath);
   } catch (err) {
     console.warn(`[STORAGE LOCAL WRITE WARN: ${filePath}]`, err?.message || err);
   }
@@ -20562,89 +21481,6 @@ function sanitizeServiceDescription(service, description) {
   sanitized = sanitized.replace(/\bwarrant(?:y|ies)\b/gi, "quality verification");
   sanitized = sanitized.replace(/[ \t]{2,}/g, " ").replace(/\s*,\s*\./g, ".").replace(/\n{3,}/g, "\n\n").trim();
   return sanitized;
-}
-
-// api/_server/utils/localSnapshot.ts
-import fs4 from "fs";
-import path4 from "path";
-function isServerlessRuntime() {
-  return Boolean(
-    process.env.VERCEL === "1" || process.env.VERCEL === "true" || Boolean(process.env.VERCEL_ENV) || Boolean(process.env.VERCEL_URL) || Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME) || Boolean(process.env.LAMBDA_TASK_ROOT) || process.cwd().startsWith("/var/task")
-  );
-}
-function isLocalSnapshotEnabled() {
-  if (isServerlessRuntime()) return false;
-  if (process.env.NODE_ENV === "production") return false;
-  return true;
-}
-function isMissingSchemaError(err) {
-  if (!err || typeof err !== "object") return false;
-  const record = err;
-  const code = String(record.code || "").toUpperCase();
-  const msg = String(record.message || record.details || "").toLowerCase();
-  return code === "42P01" || code === "42703" || code === "PGRST205" || code === "PGRST204" || msg.includes("could not find the table") || msg.includes("relation") && msg.includes("does not exist") || msg.includes("column") && msg.includes("does not exist");
-}
-function isDevPermissionFallbackError(err) {
-  if (!isLocalSnapshotEnabled()) return false;
-  const rawServiceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-  const hasValidServiceKey = rawServiceKey.length > 50 && !rawServiceKey.toLowerCase().includes("placeholder");
-  if (hasValidServiceKey) return false;
-  if (!err || typeof err !== "object") return false;
-  const record = err;
-  const code = String(record.code || "").toUpperCase();
-  const msg = String(record.message || record.details || "").toLowerCase();
-  return code === "42501" || msg.includes("permission denied for table") || msg.includes("permission denied for relation") || msg.includes("row-level security policy");
-}
-function isSchemaOrDevPermissionUnavailableError(err) {
-  return isMissingSchemaError(err) || isDevPermissionFallbackError(err);
-}
-function readLocalSnapshotJson(filePath, fallback, logContext = "LOCAL_SNAPSHOT_READ") {
-  if (!isLocalSnapshotEnabled()) {
-    return fallback();
-  }
-  try {
-    if (fs4.existsSync(filePath)) {
-      const raw = fs4.readFileSync(filePath, "utf-8");
-      return JSON.parse(raw);
-    }
-  } catch (err) {
-    const e = err;
-    console.warn(`[${logContext}] Failed to read local snapshot`, {
-      file: path4.basename(filePath),
-      code: e?.code || "PARSE_ERROR",
-      message: e?.message || "Unknown read error"
-    });
-  }
-  return fallback();
-}
-function writeLocalSnapshotJson(filePath, payload, logContext = "LOCAL_SNAPSHOT_WRITE") {
-  if (!isLocalSnapshotEnabled()) {
-    return false;
-  }
-  const dir = path4.dirname(filePath);
-  const tmpPath = `${filePath}.${process.pid}.tmp`;
-  try {
-    if (!fs4.existsSync(dir)) {
-      fs4.mkdirSync(dir, { recursive: true });
-    }
-    fs4.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), "utf-8");
-    fs4.renameSync(tmpPath, filePath);
-    return true;
-  } catch (err) {
-    const e = err;
-    try {
-      if (fs4.existsSync(tmpPath)) {
-        fs4.unlinkSync(tmpPath);
-      }
-    } catch {
-    }
-    console.warn(`[${logContext}] Failed to persist local snapshot`, {
-      file: path4.basename(filePath),
-      code: e?.code || "WRITE_ERROR",
-      message: e?.message || "Unknown write error"
-    });
-    return false;
-  }
 }
 
 // api/_server/services/shopStorage.ts
@@ -34817,25 +35653,19 @@ function saveShopImageLocally(buffer, mimeType) {
 var publicShopRouter = Router16();
 var enquiryTrackWindowMs = 10 * 60 * 1e3;
 var enquiryTrackMaxPerWindow = 40;
-var enquiryTrackBuckets = /* @__PURE__ */ new Map();
-function checkEnquiryTrackRateLimit(req) {
-  const rawIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.ip || "unknown";
-  const now = Date.now();
-  const entry = enquiryTrackBuckets.get(rawIp);
-  if (!entry || now > entry.resetAt) {
-    enquiryTrackBuckets.set(rawIp, { count: 1, resetAt: now + enquiryTrackWindowMs });
-    if (enquiryTrackBuckets.size > 2e3) {
-      for (const [k, v] of enquiryTrackBuckets.entries()) {
-        if (now > v.resetAt) enquiryTrackBuckets.delete(k);
-      }
-    }
-    return true;
-  }
-  if (entry.count >= enquiryTrackMaxPerWindow) {
-    return false;
-  }
-  entry.count += 1;
-  return true;
+async function checkEnquiryTrackRateLimit(req) {
+  const clientIp = extractTrustedClientIp(req);
+  const res = await checkSharedRateLimit({
+    bucket: "shop-enquiry-track",
+    key: clientIp,
+    maxRequests: enquiryTrackMaxPerWindow,
+    windowMs: enquiryTrackWindowMs,
+    policy: "degraded_memory"
+  });
+  return {
+    allowed: res.allowed,
+    retryAfterSeconds: res.retryAfterSeconds
+  };
 }
 var PUBLIC_SHOP_CACHE_CONTROL = "public, max-age=0, must-revalidate";
 async function handleGetPublicProducts(req, res) {
@@ -35005,7 +35835,11 @@ async function handleGetPublicCatalog(req, res) {
 }
 async function handleTrackPublicEnquiry(req, res) {
   try {
-    if (!checkEnquiryTrackRateLimit(req)) {
+    const rate = await checkEnquiryTrackRateLimit(req);
+    if (!rate.allowed) {
+      if (rate.retryAfterSeconds) {
+        res.setHeader("Retry-After", String(rate.retryAfterSeconds));
+      }
       return res.status(429).json({ error: "Too many enquiry tracking requests. Please try again shortly." });
     }
     const created = await createShopEnquiryInitiation({
@@ -42744,59 +43578,51 @@ var IP_WINDOW_MS = 60 * 1e3;
 var IP_MAX_REQUESTS = 25;
 var PAIR_WINDOW_MS = 5 * 60 * 1e3;
 var PAIR_MAX_FAILURES = 10;
-var MAX_RATE_ENTRIES = 2e3;
-var ipBuckets = /* @__PURE__ */ new Map();
-var pairFailureBuckets = /* @__PURE__ */ new Map();
-function pruneBucketMap(map, windowMs, now) {
-  if (map.size <= MAX_RATE_ENTRIES) return;
-  for (const [k, v] of map.entries()) {
-    const recent = v.timestamps.filter((t) => now - t < windowMs);
-    if (recent.length === 0) {
-      map.delete(k);
-    } else {
-      v.timestamps = recent;
-    }
-    if (map.size <= MAX_RATE_ENTRIES * 0.75) break;
-  }
-}
 function extractClientIp(headers, fallbackIp) {
-  const xff = headers?.["x-forwarded-for"];
-  const firstForwarded = Array.isArray(xff) ? xff[0] : typeof xff === "string" ? xff.split(",")[0] : "";
-  const xri = headers?.["x-real-ip"];
-  const realIp = Array.isArray(xri) ? xri[0] : typeof xri === "string" ? xri : "";
-  return (firstForwarded || realIp || fallbackIp || "unknown").trim().slice(0, 64);
+  return extractTrustedClientIp({ headers }, fallbackIp);
 }
-function checkRateLimit2(ip, repairKey, now = Date.now()) {
-  pruneBucketMap(ipBuckets, IP_WINDOW_MS, now);
-  pruneBucketMap(pairFailureBuckets, PAIR_WINDOW_MS, now);
-  const ipBucket = ipBuckets.get(ip) || { timestamps: [] };
-  ipBucket.timestamps = ipBucket.timestamps.filter((t) => now - t < IP_WINDOW_MS);
-  if (ipBucket.timestamps.length >= IP_MAX_REQUESTS) {
-    const oldest = ipBucket.timestamps[0];
-    const retryAfterSec = Math.max(1, Math.ceil((IP_WINDOW_MS - (now - oldest)) / 1e3));
-    ipBuckets.set(ip, ipBucket);
-    return { allowed: false, retryAfterSec };
-  }
+async function checkTrackingRateLimit(supabase, ip, repairKey, nowMs = Date.now()) {
   const pairKey = `${ip}:${repairKey.toUpperCase()}`;
-  const pairBucket = pairFailureBuckets.get(pairKey);
-  if (pairBucket) {
-    pairBucket.timestamps = pairBucket.timestamps.filter((t) => now - t < PAIR_WINDOW_MS);
-    if (pairBucket.timestamps.length >= PAIR_MAX_FAILURES) {
-      const oldest = pairBucket.timestamps[0];
-      const retryAfterSec = Math.max(1, Math.ceil((PAIR_WINDOW_MS - (now - oldest)) / 1e3));
-      return { allowed: false, retryAfterSec };
-    }
+  const pairCheck = await checkSharedRateLimit({
+    bucket: "track-pair-failure",
+    key: pairKey,
+    maxRequests: PAIR_MAX_FAILURES,
+    windowMs: PAIR_WINDOW_MS,
+    policy: "degraded_memory",
+    checkOnly: true,
+    nowMs,
+    supabaseClient: supabase
+  });
+  if (!pairCheck.allowed) {
+    return { allowed: false, retryAfterSec: Math.max(1, pairCheck.retryAfterSeconds || 1) };
   }
-  ipBucket.timestamps.push(now);
-  ipBuckets.set(ip, ipBucket);
+  const ipCheck = await checkSharedRateLimit({
+    bucket: "track-ip",
+    key: ip,
+    maxRequests: IP_MAX_REQUESTS,
+    windowMs: IP_WINDOW_MS,
+    policy: "degraded_memory",
+    checkOnly: false,
+    nowMs,
+    supabaseClient: supabase
+  });
+  if (!ipCheck.allowed) {
+    return { allowed: false, retryAfterSec: Math.max(1, ipCheck.retryAfterSeconds || 1) };
+  }
   return { allowed: true };
 }
-function recordFailedAttempt(ip, repairKey, now = Date.now()) {
+async function recordFailedAttempt(supabase, ip, repairKey, nowMs = Date.now()) {
   const pairKey = `${ip}:${repairKey.toUpperCase()}`;
-  const pairBucket = pairFailureBuckets.get(pairKey) || { timestamps: [] };
-  pairBucket.timestamps = pairBucket.timestamps.filter((t) => now - t < PAIR_WINDOW_MS);
-  pairBucket.timestamps.push(now);
-  pairFailureBuckets.set(pairKey, pairBucket);
+  await checkSharedRateLimit({
+    bucket: "track-pair-failure",
+    key: pairKey,
+    maxRequests: PAIR_MAX_FAILURES,
+    windowMs: PAIR_WINDOW_MS,
+    policy: "degraded_memory",
+    checkOnly: false,
+    nowMs,
+    supabaseClient: supabase
+  });
 }
 function normalizeRepairNumberInput(raw) {
   if (raw === null || raw === void 0) return "";
@@ -43204,7 +44030,8 @@ async function executePublicRepairTracking(params) {
     }
     const ip = extractClientIp(params.headers, params.clientIp);
     const now = params.now || /* @__PURE__ */ new Date();
-    const rate = checkRateLimit2(ip, cleanRepairNumber, now.getTime());
+    const { supabase } = params;
+    const rate = await checkTrackingRateLimit(supabase, ip, cleanRepairNumber, now.getTime());
     if (!rate.allowed) {
       return {
         statusCode: 429,
@@ -43217,7 +44044,6 @@ async function executePublicRepairTracking(params) {
         }
       };
     }
-    const { supabase } = params;
     const escapedExact = escapePostgrestLikeLiteral(cleanRepairNumber);
     const { data: exactCandidates, error: exactErr } = await supabase.from("Repair").select(PUBLIC_REPAIR_SELECT_FIELDS).ilike("repairNumber", escapedExact).order("createdAt", { ascending: false }).limit(15);
     if (exactErr) {
@@ -43252,7 +44078,7 @@ async function executePublicRepairTracking(params) {
       );
     }
     if (candidates.length === 0) {
-      recordFailedAttempt(ip, cleanRepairNumber, now.getTime());
+      await recordFailedAttempt(supabase, ip, cleanRepairNumber, now.getTime());
       return {
         statusCode: 404,
         body: {
@@ -43303,7 +44129,7 @@ async function executePublicRepairTracking(params) {
       }
     }
     if (allVerifiedMatches.length === 0) {
-      recordFailedAttempt(ip, cleanRepairNumber, now.getTime());
+      await recordFailedAttempt(supabase, ip, cleanRepairNumber, now.getTime());
       return {
         statusCode: 404,
         body: {
@@ -43433,7 +44259,7 @@ var handlePublicTrack = async (req, res) => {
     query: req.query,
     body: req.body,
     headers: req.headers,
-    clientIp: req.ip || req.socket?.remoteAddress,
+    clientIp: extractTrustedClientIp(req),
     supabase: supabaseAdmin
   });
   if (result.body?.repair?.deviceBrand) {
@@ -43450,29 +44276,31 @@ router24.get("/track", handlePublicTrack);
 router24.post("/track", handlePublicTrack);
 router24.get("/public/track", handlePublicTrack);
 router24.post("/public/track", handlePublicTrack);
-var inquiryRateMap = /* @__PURE__ */ new Map();
 var INQUIRY_MAX_PER_WINDOW = 5;
 var INQUIRY_WINDOW_MS = 10 * 60 * 1e3;
 var INQUIRY_DUPLICATE_WINDOW_MS = 60 * 1e3;
-function checkInquiryRateLimit(ip, phone, messageHash) {
-  const now = Date.now();
+async function checkInquiryRateLimit(ip, phone, messageHash) {
   const key = `${ip}_${phone}`;
-  const record = inquiryRateMap.get(key) || { timestamps: [] };
-  record.timestamps = record.timestamps.filter((ts) => now - ts < INQUIRY_WINDOW_MS);
-  if (record.lastHash === messageHash && record.lastSubmitTime && now - record.lastSubmitTime < INQUIRY_DUPLICATE_WINDOW_MS) {
-    return { allowed: false, isDuplicate: true };
+  const res = await checkSharedRateLimit({
+    bucket: "contact-inquiry",
+    key,
+    maxRequests: INQUIRY_MAX_PER_WINDOW,
+    windowMs: INQUIRY_WINDOW_MS,
+    dupHash: messageHash,
+    dupWindowMs: INQUIRY_DUPLICATE_WINDOW_MS,
+    policy: "degraded_memory"
+  });
+  if (res.allowed) {
+    return { allowed: true };
   }
-  if (record.timestamps.length >= INQUIRY_MAX_PER_WINDOW) {
-    return {
-      allowed: false,
-      reason: "Too many inquiries submitted from your connection. Please contact our reception desk directly via phone (+977 9869276668) or WhatsApp."
-    };
+  if (res.isDuplicate) {
+    return { allowed: false, isDuplicate: true, retryAfterSeconds: res.retryAfterSeconds };
   }
-  record.timestamps.push(now);
-  record.lastHash = messageHash;
-  record.lastSubmitTime = now;
-  inquiryRateMap.set(key, record);
-  return { allowed: true };
+  return {
+    allowed: false,
+    retryAfterSeconds: res.retryAfterSeconds,
+    reason: "Too many inquiries submitted from your connection. Please contact our reception desk directly via phone (+977 9869276668) or WhatsApp."
+  };
 }
 function escapeHtml3(str) {
   return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
@@ -43534,9 +44362,9 @@ var handlePublicContact = async (req, res) => {
     const cleanName = name.trim().slice(0, 100);
     const cleanSubject = typeof subject === "string" && subject.trim().length > 0 ? subject.trim().slice(0, 150) : "General Inquiry";
     const cleanMessage = message.trim().slice(0, 3e3);
-    const clientIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.ip || "unknown";
+    const clientIp = extractTrustedClientIp(req);
     const messageHash = crypto15.createHash("md5").update(`${cleanPhone}_${cleanSubject}_${cleanMessage}`).digest("hex");
-    const rateCheck = checkInquiryRateLimit(clientIp, cleanPhone, messageHash);
+    const rateCheck = await checkInquiryRateLimit(clientIp, cleanPhone, messageHash);
     if (!rateCheck.allowed) {
       if (rateCheck.isDuplicate) {
         return res.json({
@@ -43551,6 +44379,9 @@ var handlePublicContact = async (req, res) => {
             submittedAt: (/* @__PURE__ */ new Date()).toISOString()
           }
         });
+      }
+      if (rateCheck.retryAfterSeconds) {
+        res.setHeader("Retry-After", String(rateCheck.retryAfterSeconds));
       }
       return res.status(429).json({ error: rateCheck.reason || "Too many submissions. Please wait before submitting again." });
     }
@@ -43856,23 +44687,23 @@ var handleGetSystemTheme = async (req, res) => {
 };
 router24.get("/system-theme", handleGetSystemTheme);
 router24.get("/public/system-theme", handleGetSystemTheme);
-var vitalsRateMap = /* @__PURE__ */ new Map();
-var handlePostWebVitals = (req, res) => {
+var VITALS_MAX_PER_WINDOW = 60;
+var VITALS_WINDOW_MS = 6e4;
+var handlePostWebVitals = async (req, res) => {
   try {
-    const ip = (req.headers["x-forwarded-for"] || req.ip || "unknown").split(",")[0].trim().slice(0, 64);
-    const now = Date.now();
-    const bucket = vitalsRateMap.get(ip);
-    if (!bucket || now > bucket.resetAt) {
-      vitalsRateMap.set(ip, { count: 1, resetAt: now + 6e4 });
-      if (vitalsRateMap.size > 2e3) {
-        for (const [k, v] of vitalsRateMap.entries()) {
-          if (now > v.resetAt) vitalsRateMap.delete(k);
-        }
+    const ip = extractTrustedClientIp(req);
+    const rate = await checkSharedRateLimit({
+      bucket: "public-vitals",
+      key: ip,
+      maxRequests: VITALS_MAX_PER_WINDOW,
+      windowMs: VITALS_WINDOW_MS,
+      policy: "degraded_memory"
+    });
+    if (!rate.allowed) {
+      if (rate.retryAfterSeconds) {
+        res.setHeader("Retry-After", String(rate.retryAfterSeconds));
       }
-    } else if (bucket.count >= 60) {
       return res.status(429).json({ accepted: 0 });
-    } else {
-      bucket.count += 1;
     }
     const body = req.body;
     const rawList = Array.isArray(body?.metrics) ? body.metrics : body && typeof body === "object" ? [body] : [];

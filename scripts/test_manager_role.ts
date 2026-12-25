@@ -1,9 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { assertNotProductionScript, requireJwtSecret, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_manager_role.ts");
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || 'mts-lab-super-secret-key';
+const JWT_SECRET = requireJwtSecret("scripts/test_manager_role.ts");
 const BASE_URL = 'http://localhost:3000';
 
 async function runManagerTests() {
@@ -38,7 +40,7 @@ async function runManagerTests() {
       });
     }
 
-    const hashedPassword = await bcrypt.hash('Password123!', 10);
+    const hashedPassword = await bcrypt.hash(randomTestPassword(), 10);
 
     // 2. Setup Super Admin User
     let superAdmin = await prisma.user.findFirst({ where: { email: 'superadmin_mgr_test@mtslab.com' } });

@@ -1,4 +1,6 @@
 import { PrismaClient } from '@prisma/client';
+import { assertNotProductionScript, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_technician_workflow.ts");
 
 const prisma = new PrismaClient();
 
@@ -16,7 +18,7 @@ async function main() {
         name: "Specialist Alpha",
         email: "tech.alpha@mtslab.local",
         username: "techalpha",
-        password: "$2a$10$hashedpasswordforlocaltestonly12345",
+        password: randomTestPassword(),
         role: "TECHNICIAN",
         isActive: true,
         accountStatus: "APPROVED"
@@ -37,7 +39,7 @@ async function main() {
         name: "Specialist Beta",
         email: "tech.beta@mtslab.local",
         username: "techbeta",
-        password: "$2a$10$hashedpasswordforlocaltestonly12345",
+        password: randomTestPassword(),
         role: "TECHNICIAN",
         isActive: true,
         accountStatus: "APPROVED"

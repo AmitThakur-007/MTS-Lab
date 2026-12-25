@@ -1,6 +1,8 @@
 import { createApp } from '../src/server/app';
 import { supabasePublic } from '../src/server/config/supabase';
 import http from 'http';
+import { assertNotProductionScript } from './_securityGuard';
+assertNotProductionScript("scripts/test_all_dashboard_apis.ts");
 
 async function testAllDashboardApis() {
   console.log('================================================================');

@@ -1,12 +1,14 @@
 import { PrismaClient } from '@prisma/client';
 import { createClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
+import { assertNotProductionScript, requireEnvVar } from './_securityGuard';
 
 dotenv.config();
+assertNotProductionScript("scripts/pull_all_data_from_supabase_to_sqlite.ts");
 
 const prisma = new PrismaClient();
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://pirynpugkiurjobrqiqg.supabase.co';
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w';
+const SUPABASE_URL = requireEnvVar('SUPABASE_URL', 'scripts/pull_all_data_from_supabase_to_sqlite.ts');
+const SUPABASE_ANON_KEY = requireEnvVar('SUPABASE_ANON_KEY', 'scripts/pull_all_data_from_supabase_to_sqlite.ts');
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 async function pullSupabaseDataToLocal() {

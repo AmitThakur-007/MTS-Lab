@@ -2,9 +2,11 @@ import ExcelJS from 'exceljs';
 import jwt from 'jsonwebtoken';
 import { PrismaClient } from '@prisma/client';
 import { parseExcelBuffer } from '../api/_server/services/excelService';
+import { assertNotProductionScript, requireJwtSecret, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_repairs_excel.ts");
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || "mts-lab-super-secret-key";
+const JWT_SECRET = requireJwtSecret("scripts/test_repairs_excel.ts");
 const BASE_URL = "http://localhost:3000";
 
 let testCounter = 0;
@@ -30,7 +32,7 @@ async function runRepairsExcelTests() {
         email: "superadmin_test@mtslab.com",
         name: "Super Admin Tester",
         role: "SUPER_ADMIN",
-        password: "hash"
+        password: randomTestPassword()
       }
     });
 
@@ -40,7 +42,7 @@ async function runRepairsExcelTests() {
         email: "admin_test@mtslab.com",
         name: "Admin Tester",
         role: "ADMIN",
-        password: "hash"
+        password: randomTestPassword()
       }
     });
 
@@ -50,7 +52,7 @@ async function runRepairsExcelTests() {
         email: "receptionist_test@mtslab.com",
         name: "Receptionist Tester",
         role: "RECEPTIONIST",
-        password: "hash"
+        password: randomTestPassword()
       }
     });
 
@@ -60,7 +62,7 @@ async function runRepairsExcelTests() {
         email: "technician_test@mtslab.com",
         name: "Technician Tester",
         role: "TECHNICIAN",
-        password: "hash"
+        password: randomTestPassword()
       }
     });
 

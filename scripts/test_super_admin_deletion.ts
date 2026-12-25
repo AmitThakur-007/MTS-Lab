@@ -1,9 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
+import { assertNotProductionScript, requireJwtSecret } from './_securityGuard';
+assertNotProductionScript("scripts/test_super_admin_deletion.ts");
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || 'mts-lab-super-secret-key';
+const JWT_SECRET = requireJwtSecret("scripts/test_super_admin_deletion.ts");
 const OTP_SALT = process.env.OTP_SALT || "mts-lab-otp-secure-salt-2026";
 const BASE_URL = 'http://localhost:3000';
 

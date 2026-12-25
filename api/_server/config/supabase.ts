@@ -75,20 +75,15 @@ if (
   productionConfigErrors.push('REFRESH_SECRET (must be distinct from JWT_SECRET)');
 }
 
-const DEV_PUBLIC_SUPABASE_URL = 'https://pirynpugkiurjobrqiqg.supabase.co';
-const DEV_PUBLIC_SUPABASE_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpcnlucHVna2l1cmpvYnJxaXFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTIzOTgsImV4cCI6MjEwMzU2ODM5OH0.ZlzqDH1EnjTr3qu-1htucpzPrpX0y4ZWlib2eQOpW3w';
-
 const rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
-if (isProductionRuntime && (!rawUrl || isPlaceholderValue(rawUrl) || !rawUrl.startsWith('http'))) {
-  productionConfigErrors.push(
-    !rawUrl ? 'SUPABASE_URL (missing; also checked VITE_SUPABASE_URL)' : 'SUPABASE_URL (invalid or placeholder URL)'
-  );
+const isUrlValid = Boolean(rawUrl && !isPlaceholderValue(rawUrl) && rawUrl.startsWith('http'));
+if (!isUrlValid) {
+  const errMsg = !rawUrl
+    ? 'SUPABASE_URL (missing; also checked VITE_SUPABASE_URL)'
+    : 'SUPABASE_URL (invalid or placeholder URL)';
+  productionConfigErrors.push(errMsg);
 }
-const SUPABASE_URL =
-  rawUrl && !isPlaceholderValue(rawUrl) && rawUrl.startsWith('http')
-    ? rawUrl
-    : DEV_PUBLIC_SUPABASE_URL;
+const SUPABASE_URL = isUrlValid ? rawUrl : '';
 
 const rawServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 const SUPABASE_SERVICE_ROLE_KEY = isValidSupabaseServerKey(rawServiceRoleKey)
@@ -109,16 +104,13 @@ const rawAnonKey = (
   ''
 ).trim();
 const isAnonKeyValid = isValidSupabasePublicKey(rawAnonKey);
-if (isProductionRuntime && !isAnonKeyValid) {
-  productionConfigErrors.push(
-    !rawAnonKey
-      ? 'SUPABASE_ANON_KEY (missing; also checked VITE_SUPABASE_ANON_KEY)'
-      : 'SUPABASE_ANON_KEY (placeholder or invalid key format; expected sb_publishable_ or legacy anon JWT)'
-  );
+if (!isAnonKeyValid) {
+  const errMsg = !rawAnonKey
+    ? 'SUPABASE_ANON_KEY (missing; also checked VITE_SUPABASE_ANON_KEY)'
+    : 'SUPABASE_ANON_KEY (placeholder or invalid key format; expected sb_publishable_ or legacy anon JWT)';
+  productionConfigErrors.push(errMsg);
 }
-const SUPABASE_ANON_KEY = isAnonKeyValid
-  ? rawAnonKey
-  : DEV_PUBLIC_SUPABASE_ANON_KEY;
+const SUPABASE_ANON_KEY = isAnonKeyValid ? rawAnonKey : '';
 
 const privilegedViteEnvNames = findPrivilegedKeysInViteEnv(process.env);
 if (privilegedViteEnvNames.length > 0) {
@@ -130,6 +122,8 @@ if (privilegedViteEnvNames.length > 0) {
   }
 }
 
+const isSupabaseConfigured = isUrlValid && isAnonKeyValid;
+
 if (isProductionRuntime && productionConfigErrors.length > 0) {
   const diagnosticPayload = {
     runtime: process.env.VERCEL === '1' ? 'vercel' : 'node-production',
@@ -140,6 +134,13 @@ if (isProductionRuntime && productionConfigErrors.length > 0) {
   console.error('[FATAL SECURITY CONFIG] Production startup aborted:', JSON.stringify(diagnosticPayload));
   throw new Error(
     `[FATAL SECURITY CONFIG] Invalid or missing production configuration: ${productionConfigErrors.join('; ')}`
+  );
+}
+
+if (!isProductionRuntime && productionConfigErrors.length > 0) {
+  console.warn(
+    `[CONFIG WARNING] Missing or invalid Supabase configuration (${productionConfigErrors.join('; ')}). ` +
+      'Server started in unconfigured dev mode with no hardcoded keys; database API calls will return 503 until SUPABASE_URL and SUPABASE_ANON_KEY are set.'
   );
 }
 
@@ -169,32 +170,60 @@ async function timedSupabaseFetch(url: any, options: any = {}): Promise<Response
   }
 }
 
+async function unconfiguredSupabaseFetch(): Promise<Response> {
+  return new Response(
+    JSON.stringify({
+      code: 'CONFIG_MISSING',
+      message: 'Supabase is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY environment variables.',
+      details: null,
+      hint: null,
+    }),
+    {
+      status: 503,
+      headers: { 'content-type': 'application/json' },
+    }
+  );
+}
+
+const effectiveSupabaseUrl = isSupabaseConfigured
+  ? SUPABASE_URL
+  : 'http://supabase-env-required.invalid';
+const effectiveAnonKey = isSupabaseConfigured
+  ? SUPABASE_ANON_KEY
+  : 'missing-env-key';
+const effectiveAdminKey = isSupabaseConfigured
+  ? SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY
+  : 'missing-env-key';
+const effectiveFetch = isSupabaseConfigured
+  ? (url: any, options: any = {}) => timedSupabaseFetch(url, options)
+  : () => unconfiguredSupabaseFetch();
+
 // Authoritative Server-Side Supabase Client (requires SUPABASE_SERVICE_ROLE_KEY in production)
 export const supabaseAdmin: SupabaseClient = createClient(
-  SUPABASE_URL,
-  SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY,
+  effectiveSupabaseUrl,
+  effectiveAdminKey,
   {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
     },
     global: {
-      fetch: (url: any, options: any = {}) => timedSupabaseFetch(url, options),
+      fetch: effectiveFetch,
     },
   }
 );
 
 // Standard Client for Auth Verification
 export const supabasePublic: SupabaseClient = createClient(
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY,
+  effectiveSupabaseUrl,
+  effectiveAnonKey,
   {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
     },
     global: {
-      fetch: (url: any, options: any = {}) => timedSupabaseFetch(url, options),
+      fetch: effectiveFetch,
     },
   }
 );
@@ -233,6 +262,7 @@ export const config = {
   jwtSecret: resolvedJwtSecret,
   refreshSecret: resolvedRefreshSecret,
   isProductionRuntime,
+  isSupabaseConfigured,
   hasServiceRoleKey: Boolean(SUPABASE_SERVICE_ROLE_KEY),
   appUrl: process.env.APP_URL || 'http://localhost:3000',
   get cloudinaryCloudName() { return getCloudinaryCredentials().cloudName; },

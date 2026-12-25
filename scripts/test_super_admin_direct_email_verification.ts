@@ -1,10 +1,12 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { assertNotProductionScript, requireJwtSecret, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_super_admin_direct_email_verification.ts");
 
 const prisma = new PrismaClient();
 const BASE_URL = 'http://localhost:3000';
-const JWT_SECRET = process.env.JWT_SECRET || 'mts-lab-super-secret-key';
+const JWT_SECRET = requireJwtSecret("scripts/test_super_admin_direct_email_verification.ts");
 
 async function runSuperAdminDirectEmailVerificationTests() {
   console.log('================================================================================');
@@ -27,7 +29,7 @@ async function runSuperAdminDirectEmailVerificationTests() {
   }
 
   try {
-    const defaultPassword = 'MTSPassword2026!';
+    const defaultPassword = randomTestPassword();
     const passwordHash = await bcrypt.hash(defaultPassword, 10);
 
     // 1. Setup Super Admin

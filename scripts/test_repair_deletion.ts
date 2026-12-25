@@ -1,8 +1,10 @@
 import jwt from 'jsonwebtoken';
 import { PrismaClient } from '@prisma/client';
+import { assertNotProductionScript, requireJwtSecret, randomTestPassword } from './_securityGuard';
+assertNotProductionScript("scripts/test_repair_deletion.ts");
 
 const BASE_URL = 'http://localhost:3000/api';
-const JWT_SECRET = process.env.JWT_SECRET || 'mts-lab-super-secret-key';
+const JWT_SECRET = requireJwtSecret("scripts/test_repair_deletion.ts");
 
 async function runTests() {
   console.log('=== STARTING BULK & SELECTIVE REPAIR DELETION VERIFICATION ===\n');
@@ -33,7 +35,7 @@ async function runTests() {
           email: 'test_superadmin@mtslab.com',
           name: 'Test Super Admin',
           role: 'SUPER_ADMIN',
-          password: 'testpassword123'
+          password: randomTestPassword()
         }
       });
     }
@@ -51,7 +53,7 @@ async function runTests() {
           email: 'test_admin@mtslab.com',
           name: 'Test Admin',
           role: 'ADMIN',
-          password: 'testpassword123'
+          password: randomTestPassword()
         }
       });
     }
@@ -69,7 +71,7 @@ async function runTests() {
           email: 'test_receptionist@mtslab.com',
           name: 'Test Receptionist',
           role: 'RECEPTIONIST',
-          password: 'testpassword123'
+          password: randomTestPassword()
         }
       });
     }
@@ -87,7 +89,7 @@ async function runTests() {
           email: 'test_technician@mtslab.com',
           name: 'Test Technician',
           role: 'TECHNICIAN',
-          password: 'testpassword123'
+          password: randomTestPassword()
         }
       });
     }
@@ -105,7 +107,7 @@ async function runTests() {
           email: 'test_customer@mtslab.com',
           name: 'Test Customer User',
           role: 'CUSTOMER',
-          password: 'testpassword123'
+          password: randomTestPassword()
         }
       });
     }
