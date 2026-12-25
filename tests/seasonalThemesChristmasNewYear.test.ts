@@ -32,6 +32,18 @@ import {
   triggerSantaTestFlyby,
 } from '../src/components/theme/santaFlightPaths';
 import { IDLE_FLYBY_DURATION_MS, IdleFlybyScheduler } from '../src/hooks/useIdleFlyby';
+import { getFestivalBadgeMeta, FESTIVAL_BADGE_META } from '../src/components/theme/festivalMeta';
+import { InternationalNewYearArtwork } from '../src/components/theme/FestivalDecorations';
+import {
+  Trees,
+  Sun,
+  Flame,
+  Palette,
+  Calendar,
+  PartyPopper,
+  MoonStar,
+  CalendarHeart,
+} from 'lucide-react';
 
 const read = (relPath: string) =>
   fs.readFileSync(path.join(process.cwd(), relPath), 'utf8');
@@ -492,5 +504,44 @@ test('Christmas Festival & International New Year Themes — Integration & Regre
       )
     );
     assert.match(boundaryHtml, /data-testid="safe-child"/);
+  });
+
+  await t.test('11. Centralized festival icons replace all AI/sparkle icons and 4-point star SVGs', () => {
+    assert.equal(FESTIVAL_BADGE_META.christmas.icon, Trees);
+    assert.equal(FESTIVAL_BADGE_META.christmas.label, 'Christmas Festival');
+    assert.equal(FESTIVAL_BADGE_META.dashain.icon, Sun);
+    assert.equal(FESTIVAL_BADGE_META.tihar.icon, Flame);
+    assert.equal(FESTIVAL_BADGE_META.holi.icon, Palette);
+    assert.equal(FESTIVAL_BADGE_META['nepali-new-year'].icon, Calendar);
+    assert.equal(FESTIVAL_BADGE_META['international-new-year'].icon, PartyPopper);
+
+    assert.equal(getFestivalBadgeMeta('diwali').icon, Flame);
+    assert.equal(getFestivalBadgeMeta('eid').icon, MoonStar);
+    assert.equal(getFestivalBadgeMeta('custom-harvest').icon, CalendarHeart);
+
+    const filesToAudit = [
+      'src/components/DashboardLayout.tsx',
+      'src/components/theme/festivalMeta.ts',
+      'src/components/theme/FestivalDecorations.tsx',
+      'src/pages/dashboard/ThemeController.tsx',
+      'src/pages/dashboard/Settings.tsx',
+    ];
+    for (const file of filesToAudit) {
+      const content = read(file);
+      assert.doesNotMatch(
+        content,
+        /\b(Sparkles|Sparkle|Wand2|Wand|Stars)\b/,
+        `${file} must not import or render AI/sparkle icons`
+      );
+    }
+
+    const layoutSrc = read('src/components/DashboardLayout.tsx');
+    assert.match(layoutSrc, /getFestivalBadgeMeta/);
+    assert.match(layoutSrc, /data-testid="header-festival-badge"/);
+
+    // InternationalNewYearArtwork uses midnight clock dial instead of 4-point star path
+    const nySvg = renderToStaticMarkup(React.createElement(InternationalNewYearArtwork));
+    assert.doesNotMatch(nySvg, /M60 22L64\.5 52\.5L95 57/);
+    assert.match(nySvg, /r="26"/);
   });
 });

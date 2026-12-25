@@ -44,6 +44,7 @@ import { api } from '@/services/api';
 import { formatRoleLabel, isSuperAdminRole } from '@/lib/roles';
 import { useAuthStore } from '@/store/authStore';
 import { useAppTheme, ThemePreference } from '@/context/ThemeContext';
+import { getFestivalBadgeMeta } from '@/components/theme/festivalMeta';
 import { toast } from 'sonner';
 import { ImageUpload } from '@/components/ImageUpload';
 import { SafeImage } from '@/components/common/SafeImage';
@@ -897,22 +898,26 @@ export default function Settings() {
                 </div>
               </CardHeader>
               <CardContent className="p-5 sm:p-6 pt-3 space-y-5">
-                {isFestivalEnforced && (
-                  <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs sm:text-sm flex items-start gap-3">
-                    <Calendar className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-                    <div>
-                      <p className="font-semibold">
-                        Global Festival Mode Active ({globalTheme.effectiveTheme.replace(/-/g, ' ').toUpperCase()})
-                      </p>
-                      <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
-                        {globalTheme.festivalGreeting}.{' '}
-                        {supportsAppearanceSwitch
-                          ? 'You can switch between Light, Dark, and System appearance below while keeping the seasonal theme active.'
-                          : 'Your saved personal theme preference will resume automatically once the scheduled festival theme ends.'}
-                      </p>
+                {isFestivalEnforced && (() => {
+                  const festivalMeta = getFestivalBadgeMeta(globalTheme.activeFestival);
+                  const FestivalIcon = festivalMeta.icon;
+                  return (
+                    <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs sm:text-sm flex items-start gap-3">
+                      <FestivalIcon className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                      <div>
+                        <p className="font-semibold">
+                          Global Festival Mode Active ({festivalMeta.label.toUpperCase()})
+                        </p>
+                        <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
+                          {globalTheme.festivalGreeting}.{' '}
+                          {supportsAppearanceSwitch
+                            ? 'You can switch between Light, Dark, and System appearance below while keeping the seasonal theme active.'
+                            : 'Your saved personal theme preference will resume automatically once the scheduled festival theme ends.'}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                   {THEME_OPTIONS.map((option) => {

@@ -58,9 +58,9 @@ import {
   Braces,
   FileCode2,
   Eye,
-  MessageCircleQuestion,
-  Sparkles
+  MessageCircleQuestion
 } from 'lucide-react';
+import { getFestivalBadgeMeta } from '@/components/theme/festivalMeta';
 const CommandPalette = lazy(() =>
   import('@/components/common/CommandPalette').then((m) => ({ default: m.CommandPalette }))
 );
@@ -1440,35 +1440,31 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             </Tooltip>
             
             {/* Global Festival Mode Indicator (Active) */}
-            {isFestivalEnforced && (
-              <Tooltip
-                content={`Super Admin globally enabled ${globalTheme.activeFestival.replace(/-/g, ' ').toUpperCase()} theme for all staff`}
-                side="bottom"
-                sideOffset={8}
-                maxWidth={260}
-              >
-                <div 
-                  className={cn(
-                    "hidden xl:flex items-center gap-1.5 h-9 lg:h-10 px-3 rounded-xl text-xs font-bold border transition-colors select-none shrink-0",
-                    globalTheme.activeFestival === 'holi' && "bg-[var(--brand-soft)] text-[var(--brand)] border-transparent",
-                    (globalTheme.activeFestival === 'dashain' || globalTheme.activeFestival === 'tihar') && "bg-[var(--warn-soft)] text-[var(--warn)] border-transparent",
-                    (globalTheme.activeFestival === 'nepali-new-year' || globalTheme.activeFestival === 'christmas') && "bg-[var(--ok-soft)] text-[var(--ok)] border-transparent",
-                    globalTheme.activeFestival === 'international-new-year' && "bg-[var(--brand-soft)] text-[var(--brand)] border-transparent"
-                  )}
+            {isFestivalEnforced && (() => {
+              const festivalMeta = getFestivalBadgeMeta(globalTheme.activeFestival);
+              const FestivalIcon = festivalMeta.icon;
+              return (
+                <Tooltip
+                  content={`Super Admin globally enabled ${globalTheme.activeFestival.replace(/-/g, ' ').toUpperCase()} theme for all staff`}
+                  side="bottom"
+                  sideOffset={8}
+                  maxWidth={260}
                 >
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  <span className="uppercase tracking-wider font-bold text-[11px]">
-                    {globalTheme.activeFestival === 'nepali-new-year'
-                      ? 'Nepali New Year'
-                      : globalTheme.activeFestival === 'christmas'
-                        ? 'Christmas Festival'
-                        : globalTheme.activeFestival === 'international-new-year'
-                          ? 'New Year'
-                          : `${globalTheme.activeFestival} Festival`}
-                  </span>
-                </div>
-              </Tooltip>
-            )}
+                  <div
+                    data-testid="header-festival-badge"
+                    className={cn(
+                      "hidden xl:flex items-center gap-1.5 h-9 lg:h-10 px-3 rounded-xl text-xs font-bold border transition-colors select-none shrink-0",
+                      festivalMeta.badgeClassName
+                    )}
+                  >
+                    <FestivalIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="uppercase tracking-wider font-bold text-[11px]">
+                      {festivalMeta.label}
+                    </span>
+                  </div>
+                </Tooltip>
+              );
+            })()}
 
             {/* Local Preview Active Indicator (Super Admin) */}
             {previewFestival && (

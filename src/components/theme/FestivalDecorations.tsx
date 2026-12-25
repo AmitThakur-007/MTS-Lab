@@ -299,21 +299,32 @@ export const InternationalNewYearArtwork: React.FC<{ className?: string }> = ({ 
     <circle cx="60" cy="60" r="44" fill="#10182B" stroke="#D6B15E" strokeWidth="2.5" />
     <circle cx="60" cy="60" r="34" stroke="#D6B15E" strokeOpacity="0.35" strokeWidth="1.2" strokeDasharray="3 4" />
 
-    {/* Precision Celestial Burst */}
+    {/* Midnight New Year Clock Dial (12:00) */}
+    <circle cx="60" cy="60" r="26" fill="#172038" stroke="#F0D48A" strokeWidth="1.8" />
+    {/* 12-hour radial ticks */}
     <path
-      d="M60 22L64.5 52.5L95 57L64.5 61.5L60 92L55.5 61.5L25 57L55.5 52.5L60 22Z"
-      fill="#F0D48A"
+      d="M60 37V42M60 78V83M37 60H42M78 60H83"
+      stroke="#F0D48A"
+      strokeWidth="2"
+      strokeLinecap="round"
     />
     <path
-      d="M60 36L62.5 54.5L81 57L62.5 59.5L60 78L57.5 59.5L39 57L57.5 54.5L60 36Z"
-      fill="#FFFFFF"
-      fillOpacity="0.9"
+      d="M71.5 40.1L69.5 43.5M48.5 79.9L50.5 76.5M40.1 48.5L43.5 50.5M79.9 71.5L76.5 69.5M48.5 40.1L50.5 43.5M71.5 79.9L69.5 76.5M40.1 71.5L43.5 69.5M79.9 48.5L76.5 50.5"
+      stroke="#D6B15E"
+      strokeOpacity="0.8"
+      strokeWidth="1.4"
+      strokeLinecap="round"
     />
-    {/* Accent Gold Sparks */}
-    <circle cx="36" cy="36" r="2.8" fill="#D6B15E" />
-    <circle cx="86" cy="34" r="2.4" fill="#F0D48A" />
-    <circle cx="88" cy="82" r="2.8" fill="#D6B15E" />
-    <circle cx="34" cy="80" r="2.2" fill="#F0D48A" />
+    {/* Clock hands approaching midnight */}
+    <path d="M60 60L60 44" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
+    <path d="M60 60L53 48" stroke="#F0D48A" strokeWidth="2" strokeLinecap="round" />
+    <circle cx="60" cy="60" r="3" fill="#F0D48A" />
+    <circle cx="60" cy="60" r="1.2" fill="#10182B" />
+    {/* Subtle celebratory gold dots */}
+    <circle cx="34" cy="34" r="2.2" fill="#D6B15E" />
+    <circle cx="86" cy="34" r="2" fill="#F0D48A" />
+    <circle cx="88" cy="82" r="2.2" fill="#D6B15E" />
+    <circle cx="32" cy="82" r="1.8" fill="#F0D48A" />
   </svg>
 );
 
