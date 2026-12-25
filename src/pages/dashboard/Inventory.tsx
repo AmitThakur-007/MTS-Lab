@@ -240,12 +240,15 @@ export default function Inventory() {
   const [suppliersList, setSuppliersList] = useState<string[]>([]);
   const [locationsList, setLocationsList] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [itemsLoaded, setItemsLoaded] = useState(false);
   const [statsLoaded, setStatsLoaded] = useState(false);
   const [itemsError, setItemsError] = useState<LoadErrorState | null>(null);
   const [statsError, setStatsError] = useState<LoadErrorState | null>(null);
   const fetchSeqRef = useRef(0);
+  const itemsLoadedRef = useRef(false);
+  const lastUserIdRef = useRef<string | undefined>(user?.id);
 
   // Hierarchy Navigation state
   // null at root -> displays Brand folders
@@ -404,7 +407,12 @@ export default function Inventory() {
   // Fetch Inventory Data
   const fetchData = async (isBackground = false) => {
     const seq = ++fetchSeqRef.current;
-    if (!isBackground) setLoading(true);
+    const keepExistingVisible = isBackground || itemsLoadedRef.current;
+    if (keepExistingVisible) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setItemsError(null);
     setStatsError(null);
     try {
@@ -430,6 +438,7 @@ export default function Inventory() {
       if (itemsRes.status === 'fulfilled' && Array.isArray(itemsRes.value)) {
         setItems(itemsRes.value);
         setItemsLoaded(true);
+        itemsLoadedRef.current = true;
       } else if (itemsRes.status === 'rejected') {
         setItemsError(toLoadErrorState(itemsRes.reason));
       }
@@ -488,18 +497,32 @@ export default function Inventory() {
       console.error('[INVENTORY FETCH ERROR]', err);
       setItemsError(toLoadErrorState(err));
     } finally {
-      if (seq === fetchSeqRef.current && !isBackground) {
+      if (seq === fetchSeqRef.current) {
         setLoading(false);
+        setRefreshing(false);
       }
     }
   };
 
   useEffect(() => {
+    if (lastUserIdRef.current !== user?.id) {
+      lastUserIdRef.current = user?.id;
+      fetchSeqRef.current += 1;
+      itemsLoadedRef.current = false;
+      setItems([]);
+      setCustomFolders([]);
+      setItemsLoaded(false);
+      setStatsLoaded(false);
+      setItemsError(null);
+      setStatsError(null);
+      setSelectedIds([]);
+    }
     const cached = useDashboardCache.getState().inventory;
     const isCachedValid = cached.userId === user?.id && cached.items && cached.items.length > 0;
     if (isCachedValid) {
       setItems(cached.items);
       setItemsLoaded(true);
+      itemsLoadedRef.current = true;
       if (cached.stats) {
         setStats(cached.stats);
         setStatsLoaded(true);
@@ -1623,7 +1646,8 @@ export default function Inventory() {
 
         <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
           <DashboardRefreshButton
-            onRefresh={fetchData}
+            onRefresh={() => fetchData(true)}
+            isRefreshing={refreshing}
             showLiveBadge={false}
             showLastUpdated={false}
             size="sm"
@@ -1656,9 +1680,10 @@ export default function Inventory() {
       {statsError && (
         <ErrorState
           inline
+          title={statsLoaded ? "Couldn't refresh inventory stats" : "Couldn't load inventory stats"}
           message={statsError.message}
-          onRetry={statsError.forbidden ? undefined : () => fetchData(false)}
-          isRetrying={loading}
+          onRetry={statsError.forbidden ? undefined : () => fetchData(statsLoaded || itemsLoaded)}
+          isRetrying={loading || refreshing}
         />
       )}
 
@@ -2078,9 +2103,10 @@ export default function Inventory() {
           {itemsError && itemsLoaded && (
             <ErrorState
               inline
+              title="Couldn't refresh inventory"
               message={itemsError.message}
-              onRetry={itemsError.forbidden ? undefined : () => fetchData(false)}
-              isRetrying={loading}
+              onRetry={itemsError.forbidden ? undefined : () => fetchData(true)}
+              isRetrying={refreshing}
             />
           )}
 

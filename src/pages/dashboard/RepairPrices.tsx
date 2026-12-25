@@ -214,6 +214,8 @@ export default function RepairPrices() {
   const [hasLoaded, setHasLoaded] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
+  const fetchSeqRef = useRef(0);
+  const lastUserIdRef = useRef<string | undefined>(user?.id);
 
   // Hierarchy Navigation: currentPath array e.g. [] (root), ['Samsung'], ['Samsung', 'Galaxy S23 Ultra'], ['Samsung', 'Galaxy S23 Ultra', 'Display']
   const [currentPath, setCurrentPath] = useState<string[]>([]);
@@ -299,6 +301,7 @@ export default function RepairPrices() {
       setIsRefreshing(false);
       return;
     }
+    const seq = ++fetchSeqRef.current;
     const isInitialLoad = Boolean(!options?.silent && !hasLoaded);
     try {
       if (isInitialLoad) {
@@ -313,25 +316,40 @@ export default function RepairPrices() {
         api.get<CustomFolderItem[]>('/repair-prices/folders', { forceFresh: true }),
       ]);
 
+      if (seq !== fetchSeqRef.current) return;
       setRecords(Array.isArray(pricesData) ? pricesData : []);
       setCustomFolders(Array.isArray(foldersData) ? foldersData : []);
       setHasLoaded(true);
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       setLoadError(toLoadErrorState(err));
     } finally {
-      setLoading(false);
-      setIsRefreshing(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+        setIsRefreshing(false);
+      }
     }
   };
 
   useEffect(() => {
+    if (lastUserIdRef.current !== user?.id) {
+      lastUserIdRef.current = user?.id;
+      fetchSeqRef.current += 1;
+      setRecords([]);
+      setCustomFolders([]);
+      setHasLoaded(false);
+      setLoadError(null);
+      setIsRefreshing(false);
+      setSelectedServiceIds(new Set());
+      setSelectedFolderNames(new Set());
+    }
     if (token && isAdmin) {
       fetchData();
     } else {
       setLoading(false);
     }
-  }, [token, isAdmin]);
+  }, [token, isAdmin, user?.id]);
 
   // Real-time synchronization (silent background refresh — never wipes active UI)
   useRealtimeSync(['repairPrice'], () => {

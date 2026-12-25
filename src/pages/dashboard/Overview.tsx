@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuthStore } from '@/store/authStore';
 import { api } from '@/services/api';
 import { useRealtimeSync } from '@/services/realtime';
@@ -15,6 +15,8 @@ import { InventoryManagerOverview } from '@/components/dashboard/overview/Invent
 import { CustomerOverview } from '@/components/dashboard/overview/CustomerOverview';
 import { OverviewLoadingSkeleton } from '@/components/dashboard/overview/OverviewLoadingSkeleton';
 import { OverviewErrorState } from '@/components/dashboard/overview/OverviewErrorState';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 
 import { useDashboardCache } from '@/store/dashboardCache';
 import { normalizeRole } from '@/lib/roles';
@@ -26,31 +28,56 @@ export default function Overview() {
 
   const [data, setData] = useState<OverviewData | null>(hasValidCache ? cachedOverview.data : null);
   const [loading, setLoading] = useState(!hasValidCache);
-  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<LoadErrorState | null>(null);
+  const fetchSeqRef = useRef(0);
+  const lastUserIdRef = useRef<string | undefined>(user?.id);
 
   const fetchOverview = useCallback(async (showSkeleton = false) => {
-    if (showSkeleton) setLoading(true);
-    setError(null);
+    if (!useAuthStore.getState().token) return;
+    const seq = ++fetchSeqRef.current;
+    if (showSkeleton) {
+      setLoading(true);
+      setError(null);
+    } else {
+      setRefreshing(true);
+    }
     try {
       const res = await api.get<OverviewData>('/dashboard/overview');
+      if (seq !== fetchSeqRef.current) return;
       if (res && typeof res === 'object') {
         setData(res);
+        setError(null);
         useDashboardCache.getState().setOverview(res, user?.id);
       } else {
         throw new Error('Invalid data payload received from server.');
       }
     } catch (err: any) {
-      if (err?.isSessionExpired || err?.status === 401 || !useAuthStore.getState().token) {
+      if (seq !== fetchSeqRef.current) return;
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) {
         return;
       }
       console.error('[OVERVIEW FETCH ERROR]', err);
-      setError(err?.message || 'Failed to connect to server and retrieve overview metrics.');
+      setError(toLoadErrorState(err));
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [user?.id]);
 
   useEffect(() => {
+    if (lastUserIdRef.current !== user?.id) {
+      lastUserIdRef.current = user?.id;
+      fetchSeqRef.current += 1;
+      setData(null);
+      setError(null);
+      setRefreshing(false);
+      setLoading(true);
+      fetchOverview(true);
+      return;
+    }
     if (hasValidCache) {
       // Data already shown immediately from cache; check if stale (> 60s) for quiet revalidation
       if (useDashboardCache.getState().isStale('overview', user?.id, 60 * 1000)) {
@@ -77,7 +104,10 @@ export default function Overview() {
   if (error && !data) {
     return (
       <div className="max-w-7xl 2xl:max-w-[1600px] w-full min-w-0 mx-auto px-1 sm:px-4 py-4 sm:py-6">
-        <OverviewErrorState error={error} onRetry={() => fetchOverview(true)} />
+        <OverviewErrorState
+          error={error.message}
+          onRetry={error.forbidden ? undefined : () => fetchOverview(true)}
+        />
       </div>
     );
   }
@@ -124,7 +154,18 @@ export default function Overview() {
 
   return (
     <div className="max-w-7xl 2xl:max-w-[1600px] w-full min-w-0 mx-auto px-1 sm:px-4 py-4 sm:py-6 pb-20">
-      <OverviewHeader data={data} loading={loading} onRefresh={() => fetchOverview(false)} />
+      <OverviewHeader data={data} loading={loading || refreshing} onRefresh={() => fetchOverview(false)} />
+      {error && (
+        <div className="mb-4">
+          <ErrorState
+            inline
+            title="Couldn't refresh dashboard overview"
+            message={error.message}
+            onRetry={error.forbidden ? undefined : () => fetchOverview(false)}
+            isRetrying={refreshing}
+          />
+        </div>
+      )}
       {renderRoleDashboard()}
     </div>
   );

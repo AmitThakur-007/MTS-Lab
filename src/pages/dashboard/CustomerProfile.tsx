@@ -64,6 +64,8 @@ import { formatNPR } from '@/lib/format';
 import { useRealtimeSync } from '@/services/realtime';
 import DashboardRefreshButton from '@/components/DashboardRefreshButton';
 import { CustomerProfileSkeleton, CustomerProfileRepairListSkeleton } from '@/components/common/SkeletonLoaders';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
 import { motion, AnimatePresence } from 'motion/react';
 
 const NEPAL_DISTRICTS = [
@@ -115,14 +117,21 @@ export default function CustomerProfile() {
   const [pagination, setPagination] = useState<any>({ total: 0, page: 1, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [repairsLoading, setRepairsLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [errorState, setErrorState] = useState<{ type: 'not_found' | 'error'; message: string } | null>(null);
+  const [refreshingCustomer, setRefreshingCustomer] = useState(false);
+  const [refreshingRepairs, setRefreshingRepairs] = useState(false);
+  const refreshing = refreshingCustomer || refreshingRepairs;
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [customerError, setCustomerError] = useState<LoadErrorState | null>(null);
+  const [repairsLoaded, setRepairsLoaded] = useState(false);
+  const [repairsError, setRepairsError] = useState<LoadErrorState | null>(null);
+  const [errorState, setErrorState] = useState<{ type: 'not_found' | 'error'; message: string; forbidden?: boolean } | null>(null);
 
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [dateFilter, setDateFilter] = useState<string>('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const [notifPage, setNotifPage] = useState(1);
   const repairsSeqRef = useRef(0);
+  const customerSeqRef = useRef(0);
   const customerRef = useRef<any>(null);
 
   // Edit Customer Dialog
@@ -162,11 +171,15 @@ export default function CustomerProfile() {
 
   const fetchCustomer = useCallback(async (isBackground = false) => {
     if (!id) return;
-    if (isBackground) setRefreshing(true);
+    const seq = ++customerSeqRef.current;
+    if (isBackground) setRefreshingCustomer(true);
+    setCustomerError(null);
     try {
       const data = await api.get(`/customers/${id}`);
+      if (seq !== customerSeqRef.current) return;
       customerRef.current = data;
       setCustomer(data);
+      setProfileLoaded(true);
       setErrorState(null);
       setEditForm({
         name: data.name || '',
@@ -180,20 +193,28 @@ export default function CustomerProfile() {
         notes: data.notes || '',
       });
     } catch (err: any) {
-      const message = err?.message || 'Failed to load customer';
-      const isNotFound = err?.response?.status === 404 || err?.status === 404 || /not found/i.test(message);
+      if (seq !== customerSeqRef.current) return;
+      if (!useAuthStore.getState().token || isSessionExpiredError(err)) return;
+      const normalized = toLoadErrorState(err);
+      const isNotFound = err?.response?.status === 404 || err?.status === 404 || /not found/i.test(err?.message || '');
       if (isBackground && customerRef.current) {
-        toast.error(message);
+        setCustomerError(normalized);
       } else {
         customerRef.current = null;
         setCustomer(null);
+        setProfileLoaded(false);
         setErrorState({
           type: isNotFound ? 'not_found' : 'error',
-          message,
+          message: isNotFound
+            ? 'This customer record may have been permanently removed or the ID is invalid.'
+            : normalized.message,
+          forbidden: normalized.forbidden,
         });
       }
     } finally {
-      if (isBackground) setRefreshing(false);
+      if (seq === customerSeqRef.current && isBackground) {
+        setRefreshingCustomer(false);
+      }
     }
   }, [id]);
 
@@ -201,10 +222,11 @@ export default function CustomerProfile() {
     if (!id) return;
     const seq = ++repairsSeqRef.current;
     if (isBackground) {
-      setRefreshing(true);
+      setRefreshingRepairs(true);
     } else {
       setRepairsLoading(true);
     }
+    setRepairsError(null);
     try {
       const params = new URLSearchParams();
       params.set('page', String(page));
@@ -238,17 +260,19 @@ export default function CustomerProfile() {
       const pag = data.pagination || { page: 1, limit: REPAIRS_PER_PAGE, totalPages: 1, total: loadedRepairs.length };
       setRepairs(loadedRepairs);
       setPagination(pag);
+      setRepairsLoaded(true);
       if (pag.page && pag.page !== page) {
         setCurrentPage(pag.page);
       }
 
     } catch (err: any) {
       if (seq !== repairsSeqRef.current) return;
-      toast.error(err.message || 'Failed to load repair history');
+      if (!useAuthStore.getState().token || isSessionExpiredError(err)) return;
+      setRepairsError(toLoadErrorState(err));
     } finally {
       if (seq === repairsSeqRef.current) {
         if (isBackground) {
-          setRefreshing(false);
+          setRefreshingRepairs(false);
         } else {
           setRepairsLoading(false);
         }
@@ -258,17 +282,33 @@ export default function CustomerProfile() {
 
   useEffect(() => {
     let active = true;
+    customerSeqRef.current += 1;
+    repairsSeqRef.current += 1;
+    customerRef.current = null;
+    setCustomer(null);
+    setRepairs([]);
+    setProfileLoaded(false);
+    setRepairsLoaded(false);
+    setCustomerError(null);
+    setRepairsError(null);
+    setStatusFilter('ALL');
+    setDateFilter('ALL');
+    setCurrentPage(1);
+    setNotifPage(1);
+
     const load = async () => {
       setLoading(true);
       setErrorState(null);
-      await Promise.all([fetchCustomer(false), fetchRepairs(1, statusFilter, dateFilter, false)]);
+      await Promise.allSettled([fetchCustomer(false), fetchRepairs(1, 'ALL', 'ALL', false)]);
       if (active) setLoading(false);
     };
     load();
     return () => {
       active = false;
+      customerSeqRef.current += 1;
+      repairsSeqRef.current += 1;
     };
-  }, [id]);
+  }, [id, user?.id]);
 
   // Auto-open the edit dialog when navigated from the Customer Hub "Edit" action
   useEffect(() => {
@@ -443,49 +483,23 @@ export default function CustomerProfile() {
           </Link>
         </div>
 
-        <Card className="mts-surface-card rounded-3xl border border-[var(--line)] bg-[var(--surface)] shadow-sm max-w-lg mx-auto">
-          <CardContent className="p-6 sm:p-8 text-center space-y-4">
-            <div className={cn(
-              'w-12 h-12 rounded-2xl mx-auto flex items-center justify-center',
-              isNotFound
-                ? 'bg-[var(--raised)] text-[var(--ink-2)]'
-                : 'bg-[var(--bad-soft)] text-[var(--bad)]'
-            )}>
-              <AlertTriangle className="w-6 h-6 shrink-0" />
-            </div>
-            <div className="space-y-1.5">
-              <h2 className="text-lg font-extrabold text-[var(--ink)]">
-                {isNotFound ? 'Customer record not found' : 'Unable to load customer profile'}
-              </h2>
-              <p className="text-xs sm:text-sm text-[var(--ink-2)] break-words">
-                {errorState?.message || 'This customer record may have been permanently removed or the ID is invalid.'}
-              </p>
-            </div>
-            <div className="flex items-center justify-center gap-2.5 flex-wrap pt-2">
-              <Button
-                variant="outline"
-                onClick={() => navigate('/dashboard/customers')}
-                className="mts-btn-secondary rounded-xl h-9 px-4 text-xs font-bold cursor-pointer"
-              >
-                <ChevronLeft className="w-3.5 h-3.5 mr-1 shrink-0" />
-                Customer Hub
-              </Button>
-              {!isNotFound && (
-                <Button
-                  onClick={async () => {
+        <div className="max-w-lg mx-auto">
+          <ErrorState
+            title={isNotFound ? 'Customer record not found' : "Couldn't load customer profile"}
+            message={errorState?.message || 'This customer record may have been permanently removed or the ID is invalid.'}
+            onBack={() => navigate('/dashboard/customers')}
+            onRetry={
+              isNotFound || errorState?.forbidden
+                ? undefined
+                : async () => {
                     setLoading(true);
-                    await Promise.all([fetchCustomer(false), fetchRepairs(1, statusFilter, dateFilter, false)]);
+                    await Promise.allSettled([fetchCustomer(false), fetchRepairs(1, statusFilter, dateFilter, false)]);
                     setLoading(false);
-                  }}
-                  className="mts-btn-primary rounded-xl h-9 px-4 text-xs font-bold cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5 mr-1.5 shrink-0" />
-                  Retry
-                </Button>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+                  }
+            }
+            isRetrying={loading}
+          />
+        </div>
       </div>
     );
   }
@@ -555,6 +569,16 @@ export default function CustomerProfile() {
           />
         </div>
       </div>
+
+      {customerError && profileLoaded && (
+        <ErrorState
+          inline
+          title="Couldn't refresh customer profile"
+          message={customerError.message}
+          onRetry={customerError.forbidden ? undefined : () => fetchCustomer(true)}
+          isRetrying={refreshingCustomer}
+        />
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] xl:grid-cols-[360px_1fr] gap-5 sm:gap-6 min-w-0">
 
@@ -908,9 +932,27 @@ export default function CustomerProfile() {
             </div>
           </div>
 
+          {repairsError && repairsLoaded && (
+            <ErrorState
+              inline
+              title="Couldn't refresh repair history"
+              message={repairsError.message}
+              onRetry={repairsError.forbidden ? undefined : () => fetchRepairs(currentPage, statusFilter, dateFilter, true)}
+              isRetrying={refreshingRepairs}
+            />
+          )}
+
           {/* Repairs List */}
           {repairsLoading ? (
             <CustomerProfileRepairListSkeleton count={3} />
+          ) : repairsError && !repairsLoaded ? (
+            <ErrorState
+              compact
+              title="Couldn't load repair history"
+              message={repairsError.message}
+              onRetry={repairsError.forbidden ? undefined : () => fetchRepairs(currentPage, statusFilter, dateFilter, false)}
+              isRetrying={repairsLoading}
+            />
           ) : repairs.length === 0 ? (
             <div className="mts-surface-secondary flex flex-col items-center justify-center py-14 px-4 text-center gap-3 bg-[var(--raised)] rounded-3xl border border-dashed border-[var(--line)]">
               <Smartphone className="h-10 w-10 text-[var(--ink-3)] shrink-0" />

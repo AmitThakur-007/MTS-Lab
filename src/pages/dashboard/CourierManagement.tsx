@@ -155,6 +155,7 @@ export default function CourierManagement() {
   // List & Pagination State
   const [shipments, setShipments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [shipmentsLoaded, setShipmentsLoaded] = useState(false);
   const [shipmentsError, setShipmentsError] = useState<LoadErrorState | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
@@ -299,8 +300,19 @@ export default function CourierManagement() {
   const [whatsappTemplateType, setWhatsappTemplateType] = useState<'DISPATCH' | 'RECEIVED' | 'DELIVERED'>('DISPATCH');
   const [customWhatsappText, setCustomWhatsappText] = useState('');
 
-  // Sequence guard against out-of-order responses
+  // Sequence guards against out-of-order responses
   const requestSeqRef = useRef(0);
+  const metaSeqRef = useRef(0);
+  const eligibleSeqRef = useRef(0);
+  const detailSeqRef = useRef(0);
+  const customerSearchSeqRef = useRef(0);
+  const shipmentsLoadedRef = useRef(false);
+  const lastUserIdRef = useRef<string | undefined>(user?.id);
+  const isSearchPending = searchInput.trim() !== debouncedSearch;
+
+  useEffect(() => {
+    shipmentsLoadedRef.current = shipmentsLoaded;
+  }, [shipmentsLoaded]);
 
   // Debounce search input -> reset page to 1 when search changes
   useEffect(() => {
@@ -355,8 +367,10 @@ export default function CourierManagement() {
   );
 
   const fetchMetadata = useCallback(async () => {
+    const seq = ++metaSeqRef.current;
     try {
       const data: any = await api.get('/couriers/filters-metadata', { forceFresh: true });
+      if (seq !== metaSeqRef.current) return;
       if (data) {
         setFiltersMetadata({
           courierCompanies: Array.isArray(data.courierCompanies) ? data.courierCompanies : [],
@@ -364,6 +378,7 @@ export default function CourierManagement() {
         });
       }
     } catch (err) {
+      if (seq !== metaSeqRef.current) return;
       console.warn('Could not load courier filter metadata:', err);
     }
   }, []);
@@ -375,7 +390,9 @@ export default function CourierManagement() {
       const forceFresh = Boolean(options?.forceFresh);
       const seq = ++requestSeqRef.current;
 
-      if (!isBackground) {
+      if (isBackground) {
+        setRefreshing(true);
+      } else {
         setLoading(true);
       }
       try {
@@ -440,7 +457,9 @@ export default function CourierManagement() {
       } finally {
         if (seq === requestSeqRef.current) {
           setStatsLoading(false);
-          if (!isBackground) {
+          if (isBackground) {
+            setRefreshing(false);
+          } else {
             setLoading(false);
           }
         }
@@ -449,13 +468,38 @@ export default function CourierManagement() {
     [buildFilterQueryParams, currentPage]
   );
 
+  // Reset stale data and invalidate in-flight requests on account switch
+  useEffect(() => {
+    if (lastUserIdRef.current !== user?.id) {
+      lastUserIdRef.current = user?.id;
+      requestSeqRef.current += 1;
+      metaSeqRef.current += 1;
+      eligibleSeqRef.current += 1;
+      detailSeqRef.current += 1;
+      customerSearchSeqRef.current += 1;
+      setShipments([]);
+      setShipmentsLoaded(false);
+      setShipmentsError(null);
+      setStats(DEFAULT_STATS);
+      setStatsLoaded(false);
+      setStatsError(null);
+      setStatsLoading(true);
+      setLoading(true);
+      setRefreshing(false);
+      setSelectedIds([]);
+      setSelectedShipment(null);
+      setDetailsModalOpen(false);
+      setCurrentPage(1);
+    }
+  }, [user?.id]);
+
   useEffect(() => {
     fetchMetadata();
-  }, [fetchMetadata]);
+  }, [fetchMetadata, user?.id]);
 
   useEffect(() => {
     fetchData();
-  }, [fetchData]);
+  }, [fetchData, user?.id]);
 
   // Clear row selection when page or filter cohort changes
   useEffect(() => {
@@ -484,41 +528,51 @@ export default function CourierManagement() {
   // Eligible repairs loader
   const fetchEligibleRepairs = async () => {
     if (!useAuthStore.getState().token) return;
+    const seq = ++eligibleSeqRef.current;
     setLoadingRepairs(true);
     setEligibleRepairsError(null);
     try {
       const data: any = await api.get('/couriers/eligible-repairs', { forceFresh: true });
+      if (seq !== eligibleSeqRef.current) return;
       const repairList = Array.isArray(data) ? data : data?.repairs || data?.data || [];
       setEligibleRepairs(repairList);
       setEligibleRepairsError(null);
     } catch (err: any) {
+      if (seq !== eligibleSeqRef.current) return;
       if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.error('Failed to load eligible repairs:', err);
       setEligibleRepairs([]);
       setEligibleRepairsError(toLoadErrorState(err));
     } finally {
-      setLoadingRepairs(false);
+      if (seq === eligibleSeqRef.current) {
+        setLoadingRepairs(false);
+      }
     }
   };
 
   // Open Detail Modal & fetch full logs + warranty
   const openDetailModal = async (shipment: any) => {
+    const seq = ++detailSeqRef.current;
     setSelectedShipment(shipment);
     setDetailsModalOpen(true);
     setDetailLoading(true);
     setDetailError(null);
     try {
       const res: any = await api.get(`/couriers/${shipment.id}`, { forceFresh: true });
+      if (seq !== detailSeqRef.current) return;
       if (res?.shipment) {
         setSelectedShipment(res.shipment);
       }
       setDetailError(null);
     } catch (err: any) {
+      if (seq !== detailSeqRef.current) return;
       if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       console.warn('Could not load extended courier timeline:', err);
       setDetailError(toLoadErrorState(err));
     } finally {
-      setDetailLoading(false);
+      if (seq === detailSeqRef.current) {
+        setDetailLoading(false);
+      }
     }
   };
 
@@ -527,6 +581,7 @@ export default function CourierManagement() {
   const handleCustomerPhoneInputChange = (phoneVal: string) => {
     setIncomingForm((prev) => ({ ...prev, customerPhone: phoneVal, senderPhone: phoneVal }));
     if (customerSearchTimeoutRef.current) clearTimeout(customerSearchTimeoutRef.current);
+    const seq = ++customerSearchSeqRef.current;
     if (phoneVal.trim().length >= 3) {
       setIsSearchingCustomers(true);
       customerSearchTimeoutRef.current = setTimeout(async () => {
@@ -534,11 +589,15 @@ export default function CourierManagement() {
           const res: any = await api.get(
             `/couriers/search-customers?query=${encodeURIComponent(phoneVal.trim())}`
           );
+          if (seq !== customerSearchSeqRef.current) return;
           setCustomerSuggestions(Array.isArray(res) ? res : []);
         } catch {
+          if (seq !== customerSearchSeqRef.current) return;
           setCustomerSuggestions([]);
         } finally {
-          setIsSearchingCustomers(false);
+          if (seq === customerSearchSeqRef.current) {
+            setIsSearchingCustomers(false);
+          }
         }
       }, 300);
     } else {
@@ -707,7 +766,7 @@ export default function CourierManagement() {
       toast.success(res?.message || 'Inbound courier shipment registered.');
       setIncomingModalOpen(false);
       setCurrentPage(1);
-      await Promise.allSettled([fetchData({ forceFresh: true, pageOverride: 1 }), fetchMetadata()]);
+      await Promise.allSettled([fetchData({ background: shipmentsLoadedRef.current, forceFresh: true, pageOverride: 1 }), fetchMetadata()]);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to register inbound courier shipment.');
     } finally {
@@ -762,7 +821,7 @@ export default function CourierManagement() {
       toast.success(res?.message || 'Outbound courier dispatch recorded.');
       setOutgoingModalOpen(false);
       setCurrentPage(1);
-      await Promise.allSettled([fetchData({ forceFresh: true, pageOverride: 1 }), fetchMetadata()]);
+      await Promise.allSettled([fetchData({ background: shipmentsLoadedRef.current, forceFresh: true, pageOverride: 1 }), fetchMetadata()]);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to dispatch courier return.');
     } finally {
@@ -802,7 +861,7 @@ export default function CourierManagement() {
       if (detailsModalOpen) {
         await openDetailModal(res?.repair || selectedShipment);
       }
-      await fetchData({ forceFresh: true });
+      await fetchData({ background: shipmentsLoadedRef.current, forceFresh: true });
     } catch (err: any) {
       toast.error(err?.message || 'Failed to update shipment status.');
     } finally {
@@ -827,7 +886,7 @@ export default function CourierManagement() {
       toast.success(res?.message || `Updated ${selectedIds.length} shipments.`);
       setBulkStatusModalOpen(false);
       setSelectedIds([]);
-      await fetchData({ forceFresh: true });
+      await fetchData({ background: shipmentsLoadedRef.current, forceFresh: true });
     } catch (err: any) {
       toast.error(err?.message || 'Failed to perform bulk status update.');
     } finally {
@@ -848,7 +907,7 @@ export default function CourierManagement() {
       toast.success(res?.message || `Archived ${selectedIds.length} shipments.`);
       setBulkArchiveModalOpen(false);
       setSelectedIds([]);
-      await Promise.allSettled([fetchData({ forceFresh: true }), fetchMetadata()]);
+      await Promise.allSettled([fetchData({ background: shipmentsLoadedRef.current, forceFresh: true }), fetchMetadata()]);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to archive selected shipments.');
     } finally {
@@ -865,7 +924,7 @@ export default function CourierManagement() {
       toast.success(res?.message || 'Courier shipment record archived.');
       setDeleteModalOpen(false);
       setDetailsModalOpen(false);
-      await Promise.allSettled([fetchData({ forceFresh: true }), fetchMetadata()]);
+      await Promise.allSettled([fetchData({ background: shipmentsLoadedRef.current, forceFresh: true }), fetchMetadata()]);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to archive courier record.');
     } finally {
@@ -882,7 +941,7 @@ export default function CourierManagement() {
       if (detailsModalOpen) {
         setDetailsModalOpen(false);
       }
-      await Promise.allSettled([fetchData({ forceFresh: true }), fetchMetadata()]);
+      await Promise.allSettled([fetchData({ background: shipmentsLoadedRef.current, forceFresh: true }), fetchMetadata()]);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to restore shipment record.');
     }
@@ -1160,12 +1219,13 @@ export default function CourierManagement() {
         <CourierMetricsSkeleton />
       ) : (
         <div className="space-y-2.5">
-          {statsError && !statsLoaded && (
+          {statsError && (
             <ErrorState
               inline
-              title="Couldn't load summary counts"
+              title={statsLoaded ? "Couldn't refresh summary counts" : "Couldn't load summary counts"}
               message={statsError.message}
-              onRetry={statsError.forbidden ? undefined : () => fetchData({ forceFresh: true })}
+              onRetry={statsError.forbidden ? undefined : () => fetchData({ background: statsLoaded, forceFresh: true })}
+              isRetrying={loading || refreshing}
             />
           )}
           <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 min-w-0">
@@ -1508,7 +1568,7 @@ export default function CourierManagement() {
                 type="button"
                 variant="outline"
                 size="icon"
-                onClick={() => fetchData({ forceFresh: true })}
+                onClick={() => fetchData({ background: shipmentsLoadedRef.current, forceFresh: true })}
                 className="h-10 w-10 sm:h-9 sm:w-9 rounded-xl border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--raised)] shrink-0 cursor-pointer"
                 aria-label="Refresh courier data"
               >
@@ -1516,7 +1576,7 @@ export default function CourierManagement() {
                   aria-hidden="true"
                   className={cn(
                     'w-3.5 h-3.5 text-[var(--ink-2)]',
-                    loading && 'animate-spin motion-reduce:animate-none'
+                    (loading || refreshing) && 'animate-spin motion-reduce:animate-none'
                   )}
                 />
               </Button>
@@ -1765,7 +1825,8 @@ export default function CourierManagement() {
           inline
           title="Couldn't refresh courier shipments"
           message={shipmentsError.message}
-          onRetry={shipmentsError.forbidden ? undefined : () => fetchData({ forceFresh: true })}
+          onRetry={shipmentsError.forbidden ? undefined : () => fetchData({ background: true, forceFresh: true })}
+          isRetrying={refreshing}
         />
       )}
       {loading ? (
@@ -1777,6 +1838,7 @@ export default function CourierManagement() {
             title="Couldn't load courier shipments"
             message={shipmentsError.message}
             onRetry={shipmentsError.forbidden ? undefined : () => fetchData({ forceFresh: true })}
+            isRetrying={loading || refreshing}
           />
         </Card>
       ) : shipments.length === 0 ? (
@@ -1824,7 +1886,13 @@ export default function CourierManagement() {
       ) : (
         <>
           {/* Desktop & Small Laptop 9-Column Table (lg+) — Fits all 9 columns with zero horizontal scroll */}
-          <div className="hidden lg:block min-w-0 w-full bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-2xs overflow-hidden">
+          <div
+            aria-busy={isSearchPending || refreshing}
+            className={cn(
+              'hidden lg:block min-w-0 w-full bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-2xs overflow-hidden transition-opacity',
+              isSearchPending && 'opacity-60 pointer-events-none select-none'
+            )}
+          >
             <div className="mts-table-scroll">
               <table
                 className={cn(
@@ -2109,7 +2177,13 @@ export default function CourierManagement() {
           </div>
 
           {/* Mobile & Tablet Stacked Card View (< lg: 320px–1023px) */}
-          <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div
+            aria-busy={isSearchPending || refreshing}
+            className={cn(
+              'lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 transition-opacity',
+              isSearchPending && 'opacity-60 pointer-events-none select-none'
+            )}
+          >
             {shipments.map((shipment) => {
               const view = getShipmentViewFields(shipment, activeTab);
               const isSelected = selectedIds.includes(shipment.id);
@@ -3145,7 +3219,7 @@ export default function CourierManagement() {
           if (detailsModalOpen) {
             await openDetailModal(updatedRepair);
           }
-          await Promise.allSettled([fetchData({ forceFresh: true }), fetchMetadata()]);
+          await Promise.allSettled([fetchData({ background: shipmentsLoadedRef.current, forceFresh: true }), fetchMetadata()]);
         }}
       />
 

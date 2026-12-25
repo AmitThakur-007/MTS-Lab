@@ -128,6 +128,7 @@ import { Pagination } from '@/components/common/Pagination';
 import { REPAIRS_PER_PAGE, clampPage } from '@/lib/pagination';
 import { RepairsDashboardSkeleton } from '@/components/common/SkeletonLoaders';
 import { ErrorState } from '@/components/common/ErrorState';
+import { isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 
 
@@ -277,9 +278,11 @@ export default function Repairs() {
   const [isSlipModalOpen, setIsSlipModalOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadErrorForbidden, setLoadErrorForbidden] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(() => (isCacheValidForUser ? new Date() : null));
   const fetchInFlightRef = useRef(false);
   const fetchSeqRef = useRef(0);
+  const lastUserIdRef = useRef<string | undefined>(user?.id);
 
   // Courier Dispatch & Re-Problem Modal States
   const [courierDispatchModalRepair, setCourierDispatchModalRepair] = useState<any | null>(null);
@@ -508,7 +511,7 @@ export default function Repairs() {
       setIsImportModalOpen(false);
       setImportFile(null);
       setPreviewData(null);
-      await fetchData();
+      await fetchData(true);
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || "Failed to import repair records.");
@@ -519,16 +522,20 @@ export default function Repairs() {
 
   // Fetch all repair records and staff from the real database with SWR, sequence & in-flight guard
   const fetchData = useCallback(async (isBackground = false) => {
-    if (fetchInFlightRef.current) return;
+    if (fetchInFlightRef.current && isBackground) return;
     fetchInFlightRef.current = true;
     const seq = ++fetchSeqRef.current;
-    const hasCached = isCacheValidForUser || (cachedRepairs && cachedRepairs.length > 0);
-    if (!isBackground && !hasCached) {
+    const hasExisting = isCacheValidForUser || (cachedRepairs && cachedRepairs.length > 0) || repairs.length > 0;
+    if (!isBackground && !hasExisting) {
       setLoading(true);
       setLoadError(null);
-    } else if (!isBackground) {
+      setLoadErrorForbidden(false);
+    } else {
       setIsRefreshing(true);
-      setLoadError(null);
+      if (!isBackground) {
+        setLoadError(null);
+        setLoadErrorForbidden(false);
+      }
     }
     try {
       const [repairRes, staffRes] = await Promise.all([
@@ -541,25 +548,45 @@ export default function Repairs() {
       setRepairs(repairList);
       setStaffList(staffListData);
       setLoadError(null);
+      setLoadErrorForbidden(false);
       setCachedRepairs(repairList, user?.id || null);
       setCachedStaffList(staffListData);
       setLastSyncedAt(new Date());
     } catch (err: any) {
       if (seq !== fetchSeqRef.current) return;
-      const msg = err?.message || 'Failed to fetch repair records';
-      if (!hasCached && repairs.length === 0) {
-        setLoadError(msg);
+      if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
+      const loadErr = toLoadErrorState(err);
+      setLoadError(loadErr.message);
+      setLoadErrorForbidden(Boolean(loadErr.forbidden));
+      if (!hasExisting) {
+        toast.error(loadErr.message);
       }
-      toast.error(msg);
       console.error(err);
     } finally {
-      fetchInFlightRef.current = false;
       if (seq === fetchSeqRef.current) {
+        fetchInFlightRef.current = false;
         setLoading(false);
         setIsRefreshing(false);
       }
     }
   }, [isCacheValidForUser, cachedRepairs, repairs.length, setCachedRepairs, setCachedStaffList, user?.id]);
+
+  // Clear stale rows and bump sequence guard on account switch
+  useEffect(() => {
+    if (lastUserIdRef.current !== user?.id) {
+      lastUserIdRef.current = user?.id;
+      fetchSeqRef.current += 1;
+      fetchInFlightRef.current = false;
+      setRepairs([]);
+      setStaffList([]);
+      setLoadError(null);
+      setLoadErrorForbidden(false);
+      setSelectedRepairIds(new Set());
+      setCurrentPage(1);
+      setLoading(true);
+      fetchData(false);
+    }
+  }, [user?.id, fetchData]);
 
   useEffect(() => {
     if (!isCacheValidForUser) {
@@ -1116,11 +1143,20 @@ export default function Repairs() {
         <ErrorState
           title="Unable to load repair records"
           message={loadError}
-          onRetry={() => fetchData(false)}
+          onRetry={loadErrorForbidden ? undefined : () => fetchData(false)}
           isRetrying={isRefreshing}
         />
       ) : (
         <>
+      {loadError && repairs.length > 0 && (
+        <ErrorState
+          inline
+          title="Couldn't refresh repair records"
+          message={loadError}
+          onRetry={loadErrorForbidden ? undefined : () => fetchData(true)}
+          isRetrying={isRefreshing}
+        />
+      )}
       {/* 1. Dashboard Summary Cards */}
       <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 min-w-0">
         {/* Total Repairs */}

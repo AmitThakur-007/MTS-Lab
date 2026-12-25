@@ -67,6 +67,7 @@ export default function PermanentDeletionHub() {
   // ==========================================
   const [repairs, setRepairs] = useState<any[]>([]);
   const [repairLoading, setRepairLoading] = useState(true);
+  const [repairRefreshing, setRepairRefreshing] = useState(false);
   const [repairsLoaded, setRepairsLoaded] = useState(false);
   const [repairsError, setRepairsError] = useState<LoadErrorState | null>(null);
   const [repairSearch, setRepairSearch] = useState('');
@@ -84,6 +85,7 @@ export default function PermanentDeletionHub() {
   // ==========================================
   const [warranties, setWarranties] = useState<any[]>([]);
   const [warrantyLoading, setWarrantyLoading] = useState(true);
+  const [warrantyRefreshing, setWarrantyRefreshing] = useState(false);
   const [warrantiesLoaded, setWarrantiesLoaded] = useState(false);
   const [warrantiesError, setWarrantiesError] = useState<LoadErrorState | null>(null);
   const [warrantySearch, setWarrantySearch] = useState('');
@@ -104,12 +106,27 @@ export default function PermanentDeletionHub() {
 
   const repairsSeqRef = React.useRef(0);
   const warrantiesSeqRef = React.useRef(0);
+  const repairsLoadedRef = React.useRef(false);
+  const warrantiesLoadedRef = React.useRef(false);
+  const lastUserIdRef = React.useRef<string | undefined>(user?.id);
+
+  useEffect(() => {
+    repairsLoadedRef.current = repairsLoaded;
+  }, [repairsLoaded]);
+
+  useEffect(() => {
+    warrantiesLoadedRef.current = warrantiesLoaded;
+  }, [warrantiesLoaded]);
 
   // Fetch Data
   const fetchRepairs = async (silent = false) => {
     if (!useAuthStore.getState().token) return;
     const seq = ++repairsSeqRef.current;
-    if (!silent) setRepairLoading(true);
+    if (silent) {
+      setRepairRefreshing(true);
+    } else {
+      setRepairLoading(true);
+    }
     try {
       const res = await api.get('/repairs');
       if (seq !== repairsSeqRef.current) return;
@@ -126,14 +143,24 @@ export default function PermanentDeletionHub() {
       console.error("[FETCH REPAIRS ERROR]", err);
       setRepairsError(toLoadErrorState(err));
     } finally {
-      if (seq === repairsSeqRef.current && !silent) setRepairLoading(false);
+      if (seq === repairsSeqRef.current) {
+        if (silent) {
+          setRepairRefreshing(false);
+        } else {
+          setRepairLoading(false);
+        }
+      }
     }
   };
 
   const fetchWarranties = async (silent = false) => {
     if (!useAuthStore.getState().token) return;
     const seq = ++warrantiesSeqRef.current;
-    if (!silent) setWarrantyLoading(true);
+    if (silent) {
+      setWarrantyRefreshing(true);
+    } else {
+      setWarrantyLoading(true);
+    }
     try {
       const res = await api.get('/battery-warranties');
       if (seq !== warrantiesSeqRef.current) return;
@@ -150,13 +177,36 @@ export default function PermanentDeletionHub() {
       console.error("[FETCH WARRANTIES ERROR]", err);
       setWarrantiesError(toLoadErrorState(err));
     } finally {
-      if (seq === warrantiesSeqRef.current && !silent) setWarrantyLoading(false);
+      if (seq === warrantiesSeqRef.current) {
+        if (silent) {
+          setWarrantyRefreshing(false);
+        } else {
+          setWarrantyLoading(false);
+        }
+      }
     }
   };
 
   useEffect(() => {
+    if (lastUserIdRef.current !== user?.id) {
+      lastUserIdRef.current = user?.id;
+      repairsSeqRef.current += 1;
+      warrantiesSeqRef.current += 1;
+      setRepairs([]);
+      setWarranties([]);
+      setRepairsLoaded(false);
+      setWarrantiesLoaded(false);
+      setRepairsError(null);
+      setWarrantiesError(null);
+      setSelectedRepairIds([]);
+      setSelectedWarrantyIds([]);
+      setRepairRefreshing(false);
+      setWarrantyRefreshing(false);
+      setRepairsPage(1);
+      setWarrantiesPage(1);
+    }
     void Promise.allSettled([fetchRepairs(), fetchWarranties()]);
-  }, []);
+  }, [user?.id]);
 
   // Real-time synchronization
   useRealtimeSync(['repair', 'batteryWarranty', 'customer'], () => {
@@ -273,7 +323,7 @@ export default function PermanentDeletionHub() {
       setIsRepairDeleteDialogOpen(false);
       setSelectedRepairIds(prev => prev.filter(id => !idsToDelete.includes(id)));
       setTargetDeleteRepairs([]);
-      fetchRepairs();
+      fetchRepairs(repairsLoadedRef.current);
     } catch (err: any) {
       console.error("[PERMANENT DELETE REPAIRS ERROR]", err);
       toast.error(err.message || "Failed to delete repair records.");
@@ -381,7 +431,7 @@ export default function PermanentDeletionHub() {
         setTargetDeleteWarranties([]);
         setTwoFactorCode('');
         setMfaTicket('');
-        fetchWarranties();
+        fetchWarranties(warrantiesLoadedRef.current);
       } else {
         toast.error(res?.error || res?.message || "Failed to delete battery warranties.");
       }
@@ -421,13 +471,17 @@ export default function PermanentDeletionHub() {
           <Button
             variant="outline"
             size="sm"
+            disabled={repairLoading || warrantyLoading || repairRefreshing || warrantyRefreshing}
             onClick={() => {
-              void Promise.allSettled([fetchRepairs(), fetchWarranties()]);
+              void Promise.allSettled([
+                fetchRepairs(repairsLoadedRef.current),
+                fetchWarranties(warrantiesLoadedRef.current),
+              ]);
             }}
             className="h-10 px-4 rounded-xl border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-white font-bold text-xs"
           >
-            <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-            Refresh Records
+            <RefreshCw className={cn("w-3.5 h-3.5 mr-1.5", (repairLoading || warrantyLoading || repairRefreshing || warrantyRefreshing) && "animate-spin motion-reduce:animate-none")} />
+            {(repairRefreshing || warrantyRefreshing) ? 'Refreshing...' : 'Refresh Records'}
           </Button>
         </div>
       </div>
@@ -580,7 +634,8 @@ export default function PermanentDeletionHub() {
                     compact
                     title="Couldn't load repair records"
                     message={repairsError.message}
-                    onRetry={repairsError.forbidden ? undefined : () => fetchRepairs()}
+                    onRetry={repairsError.forbidden ? undefined : () => fetchRepairs(repairsLoadedRef.current)}
+                    isRetrying={repairLoading || repairRefreshing}
                   />
                 </div>
               ) : filteredRepairs.length === 0 ? (
@@ -591,7 +646,8 @@ export default function PermanentDeletionHub() {
                         inline
                         title="Couldn't refresh repair records"
                         message={repairsError.message}
-                        onRetry={repairsError.forbidden ? undefined : () => fetchRepairs()}
+                        onRetry={repairsError.forbidden ? undefined : () => fetchRepairs(true)}
+                        isRetrying={repairRefreshing}
                       />
                     </div>
                   )}
@@ -607,7 +663,8 @@ export default function PermanentDeletionHub() {
                         inline
                         title="Couldn't refresh repair records"
                         message={repairsError.message}
-                        onRetry={repairsError.forbidden ? undefined : () => fetchRepairs()}
+                        onRetry={repairsError.forbidden ? undefined : () => fetchRepairs(true)}
+                        isRetrying={repairRefreshing}
                       />
                     </div>
                   )}
@@ -864,7 +921,8 @@ export default function PermanentDeletionHub() {
                     compact
                     title="Couldn't load warranty records"
                     message={warrantiesError.message}
-                    onRetry={warrantiesError.forbidden ? undefined : () => fetchWarranties()}
+                    onRetry={warrantiesError.forbidden ? undefined : () => fetchWarranties(warrantiesLoadedRef.current)}
+                    isRetrying={warrantyLoading || warrantyRefreshing}
                   />
                 </div>
               ) : filteredWarranties.length === 0 ? (
@@ -875,7 +933,8 @@ export default function PermanentDeletionHub() {
                         inline
                         title="Couldn't refresh warranty records"
                         message={warrantiesError.message}
-                        onRetry={warrantiesError.forbidden ? undefined : () => fetchWarranties()}
+                        onRetry={warrantiesError.forbidden ? undefined : () => fetchWarranties(true)}
+                        isRetrying={warrantyRefreshing}
                       />
                     </div>
                   )}
@@ -891,7 +950,8 @@ export default function PermanentDeletionHub() {
                         inline
                         title="Couldn't refresh warranty records"
                         message={warrantiesError.message}
-                        onRetry={warrantiesError.forbidden ? undefined : () => fetchWarranties()}
+                        onRetry={warrantiesError.forbidden ? undefined : () => fetchWarranties(true)}
+                        isRetrying={warrantyRefreshing}
                       />
                     </div>
                   )}

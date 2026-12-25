@@ -149,6 +149,7 @@ export default function SmsReports() {
 
   // Stats & breakdowns state
   const [statsLoading, setStatsLoading] = useState(true);
+  const [statsRefreshing, setStatsRefreshing] = useState(false);
   const [statsLoaded, setStatsLoaded] = useState(false);
   const [staffLoaded, setStaffLoaded] = useState(false);
   const [dailyLoaded, setDailyLoaded] = useState(false);
@@ -265,7 +266,10 @@ export default function SmsReports() {
   const staffSeqRef = useRef(0);
   const dailySeqRef = useRef(0);
   const historySeqRef = useRef(0);
+  const statsLoadedRef = useRef(false);
   const historyHasLoadedRef = useRef(false);
+  const lastUserIdRef = useRef<string | undefined>(user?.id);
+  const isSearchPending = historySearchInput !== historySearch;
 
   const buildDateParams = useCallback(
     (preset = filterPreset, customRange = appliedCustomRange): Record<string, string> => {
@@ -299,8 +303,14 @@ export default function SmsReports() {
       const reqDailyPage = opts?.targetDailyPage ?? dailyPage;
       const reqDailyOrder = opts?.targetDailyOrder ?? dailyOrder;
 
+      const isStatsBackgroundRefresh = Boolean(opts?.forceFresh && statsLoadedRef.current);
+
       try {
-        setStatsLoading(true);
+        if (isStatsBackgroundRefresh) {
+          setStatsRefreshing(true);
+        } else {
+          setStatsLoading(true);
+        }
         setStatsError(null);
         setStaffError(null);
         setDailyError(null);
@@ -384,6 +394,7 @@ export default function SmsReports() {
           if (nextDailyPag.page !== reqDailyPage) {
             setDailyPage(nextDailyPag.page);
           }
+          statsLoadedRef.current = true;
           setStatsLoaded(true);
           setStaffLoaded(true);
           setDailyLoaded(true);
@@ -399,6 +410,7 @@ export default function SmsReports() {
       } finally {
         if (seq === statsSeqRef.current) {
           setStatsLoading(false);
+          setStatsRefreshing(false);
         }
       }
     },
@@ -589,6 +601,28 @@ export default function SmsReports() {
     return () => window.clearTimeout(timer);
   }, [historySearchInput, historySearch]);
 
+  // Reset stale account data if the authenticated account changes
+  useEffect(() => {
+    if (lastUserIdRef.current !== user?.id) {
+      lastUserIdRef.current = user?.id;
+      statsSeqRef.current += 1;
+      staffSeqRef.current += 1;
+      dailySeqRef.current += 1;
+      historySeqRef.current += 1;
+      statsLoadedRef.current = false;
+      historyHasLoadedRef.current = false;
+      setStatsLoaded(false);
+      setStaffLoaded(false);
+      setDailyLoaded(false);
+      setHistoryLoaded(false);
+      setHistoryList([]);
+      setStatsError(null);
+      setStaffError(null);
+      setDailyError(null);
+      setHistoryError(null);
+    }
+  }, [user?.id]);
+
   // Load stats when date filter preset or applied custom range changes (skip CUSTOM until user clicks Apply)
   useEffect(() => {
     if (!isAuthorized) return;
@@ -776,7 +810,7 @@ export default function SmsReports() {
     );
   }
 
-  const isAnyRefreshing = statsLoading || staffPageLoading || dailyPageLoading || historyLoading || historyRefreshing;
+  const isAnyRefreshing = statsLoading || statsRefreshing || staffPageLoading || dailyPageLoading || historyLoading || historyRefreshing;
   const statsFailedInitial = !statsLoaded && Boolean(statsError);
 
   return (
@@ -920,7 +954,7 @@ export default function SmsReports() {
           title={statsLoaded ? "Couldn't refresh messaging analytics" : "Couldn't load messaging analytics"}
           message={statsError.message}
           onRetry={statsError.forbidden ? undefined : () => fetchStatsOverview({ forceFresh: true })}
-          isRetrying={statsLoading}
+          isRetrying={statsLoading || statsRefreshing}
         />
       )}
 
@@ -1897,7 +1931,14 @@ export default function SmsReports() {
               )}
             </div>
           ) : (
-            <div className={cn('space-y-4 min-w-0 transition-opacity duration-150', historyRefreshing && 'opacity-75')}>
+            <div
+              aria-busy={isSearchPending || historyRefreshing}
+              className={cn(
+                'space-y-4 min-w-0 transition-opacity duration-150',
+                historyRefreshing && 'opacity-75',
+                isSearchPending && 'opacity-60 pointer-events-none select-none'
+              )}
+            >
               {/* MOBILE (< md): Stacked Audit Record Cards */}
               <div className="md:hidden space-y-2.5 min-w-0">
                 {historyList.map((log) => {

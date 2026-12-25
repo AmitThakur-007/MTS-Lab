@@ -64,6 +64,7 @@ export default function TechnicianTransfers() {
 
   const [activeTab, setActiveTab] = useState<TransferTab>('INCOMING');
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [fetchForbidden, setFetchForbidden] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -73,6 +74,7 @@ export default function TechnicianTransfers() {
     HISTORY: 1,
   });
   const fetchSeqRef = useRef(0);
+  const lastUserIdRef = useRef<string | undefined>(user?.id);
 
   // Transfer data
   const [incomingTransfers, setIncomingTransfers] = useState<any[]>([]);
@@ -100,13 +102,16 @@ export default function TechnicianTransfers() {
   const fetchTransferData = useCallback(async (isBackground = false) => {
     if (!user?.id) {
       setLoading(false);
+      setRefreshing(false);
       setFetchError('Please try again.');
       setFetchForbidden(false);
       return;
     }
     const reqSeq = ++fetchSeqRef.current;
     try {
-      if (!isBackground) {
+      if (isBackground) {
+        setRefreshing(true);
+      } else {
         setLoading(true);
         setFetchError(null);
         setFetchForbidden(false);
@@ -176,13 +181,33 @@ export default function TechnicianTransfers() {
       setFetchError(loadErr.message);
       setFetchForbidden(Boolean(loadErr.forbidden));
     } finally {
-      if (reqSeq === fetchSeqRef.current && !isBackground) setLoading(false);
+      if (reqSeq === fetchSeqRef.current) {
+        if (isBackground) {
+          setRefreshing(false);
+        } else {
+          setLoading(false);
+        }
+      }
     }
   }, [user?.id]);
 
   useEffect(() => {
+    if (lastUserIdRef.current !== user?.id) {
+      lastUserIdRef.current = user?.id;
+      fetchSeqRef.current += 1;
+      setIncomingTransfers([]);
+      setOutgoingTransfers([]);
+      setHistoryTransfers([]);
+      setPendingIncomingCount(0);
+      setMyRepairs([]);
+      setColleagueTechnicians([]);
+      setFetchError(null);
+      setFetchForbidden(false);
+      setRefreshing(false);
+      setTabPages({ INCOMING: 1, OUTGOING: 1, HISTORY: 1 });
+    }
     fetchTransferData();
-  }, [fetchTransferData]);
+  }, [fetchTransferData, user?.id]);
 
   // Real-time synchronization
   useRealtimeSync(['repair_transfer', 'repair'], () => {
@@ -288,7 +313,7 @@ export default function TechnicianTransfers() {
         subtitle="Send and receive repair jobs."
         badgeText={pendingIncomingCount > 0 ? `${pendingIncomingCount} pending` : undefined}
         onRefresh={() => fetchTransferData(true)}
-        isRefreshing={loading}
+        isRefreshing={loading || refreshing}
         actions={
           <Button
             variant="accent"
@@ -482,11 +507,21 @@ export default function TechnicianTransfers() {
       </div>
 
       {/* 4. Content Area */}
+      {fetchError && historyTransfers.length > 0 && (
+        <ErrorState
+          inline
+          title="Couldn't refresh transfers"
+          message={fetchError}
+          onRetry={fetchForbidden ? undefined : () => fetchTransferData(true)}
+          isRetrying={refreshing}
+        />
+      )}
       {fetchError && historyTransfers.length === 0 ? (
         <ErrorState
           title="Couldn't load transfers"
           message={fetchError}
           onRetry={fetchForbidden ? undefined : () => fetchTransferData(false)}
+          isRetrying={loading || refreshing}
           compact
         />
       ) : filteredItems.length === 0 ? (

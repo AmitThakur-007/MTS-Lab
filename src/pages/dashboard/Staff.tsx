@@ -205,6 +205,8 @@ export function StaffManagementContent() {
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const hasLoadedRef = React.useRef(false);
+  const fetchSeqRef = React.useRef(0);
+  const lastUserIdRef = React.useRef<string | undefined>(currentUser?.id);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [fetchError, setFetchError] = useState<LoadErrorState | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -249,6 +251,7 @@ export function StaffManagementContent() {
 
   const fetchUsers = useCallback(async () => {
     if (!useAuthStore.getState().token) return;
+    const seq = ++fetchSeqRef.current;
     if (!hasLoadedRef.current) {
       setLoading(true);
     } else {
@@ -257,22 +260,36 @@ export function StaffManagementContent() {
     setFetchError(null);
     try {
       const data = await api.get('/users');
+      if (seq !== fetchSeqRef.current) return;
       setUsers(Array.isArray(data) ? data : []);
       hasLoadedRef.current = true;
       setHasLoaded(true);
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       console.error('[FETCH STAFF DIRECTORY ERROR]', err);
       if (isSessionExpiredError(err) || !useAuthStore.getState().token) return;
       setFetchError(toLoadErrorState(err));
     } finally {
-      setLoading(false);
-      setIsRefreshing(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+        setIsRefreshing(false);
+      }
     }
   }, []);
 
   useEffect(() => {
+    if (lastUserIdRef.current !== currentUser?.id) {
+      lastUserIdRef.current = currentUser?.id;
+      fetchSeqRef.current += 1;
+      hasLoadedRef.current = false;
+      setUsers([]);
+      setHasLoaded(false);
+      setFetchError(null);
+      setIsRefreshing(false);
+      setCurrentPage(1);
+    }
     fetchUsers();
-  }, [fetchUsers]);
+  }, [fetchUsers, currentUser?.id]);
 
   // Multi-device real-time sync
   useRealtimeSync(['user', 'session', 'auditLog', 'sync'], () => {

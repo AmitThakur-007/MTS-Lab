@@ -162,6 +162,9 @@ export default function CustomerHub() {
   // Search debounce & request sequence refs
   const searchDebounceRef = useRef<NodeJS.Timeout | null>(null);
   const fetchSeqRef = useRef(0);
+  const statsSeqRef = useRef(0);
+  const lastUserIdRef = useRef<string | undefined>(user?.id);
+  const [searchPending, setSearchPending] = useState(false);
 
   // Dialog States
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -192,10 +195,12 @@ export default function CustomerHub() {
 
   // Fetch Summary Statistics
   const fetchStats = useCallback(async () => {
+    const seq = ++statsSeqRef.current;
     setStatsLoading(true);
     setStatsError(null);
     try {
       const data: any = await api.get('/customers/stats');
+      if (seq !== statsSeqRef.current) return;
       if (data) {
         setStats({
           totalCustomers: data.totalCustomers || 0,
@@ -210,11 +215,14 @@ export default function CustomerHub() {
         setStatsLoaded(true);
       }
     } catch (err) {
+      if (seq !== statsSeqRef.current) return;
       if (!useAuthStore.getState().token || isSessionExpiredError(err)) return;
       console.error('[STATS FETCH ERROR]', err);
       setStatsError(toLoadErrorState(err));
     } finally {
-      setStatsLoading(false);
+      if (seq === statsSeqRef.current) {
+        setStatsLoading(false);
+      }
     }
   }, []);
 
@@ -299,6 +307,18 @@ export default function CustomerHub() {
   );
 
   useEffect(() => {
+    if (lastUserIdRef.current !== user?.id) {
+      lastUserIdRef.current = user?.id;
+      fetchSeqRef.current += 1;
+      statsSeqRef.current += 1;
+      setCustomers([]);
+      setCustomersLoaded(false);
+      setCustomersError(null);
+      setStatsLoaded(false);
+      setStatsError(null);
+      setSelectedIds(new Set());
+      setPage(1);
+    }
     const cached = useDashboardCache.getState().customers;
     const isCachedValid = cached.userId === user?.id && cached.list && cached.list.length > 0;
     if (isCachedValid) {
@@ -321,7 +341,7 @@ export default function CustomerHub() {
       fetchStats();
       fetchCustomers();
     }
-  }, []);
+  }, [user?.id]);
 
   // Real-time synchronization
   useRealtimeSync(['customer', 'customers', 'repair'], () => {
@@ -334,15 +354,19 @@ export default function CustomerHub() {
     const val = e.target.value;
     setSearchQuery(val);
     setPage(1);
+    setSearchPending(true);
 
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
 
     searchDebounceRef.current = setTimeout(() => {
+      setSearchPending(false);
       fetchCustomers(val, districtFilter, statusFilter, timeFilter, sortBy, sortOrder, 1, limit);
     }, 350);
   };
 
   const handleClearSearch = () => {
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    setSearchPending(false);
     setSearchQuery('');
     setPage(1);
     fetchCustomers('', districtFilter, statusFilter, timeFilter, sortBy, sortOrder, 1, limit);
@@ -453,7 +477,7 @@ export default function CustomerHub() {
       toast.success(`Customer "${res.name}" created successfully (${res.customerId}).`);
       setIsAddOpen(false);
       fetchStats();
-      fetchCustomers();
+      fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, sortOrder, page, limit, true);
     } catch (err: any) {
       if (err.response?.status === 409 || err.message?.includes('already exists')) {
         toast.error(err.message || 'A customer with this phone number already exists.');
@@ -489,7 +513,7 @@ export default function CustomerHub() {
       const res: any = await api.patch(`/customers/${customerToEdit.id}`, formData);
       toast.success(`Customer "${res.name}" updated successfully.`);
       setIsEditOpen(false);
-      fetchCustomers();
+      fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, sortOrder, page, limit, true);
     } catch (err: any) {
       if (err.response?.status === 409) {
         toast.error(err.message || 'Phone number conflict with another customer.');
@@ -528,7 +552,7 @@ export default function CustomerHub() {
         return next;
       });
       fetchStats();
-      fetchCustomers();
+      fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, sortOrder, page, limit, true);
     } catch (err: any) {
       toast.error(err.message || 'Failed to process deletion');
     } finally {
@@ -542,7 +566,7 @@ export default function CustomerHub() {
       await api.post(`/customers/${customer.id}/restore`, {});
       toast.success(`Customer "${customer.name}" restored successfully.`);
       fetchStats();
-      fetchCustomers();
+      fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, sortOrder, page, limit, true);
     } catch (err: any) {
       toast.error(err.message || 'Failed to restore customer');
     }
@@ -563,7 +587,7 @@ export default function CustomerHub() {
       setIsBulkDeleteOpen(false);
       setSelectedIds(new Set());
       fetchStats();
-      fetchCustomers();
+      fetchCustomers(searchQuery, districtFilter, statusFilter, timeFilter, sortBy, sortOrder, page, limit, true);
     } catch (err: any) {
       toast.error(err.message || 'Failed to process bulk deletion');
     } finally {
@@ -865,6 +889,7 @@ export default function CustomerHub() {
       {statsError && (
         <ErrorState
           inline
+          title={statsLoaded ? "Couldn't refresh customer summary" : "Couldn't load customer summary"}
           message={statsError.message}
           onRetry={statsError.forbidden ? undefined : fetchStats}
           isRetrying={statsLoading}
@@ -1278,6 +1303,7 @@ export default function CustomerHub() {
       {customersError && customers.length > 0 && (
         <ErrorState
           inline
+          title="Couldn't refresh customers"
           message={customersError.message}
           onRetry={
             customersError.forbidden
@@ -1353,7 +1379,14 @@ export default function CustomerHub() {
           )}
         </div>
       ) : viewMode === 'table' ? (
-        <div className={cn('space-y-4 min-w-0 w-full transition-opacity', refreshing && 'opacity-75')}>
+        <div
+          aria-busy={searchPending || refreshing}
+          className={cn(
+            'space-y-4 min-w-0 w-full transition-opacity',
+            refreshing && 'opacity-75',
+            searchPending && 'opacity-60 pointer-events-none select-none'
+          )}
+        >
           {/* DESKTOP & LAPTOP TABLE VIEW (>= 1280px): Full 10-column fluid table-fixed layout */}
           <div className="hidden xl:block bg-[var(--surface)] rounded-2xl border border-[var(--line)] shadow-xs overflow-hidden min-w-0 w-full">
             <div className="mts-table-scroll">
@@ -1860,7 +1893,14 @@ export default function CustomerHub() {
         </div>
       ) : (
         /* GRID / MOBILE CARDS VIEW */
-        <div className={cn('grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 min-w-0 w-full transition-opacity', refreshing && 'opacity-75')}>
+        <div
+          aria-busy={searchPending || refreshing}
+          className={cn(
+            'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 min-w-0 w-full transition-opacity',
+            refreshing && 'opacity-75',
+            searchPending && 'opacity-60 pointer-events-none select-none'
+          )}
+        >
           {customers.map((c: any) => {
             const isSelected = selectedIds.has(c.id);
             const isArchived = !!c.archived;

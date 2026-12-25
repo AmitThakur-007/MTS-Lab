@@ -95,9 +95,16 @@ export default function ActivityTimelineSurveillance({
   const [totalPages, setTotalPages] = useState(1);
   const [limit] = useState(25);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<LoadErrorState | null>(null);
   const fetchSeqRef = useRef(0);
+  const hasLoadedRef = useRef(false);
+  const lastUserIdRef = useRef<string | undefined>(user?.id);
+
+  useEffect(() => {
+    hasLoadedRef.current = hasLoaded;
+  }, [hasLoaded]);
 
   // Super Admin Log Deletion & Selection States
   const [selectedLogIds, setSelectedLogIds] = useState<string[]>([]);
@@ -137,7 +144,7 @@ export default function ActivityTimelineSurveillance({
         setIsSingleDeleteOpen(false);
         setTargetDeleteLog(null);
         setSelectedLogIds((prev) => prev.filter((i) => i !== targetDeleteLog.id));
-        await fetchTimeline();
+        await fetchTimeline(page, { background: hasLoadedRef.current });
       } else {
         throw new Error(res?.error || res?.message || 'Failed to delete record.');
       }
@@ -157,7 +164,7 @@ export default function ActivityTimelineSurveillance({
         toast.success(res.message || `Permanently deleted ${res.deletedCount} log records.`);
         setIsBulkDeleteOpen(false);
         setSelectedLogIds([]);
-        await fetchTimeline();
+        await fetchTimeline(page, { background: hasLoadedRef.current });
       } else {
         throw new Error(res?.error || res?.message || 'Failed to bulk-delete records.');
       }
@@ -187,7 +194,7 @@ export default function ActivityTimelineSurveillance({
         if (page !== 1) {
           setPage(1);
         } else {
-          await fetchTimeline(1);
+          await fetchTimeline(1, { background: hasLoadedRef.current });
         }
       } else {
         throw new Error(res?.error || res?.message || 'Failed to clear activity timeline.');
@@ -236,12 +243,20 @@ export default function ActivityTimelineSurveillance({
     }
   }, [initialUserId]);
 
-  const fetchTimeline = async (targetPage: number = page) => {
+  const fetchTimeline = async (
+    targetPage: number = page,
+    options?: { background?: boolean }
+  ) => {
     if (!useAuthStore.getState().token) return;
     const seq = ++fetchSeqRef.current;
     const safeTargetPage = Math.max(1, Math.floor(Number.isFinite(targetPage) ? targetPage : 1));
-    setLoading(true);
-    setError(null);
+    const isBackground = Boolean(options?.background);
+    if (isBackground) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const params = new URLSearchParams({
         page: String(safeTargetPage),
@@ -280,14 +295,36 @@ export default function ActivityTimelineSurveillance({
       setError(toLoadErrorState(err));
     } finally {
       if (seq === fetchSeqRef.current) {
-        setLoading(false);
+        if (isBackground) {
+          setRefreshing(false);
+        } else {
+          setLoading(false);
+        }
       }
     }
   };
 
   useEffect(() => {
+    if (lastUserIdRef.current !== user?.id) {
+      lastUserIdRef.current = user?.id;
+      fetchSeqRef.current += 1;
+      setLogs([]);
+      setTotal(0);
+      setTotalPages(1);
+      setHasLoaded(false);
+      setError(null);
+      setSelectedLogIds([]);
+      setSelectedLog(null);
+      setRefreshing(false);
+      if (page !== 1) {
+        setPage(1);
+      }
+    }
+  }, [user?.id, page]);
+
+  useEffect(() => {
     fetchTimeline(page);
-  }, [page, selectedStaffId, categoryFilter, resourceFilter, statusFilter, startDate, endDate]);
+  }, [page, selectedStaffId, categoryFilter, resourceFilter, statusFilter, startDate, endDate, user?.id]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -437,10 +474,12 @@ export default function ActivityTimelineSurveillance({
               id="refresh-timeline-btn"
               variant="outline"
               size="sm"
-              onClick={() => fetchTimeline()}
+              disabled={loading || refreshing}
+              onClick={() => fetchTimeline(page, { background: hasLoadedRef.current })}
               className="h-8 text-xs bg-[var(--surface)] border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--raised)]"
             >
-              <RefreshCw className="w-3.5 h-3.5 mr-1 shrink-0" /> Refresh
+              <RefreshCw className={cn('w-3.5 h-3.5 mr-1 shrink-0', (loading || refreshing) && 'animate-spin motion-reduce:animate-none')} />
+              {refreshing ? 'Refreshing...' : 'Refresh'}
             </Button>
           </div>
         </div>
@@ -570,7 +609,8 @@ export default function ActivityTimelineSurveillance({
               compact
               title="Couldn't load activity logs"
               message={error.message}
-              onRetry={error.forbidden ? undefined : () => fetchTimeline()}
+              onRetry={error.forbidden ? undefined : () => fetchTimeline(page)}
+              isRetrying={loading || refreshing}
             />
           </div>
         ) : logs.length === 0 ? (
@@ -600,7 +640,8 @@ export default function ActivityTimelineSurveillance({
                   inline
                   title="Couldn't refresh activity logs"
                   message={error.message}
-                  onRetry={error.forbidden ? undefined : () => fetchTimeline()}
+                  onRetry={error.forbidden ? undefined : () => fetchTimeline(page, { background: true })}
+                  isRetrying={refreshing}
                 />
               </div>
             )}

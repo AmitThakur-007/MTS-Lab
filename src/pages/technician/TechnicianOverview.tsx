@@ -81,6 +81,7 @@ export default function TechnicianOverview() {
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [overviewForbidden, setOverviewForbidden] = useState(false);
   const [statsError, setStatsError] = useState<LoadErrorState | null>(null);
@@ -100,6 +101,7 @@ export default function TechnicianOverview() {
     totalHoursWorked: string | null;
     monthlyStats: { presentDays: number; absentDays: number; totalDays: number; attendanceRate: number };
     loading: boolean;
+    loaded?: boolean;
     error: string | null;
     forbidden?: boolean;
   }>({
@@ -109,12 +111,16 @@ export default function TechnicianOverview() {
     totalHoursWorked: null,
     monthlyStats: { presentDays: 0, absentDays: 0, totalDays: 0, attendanceRate: 100 },
     loading: true,
+    loaded: false,
     error: null,
   });
 
   const [respondingTransferId, setRespondingTransferId] = useState<string | null>(null);
   const [pendingTransferPage, setPendingTransferPage] = useState(1);
   const fetchSeqRef = useRef(0);
+  const attendanceSeqRef = useRef(0);
+  const attendanceLoadedRef = useRef(false);
+  const lastUserIdRef = useRef<string | undefined>(user?.id);
 
   // Quick Action Modal states for urgent alerts
   const [selectedRepair, setSelectedRepair] = useState<any | null>(null);
@@ -132,13 +138,16 @@ export default function TechnicianOverview() {
   const fetchOverviewData = useCallback(async (isBackground = false) => {
     if (!user?.id) {
       setLoading(false);
+      setRefreshing(false);
       setOverviewError('Please try again.');
       setOverviewForbidden(false);
       return;
     }
     const reqSeq = ++fetchSeqRef.current;
     try {
-      if (!isBackground) {
+      if (isBackground) {
+        setRefreshing(true);
+      } else {
         setLoading(true);
         setOverviewError(null);
         setOverviewForbidden(false);
@@ -204,19 +213,29 @@ export default function TechnicianOverview() {
       setOverviewError(loadErr.message);
       setOverviewForbidden(Boolean(loadErr.forbidden));
     } finally {
-      if (reqSeq === fetchSeqRef.current && !isBackground) setLoading(false);
+      if (reqSeq === fetchSeqRef.current) {
+        if (isBackground) {
+          setRefreshing(false);
+        } else {
+          setLoading(false);
+        }
+      }
     }
   }, [user?.id]);
 
   // Fetch Attendance Integration
-  const fetchMyAttendance = useCallback(async () => {
+  const fetchMyAttendance = useCallback(async (isBackground = false) => {
+    const seq = ++attendanceSeqRef.current;
     try {
-      setAttendanceOverview(prev => ({ ...prev, loading: true, error: null, forbidden: false }));
+      if (!isBackground || !attendanceLoadedRef.current) {
+        setAttendanceOverview(prev => ({ ...prev, loading: true, error: null, forbidden: false }));
+      }
       const [res, timeRes] = await Promise.allSettled([
         api.get('/attendance/my'),
         api.get('/attendance/server-time'),
       ]);
 
+      if (seq !== attendanceSeqRef.current) return;
       if (res.status === 'rejected' && isSessionExpiredError(res.reason)) {
         return;
       }
@@ -246,6 +265,7 @@ export default function TechnicianOverview() {
         const absent = Math.max(0, (data.summary?.absentDays || 0));
         const rate = total > 0 ? Math.round((present / total) * 100) : 100;
 
+        attendanceLoadedRef.current = true;
         setAttendanceOverview({
           todayStatus,
           checkInTime,
@@ -253,6 +273,7 @@ export default function TechnicianOverview() {
           totalHoursWorked: totalHours,
           monthlyStats: { presentDays: present, absentDays: absent, totalDays: total, attendanceRate: rate },
           loading: false,
+          loaded: true,
           error: null,
           forbidden: false,
         });
@@ -267,6 +288,7 @@ export default function TechnicianOverview() {
         }));
       }
     } catch (err: any) {
+      if (seq !== attendanceSeqRef.current) return;
       if (isSessionExpiredError(err)) return;
       const loadErr = toLoadErrorState(err);
       setAttendanceOverview(prev => ({
@@ -279,14 +301,39 @@ export default function TechnicianOverview() {
   }, []);
 
   useEffect(() => {
+    if (lastUserIdRef.current !== user?.id) {
+      lastUserIdRef.current = user?.id;
+      fetchSeqRef.current += 1;
+      attendanceSeqRef.current += 1;
+      attendanceLoadedRef.current = false;
+      setRepairs([]);
+      setServerStats(null);
+      setRepairsLoaded(false);
+      setStatsLoaded(false);
+      setOverviewError(null);
+      setOverviewForbidden(false);
+      setStatsError(null);
+      setRefreshing(false);
+      setTransferRequests({ incoming: [], outgoing: [], pendingIncomingCount: 0 });
+      setAttendanceOverview({
+        todayStatus: null,
+        checkInTime: null,
+        checkOutTime: null,
+        totalHoursWorked: null,
+        monthlyStats: { presentDays: 0, absentDays: 0, totalDays: 0, attendanceRate: 100 },
+        loading: true,
+        loaded: false,
+        error: null,
+      });
+    }
     fetchOverviewData();
     fetchMyAttendance();
-  }, [fetchOverviewData, fetchMyAttendance]);
+  }, [fetchOverviewData, fetchMyAttendance, user?.id]);
 
   // Real-time synchronization
   useRealtimeSync(['repair', 'repair_log', 'repair_transfer', 'attendance'], () => {
     fetchOverviewData(true);
-    fetchMyAttendance();
+    fetchMyAttendance(true);
   });
 
   // Calculate High-level Dashboard Metrics
@@ -437,8 +484,11 @@ export default function TechnicianOverview() {
       <TechnicianHeader
         title="My Dashboard"
         subtitle="Your work at a glance."
-        onRefresh={() => fetchOverviewData(true)}
-        isRefreshing={loading}
+        onRefresh={() => {
+          fetchOverviewData(true);
+          fetchMyAttendance(true);
+        }}
+        isRefreshing={loading || refreshing}
         actions={
           <Button
             variant="accent"
@@ -454,9 +504,10 @@ export default function TechnicianOverview() {
       {overviewError && (
         <ErrorState
           inline
-          title="Couldn't load your repairs"
+          title={repairsLoaded ? "Couldn't refresh your repairs" : "Couldn't load your repairs"}
           message={overviewError}
-          onRetry={overviewForbidden ? undefined : () => fetchOverviewData(false)}
+          onRetry={overviewForbidden ? undefined : () => fetchOverviewData(repairsLoaded)}
+          isRetrying={loading || refreshing}
         />
       )}
 
@@ -810,12 +861,13 @@ export default function TechnicianOverview() {
           </CardHeader>
 
           <CardContent className="p-4 sm:p-5 space-y-4">
-            {statsError && !statsLoaded && (
+            {statsError && (
               <ErrorState
                 inline
-                title="Couldn't load progress stats"
+                title={statsLoaded ? "Couldn't refresh progress stats" : "Couldn't load progress stats"}
                 message={statsError.message}
-                onRetry={statsError.forbidden ? undefined : () => fetchOverviewData(false)}
+                onRetry={statsError.forbidden ? undefined : () => fetchOverviewData(statsLoaded)}
+                isRetrying={loading || refreshing}
               />
             )}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
@@ -921,15 +973,23 @@ export default function TechnicianOverview() {
                   <Skeleton className="h-9 w-full rounded-xl mt-2" />
                 </div>
               </SkeletonRegion>
-            ) : attendanceOverview.error ? (
+            ) : attendanceOverview.error && !attendanceOverview.loaded ? (
               <ErrorState
                 inline
                 title="Couldn't load attendance"
                 message={attendanceOverview.error}
-                onRetry={attendanceOverview.forbidden ? undefined : fetchMyAttendance}
+                onRetry={attendanceOverview.forbidden ? undefined : () => fetchMyAttendance(false)}
               />
             ) : (
               <>
+                {attendanceOverview.error && (
+                  <ErrorState
+                    inline
+                    title="Couldn't refresh attendance"
+                    message={attendanceOverview.error}
+                    onRetry={attendanceOverview.forbidden ? undefined : () => fetchMyAttendance(true)}
+                  />
+                )}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--border-default)]">
                     <span className="text-xs font-semibold text-[var(--text-muted)]">Status</span>

@@ -123,10 +123,12 @@ export default function TechnicianRepairs() {
 
   // Core Data
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [fetchForbidden, setFetchForbidden] = useState(false);
   const [repairs, setRepairs] = useState<any[]>([]);
   const [technicians, setTechnicians] = useState<any[]>([]);
+  const isSearchPending = searchQuery !== debouncedSearch;
 
   // Modals
   const [selectedRepair, setSelectedRepair] = useState<any | null>(null);
@@ -169,18 +171,23 @@ export default function TechnicianRepairs() {
   }, [activeTab, deviceCategory, datePreset, customStartDate, customEndDate, debouncedSearch, priorityFilter, onlyOverdueFilter, sortBy]);
 
   const fetchSeqRef = useRef(0);
+  const notesSeqRef = useRef(0);
+  const lastUserIdRef = useRef<string | undefined>(user?.id);
 
   // Fetch Repairs Data
   const fetchRepairsData = useCallback(async (isBackground = false) => {
     if (!user?.id) {
       setLoading(false);
+      setRefreshing(false);
       setFetchError('Please try again.');
       setFetchForbidden(false);
       return;
     }
     const reqSeq = ++fetchSeqRef.current;
     try {
-      if (!isBackground) {
+      if (isBackground) {
+        setRefreshing(true);
+      } else {
         setLoading(true);
         setFetchError(null);
         setFetchForbidden(false);
@@ -240,13 +247,30 @@ export default function TechnicianRepairs() {
       setFetchError(loadErr.message);
       setFetchForbidden(Boolean(loadErr.forbidden));
     } finally {
-      if (reqSeq === fetchSeqRef.current && !isBackground) setLoading(false);
+      if (reqSeq === fetchSeqRef.current) {
+        if (isBackground) {
+          setRefreshing(false);
+        } else {
+          setLoading(false);
+        }
+      }
     }
   }, [user?.id, datePreset, customStartDate, customEndDate]);
 
   useEffect(() => {
+    if (lastUserIdRef.current !== user?.id) {
+      lastUserIdRef.current = user?.id;
+      fetchSeqRef.current += 1;
+      notesSeqRef.current += 1;
+      setRepairs([]);
+      setTechnicians([]);
+      setFetchError(null);
+      setFetchForbidden(false);
+      setRefreshing(false);
+      setCurrentPage(1);
+    }
     fetchRepairsData();
-  }, [fetchRepairsData]);
+  }, [fetchRepairsData, user?.id]);
 
   // Real-time synchronization
   useRealtimeSync(['repair', 'repair_log', 'repair_transfer'], () => {
@@ -425,16 +449,21 @@ export default function TechnicianRepairs() {
 
   // Notes Dialog
   const handleOpenNotesModal = async (repair: any) => {
+    const seq = ++notesSeqRef.current;
     setSelectedRepair(repair);
     setIsNotesModalOpen(true);
     setLoadingNotes(true);
     try {
       const res: any = await api.get(`/repairs/${repair.id}/notes`);
+      if (seq !== notesSeqRef.current) return;
       setRepairNotes(Array.isArray(res) ? res : res?.notes || []);
     } catch {
+      if (seq !== notesSeqRef.current) return;
       setRepairNotes([]);
     } finally {
-      setLoadingNotes(false);
+      if (seq === notesSeqRef.current) {
+        setLoadingNotes(false);
+      }
     }
   };
 
@@ -499,7 +528,7 @@ export default function TechnicianRepairs() {
         subtitle="View and update your repair jobs."
         badgeText={`${tabCounts.ACTIVE} active ${tabCounts.ACTIVE === 1 ? 'job' : 'jobs'}`}
         onRefresh={() => fetchRepairsData(true)}
-        isRefreshing={loading}
+        isRefreshing={loading || refreshing}
       />
 
       {/* 2. Date Range Filter & Preset Bar */}
@@ -766,11 +795,21 @@ export default function TechnicianRepairs() {
       </div>
 
       {/* 5. Repairs Display */}
+      {fetchError && repairs.length > 0 && (
+        <ErrorState
+          inline
+          title="Couldn't refresh your repairs"
+          message={fetchError}
+          onRetry={fetchForbidden ? undefined : () => fetchRepairsData(true)}
+          isRetrying={refreshing}
+        />
+      )}
       {fetchError && repairs.length === 0 ? (
         <ErrorState
           title="Couldn't load your repairs"
           message={fetchError}
           onRetry={fetchForbidden ? undefined : () => fetchRepairsData(false)}
+          isRetrying={loading || refreshing}
           compact
         />
       ) : totalFilteredCount === 0 ? (
@@ -791,7 +830,13 @@ export default function TechnicianRepairs() {
         </div>
       ) : viewMode === 'CARDS' ? (
         /* Grid Cards View */
-        <div className="space-y-6">
+        <div
+          aria-busy={isSearchPending || refreshing}
+          className={cn(
+            "space-y-6 transition-opacity",
+            isSearchPending && "opacity-60 pointer-events-none select-none"
+          )}
+        >
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {paginatedRepairs.map((repair) => {
               const priorityMeta = getPriorityMeta(repair);
@@ -958,7 +1003,13 @@ export default function TechnicianRepairs() {
         </div>
       ) : (
         /* Compact Table View */
-        <div className="mts-surface-card rounded-2xl border overflow-hidden shadow-xs min-w-0">
+        <div
+          aria-busy={isSearchPending || refreshing}
+          className={cn(
+            "mts-surface-card rounded-2xl border overflow-hidden shadow-xs min-w-0 transition-opacity",
+            isSearchPending && "opacity-60 pointer-events-none select-none"
+          )}
+        >
           <div className="mts-table-scroll">
             <table className={cn("w-full text-left text-xs text-[var(--text-secondary)]", isCollapsed ? "min-w-[820px] lg:min-w-0" : "min-w-[900px] xl:min-w-0")}>
               <thead className="mts-table-header-row text-[11px] font-bold uppercase tracking-wider border-b">

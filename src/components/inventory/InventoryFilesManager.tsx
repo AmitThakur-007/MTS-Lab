@@ -51,6 +51,9 @@ import { Pagination } from '@/components/common/Pagination';
 import { DEFAULT_DASHBOARD_PAGE_SIZE, paginateArray, clampPage } from '@/lib/pagination';
 import { Tooltip } from '@/components/ui/tooltip';
 import { SafeImage } from '@/components/common/SafeImage';
+import { ErrorState } from '@/components/common/ErrorState';
+import { isSessionExpiredError, toLoadErrorState, type LoadErrorState } from '@/lib/loadError';
+import { useAuthStore } from '@/store/authStore';
 
 export interface InventoryFileItem {
   id: string;
@@ -95,9 +98,14 @@ export function InventoryFilesManager({
 }: InventoryFilesManagerProps) {
   const [files, setFiles] = useState<InventoryFileItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [filesLoaded, setFilesLoaded] = useState(false);
+  const [filesError, setFilesError] = useState<LoadErrorState | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'PDF' | 'IMAGE' | 'OTHER'>('ALL');
   const [filesPage, setFilesPage] = useState(1);
+  const fetchSeqRef = useRef(0);
+  const scopeKeyRef = useRef('');
 
   // Modals state
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -134,8 +142,23 @@ export function InventoryFilesManager({
   });
 
   // Fetch Files
-  const fetchFiles = async () => {
-    setLoading(true);
+  const fetchFiles = async (isBackground = false) => {
+    const seq = ++fetchSeqRef.current;
+    const scopeKey = `${brand || ''}|${model || ''}|${category || ''}|${itemId || ''}`;
+    const isSameScope = scopeKeyRef.current === scopeKey;
+    const keepVisible = isBackground && isSameScope && filesLoaded;
+
+    if (keepVisible) {
+      setRefreshing(true);
+    } else {
+      if (!isSameScope) {
+        scopeKeyRef.current = scopeKey;
+        setFiles([]);
+        setFilesLoaded(false);
+      }
+      setLoading(true);
+    }
+    setFilesError(null);
     try {
       const params: Record<string, string> = {};
       if (itemId) {
@@ -147,21 +170,32 @@ export function InventoryFilesManager({
       }
 
       const res = await api.get('/inventory/files', { params });
+      if (seq !== fetchSeqRef.current) return;
       if (Array.isArray(res)) {
         setFiles(res);
+        setFilesLoaded(true);
         if (onFilesCountChange) {
           onFilesCountChange(res.length);
         }
       }
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
+      if (!useAuthStore.getState().token || isSessionExpiredError(err)) return;
       console.error('[FETCH INVENTORY FILES ERROR]', err);
+      setFilesError(toLoadErrorState(err));
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
   useEffect(() => {
-    fetchFiles();
+    fetchFiles(false);
+    return () => {
+      fetchSeqRef.current += 1;
+    };
   }, [brand, model, category, itemId]);
 
   // Filtered files
@@ -287,7 +321,7 @@ export function InventoryFilesManager({
 
       toast.success(`✓ File "${uploadForm.name}" uploaded successfully.`);
       setIsUploadOpen(false);
-      fetchFiles();
+      fetchFiles(true);
     } catch (err: any) {
       console.error('[FILE UPLOAD FAILED]', err);
       toast.error(err.message || 'Failed to upload inventory file.');
@@ -319,7 +353,7 @@ export function InventoryFilesManager({
       toast.success('✓ File information updated.');
       setIsEditOpen(false);
       setSelectedFile(null);
-      fetchFiles();
+      fetchFiles(true);
     } catch (err: any) {
       toast.error(err.message || 'Failed to update file.');
     } finally {
@@ -355,7 +389,7 @@ export function InventoryFilesManager({
       toast.success(`✓ File moved to ${moveForm.targetBrand}.`);
       setIsMoveOpen(false);
       setSelectedFile(null);
-      fetchFiles();
+      fetchFiles(true);
     } catch (err: any) {
       toast.error(err.message || 'Failed to move file.');
     } finally {
@@ -378,7 +412,7 @@ export function InventoryFilesManager({
       toast.success(`✓ File "${selectedFile.name}" deleted.`);
       setIsDeleteOpen(false);
       setSelectedFile(null);
-      fetchFiles();
+      fetchFiles(true);
     } catch (err: any) {
       toast.error(err.message || 'Failed to delete file.');
     } finally {
@@ -445,6 +479,23 @@ export function InventoryFilesManager({
         )}
       </div>
 
+      {refreshing && filesLoaded && (
+        <div role="status" className="flex items-center gap-2 text-xs font-medium text-[var(--ink-2)]">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--brand)] shrink-0" aria-hidden="true" />
+          <span>Refreshing files...</span>
+        </div>
+      )}
+
+      {filesError && filesLoaded && (
+        <ErrorState
+          inline
+          title="Couldn't refresh files"
+          message={filesError.message}
+          onRetry={filesError.forbidden ? undefined : () => fetchFiles(true)}
+          isRetrying={refreshing}
+        />
+      )}
+
       {/* Files Grid / Empty State */}
       {loading ? (
         <SkeletonRegion
@@ -481,6 +532,14 @@ export function InventoryFilesManager({
             ))}
           </div>
         </SkeletonRegion>
+      ) : filesError && !filesLoaded ? (
+        <ErrorState
+          compact
+          title="Couldn't load files"
+          message={filesError.message}
+          onRetry={filesError.forbidden ? undefined : () => fetchFiles(false)}
+          isRetrying={loading}
+        />
       ) : filteredFiles.length === 0 ? (
         <Card className="mts-surface-secondary rounded-3xl border-dashed border-2 border-[var(--line)] bg-[var(--raised)] p-8 text-center">
           <FileText className="h-10 w-10 text-[var(--ink-3)] mx-auto mb-2" />
@@ -505,7 +564,7 @@ export function InventoryFilesManager({
           )}
         </Card>
       ) : (
-        <div className="space-y-4">
+        <div className={cn('space-y-4 transition-opacity', refreshing && 'opacity-80')}>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {paginatedFiles.data.map(file => {
               const safeFileUrl = sanitizeSafeFilePreviewUrl(file.url);
