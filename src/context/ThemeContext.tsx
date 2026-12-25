@@ -72,6 +72,8 @@ interface ThemeContextType {
   userPreference: ThemePreference;
   sidebarSurface: SidebarSurface;
   setSidebarSurface: (surface: SidebarSurface) => void;
+  showIdleSanta: boolean;
+  setShowIdleSanta: (enabled: boolean) => void;
   globalTheme: GlobalThemeConfig;
   effectiveTheme: ThemeId;
   isDarkMode: boolean;
@@ -124,6 +126,7 @@ const DEFAULT_GLOBAL_THEME: GlobalThemeConfig = {
 export const MTSLAB_GLOBAL_THEME_STORAGE_KEY = 'mtslab-global-theme';
 export const MTSLAB_THEME_PREFERENCE_STORAGE_KEY = 'mtslab-theme-preference';
 export const MTSLAB_SIDEBAR_SURFACE_STORAGE_KEY = 'mtslab-sidebar-surface';
+export const MTSLAB_SHOW_IDLE_SANTA_STORAGE_KEY = 'mtslab-christmas-idle-santa';
 
 export const VALID_THEME_IDS: readonly ThemeId[] = [
   'light',
@@ -295,6 +298,25 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       root.removeAttribute('data-sidebar-surface');
     }
   }, [sidebarSurface]);
+
+  // Individual user preference: show idle Santa flyby animation during Christmas (default enabled)
+  const [showIdleSanta, setShowIdleSantaState] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      const saved = localStorage.getItem(MTSLAB_SHOW_IDLE_SANTA_STORAGE_KEY);
+      if (saved === 'false') return false;
+      if (saved === 'true') return true;
+    } catch (_) {}
+    return true;
+  });
+
+  const setShowIdleSanta = useCallback((enabled: boolean) => {
+    const next = Boolean(enabled);
+    setShowIdleSantaState(next);
+    try {
+      localStorage.setItem(MTSLAB_SHOW_IDLE_SANTA_STORAGE_KEY, String(next));
+    } catch (_) {}
+  }, []);
 
   // Real-time Operating System Color-Scheme Tracking for System Preference
   const [systemIsDark, setSystemIsDark] = useState<boolean>(() => {
@@ -660,6 +682,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       userPreference,
       sidebarSurface,
       setSidebarSurface,
+      showIdleSanta,
+      setShowIdleSanta,
       globalTheme,
       effectiveTheme,
       isDarkMode,
@@ -685,6 +709,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       userPreference,
       sidebarSurface,
       setSidebarSurface,
+      showIdleSanta,
+      setShowIdleSanta,
       globalTheme,
       effectiveTheme,
       isDarkMode,

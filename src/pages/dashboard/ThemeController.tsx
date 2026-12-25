@@ -43,6 +43,8 @@ import {
   FestivalDecorations,
 } from '@/components/theme/FestivalDecorations';
 import { ChristmasSnowfall } from '@/components/theme/ChristmasSnowfall';
+import { triggerSantaTestFlyby } from '@/components/theme/santaFlightPaths';
+import { Play } from 'lucide-react';
 
 interface ThemeColorPreview {
   bg: string;
@@ -350,6 +352,8 @@ export default function ThemeController() {
     setPreviewTheme,
     sidebarSurface,
     setSidebarSurface,
+    showIdleSanta,
+    setShowIdleSanta,
     applyGlobalTheme,
     resetToDefault,
     cancelPreview,
@@ -1051,6 +1055,51 @@ export default function ThemeController() {
               forcedDarkMode={resolvedSandboxPolarity === 'dark'}
               customGreeting={customGreeting}
             />
+          )}
+
+          {sandboxMeta.id === 'christmas' && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-lg border border-[var(--border-default)] bg-[var(--surface-secondary)] min-w-0">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[var(--text-primary)]">
+                  Full-Screen Santa Flyby
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                  Flies across the entire viewport on diagonal, zigzag, and curved paths after 3 minutes of inactivity.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <label className="inline-flex items-center gap-2 min-h-[40px] sm:min-h-[34px] px-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--surface-primary)] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={showIdleSanta}
+                    onChange={(e) => setShowIdleSanta(e.target.checked)}
+                    aria-label="Show idle Santa animation"
+                    className="w-4 h-4 rounded accent-[var(--text-primary)] cursor-pointer"
+                  />
+                  <span className="text-xs font-medium text-[var(--text-primary)] whitespace-nowrap">
+                    Show idle Santa animation
+                  </span>
+                </label>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const launched = triggerSantaTestFlyby();
+                    if (launched) {
+                      toast.info('Launching full-screen Santa flyby test.');
+                    } else {
+                      toast.error('Santa overlay is unavailable right now. Please refresh or disable reduced motion.');
+                    }
+                  }}
+                  className="min-h-[40px] sm:min-h-[34px] px-3 text-xs font-medium rounded-lg border-[var(--border-default)] bg-[var(--surface-primary)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Play className="w-3.5 h-3.5 mr-1.5 shrink-0" strokeWidth={1.75} />
+                  Test Flyby
+                </Button>
+              </div>
+            </div>
           )}
 
           {/* Framed Browser / Workspace Preview Viewport */}

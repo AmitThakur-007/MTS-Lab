@@ -1035,24 +1035,30 @@
 /* ==========================================================================
    Seasonal Decorative Animations (GPU-Composited & Reduced-Motion Compliant)
    ========================================================================== */
-@keyframes mtsSleighTransit {
-  0% {
-    transform: translate3d(105%, 0, 0);
-    opacity: 0;
-  }
-  5% {
-    opacity: 1;
-  }
-  44% {
-    opacity: 1;
+@keyframes mtsReindeerStrideA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(-115%, -4px, 0);
-    opacity: 0;
+    transform: translate3d(0, -2.5px, 0);
   }
-  100% {
-    transform: translate3d(-115%, -4px, 0);
-    opacity: 0;
+}
+
+@keyframes mtsReindeerStrideB {
+  0%, 100% {
+    transform: translate3d(0, -2px, 0);
+  }
+  50% {
+    transform: translate3d(0, 2px, 0);
+  }
+}
+
+@keyframes mtsSantaScarfSway {
+  0%, 100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: rotate(2.5deg);
   }
 }
 
@@ -1078,9 +1084,20 @@
   }
 }
 
-.mts-sleigh-track {
-  animation: mtsSleighTransit 28s cubic-bezier(0.37, 0, 0.63, 1) infinite;
-  will-change: transform, opacity;
+.mts-reindeer-stride-a {
+  animation: mtsReindeerStrideA 0.72s ease-in-out infinite;
+  will-change: transform;
+}
+
+.mts-reindeer-stride-b {
+  animation: mtsReindeerStrideB 0.72s ease-in-out infinite;
+  will-change: transform;
+}
+
+.mts-santa-scarf {
+  transform-origin: 84px 64px;
+  animation: mtsSantaScarfSway 1.15s ease-in-out infinite;
+  will-change: transform;
 }
 
 .mts-newyear-particle {
@@ -1094,7 +1111,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mts-sleigh-track,
+  .mts-reindeer-stride-a,
+  .mts-reindeer-stride-b,
+  .mts-santa-scarf,
   .mts-newyear-particle,
   .mts-newyear-burst {
     animation: none !important;

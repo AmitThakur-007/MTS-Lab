@@ -1,7 +1,7 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { useAppTheme, ThemeId } from '@/context/ThemeContext';
-import christmasSantaImg from '@/assets/images/christmas_santa_reindeer_1798191310978.jpg';
+import { SantaReindeerArtwork } from './SantaReindeerArtwork';
 
 interface FestivalDecorationsProps {
   forcedTheme?: ThemeId;
@@ -579,35 +579,18 @@ export const FestivalDecorations: React.FC<FestivalDecorationsProps> = ({
         )}
         aria-label="Christmas Festival Greeting"
       >
-        {/* Decorative Non-Interactive Santa Claus & Reindeer Sky Track */}
+        {/* Static Transparent Preview Illustration (Full-screen flyby runs via viewport portal overlay) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none hidden md:block absolute inset-y-0 right-0 w-[52%] lg:w-[46%] overflow-hidden"
+          className="pointer-events-none hidden md:flex items-center justify-end absolute inset-y-0 right-4 w-[40%] lg:w-[36%]"
         >
-          <div
-            className={cn(
-              "absolute inset-0",
-              resolvedDark
-                ? "bg-gradient-to-l from-[#0B2E20]/85 via-[#0B2E20]/30 to-transparent"
-                : "bg-gradient-to-l from-[#0B2E20]/14 via-[#14532D]/6 to-transparent"
-            )}
-          />
-          <div className="mts-sleigh-track absolute inset-y-1.5 right-3 flex items-center justify-end">
-            <div className="relative h-full aspect-[16/9] max-h-[82px] rounded-xl overflow-hidden border border-[#D6B15E]/40 bg-[#0B2E20] shadow-sm">
-              <img
-                src={christmasSantaImg}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                className="w-full h-full object-cover object-center opacity-95"
-              />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#0B2E20]/45 via-transparent to-[#0B2E20]/35" />
-            </div>
+          <div className="w-full max-w-[230px] opacity-90">
+            <SantaReindeerArtwork isDarkMode={resolvedDark} staticPose />
           </div>
         </div>
 
         {/* Main Accessible Greeting Content (Strictly Above Decorative Layer) */}
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 md:pr-[44%] lg:pr-[42%]">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 md:pr-[40%] lg:pr-[37%]">
           <div className="flex items-center gap-3 min-w-0">
             <ChristmasArtwork className="w-12 h-12 sm:w-14 sm:h-14" />
             <div className="min-w-0">
@@ -650,19 +633,13 @@ export const FestivalDecorations: React.FC<FestivalDecorationsProps> = ({
             </div>
           </div>
 
-          {/* Compact Static/Proportional Santa Vignette on Small Screens (< md) */}
+          {/* Compact Static Transparent Santa Vignette on Small Screens (< md) */}
           <div
             aria-hidden="true"
             className="pointer-events-none md:hidden flex items-center justify-end shrink-0"
           >
-            <div className="w-28 sm:w-36 aspect-[16/9] rounded-xl overflow-hidden border border-[#D6B15E]/40 bg-[#0B2E20] shadow-xs">
-              <img
-                src={christmasSantaImg}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                className="w-full h-full object-cover object-center"
-              />
+            <div className="w-32 sm:w-40 opacity-90">
+              <SantaReindeerArtwork isDarkMode={resolvedDark} staticPose />
             </div>
           </div>
         </div>

@@ -129,6 +129,8 @@ export default function Settings() {
     globalTheme,
     isFestivalEnforced,
     supportsAppearanceSwitch,
+    showIdleSanta,
+    setShowIdleSanta,
     setUserPreference,
     isThemeLoading,
     themeError,
@@ -948,6 +950,31 @@ export default function Settings() {
                     );
                   })}
                 </div>
+
+                {effectiveTheme === 'christmas' && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)]">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[var(--text-primary)]">
+                        Show idle Santa animation
+                      </p>
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                        Personal preference only. Launches a full-screen Christmas flyby after 3 minutes of inactivity without changing the global theme.
+                      </p>
+                    </div>
+                    <label className="inline-flex items-center gap-2 min-h-[40px] px-3 rounded-lg border border-[var(--border-default)] bg-[var(--surface-primary)] cursor-pointer select-none shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={showIdleSanta}
+                        onChange={(e) => setShowIdleSanta(e.target.checked)}
+                        aria-label="Show idle Santa animation"
+                        className="w-4 h-4 rounded accent-[var(--accent-primary)] cursor-pointer"
+                      />
+                      <span className="text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                        {showIdleSanta ? 'Enabled' : 'Disabled'}
+                      </span>
+                    </label>
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}
