@@ -85,10 +85,14 @@ test('5. Frontend ForgotPassword page enforces staff-only recovery and requires 
   const forgotPath = path.join(projectRoot, 'src/pages/ForgotPassword.tsx');
   const content = fs.readFileSync(forgotPath, 'utf-8');
 
-  // Verify staff email requirement
+  // Verify inclusive email label and updated success message (no staff-only copy)
   assert.ok(
-    content.includes('Staff Email Address'),
-    'Frontend specifies Staff Email Address requirement'
+    content.includes('Email Address'),
+    'Frontend specifies Email Address input label'
+  );
+  assert.ok(
+    !/staff/i.test(content),
+    'Frontend must not contain staff-only wording'
   );
   assert.ok(
     content.includes('A 6-digit recovery code has been sent to your email.'),
@@ -155,7 +159,7 @@ test('8. Login and ForgotPassword use generic placeholders without staff-specifi
     'Login email/username field has generic placeholder'
   );
   assert.ok(
-    forgotContent.includes('placeholder="Enter your email address"'),
+    forgotContent.includes('placeholder="name@example.com"'),
     'ForgotPassword email field has generic placeholder'
   );
 

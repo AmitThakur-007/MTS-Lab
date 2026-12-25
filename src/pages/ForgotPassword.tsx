@@ -318,68 +318,66 @@ export default function ForgotPassword() {
           className="w-full max-w-[440px] mx-auto"
         >
           {/* Main Card */}
-          <Card className="border border-border border-[#E2E8F0] dark:border-[#1E293B] bg-card dark:bg-[#111827] text-card-foreground shadow-[0_1px_3px_rgba(15,23,42,0.05),0_10px_28px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_16px_40px_-14px_rgba(0,0,0,0.6)] rounded-2xl overflow-hidden py-0 gap-0 transition-colors">
+          <Card className="border border-border dark:border-[#1E293B] bg-card dark:bg-[#111827] text-card-foreground dark:text-[#F8FAFC] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_18px_44px_-16px_rgba(0,0,0,0.65)] rounded-2xl overflow-hidden py-0 gap-0 transition-colors duration-200">
             <AnimatePresence mode="wait">
               {step === 'EMAIL' ? (
                 <motion.div
                   key="step-email"
-                  initial={prefersReducedMotion ? false : { opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={prefersReducedMotion ? undefined : { opacity: 0 }}
-                  transition={{ duration: transitionDuration }}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+                  transition={{ duration: transitionDuration, ease: [0.16, 1, 0.3, 1] }}
                 >
-                  <CardHeader className="px-5 sm:px-8 pt-8 pb-4 text-center space-y-2.5">
+                  <CardHeader className="px-6 sm:px-8 pt-8 sm:pt-9 pb-5 text-center space-y-2.5">
                     <div
-                      className="mx-auto w-11 h-11 rounded-xl bg-slate-100 dark:bg-[#090D16] border border-[#E2E8F0] dark:border-[#334155] text-[#0F172A] dark:text-sky-400 flex items-center justify-center mb-1"
+                      className="mx-auto w-11 h-11 rounded-xl bg-slate-100 dark:bg-[#0B1120] border border-slate-200 dark:border-[#263244] text-[#0F172A] dark:text-sky-400 flex items-center justify-center mb-1"
                       aria-hidden="true"
                     >
                       <KeyRound className="h-5 w-5" strokeWidth={1.75} />
                     </div>
-                    <CardTitle className="text-2xl font-bold text-[#0F172A] dark:text-[#F8FAFC] tracking-tight">
+                    <CardTitle className="text-2xl font-bold text-[#0F172A] dark:text-[#F8FAFC] tracking-tight text-balance">
                       Forgot Password?
                     </CardTitle>
-                    <CardDescription className="text-sm text-[#475569] dark:text-[#94A3B8] max-w-[340px] mx-auto leading-relaxed">
-                      Enter the email registered with your staff account to receive recovery instructions and a secure verification code.
+                    <CardDescription className="text-sm text-[#475569] dark:text-[#94A3B8] max-w-[360px] mx-auto leading-relaxed">
+                      Enter the email address associated with your account, and we&apos;ll send a verification code to reset your password.
                     </CardDescription>
                   </CardHeader>
 
-                  {/* Informational Staff Policy Guarantee Notice */}
-                  <div className="mx-5 sm:mx-8 mt-1 mb-4 p-3.5 rounded-xl bg-slate-50 dark:bg-[#090D16]/75 border border-[#E2E8F0] dark:border-[#1E293B] text-[#475569] dark:text-[#94A3B8] text-xs flex items-start gap-2.5">
-                    <Info className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+                  {/* Security Info Banner */}
+                  <div className="mx-6 sm:mx-8 mb-5 px-3.5 py-3 rounded-xl bg-slate-50 dark:bg-[#0B1120] border border-slate-200/90 dark:border-[#1E293B] text-[#334155] dark:text-[#CBD5E1] text-xs flex items-start gap-2.5">
+                    <Info className="h-4 w-4 text-sky-700 dark:text-sky-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
                     <p className="leading-relaxed text-[12px] font-medium">
-                      Password recovery is restricted to verified staff accounts. Recovery codes are delivered directly to registered staff mailboxes.
+                      For your security, recovery codes are sent only to verified account inboxes and expire after a short window.
                     </p>
                   </div>
 
                   <form onSubmit={handleSendResetRequest} noValidate aria-busy={loading}>
-                    <CardContent className="space-y-4 px-5 sm:px-8 pt-1 pb-2">
-                      <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <label htmlFor="recovery-email" className="text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                            Staff Email Address
-                          </label>
-                          <span className="text-[11px] text-[#475569] dark:text-[#94A3B8] font-medium">
-                            Registered Staff Only
-                          </span>
-                        </div>
+                    <CardContent className="space-y-4 px-6 sm:px-8 pt-0 pb-2">
+                      <div className="space-y-2">
+                        <label
+                          htmlFor="recovery-email"
+                          className="block text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9] tracking-[0.01em]"
+                        >
+                          Email Address
+                        </label>
                         <div className="relative">
                           <Mail
-                            className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-400 pointer-events-none"
+                            className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 dark:text-slate-400 pointer-events-none"
                             strokeWidth={1.75}
                             aria-hidden="true"
                           />
                           <Input
                             id="recovery-email"
                             type="email"
-                            placeholder="Enter your email address"
+                            placeholder="name@example.com"
                             value={email}
                             onChange={(e) => {
                               setEmail(e.target.value);
                               if (errorMessage) setErrorMessage(null);
                             }}
-                            className={`pl-10 pr-3.5 h-11 rounded-lg border-slate-300 dark:border-[#334155] bg-white dark:bg-[#090D16] text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-slate-400 dark:placeholder:text-slate-400 focus-visible:bg-white dark:focus-visible:bg-[#090D16] focus-visible:border-sky-600 dark:focus-visible:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-600/20 dark:focus-visible:ring-sky-400/25 transition-colors font-normal ${
+                            className={`pl-10 pr-3.5 h-11 rounded-lg border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-slate-500 dark:placeholder:text-slate-400 focus-visible:bg-white dark:focus-visible:bg-[#0B1120] focus-visible:border-sky-600 dark:focus-visible:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-600/25 dark:focus-visible:ring-sky-400/30 transition-colors duration-150 font-normal ${
                               errorMessage
-                                ? 'border-rose-500 dark:border-rose-500 focus-visible:border-rose-600 dark:focus-visible:border-rose-400 focus-visible:ring-rose-500/20'
+                                ? 'border-rose-500 dark:border-rose-400 focus-visible:border-rose-600 dark:focus-visible:border-rose-400 focus-visible:ring-rose-500/25'
                                 : ''
                             }`}
                             required
@@ -391,11 +389,11 @@ export default function ForgotPassword() {
                           />
                         </div>
 
-                        {/* Associated Email Input Validation Error */}
+                        {/* Inline Email Validation & Status Feedback */}
                         {errorMessage && (
                           <div
                             id="recovery-email-error"
-                            className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-200 text-xs flex items-start gap-2.5 mt-2"
+                            className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/75 text-rose-900 dark:text-rose-200 text-xs flex items-start gap-2.5 mt-2"
                             role="alert"
                             aria-live="polite"
                           >
@@ -406,16 +404,16 @@ export default function ForgotPassword() {
                       </div>
                     </CardContent>
 
-                    <CardFooter className="px-6 sm:px-8 pb-8 pt-3 flex flex-col gap-3 bg-transparent">
+                    <CardFooter className="px-6 sm:px-8 pb-8 sm:pb-9 pt-4 flex flex-col gap-3 bg-transparent">
                       <Button
                         type="submit"
-                        className="w-full h-11 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white dark:bg-sky-500 dark:hover:bg-sky-400 dark:text-[#090D16] font-semibold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#111827]"
+                        className="w-full h-11 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white dark:bg-sky-500 dark:hover:bg-sky-400 dark:text-[#090D16] font-semibold text-sm transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#111827]"
                         disabled={loading || !email.trim()}
                       >
                         {loading ? (
-                          <span className="inline-flex items-center gap-2">
-                            <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
-                            <span>Verifying Staff Account...</span>
+                          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                            <Loader2 className="h-4 w-4 animate-spin shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            <span>Sending Recovery Code...</span>
                           </span>
                         ) : (
                           'Send Recovery Code'
@@ -424,10 +422,10 @@ export default function ForgotPassword() {
 
                       <Link
                         to="/login"
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-2 text-xs font-semibold text-[#475569] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#F8FAFC] transition-colors rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 text-xs font-semibold text-[#475569] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#F8FAFC] transition-colors duration-150 rounded-lg whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#111827]"
                       >
-                        <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Return to Sign In</span>
+                        <ArrowLeft className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Back to Sign In</span>
                       </Link>
                     </CardFooter>
                   </form>
@@ -461,8 +459,8 @@ export default function ForgotPassword() {
                     </CardDescription>
                   </CardHeader>
 
-                  {/* Mandatory Uniform Privacy Notice */}
-                  <div className="mx-5 sm:mx-8 mt-1 mb-3 p-3.5 rounded-xl bg-slate-50 dark:bg-[#090D16]/75 border border-[#E2E8F0] dark:border-[#1E293B] text-[#475569] dark:text-[#94A3B8] text-xs flex items-start gap-2.5">
+                  {/* Recovery Code Sent Notice */}
+                  <div className="mx-6 sm:mx-8 mt-1 mb-4 px-3.5 py-3 rounded-xl bg-slate-50 dark:bg-[#0B1120] border border-slate-200/90 dark:border-[#1E293B] text-[#334155] dark:text-[#CBD5E1] text-xs flex items-start gap-2.5">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
                     <p className="leading-relaxed text-[12px] font-medium">
                       {submittedNotice || MANDATORY_PRIVACY_NOTICE}
@@ -583,8 +581,8 @@ export default function ForgotPassword() {
       </main>
 
       {/* Footer */}
-      <footer className="relative z-10 w-full py-4 px-4 sm:px-6 text-center text-xs text-[#475569] dark:text-[#94A3B8] border-t border-border dark:border-[#1E293B] bg-white/85 dark:bg-[#090D16]/90 backdrop-blur-sm transition-colors">
-        &copy; {new Date().getFullYear()} MTS Lab. Authorized Personnel Only. Confidential &amp; Encrypted.
+      <footer className="relative z-10 w-full py-4 px-4 sm:px-6 text-center text-xs text-[#475569] dark:text-[#94A3B8] border-t border-slate-200 dark:border-[#1E293B] bg-white/85 dark:bg-[#090D16]/90 backdrop-blur-sm transition-colors duration-200">
+        &copy; 2026 MTS Lab. All rights reserved. Encrypted in transit.
       </footer>
     </div>
   );
