@@ -4658,7 +4658,8 @@ function maskEmailAddress(email) {
   }
   return `${local[0]}***${local[local.length - 1]}@${domain}`;
 }
-var UNIFORM_FORGOT_PASSWORD_MESSAGE = "If an account exists for this email address, password-reset instructions will be sent shortly. Please check your inbox and spam folder.";
+var EMAIL_NOT_REGISTERED_MESSAGE = "This email is not registered.";
+var FORGOT_PASSWORD_SUCCESS_MESSAGE = "A 6-digit recovery code has been sent to your email.";
 var AUTHORIZED_STAFF_ROLES = [
   "SUPER_ADMIN",
   "ADMIN",
@@ -4686,7 +4687,7 @@ function runAfterResponse(promise) {
 router.post("/forgot-password", async (req, res) => {
   const startedAt = Date.now();
   const minResponseMs = 150;
-  const sendUniformResponse = async (normalizedEmail, ticketId) => {
+  const sendSuccessResponse = async (normalizedEmail, ticketId) => {
     const elapsed = Date.now() - startedAt;
     const jitter = crypto8.randomInt(0, 40);
     const remaining = minResponseMs + jitter - elapsed;
@@ -4695,11 +4696,16 @@ router.post("/forgot-password", async (req, res) => {
     }
     return res.status(200).json({
       success: true,
-      message: UNIFORM_FORGOT_PASSWORD_MESSAGE,
+      message: FORGOT_PASSWORD_SUCCESS_MESSAGE,
       resetTicket: ticketId,
       emailMasked: maskEmailAddress(normalizedEmail)
     });
   };
+  const sendNotRegisteredResponse = () => res.status(400).json({
+    success: false,
+    error: EMAIL_NOT_REGISTERED_MESSAGE,
+    message: EMAIL_NOT_REGISTERED_MESSAGE
+  });
   try {
     const clientIp = getClientIp(req);
     const ipLimit = await checkRateLimitShared("forgot-password-ip", clientIp, 15, 15 * 60 * 1e3);
@@ -4739,7 +4745,7 @@ router.post("/forgot-password", async (req, res) => {
           enteredEmail: normalizedEmail
         }
       });
-      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
+      return sendNotRegisteredResponse();
     }
     const userRole = user.role ? user.role.toUpperCase().replace(/\s+/g, "_").trim() : "";
     const normalizedRole = userRole === "SUPERADMIN" ? "SUPER_ADMIN" : userRole === "HEAD_TECHNICIAN" || userRole === "LEADTECHNICIAN" ? "LEAD_TECHNICIAN" : userRole;
@@ -4757,7 +4763,7 @@ router.post("/forgot-password", async (req, res) => {
           role: user.role
         }
       });
-      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
+      return sendNotRegisteredResponse();
     }
     if (user.deletedAt || user.isActive === false || user.accountStatus === "REJECTED" || user.accountStatus === "DISABLED" || user.accountStatus === "SUSPENDED" || user.accountStatus === "PENDING") {
       await logAudit({
@@ -4774,7 +4780,7 @@ router.post("/forgot-password", async (req, res) => {
           isActive: user.isActive
         }
       });
-      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
+      return sendNotRegisteredResponse();
     }
     const { data: recentOtps } = await supabaseAdmin.from("OTPVerification").select("createdAt").eq("userId", user.id).eq("purpose", "PASSWORD_RESET").order("createdAt", { ascending: false }).limit(1);
     if (recentOtps && recentOtps.length > 0) {
@@ -4791,7 +4797,7 @@ router.post("/forgot-password", async (req, res) => {
           userAgent: req.headers["user-agent"] || null,
           details: { purpose: "PASSWORD_RESET", elapsedMs }
         });
-        return await sendUniformResponse(normalizedEmail, syntheticTicketId);
+        return await sendSuccessResponse(normalizedEmail, syntheticTicketId);
       }
     }
     const { data: resetIssueRows, error: resetIssueErr } = await supabaseAdmin.rpc("check_and_record_otp_issue", {
@@ -4803,7 +4809,7 @@ router.post("/forgot-password", async (req, res) => {
     });
     if (resetIssueErr) {
       console.error("[PASSWORD RESET OTP LIMIT ERROR]", resetIssueErr);
-      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
+      return await sendSuccessResponse(normalizedEmail, syntheticTicketId);
     }
     const resetIssueState = Array.isArray(resetIssueRows) ? resetIssueRows[0] : resetIssueRows;
     if (!resetIssueState?.allowed) {
@@ -4817,7 +4823,7 @@ router.post("/forgot-password", async (req, res) => {
         userAgent: req.headers["user-agent"] || null,
         details: { purpose: "PASSWORD_RESET", reason: resetIssueState?.reason }
       });
-      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
+      return await sendSuccessResponse(normalizedEmail, syntheticTicketId);
     }
     await supabaseAdmin.from("OTPVerification").update({ isUsed: true }).eq("userId", user.id).eq("purpose", "PASSWORD_RESET").eq("isUsed", false);
     const secureCode = crypto8.randomInt(1e5, 1e6).toString();
@@ -4902,7 +4908,7 @@ If you did not request this, please disregard.`
       });
     })();
     runAfterResponse(emailDispatchTask);
-    return await sendUniformResponse(normalizedEmail, otpId);
+    return await sendSuccessResponse(normalizedEmail, otpId);
   } catch (err) {
     console.error("[FORGOT PASSWORD ERROR]", err);
     return res.status(500).json({ error: "Failed to process forgot password request." });

@@ -33,13 +33,16 @@ test('Scenario 1: Email exists in Staff Management -> Recovery process may proce
   assert.ok(authRoute.includes("to: user.email"), 'Sends recovery email to database-verified staff address');
 });
 
-test('Scenario 2: Email does not exist in Staff Management -> Uniform response; no code generated or sent', () => {
+test('Scenario 2: Email does not exist in Staff Management -> Return 400 "This email is not registered."; no code generated or sent', () => {
   const authRoute = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
-  const uniformMsg = 'If an account exists for this email address, password-reset instructions will be sent shortly. Please check your inbox and spam folder.';
-  assert.ok(authRoute.includes(uniformMsg), 'Backend returns uniform anti-enumeration recovery message');
-  assert.ok(authRoute.includes('UNIFORM_FORGOT_PASSWORD_MESSAGE'), 'Constant UNIFORM_FORGOT_PASSWORD_MESSAGE is defined');
+  const notRegisteredMsg = 'This email is not registered.';
+  const successMsg = 'A 6-digit recovery code has been sent to your email.';
+  assert.ok(authRoute.includes(notRegisteredMsg), 'Backend returns "This email is not registered."');
+  assert.ok(authRoute.includes('EMAIL_NOT_REGISTERED_MESSAGE'), 'Constant EMAIL_NOT_REGISTERED_MESSAGE is defined');
+  assert.ok(authRoute.includes(successMsg), 'Backend returns updated active-staff success message');
+  assert.ok(authRoute.includes('FORGOT_PASSWORD_SUCCESS_MESSAGE'), 'Constant FORGOT_PASSWORD_SUCCESS_MESSAGE is defined');
 
-  // Verify that if !user, returns uniform response before any OTP or email
+  // Verify that if !user, returns 400 not-registered response before any OTP or email
   const forgotRoute = authRoute.slice(authRoute.indexOf("router.post('/forgot-password'"));
   const unregisteredCheckIdx = forgotRoute.indexOf('if (!user)');
   const insertOtpIdx = forgotRoute.indexOf("supabaseAdmin.from('OTPVerification').insert");
@@ -47,26 +50,29 @@ test('Scenario 2: Email does not exist in Staff Management -> Uniform response; 
   assert.ok(unregisteredCheckIdx !== -1, 'Checks if user exists in staff table');
   assert.ok(unregisteredCheckIdx < insertOtpIdx, 'Does not insert OTP for unregistered email');
   assert.ok(unregisteredCheckIdx < sendEmailIdx, 'Does not invoke sendEmail for unregistered email');
-  assert.ok(forgotRoute.includes('sendUniformResponse(normalizedEmail, syntheticTicketId)'), 'Returns uniform HTTP 200 response for unregistered email');
+  assert.ok(forgotRoute.includes('return sendNotRegisteredResponse();'), 'Returns HTTP 400 not-registered response for unregistered email');
 
-  // Verify frontend ForgotPassword uses generic privacy notice
+  // Verify frontend ForgotPassword shows success message only on success and errors under email input
   const forgotPage = fs.readFileSync(path.join(projectRoot, 'src/pages/ForgotPassword.tsx'), 'utf-8');
-  assert.ok(forgotPage.includes(uniformMsg), 'Frontend includes generic privacy notice');
-  assert.ok(forgotPage.includes('MANDATORY_PRIVACY_NOTICE'), 'Frontend uses MANDATORY_PRIVACY_NOTICE');
+  assert.ok(forgotPage.includes(successMsg), 'Frontend includes updated active-staff success message');
+  assert.ok(forgotPage.includes('RECOVERY_CODE_SENT_MESSAGE'), 'Frontend uses RECOVERY_CODE_SENT_MESSAGE');
   assert.ok(forgotPage.includes('recovery-email-error'), 'Error is associated with email input');
+  const successCheckIdx = forgotPage.indexOf('if (res?.success)');
+  const setStepOtpIdx = forgotPage.indexOf("setStep('OTP')");
+  assert.ok(successCheckIdx !== -1 && setStepOtpIdx > successCheckIdx, 'Only opens OTP screen when response succeeds');
 });
 
-test('Scenario 3: Email exists only in customer records -> Uniform response; no code sent', () => {
+test('Scenario 3: Email exists only in customer records -> Return 400 "This email is not registered."; no code sent', () => {
   const authRoute = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
   const forgotRoute = authRoute.slice(authRoute.indexOf("router.post('/forgot-password'"));
 
   // Forgot password endpoint must NOT query Customer table
   assert.ok(!forgotRoute.includes(".from('Customer')"), 'Must never query Customer table for staff password recovery');
 
-  // If user role is CUSTOMER, must log denial and return uniform response without sending a code
+  // If user role is CUSTOMER, must log denial and return 400 not-registered response without sending a code
   assert.ok(authRoute.includes("normalizedRole === 'CUSTOMER'"), 'Blocks customer role');
   assert.ok(authRoute.includes("action: 'PASSWORD_RESET_ATTEMPT_NON_STAFF'"), 'Audits non-staff recovery attempt');
-  assert.ok(forgotRoute.includes('return await sendUniformResponse(normalizedEmail, syntheticTicketId);'), 'Returns uniform response for non-staff account');
+  assert.ok(forgotRoute.includes('return sendNotRegisteredResponse();'), 'Returns 400 not-registered response for non-staff account');
 });
 
 test('Scenario 4: Email exists only in repair records -> Reject; no code sent', () => {
@@ -103,7 +109,7 @@ test('Scenario 7: Email contains leading/trailing spaces -> Normalize and verify
   assert.equal(normalized.length, 16);
 });
 
-test('Scenario 8: Staff account is disabled or ineligible -> Reject according to account policy', () => {
+test('Scenario 8: Staff account is disabled or ineligible -> Reject with "This email is not registered."', () => {
   const authRoute = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
   assert.ok(authRoute.includes("user.accountStatus === 'REJECTED'"), 'Checks REJECTED status');
   assert.ok(authRoute.includes("user.accountStatus === 'DISABLED'"), 'Checks DISABLED status');
@@ -111,17 +117,18 @@ test('Scenario 8: Staff account is disabled or ineligible -> Reject according to
   assert.ok(authRoute.includes("user.accountStatus === 'PENDING'"), 'Checks PENDING status');
   assert.ok(authRoute.includes("user.isActive === false"), 'Checks isActive flag');
   assert.ok(authRoute.includes("user.deletedAt"), 'Checks soft-deleted status');
+  assert.ok(authRoute.includes("action: 'PASSWORD_RESET_ATTEMPT_INACTIVE_STAFF'"), 'Audits inactive staff recovery attempt');
 });
 
-test('Scenario 9: Email provider fails -> Invalidate OTP, audit failure, return uniform response', () => {
+test('Scenario 9: Email provider fails -> Invalidate OTP, audit failure, return active-staff success response safely', () => {
   const authRoute = fs.readFileSync(path.join(projectRoot, 'api/_server/routes/auth.ts'), 'utf-8');
   const forgotRoute = authRoute.slice(authRoute.indexOf("router.post('/forgot-password'"));
 
-  // On email failure (!emailResult), must invalidate OTP, log failure, and return uniform response (no email discovery oracle)
+  // On email failure (!emailResult), must invalidate OTP and log failure; HTTP response uses sendSuccessResponse
   assert.ok(forgotRoute.includes('if (!emailResult)'), 'Checks emailResult status');
   assert.ok(forgotRoute.includes(".update({ isUsed: true }).eq('id', otpId)"), 'Invalidates OTP challenge on email failure');
   assert.ok(forgotRoute.includes("action: 'OTP_DELIVERY_FAILED'"), 'Logs OTP_DELIVERY_FAILED audit event');
-  assert.ok(forgotRoute.includes('return await sendUniformResponse(normalizedEmail, syntheticTicketId);'), 'Returns uniform response to avoid disclosing account existence on SMTP failure');
+  assert.ok(forgotRoute.includes('return await sendSuccessResponse(normalizedEmail, otpId);'), 'Returns active-staff success response');
 });
 
 test('Scenario 10: Recovery code is expired -> Reject with uniform response (atomic RPC)', () => {
@@ -198,6 +205,7 @@ test('Scenario 16: ForgotPassword screen uses clean, inclusive copy with zero "s
   assert.ok(forgotPage.includes('Forgot Password?'), 'Keeps Forgot Password? heading');
   assert.ok(forgotPage.includes('Send Recovery Code'), 'Keeps Send Recovery Code primary action');
   assert.ok(forgotPage.includes('Return to Sign In'), 'Keeps Return to Sign In link');
+  assert.ok(forgotPage.includes('A 6-digit recovery code has been sent to your email.'), 'Uses updated recovery code sent notice');
   assert.ok(forgotPage.includes('KeyRound') && forgotPage.includes('Mail'), 'Keeps KeyRound and Mail icons');
   assert.ok(forgotPage.includes('dark:bg-[#111827]') && forgotPage.includes('dark:text-[#F8FAFC]'), 'Supports Dark mode tokens');
 
@@ -230,4 +238,214 @@ test('Scenario 16: ForgotPassword screen uses clean, inclusive copy with zero "s
   assert.ok(html.includes('Email Address'));
   assert.ok(html.includes('Send Recovery Code'));
   assert.ok(html.includes('Return to Sign In'));
+});
+
+test('Scenario 17: HTTP integration — POST /api/auth/forgot-password returns 400 "This email is not registered." for unknown/customer/inactive/deleted accounts and 200 for active staff', async () => {
+  const http = await import('node:http');
+  const { createApp } = await import('../api/_server/app');
+  const { supabaseAdmin } = await import('../api/_server/config/supabase');
+
+  interface MockUserRow {
+    id: string;
+    email: string;
+    name: string;
+    role: string;
+    accountStatus: string;
+    isActive: boolean;
+    deletedAt: string | null;
+  }
+
+  const usersDb: MockUserRow[] = [
+    {
+      id: 'user-customer-1',
+      email: 'customer@example.com',
+      name: 'Customer User',
+      role: 'CUSTOMER',
+      accountStatus: 'ACTIVE',
+      isActive: true,
+      deletedAt: null,
+    },
+    {
+      id: 'user-inactive-1',
+      email: 'inactive.staff@mtslab.test',
+      name: 'Inactive Staff',
+      role: 'TECHNICIAN',
+      accountStatus: 'DISABLED',
+      isActive: false,
+      deletedAt: null,
+    },
+    {
+      id: 'user-deleted-1',
+      email: 'deleted.staff@mtslab.test',
+      name: 'Deleted Staff',
+      role: 'TECHNICIAN',
+      accountStatus: 'ACTIVE',
+      isActive: true,
+      deletedAt: '2026-01-01T00:00:00.000Z',
+    },
+    {
+      id: 'user-staff-1',
+      email: 'tech.active@mtslab.test',
+      name: 'Active Technician',
+      role: 'TECHNICIAN',
+      accountStatus: 'ACTIVE',
+      isActive: true,
+      deletedAt: null,
+    },
+  ];
+
+  const insertedOtps: any[] = [];
+  const auditLogs: any[] = [];
+
+  const origRpc = (supabaseAdmin as any).rpc;
+  const origFrom = supabaseAdmin.from;
+  const origFetch = globalThis.fetch;
+  const prevResendKey = process.env.RESEND_API_KEY;
+
+  (supabaseAdmin as any).rpc = async (fnName: string) => {
+    if (fnName === 'consume_shared_rate_limit') {
+      return {
+        data: [{ allowed: true, retry_after_seconds: 0, remaining: 14, is_duplicate: false }],
+        error: null,
+      };
+    }
+    if (fnName === 'check_and_record_otp_issue') {
+      return {
+        data: [{ allowed: true, reason: null }],
+        error: null,
+      };
+    }
+    return { data: null, error: null };
+  };
+
+  (supabaseAdmin as any).from = (table: string) => {
+    const filters: Array<(row: any) => boolean> = [];
+    const chain: any = {
+      select: () => chain,
+      insert: async (rows: any) => {
+        const list = Array.isArray(rows) ? rows : [rows];
+        if (table === 'OTPVerification') {
+          insertedOtps.push(...list);
+        } else if (table === 'AuditLog') {
+          auditLogs.push(...list);
+        }
+        return { data: list, error: null };
+      },
+      update: () => chain,
+      delete: () => chain,
+      ilike: (col: string, val: string) => {
+        filters.push((row) => String(row[col] || '').toLowerCase() === String(val || '').toLowerCase());
+        return chain;
+      },
+      is: (col: string, val: any) => {
+        filters.push((row) => row[col] === val);
+        return chain;
+      },
+      eq: () => chain,
+      order: () => chain,
+      limit: () => chain,
+      then: (resolve: any, reject: any) => {
+        let data: any[] = [];
+        if (table === 'User') {
+          data = usersDb.filter((row) => filters.every((fn) => fn(row)));
+        }
+        return Promise.resolve({ data, error: null }).then(resolve, reject);
+      },
+    };
+    return chain;
+  };
+
+  process.env.RESEND_API_KEY = 're_test_offline_stub';
+  globalThis.fetch = (async (input: any, init?: any) => {
+    const url = String(typeof input === 'string' ? input : input?.url || '');
+    if (url.includes('api.resend.com')) {
+      return new Response(JSON.stringify({ id: 'email_stub_forgot_1' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return origFetch(input, init);
+  }) as typeof fetch;
+
+  const app = createApp();
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${(server.address() as any).port}`;
+
+  const postForgot = async (email: string) => {
+    const res = await fetch(`${baseUrl}/api/auth/forgot-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: baseUrl,
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: JSON.stringify({ email }),
+    });
+    const body = (await res.json()) as any;
+    return { status: res.status, body };
+  };
+
+  try {
+    // 1. Unknown email -> 400 + exact message + 0 OTPs
+    const unknownRes = await postForgot('nobody@example.com');
+    assert.equal(unknownRes.status, 400);
+    assert.deepEqual(unknownRes.body, {
+      success: false,
+      error: 'This email is not registered.',
+      message: 'This email is not registered.',
+    });
+    assert.equal(insertedOtps.length, 0);
+
+    // 2. Customer account -> 400 + exact message + 0 OTPs
+    const customerRes = await postForgot('customer@example.com');
+    assert.equal(customerRes.status, 400);
+    assert.deepEqual(customerRes.body, {
+      success: false,
+      error: 'This email is not registered.',
+      message: 'This email is not registered.',
+    });
+    assert.equal(insertedOtps.length, 0);
+
+    // 3. Inactive staff account -> 400 + exact message + 0 OTPs
+    const inactiveRes = await postForgot('inactive.staff@mtslab.test');
+    assert.equal(inactiveRes.status, 400);
+    assert.deepEqual(inactiveRes.body, {
+      success: false,
+      error: 'This email is not registered.',
+      message: 'This email is not registered.',
+    });
+    assert.equal(insertedOtps.length, 0);
+
+    // 4. Soft-deleted staff account -> 400 + exact message + 0 OTPs
+    const deletedRes = await postForgot('deleted.staff@mtslab.test');
+    assert.equal(deletedRes.status, 400);
+    assert.deepEqual(deletedRes.body, {
+      success: false,
+      error: 'This email is not registered.',
+      message: 'This email is not registered.',
+    });
+    assert.equal(insertedOtps.length, 0);
+
+    // 5. Active staff account -> 200 + new success message + 1 OTP inserted
+    const staffRes = await postForgot('  Tech.Active@MtsLab.Test  ');
+    assert.equal(staffRes.status, 200);
+    assert.equal(staffRes.body.success, true);
+    assert.equal(staffRes.body.message, 'A 6-digit recovery code has been sent to your email.');
+    assert.ok(staffRes.body.resetTicket, 'Returns resetTicket');
+    assert.ok(staffRes.body.emailMasked, 'Returns masked email');
+    assert.equal(insertedOtps.length, 1);
+    assert.equal(insertedOtps[0].email, 'tech.active@mtslab.test');
+    assert.equal(insertedOtps[0].purpose, 'PASSWORD_RESET');
+  } finally {
+    globalThis.fetch = origFetch;
+    if (prevResendKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = prevResendKey;
+    (supabaseAdmin as any).rpc = origRpc;
+    (supabaseAdmin as any).from = origFrom;
+    await new Promise<void>((resolve) => {
+      if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
+      server.close(() => resolve());
+    });
+  }
 });

@@ -2367,8 +2367,10 @@ export function maskEmailAddress(email: string): string {
   return `${local[0]}***${local[local.length - 1]}@${domain}`;
 }
 
-export const UNIFORM_FORGOT_PASSWORD_MESSAGE =
-  'If an account exists for this email address, password-reset instructions will be sent shortly. Please check your inbox and spam folder.';
+export const EMAIL_NOT_REGISTERED_MESSAGE = 'This email is not registered.';
+
+export const FORGOT_PASSWORD_SUCCESS_MESSAGE =
+  'A 6-digit recovery code has been sent to your email.';
 
 export const INVALID_STAFF_EMAIL_MESSAGE =
   'Invalid email address. Please enter the email registered with your staff account.';
@@ -2410,7 +2412,7 @@ function runAfterResponse(promise: Promise<unknown>): void {
 router.post('/forgot-password', async (req: Request, res: Response) => {
   const startedAt = Date.now();
   const minResponseMs = 150;
-  const sendUniformResponse = async (normalizedEmail: string, ticketId: string) => {
+  const sendSuccessResponse = async (normalizedEmail: string, ticketId: string) => {
     const elapsed = Date.now() - startedAt;
     const jitter = crypto.randomInt(0, 40);
     const remaining = minResponseMs + jitter - elapsed;
@@ -2419,11 +2421,17 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
     }
     return res.status(200).json({
       success: true,
-      message: UNIFORM_FORGOT_PASSWORD_MESSAGE,
+      message: FORGOT_PASSWORD_SUCCESS_MESSAGE,
       resetTicket: ticketId,
       emailMasked: maskEmailAddress(normalizedEmail),
     });
   };
+  const sendNotRegisteredResponse = () =>
+    res.status(400).json({
+      success: false,
+      error: EMAIL_NOT_REGISTERED_MESSAGE,
+      message: EMAIL_NOT_REGISTERED_MESSAGE,
+    });
 
   try {
     const clientIp = getClientIp(req);
@@ -2466,9 +2474,8 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
 
     const user = users && users.length > 0 ? users[0] : null;
 
-    // 2. Unregistered Email Handling:
+    // 2. Unregistered or soft-deleted email handling:
     // Do not generate recovery code, do not send email, do not create OTP challenge.
-    // Return uniform HTTP 200 response to prevent staff email discovery.
     if (!user) {
       await logAudit({
         userEmail: normalizedEmail,
@@ -2483,7 +2490,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
         },
       });
 
-      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
+      return sendNotRegisteredResponse();
     }
 
     const userRole = user.role ? user.role.toUpperCase().replace(/\s+/g, '_').trim() : '';
@@ -2505,7 +2512,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
         },
       });
 
-      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
+      return sendNotRegisteredResponse();
     }
 
     // 4. Staff Account Status Eligibility Check
@@ -2533,11 +2540,10 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
         },
       });
 
-      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
+      return sendNotRegisteredResponse();
     }
 
     // Rate-limiting check: enforce a 30-second cooldown between consecutive OTP requests for the same staff user
-    // Return uniform response so cooldown cannot be used to enumerate valid staff emails
     const { data: recentOtps } = await supabaseAdmin
       .from('OTPVerification')
       .select('createdAt')
@@ -2560,11 +2566,11 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
           userAgent: req.headers['user-agent'] || null,
           details: { purpose: 'PASSWORD_RESET', elapsedMs },
         });
-        return await sendUniformResponse(normalizedEmail, syntheticTicketId);
+        return await sendSuccessResponse(normalizedEmail, syntheticTicketId);
       }
     }
 
-    // Enforce cross-code per-user issue/attempt cap (return uniform response to prevent enumeration)
+    // Enforce cross-code per-user issue/attempt cap
     const { data: resetIssueRows, error: resetIssueErr } = await supabaseAdmin.rpc('check_and_record_otp_issue', {
       p_user_id: user.id,
       p_purpose: 'PASSWORD_RESET',
@@ -2574,7 +2580,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
     });
     if (resetIssueErr) {
       console.error('[PASSWORD RESET OTP LIMIT ERROR]', resetIssueErr);
-      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
+      return await sendSuccessResponse(normalizedEmail, syntheticTicketId);
     }
     const resetIssueState = Array.isArray(resetIssueRows) ? resetIssueRows[0] : resetIssueRows;
     if (!resetIssueState?.allowed) {
@@ -2588,7 +2594,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
         userAgent: req.headers['user-agent'] || null,
         details: { purpose: 'PASSWORD_RESET', reason: resetIssueState?.reason },
       });
-      return await sendUniformResponse(normalizedEmail, syntheticTicketId);
+      return await sendSuccessResponse(normalizedEmail, syntheticTicketId);
     }
 
     // Invalidate any previous unused password-reset OTPs for this staff user
@@ -2621,7 +2627,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
     ]);
 
     // Dispatch recovery email AFTER scheduling it with Vercel waitUntil so the HTTP
-    // response never waits on SMTP latency (eliminates email-delivery timing oracle).
+    // response never waits on SMTP latency.
     const requestIp = clientIp;
     const requestUserAgent = req.headers['user-agent'] || null;
     const emailDispatchTask = (async () => {
@@ -2687,7 +2693,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
 
     runAfterResponse(emailDispatchTask);
 
-    return await sendUniformResponse(normalizedEmail, otpId);
+    return await sendSuccessResponse(normalizedEmail, otpId);
   } catch (err: any) {
     console.error('[FORGOT PASSWORD ERROR]', err);
     return res.status(500).json({ error: 'Failed to process forgot password request.' });

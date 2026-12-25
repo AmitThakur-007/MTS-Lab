@@ -23,8 +23,8 @@ import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import BrandLogo from '@/components/BrandLogo';
 import { Tooltip } from '@/components/ui/tooltip';
 
-const MANDATORY_PRIVACY_NOTICE =
-  'If an account exists for this email address, password-reset instructions will be sent shortly. Please check your inbox and spam folder.';
+const RECOVERY_CODE_SENT_MESSAGE =
+  'A 6-digit recovery code has been sent to your email.';
 
 export default function ForgotPassword() {
   const { isDarkMode, setUserPreference } = useAppTheme();
@@ -110,13 +110,13 @@ export default function ForgotPassword() {
 
         setResetTicket(ticket);
         setEmailMasked(masked);
-        setSubmittedNotice(res?.message || MANDATORY_PRIVACY_NOTICE);
+        setSubmittedNotice(res?.message || RECOVERY_CODE_SENT_MESSAGE);
         setStep('OTP');
         setOtpDigits(['', '', '', '', '', '']);
         setOtpExpirySeconds(900); // 15 minutes
         setResendCooldown(60);
         setCanResend(false);
-        toast.success(res?.message || MANDATORY_PRIVACY_NOTICE);
+        toast.success(res?.message || RECOVERY_CODE_SENT_MESSAGE);
 
         setTimeout(() => {
           otpInputRefs.current[0]?.focus();
@@ -229,7 +229,7 @@ export default function ForgotPassword() {
         if (res?.resetTicket) {
           setResetTicket(res.resetTicket);
         }
-        toast.success(res?.message || MANDATORY_PRIVACY_NOTICE);
+        toast.success(res?.message || RECOVERY_CODE_SENT_MESSAGE);
         setResendCooldown(60);
         setCanResend(false);
         setOtpExpirySeconds(900);
@@ -450,11 +450,11 @@ export default function ForgotPassword() {
                     </CardDescription>
                   </CardHeader>
 
-                  {/* Mandatory Uniform Privacy Notice */}
+                  {/* Recovery Code Sent Confirmation */}
                   <div className="mx-5 sm:mx-8 mt-1 mb-3 p-3.5 rounded-xl bg-slate-50 dark:bg-[#090D16]/80 border border-[#E2E8F0] dark:border-[#1E293B] text-[#475569] dark:text-[#CBD5E1] text-xs flex items-start gap-2.5">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
                     <p className="leading-relaxed text-[12px] font-medium">
-                      {submittedNotice || MANDATORY_PRIVACY_NOTICE}
+                      {submittedNotice || RECOVERY_CODE_SENT_MESSAGE}
                     </p>
                   </div>
 

@@ -64,12 +64,13 @@ test('4. Backend /api/auth/forgot-password validates staff eligibility against S
   const routePath = path.join(projectRoot, 'api/_server/routes/auth.ts');
   const content = fs.readFileSync(routePath, 'utf-8');
 
-  const expectedMessage =
-    'Invalid email address. Please enter the email registered with your staff account.';
-
   assert.ok(
-    content.includes(expectedMessage),
-    'Backend returns exact invalid staff email validation message'
+    content.includes('This email is not registered.'),
+    'Backend returns "This email is not registered." for unregistered/non-staff/inactive emails'
+  );
+  assert.ok(
+    content.includes('A 6-digit recovery code has been sent to your email.'),
+    'Backend returns updated recovery code sent message for active staff'
   );
   assert.ok(
     content.includes('AUTHORIZED_STAFF_ROLES'),
@@ -81,22 +82,21 @@ test('4. Backend /api/auth/forgot-password validates staff eligibility against S
   );
 });
 
-test('5. Frontend ForgotPassword page enforces staff-only recovery and requires registered staff email', () => {
+test('5. Frontend ForgotPassword page uses inclusive copy, shows errors under email input, and displays updated success text', () => {
   const forgotPath = path.join(projectRoot, 'src/pages/ForgotPassword.tsx');
   const content = fs.readFileSync(forgotPath, 'utf-8');
 
-  // Verify staff email requirement
   assert.ok(
-    content.includes('Staff Email Address'),
-    'Frontend specifies Staff Email Address requirement'
+    content.includes('Email Address'),
+    'Frontend uses inclusive Email Address label'
   );
   assert.ok(
-    content.includes('If an account exists for this email address, password-reset instructions will be sent shortly. Please check your inbox and spam folder.'),
-    'Frontend includes generic anti-enumeration recovery message'
+    content.includes('A 6-digit recovery code has been sent to your email.'),
+    'Frontend includes updated active-staff recovery code sent message'
   );
   assert.ok(
-    content.includes('MANDATORY_PRIVACY_NOTICE'),
-    'Frontend uses MANDATORY_PRIVACY_NOTICE constant'
+    content.includes('RECOVERY_CODE_SENT_MESSAGE'),
+    'Frontend uses RECOVERY_CODE_SENT_MESSAGE constant'
   );
   assert.ok(
     content.includes('recovery-email-error'),
@@ -155,7 +155,7 @@ test('8. Login and ForgotPassword use generic placeholders without staff-specifi
     'Login email/username field has generic placeholder'
   );
   assert.ok(
-    forgotContent.includes('placeholder="Enter your email address"'),
+    forgotContent.includes('placeholder="name@example.com"'),
     'ForgotPassword email field has generic placeholder'
   );
 
@@ -184,11 +184,10 @@ test('9. Authentication cards integrate with global Theme Controller and elimina
   assert.ok(loginContent.includes('text-card-foreground'), 'Login card uses text-card-foreground');
   assert.ok(loginContent.includes('border-border'), 'Login uses border-border');
 
-  assert.ok(forgotContent.includes('bg-background'), 'ForgotPassword uses bg-background');
-  assert.ok(forgotContent.includes('text-foreground'), 'ForgotPassword uses text-foreground');
-  assert.ok(forgotContent.includes('bg-card'), 'ForgotPassword card uses bg-card');
-  assert.ok(forgotContent.includes('text-card-foreground'), 'ForgotPassword card uses text-card-foreground');
-  assert.ok(forgotContent.includes('border-border'), 'ForgotPassword uses border-border');
+  assert.ok(forgotContent.includes('bg-[#F8FAFC] dark:bg-[#090D16]'), 'ForgotPassword supports light and dark page surfaces');
+  assert.ok(forgotContent.includes('text-[#0F172A] dark:text-[#F8FAFC]'), 'ForgotPassword uses accessible light and dark foreground text');
+  assert.ok(forgotContent.includes('bg-white dark:bg-[#111827]'), 'ForgotPassword card supports light and dark card backgrounds');
+  assert.ok(forgotContent.includes('border-[#E2E8F0] dark:border-[#1E293B]'), 'ForgotPassword uses light and dark borders');
 
   // Verify transparent/seamless card footers without dark overlay bands
   assert.ok(
@@ -196,7 +195,7 @@ test('9. Authentication cards integrate with global Theme Controller and elimina
     'Login CardFooter has bg-transparent with no horizontal color band'
   );
   assert.ok(
-    forgotContent.includes('CardFooter className="px-6 sm:px-8 pb-8 pt-3 flex flex-col gap-3 bg-transparent"'),
+    forgotContent.includes('CardFooter className="px-5 sm:px-8 pt-3 pb-7 sm:pb-8 flex flex-col gap-3 bg-transparent"'),
     'ForgotPassword CardFooter has bg-transparent with no horizontal color band'
   );
 });
