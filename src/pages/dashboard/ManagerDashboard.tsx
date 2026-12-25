@@ -100,7 +100,8 @@ import {
 } from '@/components/repair/RepairTimelineTracker';
 import { getRepairTimelineMetrics } from '@/lib/repairTimeline';
 import { calculateRepairMetrics } from '@/lib/repairStatus';
-import { StatCardSkeleton, TableSkeleton, ManagerWorkloadTrackerSkeleton } from '@/components/common/SkeletonLoaders';
+import { StatCardSkeleton, ManagerWorkloadTrackerSkeleton } from '@/components/common/SkeletonLoaders';
+import { SkeletonRegion, SkeletonResponsiveTable } from '@/components/common/SkeletonShapes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDashboardSidebar } from '@/context/SidebarContext';
 
@@ -736,20 +737,23 @@ export default function ManagerDashboard() {
 
       {/* 2. Operations Overview KPI Metrics Grid */}
       {loading && !hasCachedRepairs ? (
-        <div
-          role="status"
-          aria-busy="true"
-          aria-label="Loading manager operations summary"
-          className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 min-w-0"
+        <SkeletonRegion
+          label="Loading manager operations summary..."
+          ariaLabel="Loading manager operations summary"
+          className="motion-reduce:animate-none"
         >
-          <span className="sr-only">Loading manager operations summary...</span>
-          <StatCardSkeleton className="rounded-3xl" />
-          <StatCardSkeleton className="rounded-3xl" />
-          <StatCardSkeleton className="rounded-3xl" />
-          <StatCardSkeleton className="rounded-3xl" />
-          <StatCardSkeleton className="rounded-3xl" />
-          <StatCardSkeleton className="rounded-3xl" />
-        </div>
+          <div
+            aria-hidden="true"
+            className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 min-w-0"
+          >
+            <StatCardSkeleton className="rounded-3xl" />
+            <StatCardSkeleton className="rounded-3xl" />
+            <StatCardSkeleton className="rounded-3xl" />
+            <StatCardSkeleton className="rounded-3xl" />
+            <StatCardSkeleton className="rounded-3xl" />
+            <StatCardSkeleton className="rounded-3xl" />
+          </div>
+        </SkeletonRegion>
       ) : (
         <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 min-w-0">
           {/* Total Repairs */}
@@ -985,25 +989,28 @@ export default function ManagerDashboard() {
 
       {/* 4. Dedicated Repair Timeline & Bottleneck Monitor Banner */}
       {loading && !hasCachedRepairs ? (
-        <div
-          role="status"
-          aria-busy="true"
-          aria-label="Loading repair timeline metrics"
-          className="mts-surface-card rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+        <SkeletonRegion
+          label="Loading repair timeline metrics..."
+          ariaLabel="Loading repair timeline metrics"
+          className="motion-reduce:animate-none"
         >
-          <span className="sr-only">Loading repair timeline metrics...</span>
-          <div className="flex items-center gap-3">
-            <Skeleton className="w-9 h-9 rounded-xl shrink-0" />
-            <div className="space-y-1.5">
-              <Skeleton className="h-4 w-48" />
-              <Skeleton className="h-3 w-64 max-w-full" />
+          <div
+            aria-hidden="true"
+            className="mts-surface-card rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[var(--shadow)]"
+          >
+            <div className="flex items-center gap-3">
+              <Skeleton className="w-9 h-9 rounded-xl shrink-0" />
+              <div className="space-y-1.5">
+                <Skeleton className="h-4 w-48" />
+                <Skeleton className="h-3 w-64 max-w-full" />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-9 w-32 rounded-xl" />
+              <Skeleton className="h-9 w-32 rounded-xl" />
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Skeleton className="h-9 w-32 rounded-xl" />
-            <Skeleton className="h-9 w-32 rounded-xl" />
-          </div>
-        </div>
+        </SkeletonRegion>
       ) : (
         <RepairTimelineOverviewBanner
           repairs={repairs}
@@ -1203,9 +1210,18 @@ export default function ManagerDashboard() {
         </div>
 
         {loading && !hasCachedRepairs ? (
-          <div className="bg-[var(--surface)] rounded-[32px] border border-[var(--line)] p-6 shadow-sm">
-            <TableSkeleton rows={8} columns={8} />
-          </div>
+          <SkeletonRegion
+            label="Loading dispatch and repair records..."
+            ariaLabel="Loading dispatch and repair records"
+            className="motion-reduce:animate-none"
+          >
+            <SkeletonResponsiveTable
+              rows={8}
+              columns={8}
+              breakpoint="lg"
+              mobileCardsCount={4}
+            />
+          </SkeletonRegion>
         ) : filteredRepairs.length === 0 ? (
           <Card className="rounded-[36px] border-[var(--line)] p-12 text-center bg-[var(--surface)]">
             <Smartphone className="h-12 w-12 text-[var(--ink-3)] mx-auto mb-3" />

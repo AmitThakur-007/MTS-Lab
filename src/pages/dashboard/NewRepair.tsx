@@ -1412,7 +1412,10 @@ export default function NewRepair() {
                     required
                   />
                   {searchingCustomer && (
-                    <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-[var(--ink-3)]" />
+                    <Loader2
+                      aria-hidden="true"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin motion-reduce:animate-none text-[var(--ink-3)]"
+                    />
                   )}
                 </div>
                 {fieldErrors.customerPhone && (

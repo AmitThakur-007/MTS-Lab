@@ -38,37 +38,23 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const WhatsAppChatWidget = lazy(() => import('@/components/common/WhatsAppChatWidget'));
 
+import { SkeletonRegion, SkeletonHeader, SkeletonStatCards } from './components/common/SkeletonShapes';
+
 function RouteSkeletonFallback() {
   return (
-    <div
-      role="status"
-      aria-busy="true"
-      aria-label="Loading page"
-      className="min-h-screen bg-[var(--workspace-background)] text-[var(--text-primary)] flex flex-col pt-20 sm:pt-24"
+    <SkeletonRegion
+      label="Loading page..."
+      ariaLabel="Loading page"
+      className="min-h-screen bg-[var(--bg)] text-[var(--ink)] flex flex-col pt-20 sm:pt-24 motion-reduce:animate-none"
     >
-      <span className="sr-only">Loading page...</span>
-      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-10 space-y-6 flex-1">
-        <Skeleton className="h-8 w-64 max-w-full rounded-xl" />
-        <Skeleton className="h-4 w-96 max-w-full rounded-lg" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
-          <div className="mts-surface-card h-44 rounded-2xl bg-[var(--surface-primary)] border border-[var(--border-default)] p-5 space-y-3">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-8 w-20" />
-            <Skeleton className="h-20 w-full rounded-xl" />
-          </div>
-          <div className="mts-surface-card h-44 rounded-2xl bg-[var(--surface-primary)] border border-[var(--border-default)] p-5 space-y-3">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-8 w-20" />
-            <Skeleton className="h-20 w-full rounded-xl" />
-          </div>
-          <div className="mts-surface-card h-44 rounded-2xl bg-[var(--surface-primary)] border border-[var(--border-default)] p-5 space-y-3 hidden md:block">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-8 w-20" />
-            <Skeleton className="h-20 w-full rounded-xl" />
-          </div>
-        </div>
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-8 sm:py-10 space-y-6 flex-1 min-w-0">
+        <SkeletonHeader hasIcon hasBadge={false} actionCount={1} />
+        <SkeletonStatCards
+          count={3}
+          columnsClassName="grid-cols-1 md:grid-cols-3"
+        />
       </div>
-    </div>
+    </SkeletonRegion>
   );
 }
 
@@ -78,14 +64,19 @@ function SessionRestoringLoader() {
       role="status"
       aria-busy="true"
       aria-label="Restoring secure session"
-      className="min-h-screen flex flex-col items-center justify-center bg-[var(--workspace-background)] text-[var(--text-primary)]"
+      className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] text-[var(--ink)] px-4 motion-reduce:animate-none"
     >
-      <div className="flex flex-col items-center gap-4">
-        <BrandLogo variant="icon" size="xl" imgClassName="w-16 h-16 motion-safe:animate-pulse motion-reduce:animate-none" />
-        <div className="flex items-center gap-2.5 text-[var(--text-secondary)] text-sm font-medium">
-          <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent-primary)] motion-safe:animate-ping motion-reduce:animate-none" />
-          <span>Restoring secure session...</span>
+      <span className="sr-only">Restoring secure session...</span>
+      <div className="w-full max-w-sm rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow)] flex flex-col items-center gap-4">
+        <BrandLogo variant="icon" size="xl" imgClassName="w-14 h-14" />
+        <div className="w-full space-y-2.5" aria-hidden="true">
+          <Skeleton className="h-3.5 w-44 max-w-full mx-auto rounded-md" />
+          <Skeleton className="h-2.5 w-full rounded-full" />
+          <Skeleton className="h-2.5 w-4/5 mx-auto rounded-full" />
         </div>
+        <p className="text-[var(--ink-2)] text-xs font-medium">
+          Restoring secure session...
+        </p>
       </div>
     </div>
   );

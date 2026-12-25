@@ -138,7 +138,7 @@
     --btn-secondary-hover: var(--raised);
     --btn-secondary-border: var(--line-strong);
     --btn-secondary-text: var(--ink);
-    --skeleton-bg: var(--raised);
+    --skeleton-bg: rgba(24, 24, 32, 0.085);
 
     /* Modal & Overlay Surfaces */
     --modal-surface: var(--surface);
@@ -270,7 +270,7 @@
     --btn-secondary-hover: var(--raised);
     --btn-secondary-border: var(--line-strong);
     --btn-secondary-text: var(--ink);
-    --skeleton-bg: var(--raised);
+    --skeleton-bg: rgba(236, 236, 242, 0.09);
 
     /* Modal & Overlay Surfaces */
     --modal-surface: var(--surface);
@@ -398,7 +398,7 @@
     --btn-secondary-hover: var(--raised);
     --btn-secondary-border: var(--line-strong);
     --btn-secondary-text: var(--ink);
-    --skeleton-bg: var(--raised);
+    --skeleton-bg: rgba(230, 230, 238, 0.085);
 
     /* Modal & Overlay Surfaces */
     --modal-surface: var(--surface);
@@ -1113,6 +1113,7 @@
     --text-secondary: #A6B8AC;
     --text-muted: #93A79A;
     --text-disabled: #788C7F;
+    --skeleton-bg: rgba(230, 236, 232, 0.085);
     --modal-surface: #0D1410;
     --overlay-scrim: rgba(2, 6, 4, 0.82);
     --background: #070B08;
@@ -1375,6 +1376,7 @@
     --text-secondary: #A6B0C4;
     --text-muted: #95A0B6;
     --text-disabled: #788296;
+    --skeleton-bg: rgba(230, 233, 240, 0.085);
     --modal-surface: #0D1018;
     --overlay-scrim: rgba(2, 4, 9, 0.82);
     --background: #07090F;

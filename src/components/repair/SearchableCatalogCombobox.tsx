@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useId } from 'react';
-import { Check, ChevronDown, Search, Plus, AlertCircle, RotateCcw, X, Loader2 } from 'lucide-react';
+import { Check, ChevronDown, Search, Plus, AlertCircle, RotateCcw, X } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { SkeletonRegion } from '@/components/common/SkeletonShapes';
 import { cn } from '@/lib/utils';
 
 export interface ComboboxOption {
@@ -333,10 +335,18 @@ export function SearchableCatalogCombobox({
 
           <div className="max-h-[min(300px,42dvh)] overflow-y-auto overscroll-contain divide-y divide-[var(--line)]">
             {loading && options.length === 0 ? (
-              <div className="px-4 py-6 flex items-center justify-center gap-2 text-xs font-medium text-[var(--ink-2)]">
-                <Loader2 className="w-4 h-4 animate-spin text-[var(--info)]" />
-                <span>Loading catalog options...</span>
-              </div>
+              <SkeletonRegion
+                label="Loading catalog options..."
+                ariaLabel="Loading catalog options"
+                className="p-2.5 space-y-2 motion-reduce:animate-none"
+              >
+                <div aria-hidden="true" className="space-y-2">
+                  <Skeleton className="h-8 w-full rounded-lg" />
+                  <Skeleton className="h-8 w-full rounded-lg" />
+                  <Skeleton className="h-8 w-5/6 rounded-lg" />
+                  <Skeleton className="h-8 w-3/4 rounded-lg" />
+                </div>
+              </SkeletonRegion>
             ) : filteredOptions.length === 0 && !showCustomOption ? (
               <div className="px-4 py-5 text-center space-y-1">
                 <p className="text-xs font-semibold text-[var(--ink-2)]">{emptyMessage}</p>

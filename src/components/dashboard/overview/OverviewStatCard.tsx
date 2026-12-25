@@ -1,6 +1,7 @@
 import React from 'react';
 import { LucideIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface OverviewStatCardProps {
   id?: string;
@@ -75,10 +76,15 @@ export const OverviewStatCard: React.FC<OverviewStatCardProps> = ({
         <div className="min-w-0 flex-1">
           <div className="text-lg sm:text-2xl font-bold tracking-tight text-[var(--ink)] tabular-nums break-words leading-snug">
             {isLoading ? (
-              <div
-                aria-hidden="true"
-                className="h-7 w-16 bg-[var(--skeleton-bg)] motion-safe:animate-pulse motion-reduce:animate-none rounded-md"
-              />
+              <span
+                role="status"
+                aria-busy="true"
+                aria-label="Loading metric value"
+                className="inline-flex items-center motion-reduce:animate-none"
+              >
+                <span className="sr-only">Loading metric...</span>
+                <Skeleton className="h-7 w-16 rounded-md" />
+              </span>
             ) : (
               value
             )}

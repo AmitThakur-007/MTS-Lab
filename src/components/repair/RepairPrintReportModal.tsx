@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Printer, Download, Loader2, FileText, AlertCircle } from 'lucide-react';
+import { Printer, Download, FileText, AlertCircle } from 'lucide-react';
+import { SkeletonRegion, SkeletonResponsiveTable } from '@/components/common/SkeletonShapes';
 import {
   Dialog,
   DialogContent,
@@ -243,10 +244,13 @@ export function RepairPrintReportModal({
         {/* Scrollable A4 White Paper Preview */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-6 bg-[var(--raised)]">
           {loadingAll ? (
-            <div className="flex flex-col items-center justify-center py-16 text-[var(--ink-2)]">
-              <Loader2 className="w-6 h-6 animate-spin mb-2 text-[var(--brand)]" />
-              <span className="text-xs font-medium">Loading all matching records for report...</span>
-            </div>
+            <SkeletonRegion
+              label="Loading all matching records for report..."
+              ariaLabel="Loading repair print report preview"
+              className="mx-auto max-w-[1060px] space-y-4 motion-reduce:animate-none"
+            >
+              <SkeletonResponsiveTable rows={6} columns={5} showMobileCards={false} />
+            </SkeletonRegion>
           ) : rows.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center bg-[var(--surface)] rounded-xl border border-[var(--line)] text-[var(--ink-2)]">
               <AlertCircle className="w-8 h-8 text-[var(--ink-3)] mb-2" />

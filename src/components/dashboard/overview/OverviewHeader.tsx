@@ -66,7 +66,7 @@ export const OverviewHeader: React.FC<OverviewHeaderProps> = ({ data, loading, o
               disabled={loading}
               className="mts-btn-secondary h-9 px-3 text-xs font-semibold rounded-xl cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} />
               <span>Refresh</span>
             </Button>
           </Tooltip>

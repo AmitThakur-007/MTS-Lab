@@ -12,7 +12,7 @@ export function SlideshowCmsStatsSkeleton() {
       {Array.from({ length: 6 }).map((_, idx) => (
         <div
           key={idx}
-          className="rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] p-3 space-y-2"
+          className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 space-y-2 shadow-[var(--shadow)]"
         >
           <div className="flex items-center justify-between gap-2">
             <Skeleton className="h-3 w-16 max-w-full" />
@@ -30,7 +30,7 @@ export function SlideshowCmsFiltersSkeleton() {
     <div
       aria-hidden="true"
       data-testid="slideshow-cms-filters-skeleton"
-      className="rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center gap-2.5 sm:gap-3 min-w-0"
+      className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center gap-2.5 sm:gap-3 min-w-0 shadow-[var(--shadow)]"
     >
       <Skeleton className="h-10 flex-1 rounded-xl min-w-0" />
       <div className="grid grid-cols-1 min-[420px]:grid-cols-3 lg:flex lg:items-center gap-2 shrink-0">
@@ -55,18 +55,19 @@ export function SlideshowCmsListSkeleton({
   return (
     <div
       role="status"
+      aria-busy="true"
       aria-label="Loading Slideshow CMS banners"
       data-testid="slideshow-cms-list-skeleton"
-      className="space-y-4 min-w-0 w-full"
+      className="space-y-4 min-w-0 w-full motion-reduce:animate-none"
     >
       <span className="sr-only">Loading promotional banners...</span>
 
       {/* Mobile Stacked Cards (< md) */}
-      <div className="md:hidden space-y-3">
+      <div className="md:hidden space-y-3" aria-hidden="true">
         {Array.from({ length: Math.min(rows, 4) }).map((_, idx) => (
           <div
             key={idx}
-            className="rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] overflow-hidden mts-shell-card"
+            className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden mts-shell-card"
           >
             <Skeleton className="h-36 w-full rounded-none" />
             <div className="p-4 space-y-2.5">
@@ -79,7 +80,7 @@ export function SlideshowCmsListSkeleton({
               </div>
               <Skeleton className="h-3 w-48 max-w-full" />
             </div>
-            <div className="p-3 border-t border-[var(--border-default)] bg-[var(--surface-secondary)] flex items-center justify-between gap-2">
+            <div className="p-3 border-t border-[var(--line)] bg-[var(--raised)] flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <Skeleton className="h-9 w-9 rounded-lg" />
                 <Skeleton className="h-9 w-9 rounded-lg" />
@@ -96,9 +97,10 @@ export function SlideshowCmsListSkeleton({
 
       {/* Tablet & Compact Laptop Table (md to < lg/xl depending on sidebar state) */}
       <div
+        aria-hidden="true"
         className={cn(
           tabletTableClass,
-          'rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] overflow-hidden mts-shell-card'
+          'rounded-2xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden mts-shell-card'
         )}
       >
         <table className="w-full table-fixed text-left border-collapse">
@@ -110,12 +112,12 @@ export function SlideshowCmsListSkeleton({
             <col className="w-[16%]" />
           </colgroup>
           <thead>
-            <tr className="border-b border-[var(--border-default)] bg-[var(--surface-secondary)]">
+            <tr className="border-b border-[var(--line)] bg-[var(--raised)]">
               {['Banner', 'Category & Media', 'Schedule', 'Status', 'Actions'].map((h, i) => (
                 <th
                   key={h}
                   className={cn(
-                    'py-3 px-3 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]',
+                    'py-3 px-3 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]',
                     i === 4 && 'text-right'
                   )}
                 >
@@ -124,7 +126,7 @@ export function SlideshowCmsListSkeleton({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--border-default)]">
+          <tbody className="divide-y divide-[var(--line)]">
             {Array.from({ length: rows }).map((_, idx) => (
               <tr key={idx}>
                 <td className="py-3 px-3">
@@ -162,9 +164,10 @@ export function SlideshowCmsListSkeleton({
 
       {/* Desktop Full Table (lg+ collapsed / xl+ expanded) */}
       <div
+        aria-hidden="true"
         className={cn(
           desktopTableClass,
-          'rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] overflow-hidden mts-shell-card'
+          'rounded-2xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden mts-shell-card'
         )}
       >
         <table className="w-full table-fixed text-left border-collapse">
@@ -178,13 +181,13 @@ export function SlideshowCmsListSkeleton({
             <col className="w-[13%]" />
           </colgroup>
           <thead>
-            <tr className="border-b border-[var(--border-default)] bg-[var(--surface-secondary)]">
+            <tr className="border-b border-[var(--line)] bg-[var(--raised)]">
               {['Order', 'Banner', 'Category', 'Media', 'Schedule (NPT)', 'Status', 'Actions'].map(
                 (h, i) => (
                   <th
                     key={h}
                     className={cn(
-                      'py-3.5 px-3 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]',
+                      'py-3.5 px-3 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]',
                       i === 6 && 'text-right'
                     )}
                   >
@@ -194,7 +197,7 @@ export function SlideshowCmsListSkeleton({
               )}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--border-default)]">
+          <tbody className="divide-y divide-[var(--line)]">
             {Array.from({ length: rows }).map((_, idx) => (
               <tr key={idx}>
                 <td className="py-3.5 px-3">
@@ -258,9 +261,10 @@ export function SlideshowCmsSkeleton({
   return (
     <div
       role="status"
+      aria-busy="true"
       aria-label="Loading Slideshow CMS"
       data-testid="slideshow-cms-skeleton"
-      className="space-y-4 min-w-0 w-full"
+      className="space-y-4 min-w-0 w-full motion-reduce:animate-none"
     >
       <span className="sr-only">Loading Slideshow CMS workspace...</span>
       <SlideshowCmsStatsSkeleton />

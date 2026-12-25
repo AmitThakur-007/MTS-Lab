@@ -55,8 +55,13 @@ test('Repairs Dashboard Skeleton mirrors actual Repairs UI across roles, breakpo
     const mobileBlock = html.match(/<div class="grid grid-cols-1 gap-3 md:hidden min-w-0">([\s\S]*?)<div class="mt-6 w-full/)?.[1] || '';
     assert.equal(countMatches(mobileBlock, /min-h-\[44px\]/g), 4, 'Mobile skeleton renders 4 touch-friendly workorder cards');
 
-    // Dark Mode + reduced motion compliance
-    assert.ok(html.includes('dark:bg-slate-900') && html.includes('dark:border-slate-800') && html.includes('dark:bg-indigo-600'));
+    // Theme tokens + reduced motion compliance
+    assert.ok(
+      html.includes('bg-[var(--surface)]') &&
+        html.includes('border-[var(--line)]') &&
+        html.includes('bg-[var(--brand-soft)]') &&
+        html.includes('bg-[var(--skeleton-bg)]')
+    );
     assert.ok(html.includes('motion-reduce:animate-none'));
   });
 

@@ -2,7 +2,19 @@ import React, { Suspense, lazy, useMemo } from 'react';
 import { Routes, Route, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import DashboardLayout from '@/components/DashboardLayout';
 import InactivityGuard from '@/components/InactivityGuard';
-import { Skeleton } from '@/components/ui/skeleton';
+import {
+  SkeletonRegion,
+  SkeletonHeader,
+  SkeletonStatCards,
+  SkeletonFilterBar,
+  SkeletonResponsiveTable,
+} from '@/components/common/SkeletonShapes';
+import { OverviewLoadingSkeleton } from '@/components/dashboard/overview/OverviewLoadingSkeleton';
+import {
+  TechnicianOverviewSkeleton,
+  TechnicianRepairsSkeleton,
+  TechnicianTransfersSkeleton,
+} from '@/pages/technician/TechnicianSkeletons';
 import CustomerHub from './dashboard/CustomerHub';
 import CustomerProfile from './dashboard/CustomerProfile';
 
@@ -50,79 +62,75 @@ const ShopPhasePlaceholderPage = lazy(() => import('./dashboard/shop/ShopPhasePl
 function DashboardRouteFallback() {
   const location = useLocation();
   const userRole = normalizeRole(useAuthStore((s) => s.user?.role) || '');
-  const isTechnicianPath = location.pathname.startsWith('/technician');
-  const isOverviewPath = location.pathname === '/dashboard' || location.pathname === '/dashboard/';
+  const path = location.pathname;
+  const isTechUser = isTechnicianRole(userRole);
+  const isIndexPath = path === '/dashboard' || path === '/dashboard/';
+  const isOverviewRoute = isIndexPath || path === '/dashboard/overview';
+
+  if (path.startsWith('/dashboard/technician/repairs') || (isTechUser && path === '/dashboard/repairs')) {
+    return (
+      <div className="w-full py-2 sm:py-4">
+        <TechnicianRepairsSkeleton />
+      </div>
+    );
+  }
+
+  if (
+    path.startsWith('/dashboard/technician/transfers') ||
+    (isTechUser && path === '/dashboard/transfers')
+  ) {
+    return (
+      <div className="w-full py-2 sm:py-4">
+        <TechnicianTransfersSkeleton />
+      </div>
+    );
+  }
+
+  if (path.startsWith('/dashboard/technician') || (isTechUser && isOverviewRoute)) {
+    return (
+      <div className="w-full py-2 sm:py-4">
+        <TechnicianOverviewSkeleton />
+      </div>
+    );
+  }
+
+  if ((userRole === 'MANAGER' && isIndexPath) || path === '/dashboard/manager') {
+    return (
+      <SkeletonRegion
+        label="Loading manager control center..."
+        ariaLabel="Loading manager control center"
+        className="max-w-7xl w-full mx-auto px-2 sm:px-4 py-2 sm:py-4 space-y-6 motion-reduce:animate-none"
+      >
+        <SkeletonHeader hasBadge actionCount={3} />
+        <SkeletonStatCards
+          count={6}
+          columnsClassName="grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
+        />
+        <SkeletonFilterBar filterCount={3} hasAction />
+        <SkeletonResponsiveTable rows={6} columns={7} breakpoint="lg" />
+      </SkeletonRegion>
+    );
+  }
+
+  if (isOverviewRoute) {
+    return (
+      <div className="max-w-7xl 2xl:max-w-[1600px] w-full mx-auto px-1 sm:px-4 py-4 sm:py-6">
+        <OverviewLoadingSkeleton role={userRole} />
+      </div>
+    );
+  }
 
   return (
     <div
       role="status"
       aria-busy="true"
       aria-label="Loading dashboard module"
-      className="max-w-7xl 2xl:max-w-[1600px] w-full mx-auto px-1 sm:px-4 py-4 sm:py-6 space-y-5"
+      className="max-w-7xl 2xl:max-w-[1600px] w-full mx-auto px-1 sm:px-4 py-4 sm:py-6 space-y-5 motion-reduce:animate-none"
     >
       <span className="sr-only">Loading dashboard module...</span>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-2">
-          <Skeleton className="h-7 w-56 max-w-full rounded-xl" />
-          <Skeleton className="h-3.5 w-72 max-w-full rounded-lg" />
-        </div>
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-9 w-24 rounded-xl" />
-          <Skeleton className="h-9 w-28 rounded-xl" />
-        </div>
-      </div>
-
-      <div
-        className={
-          isTechnicianPath || isTechnicianRole(userRole)
-            ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4'
-            : 'grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4'
-        }
-      >
-        {Array.from({ length: isTechnicianPath || isTechnicianRole(userRole) ? 6 : 4 }).map((_, i) => (
-          <div
-            key={i}
-            className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-4 space-y-2.5 shadow-[var(--shadow)]"
-          >
-            <div className="flex items-center justify-between">
-              <Skeleton className="h-3 w-20" />
-              <Skeleton className="h-7 w-7 rounded-lg shrink-0" />
-            </div>
-            <Skeleton className="h-7 w-14" />
-            <Skeleton className="h-2.5 w-24" />
-          </div>
-        ))}
-      </div>
-
-      {isOverviewPath ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="mts-surface-card h-64 rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-5 space-y-4">
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="h-44 w-full rounded-xl" />
-          </div>
-          <div className="mts-surface-card h-64 rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-5 space-y-3">
-            <Skeleton className="h-4 w-36" />
-            {Array.from({ length: 4 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-9 w-full rounded-xl" />
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div className="mts-surface-card rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] p-5 space-y-3 shadow-[var(--shadow)]">
-          <div className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--border-subtle)]">
-            <Skeleton className="h-4 w-36" />
-            <Skeleton className="h-8 w-40 rounded-xl" />
-          </div>
-          {Array.from({ length: 5 }).map((_, idx) => (
-            <div key={idx} className="flex items-center justify-between gap-4 py-2">
-              <Skeleton className="h-4 w-40 max-w-full" />
-              <Skeleton className="h-4 w-28 hidden sm:block" />
-              <Skeleton className="h-5 w-20 rounded-md" />
-              <Skeleton className="h-7 w-20 rounded-lg" />
-            </div>
-          ))}
-        </div>
-      )}
+      <SkeletonHeader hasBadge actionCount={2} />
+      <SkeletonFilterBar filterCount={2} />
+      <SkeletonResponsiveTable rows={5} columns={5} breakpoint="lg" />
     </div>
   );
 }

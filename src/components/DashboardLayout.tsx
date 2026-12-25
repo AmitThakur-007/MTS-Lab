@@ -93,6 +93,7 @@ import { api } from '@/services/api';
 import { format } from 'date-fns';
 import { NavCountBadge } from '@/components/common/NavCountBadge';
 import { BackgroundJobsTray } from '@/components/common/BackgroundJobsTray';
+import { SkeletonRegion, SkeletonList } from '@/components/common/SkeletonShapes';
 import { useNavigationBadges, resolveBadgeCountForNavItem } from '@/hooks/useNavigationBadges';
 import { useAppTheme } from '@/context/ThemeContext';
 import { SidebarProvider, useDashboardSidebar } from '@/context/SidebarContext';
@@ -202,6 +203,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     notifications,
     unreadCount,
     pendingTransferCount,
+    status: badgeStatus,
     markAllNotificationsRead,
     markNotificationRead,
   } = useNavigationBadges(user);
@@ -1661,7 +1663,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       )}
                     </h4>
                     <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                      {unreadCount === 0 ? 'No new unread alerts' : `${unreadCount} unread update${unreadCount > 1 ? 's' : ''}`}
+                      {badgeStatus === 'loading' && (!Array.isArray(notifications) || notifications.length === 0)
+                        ? 'Loading alerts...'
+                        : unreadCount === 0
+                        ? 'No new unread alerts'
+                        : `${unreadCount} unread update${unreadCount > 1 ? 's' : ''}`}
                     </p>
                   </div>
                   {unreadCount > 0 && (
@@ -1678,7 +1684,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 </div>
 
                 <div className="max-h-80 overflow-y-auto divide-y divide-[var(--border-subtle)]">
-                  {!Array.isArray(notifications) || notifications.length === 0 ? (
+                  {badgeStatus === 'loading' && (!Array.isArray(notifications) || notifications.length === 0) ? (
+                    <SkeletonRegion label="Loading notifications..." ariaLabel="Loading notifications queue">
+                      <SkeletonList rows={4} hasHeader={false} compact className="border-0 shadow-none bg-transparent" />
+                    </SkeletonRegion>
+                  ) : !Array.isArray(notifications) || notifications.length === 0 ? (
                     <div className="p-8 text-center text-[var(--text-muted)]">
                       <CircleCheck className="w-8 h-8 mx-auto text-[var(--status-success)] mb-2 opacity-80" />
                       <p className="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">All caught up!</p>

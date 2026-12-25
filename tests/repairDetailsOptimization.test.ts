@@ -20,8 +20,8 @@ test('Repair Details Dashboard — Skeletons, Dark Mode, Error Recovery & Respon
     assert.match(fullHtml, /role="status"/, 'RepairDetailsSkeleton includes status ARIA role');
     assert.match(fullHtml, /aria-label="Loading repair details"/, 'RepairDetailsSkeleton provides accessible label');
     assert.match(fullHtml, /motion-reduce:animate-none/, 'Skeleton blocks honor prefers-reduced-motion');
-    assert.match(fullHtml, /dark:bg-slate-900/, 'Skeleton cards adapt to dark mode surfaces');
-    assert.match(fullHtml, /dark:border-slate-800/, 'Skeleton cards use dark mode borders');
+    assert.match(fullHtml, /bg-\[var\(--surface\)\]/, 'Skeleton cards adapt to theme surfaces');
+    assert.match(fullHtml, /border-\[var\(--line\)\]/, 'Skeleton cards use theme borders');
     assert.match(fullHtml, /min-\[1920px\]:max-w-\[1600px\]/, 'Skeleton scales cleanly on 4K/ultrawide displays');
     assert.doesNotMatch(fullHtml, /MTS-20\d{2}|NPR\s?\d|98\d{8}/, 'Skeleton contains zero mock customer or repair numbers');
 
@@ -33,7 +33,7 @@ test('Repair Details Dashboard — Skeletons, Dark Mode, Error Recovery & Respon
       /aria-label="Loading communication and technical notes"/,
       'Compact notes skeleton exposes accessible status'
     );
-    assert.match(compactNotesHtml, /dark:bg-slate-800\/50/, 'Compact notes skeleton adapts to dark mode');
+    assert.match(compactNotesHtml, /bg-\[var\(--raised\)\]/, 'Compact notes skeleton adapts to theme surface tokens');
 
     const smsModalHtml = renderToStaticMarkup(React.createElement(SmsNotificationModalSkeleton));
     assert.match(
@@ -41,7 +41,7 @@ test('Repair Details Dashboard — Skeletons, Dark Mode, Error Recovery & Respon
       /aria-label="Loading repair notification details"/,
       'SMS modal skeleton exposes accessible status'
     );
-    assert.match(smsModalHtml, /dark:border-slate-800/, 'SMS modal skeleton adapts to dark mode');
+    assert.match(smsModalHtml, /border-\[var\(--line\)\]/, 'SMS modal skeleton adapts to theme border tokens');
 
     const errHtml = renderToStaticMarkup(
       React.createElement(ErrorState, {
@@ -85,8 +85,8 @@ test('Repair Details Dashboard — Skeletons, Dark Mode, Error Recovery & Respon
     assert.match(detail, /min-\[1920px\]:max-w-\[1600px\]/, 'Centers large 4K/TV displays cleanly');
     assert.match(detail, /min-h-\[44px\]/, 'Enforces >= 44px mobile touch targets on primary action buttons');
     assert.match(detail, /w-\[calc\(100vw-1rem\)\]/, 'Caps modal widths inside narrow 360px viewports');
-    assert.match(detail, /dark:bg-slate-800\/50/, 'Uses valid dark mode header surfaces');
-    assert.match(detail, /dark:bg-slate-950\/70/, 'Uses high-contrast dark mode textarea surface');
+    assert.match(detail, /bg-\[var\(--raised\)\]/, 'Uses theme token header surfaces');
+    assert.match(detail, /bg-\[var\(--raised\)\] focus:bg-\[var\(--surface\)\]/, 'Uses high-contrast theme token textarea surface');
     assert.match(detail, /role="tablist"/, 'Provides accessible filter tabs between Notes and Client Alerts');
 
     const smsModal = read('src/components/repair/SendSmsModal.tsx');
