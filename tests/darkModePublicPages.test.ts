@@ -18,6 +18,11 @@ const PUBLIC_UI_FILES = [
   'src/pages/Terms.tsx',
   'src/pages/Privacy.tsx',
   'src/pages/NotFound.tsx',
+  'src/pages/Login.tsx',
+  'src/pages/ForgotPassword.tsx',
+  'src/pages/ResetPassword.tsx',
+  'src/pages/PendingApproval.tsx',
+  'src/pages/RejectedAccess.tsx',
 ];
 
 test('Theme System Architecture & CSS Configuration', () => {
@@ -116,6 +121,14 @@ test('Public Pages Dark Mode Coverage Audit', () => {
       'src/pages/Tracking.tsx',
       'src/pages/Contact.tsx',
       'src/pages/About.tsx',
+      'src/pages/Terms.tsx',
+      'src/pages/Privacy.tsx',
+      'src/pages/NotFound.tsx',
+      'src/pages/Login.tsx',
+      'src/pages/ForgotPassword.tsx',
+      'src/pages/ResetPassword.tsx',
+      'src/pages/PendingApproval.tsx',
+      'src/pages/RejectedAccess.tsx',
     ]);
 
     if (SEMANTIC_MIGRATED.has(relPath)) {

@@ -418,7 +418,7 @@ export default function Login() {
       className="relative min-h-dvh flex flex-col justify-between bg-background text-foreground transition-colors duration-200 selection:bg-[var(--brand-fill)] selection:text-[var(--on-brand)] font-sans antialiased overflow-x-hidden"
     >
       {/* Subtle Architectural Dot-Matrix Grid & Soft Radial Ambient Glow */}
-      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
+      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[var(--bg)]" aria-hidden="true">
         <div className="absolute inset-0 mts-login-grid" />
         <div className="absolute inset-0 mts-login-radial" />
       </div>
@@ -438,12 +438,12 @@ export default function Login() {
           {sessionExpiredReason && (
             <div
               role="status"
-              className="mb-4 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-100 text-xs flex items-start gap-2.5"
+              className="mb-4 p-3.5 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/35 text-[var(--ink)] text-xs flex items-start gap-2.5"
             >
-              <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+              <Clock className="h-4 w-4 text-[var(--warn)] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
               <div className="space-y-0.5">
-                <p className="font-semibold text-amber-900 dark:text-amber-200">Session Expired</p>
-                <p className="text-amber-800 dark:text-amber-200/90 leading-relaxed text-[12px]">
+                <p className="font-semibold text-[var(--ink)]">Session Expired</p>
+                <p className="text-[var(--ink-2)] leading-relaxed text-[12px]">
                   {sessionExpiredReason === 'inactivity'
                     ? 'Your previous session timed out after inactivity. Please sign in to resume your workstation.'
                     : 'Your previous session has expired. Please sign in again to continue.'}
@@ -456,9 +456,9 @@ export default function Login() {
           {emailVerificationSuccess && (
             <div
               role="status"
-              className="mb-4 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 text-emerald-950 dark:text-emerald-100 text-xs flex items-start gap-2.5"
+              className="mb-4 p-3.5 rounded-xl bg-[var(--ok-soft)] border border-[var(--ok)]/35 text-[var(--ink)] text-xs flex items-start gap-2.5"
             >
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+              <CheckCircle2 className="h-4 w-4 text-[var(--ok)] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
               <p className="text-[12px] font-medium leading-relaxed">
                 Email verified successfully! Please enter your password to sign in.
               </p>
@@ -468,9 +468,9 @@ export default function Login() {
           {emailVerificationError && (
             <div
               role="alert"
-              className="mb-4 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-950 dark:text-rose-100 text-xs flex items-start gap-2.5"
+              className="mb-4 p-3.5 rounded-xl bg-[var(--bad-soft)] border border-[var(--bad)]/35 text-[var(--ink)] text-xs flex items-start gap-2.5"
             >
-              <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+              <AlertCircle className="h-4 w-4 text-[var(--bad)] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
               <p className="text-[12px] font-medium leading-relaxed">
                 {emailVerificationError}
               </p>
@@ -480,14 +480,14 @@ export default function Login() {
           {unverifiedEmail && (
             <div
               role="status"
-              className="mb-4 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-100 text-xs space-y-2.5"
+              className="mb-4 p-4 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/35 text-[var(--ink)] text-xs space-y-2.5"
             >
               <div className="flex items-start gap-2.5">
-                <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+                <AlertCircle className="h-4 w-4 text-[var(--warn)] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
                 <div className="space-y-1">
-                  <p className="font-semibold text-amber-900 dark:text-amber-200">Email Verification Required</p>
-                  <p className="text-amber-800 dark:text-amber-200/90 leading-relaxed text-[12px]">
-                    Please confirm your email address <strong className="font-semibold text-slate-950 dark:text-white">{unverifiedEmail}</strong> by clicking the link sent to your inbox.
+                  <p className="font-semibold text-[var(--ink)]">Email Verification Required</p>
+                  <p className="text-[var(--ink-2)] leading-relaxed text-[12px]">
+                    Please confirm your email address <strong className="font-semibold text-[var(--ink)]">{unverifiedEmail}</strong> by clicking the link sent to your inbox.
                   </p>
                 </div>
               </div>
@@ -496,7 +496,7 @@ export default function Login() {
                   type="button"
                   onClick={handleResendVerificationEmail}
                   disabled={resendingVerif || resendVerifCooldown > 0}
-                  className="text-xs font-semibold text-cyan-700 dark:text-cyan-400 hover:underline disabled:text-slate-400 dark:disabled:text-slate-500 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400 rounded-sm"
+                  className="text-xs font-semibold text-[var(--brand)] hover:underline disabled:text-[var(--ink-3)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] rounded-sm"
                 >
                   {resendingVerif ? 'Sending email...' : resendVerifCooldown > 0 ? `Resend link in ${resendVerifCooldown}s` : 'Resend verification email'}
                 </button>
@@ -504,7 +504,7 @@ export default function Login() {
                   type="button"
                   onClick={handleCheckVerificationStatus}
                   disabled={checkingVerif}
-                  className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline disabled:text-slate-400 dark:disabled:text-slate-500 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400 rounded-sm"
+                  className="text-xs font-semibold text-[var(--ok)] hover:underline disabled:text-[var(--ink-3)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] rounded-sm"
                 >
                   {checkingVerif ? 'Checking...' : 'Check Status Now'}
                 </button>
@@ -513,7 +513,7 @@ export default function Login() {
           )}
 
           {/* Main Sign-In Card */}
-          <Card className="border border-border dark:border-[#1F2937] bg-card dark:bg-[#111827] text-card-foreground shadow-[0_14px_34px_-12px_rgba(15,23,42,0.09),0_2px_6px_rgba(15,23,42,0.04)] dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.65)] rounded-2xl overflow-hidden py-0 gap-0 transition-colors">
+          <Card className="border border-border bg-card text-card-foreground shadow-[var(--shadow)] rounded-2xl overflow-hidden py-0 gap-0 transition-colors">
             <AnimatePresence mode="wait">
               {stage === 'CREDENTIALS' ? (
                 <motion.div
@@ -534,10 +534,10 @@ export default function Login() {
                         imgClassName="w-11 h-11 object-contain"
                       />
                     </div>
-                    <CardTitle className="text-2xl font-bold text-slate-950 dark:text-slate-50 tracking-tight">
+                    <CardTitle className="text-2xl font-bold text-[var(--ink)] tracking-tight">
                       Welcome Back
                     </CardTitle>
-                    <CardDescription className="text-sm text-slate-600 dark:text-slate-400 max-w-[330px] mx-auto leading-relaxed">
+                    <CardDescription className="text-sm text-[var(--ink-2)] max-w-[330px] mx-auto leading-relaxed">
                       Sign in to your MTS Lab account to access your repair workstation.
                     </CardDescription>
                   </CardHeader>
@@ -548,9 +548,9 @@ export default function Login() {
                       id="login-auth-error"
                       role="alert"
                       aria-live="polite"
-                      className="mx-6 sm:mx-8 mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-200 text-xs flex items-start gap-2.5"
+                      className="mx-6 sm:mx-8 mb-4 p-3 rounded-lg bg-[var(--bad-soft)] border border-[var(--bad)]/35 text-[var(--ink)] text-xs flex items-start gap-2.5"
                     >
-                      <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+                      <AlertCircle className="h-4 w-4 text-[var(--bad)] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
                       <p className="leading-relaxed text-[12.5px] font-medium">
                         {authError}
                       </p>
@@ -563,13 +563,13 @@ export default function Login() {
                       <div className="space-y-1.5">
                         <label
                           htmlFor="login-identity"
-                          className="block text-xs font-semibold text-slate-800 dark:text-slate-200"
+                          className="block text-xs font-semibold text-[var(--ink)]"
                         >
                           Work Email or Username
                         </label>
                         <div className="relative">
                           <Mail
-                            className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-400 pointer-events-none"
+                            className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)] pointer-events-none"
                             strokeWidth={1.75}
                             aria-hidden="true"
                           />
@@ -599,20 +599,20 @@ export default function Login() {
                         <div className="flex items-center justify-between gap-2">
                           <label
                             htmlFor="login-password"
-                            className="text-xs font-semibold text-slate-800 dark:text-slate-200"
+                            className="text-xs font-semibold text-[var(--ink)]"
                           >
                             Password
                           </label>
                           <Link
                             to="/forgot-password"
-                            className="text-xs font-semibold text-cyan-700 dark:text-cyan-400 hover:text-cyan-800 dark:hover:text-cyan-300 hover:underline transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#111827]"
+                            className="text-xs font-semibold text-[var(--brand)] hover:underline transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                           >
                             Forgot Password?
                           </Link>
                         </div>
                         <div className="relative">
                           <Lock
-                            className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-400 pointer-events-none"
+                            className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)] pointer-events-none"
                             strokeWidth={1.75}
                             aria-hidden="true"
                           />
@@ -637,7 +637,7 @@ export default function Login() {
                             type="button"
                             onClick={() => setShowPassword(!showPassword)}
                             disabled={loading}
-                            className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 w-8 rounded-md flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1F2937] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400"
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 w-8 rounded-md flex items-center justify-center text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--raised)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
                             aria-label={showPassword ? 'Hide password' : 'Show password'}
                             aria-pressed={showPassword}
                           >
@@ -654,7 +654,7 @@ export default function Login() {
                     <CardFooter className="px-6 sm:px-8 pb-8 pt-3 flex flex-col gap-3 bg-transparent">
                       <Button
                         type="submit"
-                        className="w-full h-11 rounded-lg bg-slate-950 hover:bg-slate-800 text-white dark:bg-cyan-500 dark:hover:bg-cyan-400 dark:text-[#0B0F19] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#111827]"
+                        className="w-full h-11 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                         disabled={loading}
                       >
                         {loading ? (
@@ -667,11 +667,11 @@ export default function Login() {
                         )}
                       </Button>
 
-                      <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 pt-2.5 text-xs text-slate-600 dark:text-slate-400 border-t border-slate-100 dark:border-[#1F2937] w-full">
+                      <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 pt-2.5 text-xs text-[var(--ink-2)] border-t border-[var(--line)] w-full">
                         <span>Tracking a repair?</span>
                         <Link
                           to="/track"
-                          className="font-semibold text-cyan-700 dark:text-cyan-400 hover:text-cyan-800 dark:hover:text-cyan-300 hover:underline transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400"
+                          className="font-semibold text-[var(--brand)] hover:underline transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
                         >
                           Customer Status Lookup
                         </Link>
@@ -689,15 +689,15 @@ export default function Login() {
                 >
                   <CardHeader className="px-6 sm:px-8 pt-8 pb-4 text-center space-y-2.5">
                     <div
-                      className="mx-auto w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 flex items-center justify-center mb-1"
+                      className="mx-auto w-11 h-11 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/35 text-[var(--warn)] flex items-center justify-center mb-1"
                       aria-hidden="true"
                     >
                       <Clock className="h-5 w-5" strokeWidth={1.75} />
                     </div>
-                    <CardTitle className="text-2xl font-bold text-slate-950 dark:text-slate-50 tracking-tight">
+                    <CardTitle className="text-2xl font-bold text-[var(--ink)] tracking-tight">
                       Device Pending Approval
                     </CardTitle>
-                    <CardDescription className="text-sm text-slate-600 dark:text-slate-400 max-w-[330px] mx-auto leading-relaxed">
+                    <CardDescription className="text-sm text-[var(--ink-2)] max-w-[330px] mx-auto leading-relaxed">
                       {devicePendingMessage || 'This device is awaiting administrator approval before you can sign in.'}
                     </CardDescription>
                   </CardHeader>
@@ -708,7 +708,7 @@ export default function Login() {
                         setStage('CREDENTIALS');
                         setAuthError(null);
                       }}
-                      className="w-full h-11 rounded-lg bg-slate-950 hover:bg-slate-800 text-white dark:bg-cyan-500 dark:hover:bg-cyan-400 dark:text-[#0B0F19] font-semibold text-sm transition-colors cursor-pointer"
+                      className="w-full h-11 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                     >
                       Back to Sign In
                     </Button>
@@ -729,14 +729,14 @@ export default function Login() {
                     >
                       <ShieldCheck className="h-5 w-5" strokeWidth={1.75} />
                     </div>
-                    <CardTitle className="text-2xl font-bold text-slate-950 dark:text-slate-50 tracking-tight">
+                    <CardTitle className="text-2xl font-bold text-[var(--ink)] tracking-tight">
                       {stage === 'DEVICE_EMAIL' ? 'Approve New Device' : 'Two-Factor Authentication'}
                     </CardTitle>
-                    <CardDescription className="text-sm text-slate-600 dark:text-slate-400 max-w-[330px] mx-auto leading-relaxed">
+                    <CardDescription className="text-sm text-[var(--ink-2)] max-w-[330px] mx-auto leading-relaxed">
                       {stage === 'DEVICE_EMAIL'
                         ? 'Enter the one-time device approval code sent to:'
                         : 'Enter the 6-digit verification code sent to:'}
-                      <span className="block font-semibold text-slate-950 dark:text-white mt-1 font-mono text-[13px] break-all">
+                      <span className="block font-semibold text-[var(--ink)] mt-1 font-mono text-[13px] break-all">
                         {emailMasked}
                       </span>
                     </CardDescription>
@@ -770,11 +770,11 @@ export default function Login() {
                       {/* Expiration Countdown & Notice */}
                       <div className="flex items-center justify-center pt-1">
                         {otpExpirySeconds > 0 ? (
-                          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
-                            <Clock className="h-3.5 w-3.5 text-cyan-700 dark:text-cyan-400" strokeWidth={1.75} aria-hidden="true" />
+                          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-2)]">
+                            <Clock className="h-3.5 w-3.5 text-[var(--brand)]" strokeWidth={1.75} aria-hidden="true" />
                             <span>
                               Code expires in{' '}
-                              <span className="font-mono tabular-nums font-semibold text-slate-950 dark:text-white">
+                              <span className="font-mono tabular-nums font-semibold text-[var(--ink)]">
                                 {formatExpiryTime(otpExpirySeconds)}
                               </span>
                             </span>
@@ -782,9 +782,9 @@ export default function Login() {
                         ) : (
                           <div
                             role="alert"
-                            className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-200 text-xs font-semibold flex items-center justify-center gap-1.5 w-full"
+                            className="p-2.5 rounded-lg bg-[var(--bad-soft)] border border-[var(--bad)]/35 text-[var(--ink)] text-xs font-semibold flex items-center justify-center gap-1.5 w-full"
                           >
-                            <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            <AlertCircle className="h-4 w-4 text-[var(--bad)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
                             <span>Verification code expired. Please request a new code.</span>
                           </div>
                         )}
@@ -796,7 +796,7 @@ export default function Login() {
                           type="button"
                           onClick={handleResendCode}
                           disabled={!canResend || resending}
-                          className="inline-flex items-center gap-1.5 font-semibold text-cyan-700 dark:text-cyan-400 hover:underline disabled:text-slate-400 dark:disabled:text-slate-500 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400 rounded-sm"
+                          className="inline-flex items-center gap-1.5 font-semibold text-[var(--brand)] hover:underline disabled:text-[var(--ink-3)] disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] rounded-sm"
                         >
                           <RefreshCw className={`h-3.5 w-3.5 ${resending ? 'animate-spin' : ''}`} strokeWidth={1.75} aria-hidden="true" />
                           <span>{canResend ? 'Resend Code' : `Resend in ${resendCooldown}s`}</span>
@@ -808,7 +808,7 @@ export default function Login() {
                             setStage('CREDENTIALS');
                             setAuthError(null);
                           }}
-                          className="inline-flex items-center gap-1 font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400 rounded-sm"
+                          className="inline-flex items-center gap-1 font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] rounded-sm"
                         >
                           <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                           <span>Back to Credentials</span>
@@ -819,7 +819,7 @@ export default function Login() {
                     <CardFooter className="px-6 sm:px-8 pb-8 pt-3 flex flex-col gap-3 bg-transparent">
                       <Button
                         type="submit"
-                        className="w-full h-11 rounded-lg bg-slate-950 hover:bg-slate-800 text-white dark:bg-cyan-500 dark:hover:bg-cyan-400 dark:text-[#0B0F19] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#111827]"
+                        className="w-full h-11 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                         disabled={loading || otpDigits.join('').length !== 6 || otpExpirySeconds <= 0}
                       >
                         {loading ? (

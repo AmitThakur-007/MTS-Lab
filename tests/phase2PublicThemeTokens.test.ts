@@ -621,4 +621,38 @@ test('Phase 2: Public Theme Tokens, Contrast, Pre-Load Parity & Shared Component
       assert.ok(indexCss.includes(`.${cls}`), `src/index.css defines distinct repair status class .${cls}`);
     }
   });
+
+  await t.test('11. Phase 4 Batch D migrated auth, status, legal, 404 pages & OperatingHours home variant use semantic theme tokens', () => {
+    const neutralHexRe = /#(?:E2E8F0|1E293B|111827|F8FAFC|F1F5F9|475569|64748B|94A3B8|CBD5E1|334155|111318|fafafa|fdfdfd|f8fafc|090D16|0B0F19|1F2937|22D3EE)\b/i;
+
+    for (const rel of [
+      'src/pages/Login.tsx',
+      'src/pages/ForgotPassword.tsx',
+      'src/pages/ResetPassword.tsx',
+      'src/pages/PendingApproval.tsx',
+      'src/pages/RejectedAccess.tsx',
+      'src/pages/Privacy.tsx',
+      'src/pages/Terms.tsx',
+      'src/pages/NotFound.tsx',
+    ]) {
+      const src = read(rel);
+      assert.doesNotMatch(src, /\bdark:/, `${rel} must not contain dark: utility overrides`);
+      assert.doesNotMatch(src, neutralHexRe, `${rel} must not contain hardcoded neutral/cyan hex colors`);
+      assert.doesNotMatch(src, /\b(?:bg|text|border)-slate-\d+/, `${rel} must not contain slate-* classes`);
+      assert.doesNotMatch(src, /\b(?:bg|text|border)-zinc-\d+/, `${rel} must not contain zinc-* classes`);
+      assert.doesNotMatch(src, /\b(?:bg|text|border)-indigo-\d+/, `${rel} must not contain indigo-* classes`);
+      assert.doesNotMatch(src, /\b(?:bg|text|border|ring)-(?:cyan|sky)-\d+/, `${rel} must not contain cyan/sky classes`);
+      for (const tok of ['var(--bg)', 'var(--surface)', 'var(--raised)', 'var(--line)', 'var(--ink)', 'var(--ink-2)', 'var(--brand)', 'var(--brand-fill)', 'var(--on-brand)']) {
+        assert.ok(src.includes(tok), `${rel} uses ${tok}`);
+      }
+    }
+
+    const opHours = read('src/components/OperatingHours.tsx');
+    const homeBlockMatch = opHours.match(/if \(variant === 'home'\) \{[\s\S]*?return \([\s\S]*?\);\s*\}/);
+    assert.ok(homeBlockMatch, 'OperatingHours.tsx must define home variant');
+    assert.doesNotMatch(homeBlockMatch[0], /\bdark:/, 'OperatingHours home variant must not contain dark: overrides');
+    assert.doesNotMatch(homeBlockMatch[0], /\b(?:bg|text|border)-(?:slate|amber)-\d+/, 'OperatingHours home variant must not contain slate/amber classes');
+    assert.ok(homeBlockMatch[0].includes('var(--footer-accent)'), 'OperatingHours home variant uses var(--footer-accent)');
+    assert.ok(homeBlockMatch[0].includes('var(--footer-ring)'), 'OperatingHours home variant uses var(--footer-ring)');
+  });
 });

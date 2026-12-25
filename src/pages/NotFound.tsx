@@ -11,7 +11,7 @@ export default function NotFound() {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans antialiased transition-colors">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)] flex flex-col font-sans antialiased transition-colors">
       <main className="flex-1 flex flex-col items-center justify-center pt-24 pb-16 px-4 sm:px-6">
         <div className="w-full max-w-lg text-center space-y-6">
           {/* Brand Header */}
@@ -20,19 +20,19 @@ export default function NotFound() {
           </div>
 
           {/* 404 Visual Icon */}
-          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl flex items-center justify-center mx-auto text-cyan-500 shadow-sm">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-[var(--surface)] border border-[var(--line)] rounded-3xl flex items-center justify-center mx-auto text-[var(--brand)] shadow-[var(--shadow)]">
             <HelpCircle className="w-8 h-8 sm:w-10 sm:h-10 stroke-[1.75]" />
           </div>
 
           {/* Typography */}
           <div className="space-y-2">
-            <span className="text-[11px] font-black uppercase tracking-widest text-cyan-600 dark:text-cyan-400">
+            <span className="text-[11px] font-black uppercase tracking-widest text-[var(--brand)]">
               HTTP 404 · RESOURCE UNAVAILABLE
             </span>
-            <h1 className="text-2xl sm:text-4xl font-black text-slate-950 dark:text-white tracking-tight">
+            <h1 className="text-2xl sm:text-4xl font-black text-[var(--ink)] tracking-tight">
               Page Not Found
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-md mx-auto">
+            <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-md mx-auto">
               The page or resource you are attempting to reach does not exist, has been archived, or moved to another section.
             </p>
           </div>
@@ -42,7 +42,7 @@ export default function NotFound() {
             <Button
               variant="outline"
               onClick={() => navigate(-1)}
-              className="w-full sm:w-auto rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold cursor-pointer"
+              className="w-full sm:w-auto rounded-xl border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--raised)] text-xs sm:text-sm font-bold cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4 mr-1.5" />
               Go Back
@@ -51,7 +51,7 @@ export default function NotFound() {
             <Link to="/" className="w-full sm:w-auto">
               <Button
                 variant="outline"
-                className="w-full sm:w-auto rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold cursor-pointer"
+                className="w-full sm:w-auto rounded-xl border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--raised)] text-xs sm:text-sm font-bold cursor-pointer"
               >
                 <Home className="w-4 h-4 mr-1.5" />
                 Homepage
@@ -60,14 +60,14 @@ export default function NotFound() {
 
             {user ? (
               <Link to="/dashboard" className="w-full sm:w-auto">
-                <Button className="w-full sm:w-auto rounded-xl bg-slate-950 hover:bg-slate-800 dark:bg-cyan-600 dark:hover:bg-cyan-700 text-white text-xs sm:text-sm font-bold cursor-pointer shadow-sm">
+                <Button className="w-full sm:w-auto rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] text-xs sm:text-sm font-bold cursor-pointer shadow-sm">
                   <LayoutDashboard className="w-4 h-4 mr-1.5" />
                   Return to Dashboard
                 </Button>
               </Link>
             ) : (
               <Link to="/track" className="w-full sm:w-auto">
-                <Button className="w-full sm:w-auto rounded-xl bg-slate-950 hover:bg-slate-800 dark:bg-cyan-600 dark:hover:bg-cyan-700 text-white text-xs sm:text-sm font-bold cursor-pointer shadow-sm">
+                <Button className="w-full sm:w-auto rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] text-xs sm:text-sm font-bold cursor-pointer shadow-sm">
                   <Search className="w-4 h-4 mr-1.5" />
                   Track Repair
                 </Button>

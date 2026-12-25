@@ -258,7 +258,7 @@ export default function ForgotPassword() {
   const transitionDuration = prefersReducedMotion ? 0 : 0.18;
 
   return (
-    <div className="relative min-h-dvh flex flex-col justify-between bg-[#F8FAFC] dark:bg-[#090D16] mts-auth-canvas text-[#0F172A] dark:text-[#F8FAFC] transition-colors duration-200 selection:bg-sky-600 selection:text-white dark:selection:bg-sky-400 dark:selection:text-[#090D16] font-sans antialiased overflow-x-hidden">
+    <div className="relative min-h-dvh flex flex-col justify-between bg-[var(--bg)] mts-auth-canvas text-[var(--ink)] transition-colors duration-200 selection:bg-[var(--brand-fill)] selection:text-[var(--on-brand)] font-sans antialiased overflow-x-hidden">
       {/* Subtle Low-Contrast Architectural Dot Grid & Radial Ambient Tint */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
         <div className="absolute inset-0 mts-login-radial" />
@@ -266,13 +266,13 @@ export default function ForgotPassword() {
       </div>
 
       {/* Top Navigation Bar */}
-      <header className="relative z-10 w-full border-b border-[#E2E8F0] dark:border-[#1E293B] bg-white/95 dark:bg-[#090D16]/95 backdrop-blur-md transition-colors">
+      <header className="relative z-10 w-full border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-md transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           {/* Left: Official MTS Lab Logo + MTS LAB Brand Text */}
           <Link
             to="/"
             aria-label="MTS Lab Home"
-            className="inline-flex items-center gap-2.5 sm:gap-3 shrink-0 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#090D16]"
+            className="inline-flex items-center gap-2.5 sm:gap-3 shrink-0 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
           >
             <BrandLogo
               variant="icon"
@@ -282,8 +282,8 @@ export default function ForgotPassword() {
               className="rounded-lg"
               imgClassName="w-9 h-9 sm:w-10 sm:h-10 object-contain"
             />
-            <span className="text-sm sm:text-[15px] font-bold tracking-tight leading-none text-[#0F172A] dark:text-[#F8FAFC] whitespace-nowrap">
-              MTS <span className="text-cyan-600 dark:text-cyan-400">LAB</span>
+            <span className="text-sm sm:text-[15px] font-bold tracking-tight leading-none text-[var(--ink)] whitespace-nowrap">
+              MTS <span className="text-[var(--brand)]">LAB</span>
             </span>
           </Link>
 
@@ -295,14 +295,14 @@ export default function ForgotPassword() {
                 onClick={toggleTheme}
                 aria-label={nextThemeLabel}
                 aria-pressed={isDarkMode}
-                className="inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-lg text-xs font-semibold text-[#475569] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F8FAFC] bg-slate-100/90 hover:bg-slate-200/75 dark:bg-[#111827] dark:hover:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#090D16]"
+                className="inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-lg text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] bg-[var(--raised)] hover:bg-[var(--surface)] border border-[var(--line-strong)] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
               >
                 {isNightMode ? (
-                  <MoonStar className="h-4 w-4 text-violet-300 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <MoonStar className="h-4 w-4 text-[var(--brand)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 ) : isDarkMode ? (
-                  <Moon className="h-4 w-4 text-amber-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <Moon className="h-4 w-4 text-[var(--warn)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 ) : (
-                  <Sun className="h-4 w-4 text-[#0F172A] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <Sun className="h-4 w-4 text-[var(--ink)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 )}
                 <span className="hidden sm:inline">{currentThemeLabel}</span>
               </button>
@@ -310,7 +310,7 @@ export default function ForgotPassword() {
 
             <Link
               to="/login"
-              className="inline-flex items-center justify-center gap-1.5 h-10 px-3 sm:px-3.5 rounded-lg text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC] bg-white hover:bg-slate-50 dark:bg-[#111827] dark:hover:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#090D16]"
+              className="inline-flex items-center justify-center gap-1.5 h-10 px-3 sm:px-3.5 rounded-lg text-xs font-semibold text-[var(--ink)] bg-[var(--surface)] hover:bg-[var(--raised)] border border-[var(--line-strong)] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
             >
               <ArrowLeft className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span className="hidden min-[375px]:inline">Back to Sign In</span>
@@ -329,7 +329,7 @@ export default function ForgotPassword() {
           className="w-full max-w-[440px] mx-auto"
         >
           {/* Main Card */}
-          <Card className="border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#0F172A] dark:text-[#F8FAFC] shadow-[0_1px_3px_rgba(15,23,42,0.05),0_12px_32px_-12px_rgba(15,23,42,0.1)] dark:shadow-[0_18px_44px_-14px_rgba(0,0,0,0.65)] rounded-2xl overflow-hidden py-0 gap-0 transition-colors">
+          <Card className="border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow)] rounded-2xl overflow-hidden py-0 gap-0 transition-colors">
             <AnimatePresence mode="wait">
               {step === 'EMAIL' ? (
                 <motion.div
@@ -341,15 +341,15 @@ export default function ForgotPassword() {
                 >
                   <CardHeader className="px-5 sm:px-8 pt-7 sm:pt-8 pb-5 text-center space-y-2.5">
                     <div
-                      className="mx-auto w-11 h-11 rounded-xl bg-slate-100 dark:bg-[#090D16] border border-[#E2E8F0] dark:border-[#334155] text-[#0F172A] dark:text-sky-400 flex items-center justify-center mb-1"
+                      className="mx-auto w-11 h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center mb-1"
                       aria-hidden="true"
                     >
                       <KeyRound className="h-5 w-5" strokeWidth={1.75} />
                     </div>
-                    <CardTitle className="text-2xl font-bold text-[#0F172A] dark:text-[#F8FAFC] tracking-tight text-balance">
+                    <CardTitle className="text-2xl font-bold text-[var(--ink)] tracking-tight text-balance">
                       Forgot Password?
                     </CardTitle>
-                    <CardDescription className="text-sm text-[#475569] dark:text-[#94A3B8] max-w-[360px] mx-auto leading-relaxed">
+                    <CardDescription className="text-sm text-[var(--ink-2)] max-w-[360px] mx-auto leading-relaxed">
                       Enter the email address linked to your account and we&apos;ll send a verification code to reset your password.
                     </CardDescription>
                   </CardHeader>
@@ -359,13 +359,13 @@ export default function ForgotPassword() {
                       <div className="space-y-1.5">
                         <label
                           htmlFor="recovery-email"
-                          className="block text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC]"
+                          className="block text-xs font-semibold text-[var(--ink)]"
                         >
                           Email Address
                         </label>
                         <div className="relative">
                           <Mail
-                            className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 dark:text-slate-400 pointer-events-none"
+                            className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)] pointer-events-none"
                             strokeWidth={1.75}
                             aria-hidden="true"
                           />
@@ -378,9 +378,9 @@ export default function ForgotPassword() {
                               setEmail(e.target.value);
                               if (errorMessage) setErrorMessage(null);
                             }}
-                            className={`pl-10 pr-3.5 h-11 rounded-lg border-slate-300 dark:border-[#334155] bg-white dark:bg-[#090D16] text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-slate-500 dark:placeholder:text-slate-400 focus-visible:bg-white dark:focus-visible:bg-[#090D16] focus-visible:border-sky-600 dark:focus-visible:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-600/20 dark:focus-visible:ring-sky-400/25 transition-colors font-normal ${
+                            className={`pl-10 pr-3.5 h-11 rounded-lg border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus-visible:bg-[var(--surface)] focus-visible:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/20 transition-colors font-normal ${
                               errorMessage
-                                ? 'border-rose-500 dark:border-rose-500 focus-visible:border-rose-600 dark:focus-visible:border-rose-400 focus-visible:ring-rose-500/20'
+                                ? 'border-[var(--bad)] focus-visible:border-[var(--bad)] focus-visible:ring-[var(--bad)]/20'
                                 : ''
                             }`}
                             required
@@ -396,11 +396,11 @@ export default function ForgotPassword() {
                         {errorMessage && (
                           <div
                             id="recovery-email-error"
-                            className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-200 text-xs flex items-start gap-2.5 mt-2"
+                            className="p-3 rounded-lg bg-[var(--bad-soft)] border border-[var(--bad)]/35 text-[var(--ink)] text-xs flex items-start gap-2.5 mt-2"
                             role="alert"
                             aria-live="polite"
                           >
-                            <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+                            <AlertCircle className="h-4 w-4 text-[var(--bad)] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
                             <span className="leading-relaxed font-medium text-[12px]">{errorMessage}</span>
                           </div>
                         )}
@@ -410,7 +410,7 @@ export default function ForgotPassword() {
                     <CardFooter className="px-5 sm:px-8 pt-3 pb-7 sm:pb-8 flex flex-col gap-3 bg-transparent">
                       <Button
                         type="submit"
-                        className="w-full h-11 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white dark:bg-sky-500 dark:hover:bg-sky-400 dark:text-[#090D16] font-semibold text-sm whitespace-nowrap transition-colors disabled:bg-slate-200 disabled:text-slate-500 disabled:border disabled:border-slate-300/80 dark:disabled:bg-[#1E293B] dark:disabled:text-[#94A3B8] dark:disabled:border-[#334155] disabled:opacity-100 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#111827]"
+                        className="w-full h-11 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-sm whitespace-nowrap transition-colors disabled:bg-[var(--raised)] disabled:text-[var(--ink-3)] disabled:border disabled:border-[var(--line)] disabled:opacity-100 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                         disabled={loading || !email.trim()}
                       >
                         {loading ? (
@@ -425,7 +425,7 @@ export default function ForgotPassword() {
 
                       <Link
                         to="/login"
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 text-xs font-semibold text-[#475569] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#F8FAFC] transition-colors rounded-lg whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#111827]"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] transition-colors rounded-lg whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                       >
                         <ArrowLeft className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                         <span>Return to Sign In</span>
@@ -443,19 +443,19 @@ export default function ForgotPassword() {
                 >
                   <CardHeader className="px-5 sm:px-8 pt-7 sm:pt-8 pb-4 text-center space-y-2.5">
                     <div
-                      className="mx-auto w-11 h-11 rounded-xl bg-slate-100 dark:bg-[#090D16] border border-[#E2E8F0] dark:border-[#334155] text-[#0F172A] dark:text-sky-400 flex items-center justify-center mb-1"
+                      className="mx-auto w-11 h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center mb-1"
                       aria-hidden="true"
                     >
                       <ShieldCheck className="h-5 w-5" strokeWidth={1.75} />
                     </div>
-                    <CardTitle className="text-2xl font-bold text-[#0F172A] dark:text-[#F8FAFC] tracking-tight text-balance">
+                    <CardTitle className="text-2xl font-bold text-[var(--ink)] tracking-tight text-balance">
                       Verify Recovery Code
                     </CardTitle>
-                    <CardDescription className="text-sm text-[#475569] dark:text-[#94A3B8] max-w-[360px] mx-auto leading-relaxed">
+                    <CardDescription className="text-sm text-[var(--ink-2)] max-w-[360px] mx-auto leading-relaxed">
                       Enter the 6-digit recovery code.
                       {emailMasked && (
-                        <span className="mt-1.5 inline-flex items-center justify-center gap-1.5 font-semibold text-[#0F172A] dark:text-[#F8FAFC] font-mono text-[13px] break-all max-w-full">
-                          <Mail className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <span className="mt-1.5 inline-flex items-center justify-center gap-1.5 font-semibold text-[var(--ink)] font-mono text-[13px] break-all max-w-full">
+                          <Mail className="h-3.5 w-3.5 text-[var(--brand)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
                           <span>{emailMasked}</span>
                         </span>
                       )}
@@ -463,8 +463,8 @@ export default function ForgotPassword() {
                   </CardHeader>
 
                   {/* Recovery Code Sent Confirmation */}
-                  <div className="mx-5 sm:mx-8 mt-1 mb-3 p-3.5 rounded-xl bg-slate-50 dark:bg-[#090D16]/80 border border-[#E2E8F0] dark:border-[#1E293B] text-[#475569] dark:text-[#CBD5E1] text-xs flex items-start gap-2.5">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+                  <div className="mx-5 sm:mx-8 mt-1 mb-3 p-3.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] text-[var(--ink-2)] text-xs flex items-start gap-2.5">
+                    <CheckCircle2 className="h-4 w-4 text-[var(--ok)] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
                     <p className="leading-relaxed text-[12px] font-medium">
                       {submittedNotice || RECOVERY_CODE_SENT_MESSAGE}
                     </p>
@@ -473,11 +473,11 @@ export default function ForgotPassword() {
                   {/* Error Notice */}
                   {errorMessage && (
                     <div
-                      className="mx-5 sm:mx-8 mb-3 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-200 text-xs flex items-start gap-2.5"
+                      className="mx-5 sm:mx-8 mb-3 p-3 rounded-lg bg-[var(--bad-soft)] border border-[var(--bad)]/35 text-[var(--ink)] text-xs flex items-start gap-2.5"
                       role="alert"
                       aria-live="polite"
                     >
-                      <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+                      <AlertCircle className="h-4 w-4 text-[var(--bad)] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
                       <p className="leading-relaxed text-[12px] font-medium">
                         {errorMessage}
                       </p>
@@ -505,7 +505,7 @@ export default function ForgotPassword() {
                             onKeyDown={(e) => handleOtpKeyDown(index, e)}
                             onPaste={index === 0 ? handleOtpPaste : undefined}
                             aria-label={`Digit ${index + 1} of verification code`}
-                            className="w-full min-w-0 h-12 sm:h-13 text-center text-lg sm:text-xl font-bold font-mono tabular-nums rounded-lg border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#090D16] text-[#0F172A] dark:text-[#F8FAFC] focus-visible:border-sky-600 dark:focus-visible:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-600/20 dark:focus-visible:ring-sky-400/25 transition-colors outline-none disabled:opacity-50 disabled:bg-slate-100 dark:disabled:bg-[#1E293B] disabled:cursor-not-allowed"
+                            className="w-full min-w-0 h-12 sm:h-13 text-center text-lg sm:text-xl font-bold font-mono tabular-nums rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] focus-visible:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/20 transition-colors outline-none disabled:opacity-50 disabled:bg-[var(--raised)] disabled:cursor-not-allowed"
                           />
                         ))}
                       </div>
@@ -513,11 +513,11 @@ export default function ForgotPassword() {
                       {/* Expiration Countdown & Notice */}
                       <div className="flex items-center justify-center pt-1">
                         {otpExpirySeconds > 0 ? (
-                          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-[#94A3B8]">
-                            <Clock className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-2)]">
+                            <Clock className="h-3.5 w-3.5 text-[var(--brand)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
                             <span>
                               Code expires in{' '}
-                              <span className="font-mono tabular-nums font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                              <span className="font-mono tabular-nums font-semibold text-[var(--ink)]">
                                 {formatExpiryTime(otpExpirySeconds)}
                               </span>
                             </span>
@@ -525,21 +525,21 @@ export default function ForgotPassword() {
                         ) : (
                           <div
                             role="alert"
-                            className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-200 text-xs font-semibold flex items-center justify-center gap-1.5 w-full"
+                            className="p-2.5 rounded-lg bg-[var(--bad-soft)] border border-[var(--bad)]/35 text-[var(--ink)] text-xs font-semibold flex items-center justify-center gap-1.5 w-full"
                           >
-                            <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            <AlertCircle className="h-4 w-4 text-[var(--bad)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
                             <span>Verification code expired. Please request a new code.</span>
                           </div>
                         )}
                       </div>
 
                       {/* Resend code controls */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-slate-100 dark:border-[#1E293B]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-[var(--line)]">
                         <button
                           type="button"
                           onClick={handleResendCode}
                           disabled={!canResend || resending}
-                          className="inline-flex items-center gap-1.5 min-h-[40px] px-1.5 font-semibold text-sky-700 dark:text-sky-400 hover:underline disabled:text-slate-500 dark:disabled:text-slate-400 disabled:no-underline disabled:cursor-not-allowed transition-colors cursor-pointer rounded-md whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400"
+                          className="inline-flex items-center gap-1.5 min-h-[40px] px-1.5 font-semibold text-[var(--brand)] hover:underline disabled:text-[var(--ink-3)] disabled:no-underline disabled:cursor-not-allowed transition-colors cursor-pointer rounded-md whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
                         >
                           <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${resending ? 'animate-spin' : ''}`} strokeWidth={1.75} aria-hidden="true" />
                           <span className="tabular-nums">{canResend ? 'Resend Code' : `Resend in ${resendCooldown}s`}</span>
@@ -551,7 +551,7 @@ export default function ForgotPassword() {
                             setStep('EMAIL');
                             setErrorMessage(null);
                           }}
-                          className="inline-flex items-center gap-1 min-h-[40px] px-1.5 font-semibold text-[#475569] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#F8FAFC] transition-colors cursor-pointer rounded-md whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400"
+                          className="inline-flex items-center gap-1 min-h-[40px] px-1.5 font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] transition-colors cursor-pointer rounded-md whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
                         >
                           <ArrowLeft className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                           <span>Change Email</span>
@@ -562,7 +562,7 @@ export default function ForgotPassword() {
                     <CardFooter className="px-5 sm:px-8 pt-3 pb-7 sm:pb-8 flex flex-col gap-3 bg-transparent">
                       <Button
                         type="submit"
-                        className="w-full h-11 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white dark:bg-sky-500 dark:hover:bg-sky-400 dark:text-[#090D16] font-semibold text-sm whitespace-nowrap transition-colors disabled:bg-slate-200 disabled:text-slate-500 disabled:border disabled:border-slate-300/80 dark:disabled:bg-[#1E293B] dark:disabled:text-[#94A3B8] dark:disabled:border-[#334155] disabled:opacity-100 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#111827]"
+                        className="w-full h-11 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-sm whitespace-nowrap transition-colors disabled:bg-[var(--raised)] disabled:text-[var(--ink-3)] disabled:border disabled:border-[var(--line)] disabled:opacity-100 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                         disabled={loading || otpDigits.join('').length !== 6 || otpExpirySeconds <= 0}
                       >
                         {loading ? (
@@ -584,7 +584,7 @@ export default function ForgotPassword() {
       </main>
 
       {/* Footer */}
-      <footer className="relative z-10 w-full py-4 px-4 sm:px-6 text-center text-xs text-[#475569] dark:text-[#94A3B8] border-t border-[#E2E8F0] dark:border-[#1E293B] bg-white/85 dark:bg-[#090D16]/90 backdrop-blur-sm transition-colors">
+      <footer className="relative z-10 w-full py-4 px-4 sm:px-6 text-center text-xs text-[var(--ink-2)] border-t border-[var(--line)] bg-[var(--surface)]/85 backdrop-blur-sm transition-colors">
         &copy; {new Date().getFullYear()} MTS Lab. Confidential &amp; Encrypted Account Recovery.
       </footer>
     </div>

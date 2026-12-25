@@ -56,22 +56,22 @@ export default function OperatingHours({
     );
   }
 
-  // Home Page Variant
+  // Home Page Variant (Rendered inside the permanently dark Home contact showcase card)
   if (variant === 'home') {
     return (
       <div className={cn('flex flex-col xs:flex-row xs:items-start gap-1 xs:gap-3', className)}>
-        <span className="font-bold text-white xs:w-28 shrink-0 flex items-center gap-1.5">
-          {showIcon && <Clock className="h-3.5 w-3.5 text-amber-400 shrink-0 hidden xs:inline" />}
+        <span className="font-bold text-[#FFFFFF] xs:w-28 shrink-0 flex items-center gap-1.5">
+          {showIcon && <Clock className="h-3.5 w-3.5 text-[var(--footer-accent)] shrink-0 hidden xs:inline" />}
           <span>{OPERATING_HOURS.title}:</span>
         </span>
-        <div className="text-slate-200">
+        <div className="text-[#E2E8F0]">
           <div>{OPERATING_HOURS.regularSchedule}</div>
-          <div className="text-slate-300">
+          <div className="text-[#CBD5E1]">
             {OPERATING_HOURS.saturdayDayLabel}:{' '}
             <Tooltip content={`Call MTS Lab at ${OPERATING_HOURS.phone}`} side="top">
               <a
                 href={OPERATING_HOURS.phoneTel}
-                className="text-amber-400 hover:text-amber-300 underline underline-offset-2 font-semibold transition-colors"
+                className="text-[var(--footer-accent)] hover:text-[var(--footer-accent-hover)] underline underline-offset-2 font-semibold transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--footer-ring)]"
               >
                 {OPERATING_HOURS.saturdayActionLabel}
               </a>

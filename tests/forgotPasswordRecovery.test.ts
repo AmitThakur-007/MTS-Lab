@@ -207,7 +207,13 @@ test('Scenario 16: ForgotPassword screen uses clean, inclusive copy with zero "s
   assert.ok(forgotPage.includes('Return to Sign In'), 'Keeps Return to Sign In link');
   assert.ok(forgotPage.includes('A 6-digit recovery code has been sent to your email.'), 'Uses updated recovery code sent notice');
   assert.ok(forgotPage.includes('KeyRound') && forgotPage.includes('Mail'), 'Keeps KeyRound and Mail icons');
-  assert.ok(forgotPage.includes('dark:bg-[#111827]') && forgotPage.includes('dark:text-[#F8FAFC]'), 'Supports Dark mode tokens');
+  assert.ok(
+    forgotPage.includes('bg-[var(--bg)]') &&
+      forgotPage.includes('bg-[var(--surface)]') &&
+      forgotPage.includes('text-[var(--ink)]') &&
+      !forgotPage.includes('dark:'),
+    'Supports semantic Light/Dark/Night/Festival theme tokens'
+  );
 
   const React = await import('react');
   const { renderToStaticMarkup } = await import('react-dom/server');

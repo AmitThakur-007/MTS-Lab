@@ -4127,8 +4127,8 @@ textarea[readonly]:not(.keep-white):not(.service-slip-root *) {
 .mts-login-radial {
   background: radial-gradient(
     circle at 50% 44%,
-    rgba(8, 145, 178, 0.08) 0%,
-    rgba(15, 23, 42, 0.025) 42%,
+    color-mix(in srgb, var(--brand) 9%, transparent) 0%,
+    color-mix(in srgb, var(--ink) 3%, transparent) 42%,
     transparent 70%
   );
 }
@@ -4136,8 +4136,8 @@ textarea[readonly]:not(.keep-white):not(.service-slip-root *) {
 .dark .mts-login-radial {
   background: radial-gradient(
     circle at 50% 44%,
-    rgba(34, 211, 238, 0.10) 0%,
-    rgba(30, 64, 175, 0.08) 40%,
+    color-mix(in srgb, var(--brand) 12%, transparent) 0%,
+    color-mix(in srgb, var(--raised) 25%, transparent) 42%,
     transparent 72%
   );
 }
@@ -4145,8 +4145,8 @@ textarea[readonly]:not(.keep-white):not(.service-slip-root *) {
 [data-theme="night"] .mts-login-radial {
   background: radial-gradient(
     circle at 50% 44%,
-    rgba(168, 157, 245, 0.06) 0%,
-    rgba(21, 21, 27, 0.08) 42%,
+    color-mix(in srgb, var(--brand) 8%, transparent) 0%,
+    color-mix(in srgb, var(--raised) 18%, transparent) 42%,
     transparent 72%
   );
 }

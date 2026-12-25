@@ -184,10 +184,10 @@ test('9. Authentication cards integrate with global Theme Controller and elimina
   assert.ok(loginContent.includes('text-card-foreground'), 'Login card uses text-card-foreground');
   assert.ok(loginContent.includes('border-border'), 'Login uses border-border');
 
-  assert.ok(forgotContent.includes('bg-[#F8FAFC] dark:bg-[#090D16]'), 'ForgotPassword supports light and dark page surfaces');
-  assert.ok(forgotContent.includes('text-[#0F172A] dark:text-[#F8FAFC]'), 'ForgotPassword uses accessible light and dark foreground text');
-  assert.ok(forgotContent.includes('bg-white dark:bg-[#111827]'), 'ForgotPassword card supports light and dark card backgrounds');
-  assert.ok(forgotContent.includes('border-[#E2E8F0] dark:border-[#1E293B]'), 'ForgotPassword uses light and dark borders');
+  assert.ok(forgotContent.includes('bg-[var(--bg)]') && !forgotContent.includes('dark:'), 'ForgotPassword supports semantic page surfaces across Light/Dark/Night/Festival themes');
+  assert.ok(forgotContent.includes('text-[var(--ink)]'), 'ForgotPassword uses semantic foreground ink text');
+  assert.ok(forgotContent.includes('bg-[var(--surface)]'), 'ForgotPassword card supports semantic card surfaces');
+  assert.ok(forgotContent.includes('border-[var(--line)]'), 'ForgotPassword uses semantic border tokens');
 
   // Verify transparent/seamless card footers without dark overlay bands
   assert.ok(
@@ -218,8 +218,241 @@ test('10. Expired session tokens are refreshed or redirected cleanly without noi
   assert.ok(appContent.includes('isJwtExpired(token)'), 'ProtectedRoute checks JWT expiry before rendering dashboard');
   assert.ok(appContent.includes('refreshAuthSession()'), 'ProtectedRoute refreshes expired access tokens before mounting children');
 
-  assert.ok(overviewContent.includes('err?.isSessionExpired'), 'Overview skips console.error when session expires and triggers logout redirect');
+  assert.ok(overviewContent.includes('isSessionExpiredError(err)'), 'Overview uses isSessionExpiredError(err) to skip console.error when session expires');
+  assert.ok(overviewContent.includes("from '@/lib/loadError'"), 'Overview imports isSessionExpiredError from @/lib/loadError');
   assert.ok(loginContent.includes("reason === 'expired'"), 'Login displays clear Session Expired banner for expired sessions');
 });
 
+test('11. Expired session behavior matches before: 401/expired logs out and suppresses OVERVIEW FETCH ERROR; non-401 logs normally', async () => {
+  const originalWindowDesc = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const originalLocalStorageDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const originalCustomEventDesc = Object.getOwnPropertyDescriptor(globalThis, 'CustomEvent');
+  const originalFetch = globalThis.fetch;
 
+  const store = new Map<string, string>();
+  const memoryStorage: Storage = {
+    get length() {
+      return store.size;
+    },
+    clear: () => {
+      store.clear();
+    },
+    getItem: (key: string) => (store.has(key) ? store.get(key)! : null),
+    key: (index: number) => Array.from(store.keys())[index] ?? null,
+    removeItem: (key: string) => {
+      store.delete(key);
+    },
+    setItem: (key: string, value: string) => {
+      store.set(String(key), String(value));
+    },
+  };
+
+  class MinimalCustomEvent<T = unknown> extends Event {
+    detail: T | undefined;
+    constructor(type: string, init?: CustomEventInit<T>) {
+      super(type, init);
+      this.detail = init?.detail;
+    }
+  }
+
+  const fakeWindow = {
+    localStorage: memoryStorage,
+    location: { href: 'http://localhost:3000/dashboard' },
+    dispatchEvent: () => true,
+  };
+
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    writable: true,
+    value: memoryStorage,
+  });
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    writable: true,
+    value: fakeWindow,
+  });
+  Object.defineProperty(globalThis, 'CustomEvent', {
+    configurable: true,
+    writable: true,
+    value: MinimalCustomEvent,
+  });
+
+  const toBase64Url = (obj: object) =>
+    Buffer.from(JSON.stringify(obj))
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+  const makeJwt = (expOffsetSec: number) =>
+    `${toBase64Url({ alg: 'HS256', typ: 'JWT' })}.${toBase64Url({
+      sub: 'user-1',
+      exp: Math.floor(Date.now() / 1000) + expOffsetSec,
+    })}.sig`;
+
+  const jsonResponse = (body: object, status: number) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+  const testUser = { id: 'user-1', email: 'staff@example.com', name: 'Staff User', role: 'ADMIN' };
+
+  const { api, registerInactivityExpiredHandler } = await import('../src/services/api');
+  const { useAuthStore } = await import('../src/store/authStore');
+  const { isSessionExpiredError, toLoadErrorState } = await import('../src/lib/loadError');
+
+  const handleOverviewCatch = (err: any, loggedErrors: any[]) => {
+    if (isSessionExpiredError(err) || !useAuthStore.getState().token) {
+      return null;
+    }
+    loggedErrors.push(err);
+    return toLoadErrorState(err);
+  };
+
+  try {
+    // Case A: Active-looking JWT, server returns 401 and /auth/refresh returns 401
+    {
+      const calledUrls: string[] = [];
+      const loggedErrors: any[] = [];
+      api.clearCache();
+      useAuthStore.getState().setAuth(testUser, makeJwt(3600), 'refresh-1');
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        calledUrls.push(url);
+        if (url.includes('/auth/refresh')) return jsonResponse({ error: 'RefreshExpired' }, 401);
+        return jsonResponse({ error: 'Unauthorized' }, 401);
+      }) as typeof fetch;
+
+      let caught: any = null;
+      try {
+        await api.get('/dashboard/overview', { forceFresh: true });
+      } catch (err) {
+        caught = err;
+      }
+
+      assert.ok(caught, 'Case A rejects');
+      assert.equal(caught.status, 401);
+      assert.equal(caught.isSessionExpired, true);
+      assert.equal(isSessionExpiredError(caught), true);
+      assert.equal(isSessionExpiredError(caught), Boolean(caught?.isSessionExpired));
+      assert.equal(useAuthStore.getState().token, null, 'Case A clears token on logout');
+      assert.equal(useAuthStore.getState().user, null, 'Case A clears user on logout');
+      assert.ok(calledUrls.some((u) => u.includes('/dashboard/overview')));
+      assert.ok(calledUrls.some((u) => u.includes('/auth/refresh')));
+      assert.equal(handleOverviewCatch(caught, loggedErrors), null);
+      assert.equal(loggedErrors.length, 0, 'Case A suppresses OVERVIEW FETCH ERROR');
+    }
+
+    // Case B: Pre-expired JWT, /auth/refresh returns 401
+    {
+      const calledUrls: string[] = [];
+      const loggedErrors: any[] = [];
+      api.clearCache();
+      useAuthStore.getState().setAuth(testUser, makeJwt(-120), 'refresh-2');
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        calledUrls.push(url);
+        if (url.includes('/auth/refresh')) return jsonResponse({ error: 'RefreshExpired' }, 401);
+        return jsonResponse({ error: 'Should not be called' }, 500);
+      }) as typeof fetch;
+
+      let caught: any = null;
+      try {
+        await api.get('/dashboard/overview', { forceFresh: true });
+      } catch (err) {
+        caught = err;
+      }
+
+      assert.ok(caught, 'Case B rejects');
+      assert.equal(caught.status, 401);
+      assert.equal(caught.isSessionExpired, true);
+      assert.equal(isSessionExpiredError(caught), true);
+      assert.equal(isSessionExpiredError(caught), Boolean(caught?.isSessionExpired));
+      assert.equal(useAuthStore.getState().token, null, 'Case B clears token on logout');
+      assert.equal(useAuthStore.getState().user, null, 'Case B clears user on logout');
+      assert.deepEqual(calledUrls, ['/api/auth/refresh'], 'Case B refreshes before calling overview');
+      assert.equal(handleOverviewCatch(caught, loggedErrors), null);
+      assert.equal(loggedErrors.length, 0, 'Case B suppresses OVERVIEW FETCH ERROR');
+    }
+
+    // Case C: InactivityExpired 401 while deferred inactivity handler keeps token temporarily
+    {
+      const calledUrls: string[] = [];
+      const loggedErrors: any[] = [];
+      let inactivityTriggered = 0;
+      api.clearCache();
+      registerInactivityExpiredHandler(() => {
+        inactivityTriggered += 1;
+      });
+      useAuthStore.getState().setAuth(testUser, makeJwt(3600), 'refresh-3');
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        calledUrls.push(url);
+        return jsonResponse({ error: 'InactivityExpired', message: 'Session expired due to inactivity.' }, 401);
+      }) as typeof fetch;
+
+      let caught: any = null;
+      try {
+        await api.get('/dashboard/overview', { forceFresh: true });
+      } catch (err) {
+        caught = err;
+      }
+
+      assert.ok(caught, 'Case C rejects');
+      assert.equal(inactivityTriggered, 1, 'Case C fires inactivity handler');
+      assert.deepEqual(calledUrls, ['/api/dashboard/overview'], 'Case C skips /auth/refresh');
+      assert.equal(caught.status, 401);
+      assert.equal(caught.isSessionExpired, undefined, 'Case C error omits isSessionExpired flag');
+      assert.ok(useAuthStore.getState().token, 'Case C keeps token while warning handler defers logout');
+      assert.equal(isSessionExpiredError(caught), true, 'isSessionExpiredError catches 401 InactivityExpired cleanly');
+      assert.equal(handleOverviewCatch(caught, loggedErrors), null);
+      assert.equal(loggedErrors.length, 0, 'Case C suppresses noisy OVERVIEW FETCH ERROR');
+    }
+
+    // Case D: Non-401 server error (500) preserves session and logs normally
+    {
+      const loggedErrors: any[] = [];
+      api.clearCache();
+      registerInactivityExpiredHandler(() => {});
+      useAuthStore.getState().setAuth(testUser, makeJwt(3600), 'refresh-4');
+      globalThis.fetch = (async () => jsonResponse({ message: 'Internal Server Error' }, 500)) as typeof fetch;
+
+      let caught: any = null;
+      try {
+        await api.get('/dashboard/overview', { forceFresh: true });
+      } catch (err) {
+        caught = err;
+      }
+
+      assert.ok(caught, 'Case D rejects');
+      assert.equal(caught.status, 500);
+      assert.equal(Boolean(caught?.isSessionExpired), false);
+      assert.equal(isSessionExpiredError(caught), false);
+      assert.ok(useAuthStore.getState().token, 'Case D preserves session token on 500');
+      const loadErr = handleOverviewCatch(caught, loggedErrors);
+      assert.equal(loggedErrors.length, 1, 'Case D still logs OVERVIEW FETCH ERROR');
+      assert.deepEqual(loadErr, { message: 'Please try again.', forbidden: false });
+    }
+  } finally {
+    registerInactivityExpiredHandler(() => {});
+    api.clearCache();
+    useAuthStore.getState().logout();
+    globalThis.fetch = originalFetch;
+
+    if (originalWindowDesc) {
+      Object.defineProperty(globalThis, 'window', originalWindowDesc);
+    } else {
+      delete (globalThis as any).window;
+    }
+    if (originalLocalStorageDesc) {
+      Object.defineProperty(globalThis, 'localStorage', originalLocalStorageDesc);
+    } else {
+      delete (globalThis as any).localStorage;
+    }
+    if (originalCustomEventDesc) {
+      Object.defineProperty(globalThis, 'CustomEvent', originalCustomEventDesc);
+    } else {
+      delete (globalThis as any).CustomEvent;
+    }
+  }
+});
