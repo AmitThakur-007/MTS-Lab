@@ -468,7 +468,7 @@ function PromotionalSlideItem({
       {imageFailed || (!optimizedDesktopSrc && !optimizedForcedSrc) ? (
         <div
           aria-hidden="true"
-          className="h-full w-full bg-gradient-to-br from-slate-900 via-slate-950 to-indigo-950/80"
+          className="h-full w-full bg-gradient-to-br from-zinc-900 via-zinc-950 to-black/90"
         />
       ) : forcedViewport === 'auto' && banner.mobileImageUrl ? (
         <picture className="block h-full w-full">
@@ -522,7 +522,7 @@ function PromotionalSlideItem({
           {banner.eyebrowLabel && (
             <span
               className="inline-flex items-center rounded-full px-3 py-1 text-[10px] sm:text-xs font-extrabold uppercase tracking-[0.14em] text-white shadow-sm backdrop-blur-md border border-white/20"
-              style={{ backgroundColor: `${banner.themeColor || '#6366F1'}CC` }}
+              style={{ backgroundColor: `${banner.themeColor || '#18181B'}E6` }}
             >
               {banner.eyebrowLabel}
             </span>
@@ -533,7 +533,7 @@ function PromotionalSlideItem({
           </h2>
 
           {banner.subtitle && (
-            <p className="text-sm sm:text-lg font-bold text-indigo-100 drop-shadow-sm">
+            <p className="text-sm sm:text-lg font-bold text-zinc-100 drop-shadow-sm">
               {banner.subtitle}
             </p>
           )}
@@ -563,7 +563,7 @@ function PromotionalSlideItem({
                 <Link
                   to={safeCtaUrl}
                   className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
-                  style={{ backgroundColor: banner.themeColor || '#6366F1' }}
+                  style={{ backgroundColor: banner.themeColor || '#18181B' }}
                 >
                   <span>{banner.ctaText}</span>
                   <ArrowRight className="h-4 w-4" />
@@ -574,7 +574,7 @@ function PromotionalSlideItem({
                   target={banner.ctaOpenInNewTab ? '_blank' : '_self'}
                   rel={banner.ctaOpenInNewTab ? 'noopener noreferrer' : undefined}
                   className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
-                  style={{ backgroundColor: banner.themeColor || '#6366F1' }}
+                  style={{ backgroundColor: banner.themeColor || '#18181B' }}
                 >
                   <span>{banner.ctaText}</span>
                   <ExternalLink className="h-3.5 w-3.5" />

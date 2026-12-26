@@ -97,7 +97,7 @@ const POPULAR_REPAIR_CATEGORIES = [
     searchParam: 'Charging',
     desc: 'USB-C and Lightning port repair for fast, safe charging.',
     icon: Zap,
-    accentColor: 'text-indigo-600 bg-indigo-50 border-indigo-200/80 dark:text-indigo-400 dark:bg-indigo-950/60 dark:border-indigo-800/70'
+    accentColor: 'text-[var(--ink)] bg-[var(--raised)] border-[var(--line-strong)]'
   },
   {
     name: 'Camera',
@@ -105,7 +105,7 @@ const POPULAR_REPAIR_CATEGORIES = [
     searchParam: 'Camera',
     desc: 'Camera lens glass, OIS stabilizer, and sensor restoration.',
     icon: Camera,
-    accentColor: 'text-purple-600 bg-purple-50 border-purple-200/80 dark:text-purple-400 dark:bg-purple-950/60 dark:border-purple-800/70'
+    accentColor: 'text-[var(--ink)] bg-[var(--raised)] border-[var(--line-strong)]'
   },
   {
     name: 'Back Glass',
@@ -129,7 +129,7 @@ const POPULAR_REPAIR_CATEGORIES = [
     searchParam: 'Motherboard / IC',
     desc: 'Chip-level BGA micro-soldering and power IC repair.',
     icon: Cpu,
-    accentColor: 'text-violet-600 bg-violet-50 border-violet-200/80 dark:text-violet-400 dark:bg-violet-950/60 dark:border-violet-800/70'
+    accentColor: 'text-[var(--ink)] bg-[var(--raised)] border-[var(--line-strong)]'
   },
   {
     name: 'Water Damage',
@@ -154,7 +154,7 @@ const VALUE_PILLARS = [
     title: 'Master IC Micro-Soldering',
     desc: 'Our specialized technicians fix motherboards and power chips that other repair shops claim are dead.',
     icon: Cpu,
-    color: 'text-indigo-600 bg-indigo-50'
+    color: 'text-[var(--ink)] bg-[var(--raised)]'
   },
   {
     title: 'Original OEM Components',
@@ -184,7 +184,7 @@ const VALUE_PILLARS = [
     title: 'Live Real-Time Repair Tracking',
     desc: 'Check live technician notes, repair progress stages, and estimated completion online anytime.',
     icon: Smartphone,
-    color: 'text-purple-600 bg-purple-50'
+    color: 'text-[var(--ink)] bg-[var(--raised)]'
   }
 ];
 
@@ -454,7 +454,7 @@ export default function Home() {
             </div>
 
             {/* Subtle glow backdrops */}
-            <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/20 blur-[130px] rounded-full -translate-y-1/2 translate-x-1/2 pointer-events-none" />
+            <div className="absolute top-0 right-0 w-96 h-96 bg-white/10 blur-[130px] rounded-full -translate-y-1/2 translate-x-1/2 pointer-events-none" />
             <div className="absolute bottom-0 left-0 w-96 h-96 bg-emerald-500/15 blur-[130px] rounded-full translate-y-1/2 -translate-x-1/2 pointer-events-none" />
           </section>
 

@@ -44,6 +44,19 @@
           }
 
           var root = document.documentElement;
+          var pathLower = (window.location.pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
+          var isInternalRoute =
+            pathLower === '/dashboard' ||
+            pathLower.indexOf('/dashboard/') === 0 ||
+            pathLower === '/technician' ||
+            pathLower.indexOf('/technician/') === 0 ||
+            pathLower === '/repairs' ||
+            pathLower.indexOf('/repairs/') === 0;
+          if (isInternalRoute) {
+            root.removeAttribute('data-surface-scope');
+          } else {
+            root.setAttribute('data-surface-scope', 'public');
+          }
           if (storedSidebarSurface === 'black') { root.setAttribute('data-sidebar-surface', 'black'); } else { root.removeAttribute('data-sidebar-surface'); }
           root.classList.remove(
             'dark',

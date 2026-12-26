@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useParams } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useParams, useLocation } from 'react-router-dom';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useAuthStore } from './store/authStore';
@@ -18,7 +18,7 @@ import Navbar from '@/components/Navbar';
 import MobileBottomNav from '@/components/common/MobileBottomNav';
 import { ChristmasAnimationErrorBoundary } from '@/components/theme/ChristmasAnimationErrorBoundary';
 import { ChristmasSantaViewportOverlay } from '@/components/theme/ChristmasSantaViewportOverlay';
-import { PublicChristmasSnowfall } from '@/components/theme/ChristmasSnowfall';
+import { PublicChristmasSnowfall, isPublicSnowfallRoute } from '@/components/theme/ChristmasSnowfall';
 
 // Lazy-loaded secondary public & auth routes
 const About = lazy(() => import('./pages/About'));
@@ -166,6 +166,22 @@ function DirectRepairRedirect() {
   return <Navigate to={`/dashboard/repairs/${id || ''}`} replace />;
 }
 
+function RouteSurfaceScopeSync() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    if (isPublicSnowfallRoute(pathname)) {
+      root.setAttribute('data-surface-scope', 'public');
+    } else {
+      root.removeAttribute('data-surface-scope');
+    }
+  }, [pathname]);
+
+  return null;
+}
+
 function PublicSiteLayout() {
   const [mountChat, setMountChat] = useState(false);
 
@@ -204,6 +220,7 @@ export default function App() {
     <ThemeProvider>
       <TooltipProvider>
         <Router>
+          <RouteSurfaceScopeSync />
           <RouteSeo />
           <ScrollToTop />
           <div className="min-h-screen bg-background text-foreground font-sans antialiased transition-colors">

@@ -127,3 +127,144 @@ html.theme-night[data-sidebar-surface="black"] {
   --sidebar-background: #000000;
   --sidebar: #000000;
 }
+
+/* ==========================================================================
+   MTS LAB — Scoped Public Pages Black / Neutral Palette (Normal Mode Only)
+   Strictly applies to html[data-surface-scope="public"]:not(.theme-festival)
+   so Radix/Base-UI portals (menus, dialogs, selects, tooltips, toasts) inherit
+   the neutral tokens while authenticated dashboards keep their purple accent
+   and all festival themes remain untouched.
+   ========================================================================== */
+
+/* Public Normal — Light */
+html[data-surface-scope="public"]:not(.theme-festival) {
+  color-scheme: light;
+
+  /* Surfaces & Elevation */
+  --bg: #F7F7F8;
+  --surface: #FFFFFF;
+  --raised: #F1F1F3;
+  --line: #DCDCE2;
+  --line-strong: #878792;
+
+  /* Typography */
+  --ink: #111113;
+  --ink-2: #52525B;
+  /* Placeholders & disabled text (WCAG >= 4.5:1 on surface & raised) */
+  --ink-3: #686872;
+
+  /* Brand / Primary Action */
+  --brand: #111113;
+  --brand-fill: #111113;
+  --brand-fill-hover: #27272A;
+  --on-brand: #FFFFFF;
+  --brand-soft: #E9E9ED;
+  --focus-ring: #111113;
+
+  /* Disabled Controls */
+  --disabled-bg: #E4E4E7;
+  --disabled-text: #5F5F69;
+  --disabled-border: #A1A1AA;
+
+  /* Semantic Status (WCAG >= 4.5:1 on surface & soft backgrounds) */
+  --ok: #166534;
+  --ok-soft: #E8F5EC;
+  --warn: #92400E;
+  --warn-soft: #FEF3DC;
+  --bad: #B91C1C;
+  --bad-soft: #FDEAEA;
+  --info: #1D4ED8;
+  --info-soft: #E6EFFC;
+
+  /* Elevation Shadow */
+  --shadow: 0 1px 2px rgba(17, 17, 19, 0.06);
+}
+
+/* Public Normal — Dark */
+html[data-surface-scope="public"].dark:not(.theme-festival),
+html[data-surface-scope="public"][data-theme="dark"]:not(.theme-festival) {
+  color-scheme: dark;
+
+  /* Surfaces & Elevation */
+  --bg: #0F0F10;
+  --surface: #18181B;
+  --raised: #222226;
+  --line: #2F2F35;
+  --line-strong: #71717A;
+
+  /* Typography */
+  --ink: #F4F4F5;
+  --ink-2: #B4B4BB;
+  /* Placeholders & disabled text (WCAG >= 4.5:1 on surface & raised) */
+  --ink-3: #94949D;
+
+  /* Brand / Primary Action */
+  --brand: #F4F4F5;
+  --brand-fill: #F4F4F5;
+  --brand-fill-hover: #E4E4E7;
+  --on-brand: #111113;
+  --brand-soft: #2A2A2F;
+  --focus-ring: #F4F4F5;
+
+  /* Disabled Controls */
+  --disabled-bg: #27272B;
+  --disabled-text: #94949D;
+  --disabled-border: #52525B;
+
+  /* Semantic Status (WCAG >= 4.5:1 on surface & soft backgrounds) */
+  --ok: #4ADE80;
+  --ok-soft: #122A1B;
+  --warn: #FBBF24;
+  --warn-soft: #2D220D;
+  --bad: #F87171;
+  --bad-soft: #331818;
+  --info: #60A5FA;
+  --info-soft: #162436;
+
+  --shadow: none;
+}
+
+/* Public Normal — Night */
+html[data-surface-scope="public"].theme-night:not(.theme-festival),
+html[data-surface-scope="public"][data-theme="night"]:not(.theme-festival) {
+  color-scheme: dark;
+
+  /* Surfaces & Elevation */
+  --bg: #050505;
+  --surface: #0D0D0F;
+  --raised: #151518;
+  --line: #26262B;
+  --line-strong: #6B6B74;
+
+  /* Typography */
+  --ink: #E8E8EA;
+  --ink-2: #A6A6AD;
+  /* Placeholders & disabled text (WCAG >= 4.5:1 on surface & raised) */
+  --ink-3: #8B8B94;
+
+  /* Brand / Primary Action */
+  --brand: #E4E4E7;
+  --brand-fill: #E4E4E7;
+  --brand-fill-hover: #D4D4D8;
+  --on-brand: #0A0A0A;
+  --brand-soft: #1F1F24;
+  --focus-ring: #E4E4E7;
+
+  /* Disabled Controls */
+  --disabled-bg: #1A1A1E;
+  --disabled-text: #8B8B94;
+  --disabled-border: #484851;
+
+  /* Semantic Status (WCAG >= 4.5:1 on surface & soft backgrounds) */
+  --ok: #4ADE80;
+  --ok-soft: #0D2014;
+  --warn: #F59E0B;
+  --warn-soft: #241A09;
+  --bad: #F87171;
+  --bad-soft: #281212;
+  --info: #60A5FA;
+  --info-soft: #111C2B;
+
+  --shadow: none;
+}
+

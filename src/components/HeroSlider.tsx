@@ -108,12 +108,12 @@ export function getSlideTheme(banner?: PromotionalBannerRecord | null): SlideThe
 
   if (norm.includes('display') || norm.includes('amoled') || norm.includes('120hz') || norm.includes('screen')) {
     return {
-      accentColor: '#6366f1',
-      accentGlow: 'rgba(99, 102, 241, 0.28)',
-      pillBorder: 'rgba(99, 102, 241, 0.35)',
-      glassBg: 'rgba(30, 27, 75, 0.35)',
-      headerBorder: 'rgba(99, 102, 241, 0.25)',
-      textColor: '#eef2ff',
+      accentColor: '#e4e4e7',
+      accentGlow: 'rgba(228, 228, 231, 0.22)',
+      pillBorder: 'rgba(228, 228, 231, 0.35)',
+      glassBg: 'rgba(24, 24, 27, 0.58)',
+      headerBorder: 'rgba(228, 228, 231, 0.25)',
+      textColor: '#f4f4f5',
     };
   }
 

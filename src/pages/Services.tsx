@@ -1800,13 +1800,13 @@ export default function Services() {
                         <div className="space-y-0.5">
                           <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-[var(--ink-2)] truncate">
                             {isTablet ? (
-                              <Tablet className="w-3 h-3 text-indigo-500 shrink-0" />
+                              <Tablet className="w-3 h-3 text-[var(--ink-2)] shrink-0" />
                             ) : isLaptop ? (
                               <Laptop className="w-3 h-3 text-blue-500 shrink-0" />
                             ) : isTv ? (
                               <Tv className="w-3 h-3 text-amber-500 shrink-0" />
                             ) : (
-                              <Smartphone className="w-3 h-3 text-[var(--ink-3)] shrink-0" />
+                              <Smartphone className="w-3 h-3 text-[var(--ink-2)] shrink-0" />
                             )}
                             <span className="truncate">{fullDeviceName}</span>
                           </div>

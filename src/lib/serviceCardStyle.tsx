@@ -207,12 +207,12 @@ export function getCategoryInfo(
     return {
       icon: Zap,
       name: 'Charging Port & Pin',
-      bgClass: 'bg-indigo-50 dark:bg-indigo-950/60',
-      textClass: 'text-indigo-700 dark:text-indigo-300',
-      badgeClass: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-800/70',
-      iconClass: 'text-indigo-600 dark:text-indigo-400',
-      gradientClass: 'from-indigo-500/10 to-indigo-500/5',
-      cardHover: 'hover:border-indigo-400 hover:shadow-indigo-100/40',
+      bgClass: 'bg-zinc-100 dark:bg-zinc-800/80',
+      textClass: 'text-zinc-900 dark:text-zinc-100',
+      badgeClass: 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-900 dark:text-zinc-100 border-zinc-300 dark:border-zinc-700',
+      iconClass: 'text-zinc-900 dark:text-zinc-100',
+      gradientClass: 'from-zinc-500/10 to-zinc-500/5',
+      cardHover: 'hover:border-zinc-500 hover:shadow-zinc-200/40',
     };
   }
 
@@ -228,12 +228,12 @@ export function getCategoryInfo(
     return {
       icon: Camera,
       name: 'Camera & Lens',
-      bgClass: 'bg-purple-50 dark:bg-purple-950/60',
-      textClass: 'text-purple-700 dark:text-purple-300',
-      badgeClass: 'bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200/80 dark:border-purple-800/70',
-      iconClass: 'text-purple-600 dark:text-purple-400',
-      gradientClass: 'from-purple-500/10 to-purple-500/5',
-      cardHover: 'hover:border-purple-400 hover:shadow-purple-100/40',
+      bgClass: 'bg-zinc-100 dark:bg-zinc-800/80',
+      textClass: 'text-zinc-800 dark:text-zinc-200',
+      badgeClass: 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-800 dark:text-zinc-200 border-zinc-300 dark:border-zinc-700',
+      iconClass: 'text-zinc-800 dark:text-zinc-200',
+      gradientClass: 'from-zinc-500/10 to-zinc-500/5',
+      cardHover: 'hover:border-zinc-500 hover:shadow-zinc-200/40',
     };
   }
 
@@ -251,12 +251,12 @@ export function getCategoryInfo(
     return {
       icon: Cpu,
       name: 'Motherboard & IC',
-      bgClass: 'bg-violet-50 dark:bg-violet-950/60',
-      textClass: 'text-violet-700 dark:text-violet-300',
-      badgeClass: 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200/80 dark:border-violet-800/70',
-      iconClass: 'text-violet-600 dark:text-violet-400',
-      gradientClass: 'from-violet-500/10 to-violet-500/5',
-      cardHover: 'hover:border-violet-400 hover:shadow-violet-100/40',
+      bgClass: 'bg-neutral-100 dark:bg-neutral-800/80',
+      textClass: 'text-neutral-900 dark:text-neutral-100',
+      badgeClass: 'bg-neutral-100 dark:bg-neutral-800/80 text-neutral-900 dark:text-neutral-100 border-neutral-300 dark:border-neutral-700',
+      iconClass: 'text-neutral-900 dark:text-neutral-100',
+      gradientClass: 'from-neutral-500/10 to-neutral-500/5',
+      cardHover: 'hover:border-neutral-500 hover:shadow-neutral-200/40',
     };
   }
 
