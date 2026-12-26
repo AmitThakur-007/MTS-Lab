@@ -12,6 +12,7 @@ import {
 import { formatDeviceName } from '../src/lib/device.js';
 import { detectDeviceCategory } from '../src/pages/technician/types.js';
 import { hasAnyRole } from '../src/lib/roles.js';
+import * as dashboardRoutes from '../src/lib/dashboardRoutes.js';
 import { validateDeviceModelName } from '../src/lib/validation.js';
 
 test('1. Manufacturer catalog includes exact 20 standardized brands with Apple -> iPhone and Google -> Google', () => {
@@ -150,9 +151,36 @@ test('6. DashboardLayout sidebar navigation places New Repair in 3rd position wi
 
   const itemRegex = /\{\s*name:\s*(isManagerRole \? 'Manager Hub' : 'Overview'|'[^']+')\s*,\s*path:\s*'([^']+)'[\s\S]*?roles:\s*(\[[^\]]+\])/g;
   const items: Array<{ name: string; path: string; roles: string[] }> = [];
+  const resolveRoleArray = (rawRoles: string): string[] => {
+    const inner = rawRoles.trim().replace(/^\[/, '').replace(/\]$/, '').trim();
+    if (!inner) return [];
+    const roles: string[] = [];
+    for (const part of inner.split(',')) {
+      const token = part.trim();
+      if (!token) continue;
+      const literalMatch = token.match(/^['"]([^'"]+)['"]$/);
+      if (literalMatch) {
+        roles.push(literalMatch[1]);
+        continue;
+      }
+      const spreadMatch = token.match(/^\.\.\.([A-Za-z_$][A-Za-z0-9_$]*)$/);
+      if (spreadMatch) {
+        const exported = (dashboardRoutes as Record<string, unknown>)[spreadMatch[1]];
+        assert.ok(
+          Array.isArray(exported) && exported.every((r) => typeof r === 'string'),
+          `Spread role constant "${spreadMatch[1]}" must be an exported string array in dashboardRoutes.ts`
+        );
+        roles.push(...exported);
+        continue;
+      }
+      assert.fail(`Unsupported role entry "${token}" in DashboardLayout.tsx roles array: ${rawRoles}`);
+    }
+    return roles;
+  };
+
   let m: RegExpExecArray | null;
   while ((m = itemRegex.exec(arrayMatch[1])) !== null) {
-    const parsedRoles = JSON.parse(m[3].replace(/'/g, '"'));
+    const parsedRoles = resolveRoleArray(m[3]);
     items.push({ name: m[1], path: m[2], roles: parsedRoles });
   }
 

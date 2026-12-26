@@ -733,14 +733,17 @@ export const EditRepairModal: React.FC<EditRepairModalProps> = ({
                 </Select>
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <Label className="text-xs font-bold text-[var(--ink-2)]">Est. Ready Date</Label>
-                <Input
-                  type="date"
-                  value={formData.expectedCompletionDate}
-                  onChange={(e) => setFormData({ ...formData, expectedCompletionDate: e.target.value })}
-                  className="h-10 rounded-xl bg-[var(--surface)] border-[var(--line)] text-[var(--ink)] text-xs"
-                />
+                <div className="relative min-w-0 w-full">
+                  <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)] pointer-events-none" />
+                  <Input
+                    type="date"
+                    value={formData.expectedCompletionDate}
+                    onChange={(e) => setFormData({ ...formData, expectedCompletionDate: e.target.value })}
+                    className="mts-date-input w-full min-w-0 max-w-full box-border min-h-[44px] h-11 sm:h-10 pl-9 pr-3 rounded-xl bg-[var(--surface)] border-[var(--line)] text-[var(--ink)] text-base sm:text-xs"
+                  />
+                </div>
               </div>
             </div>
 

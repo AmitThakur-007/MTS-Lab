@@ -945,11 +945,16 @@ export default function NewRepair() {
     <div className="w-full max-w-[1440px] min-[2400px]:max-w-[1800px] mx-auto px-3 min-[360px]:px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8 pb-20 overflow-x-clip">
       <form onSubmit={handleSubmit} noValidate className="space-y-6 sm:space-y-8">
         <Card className="mts-surface-card rounded-2xl border-2 border-[var(--line)] shadow-sm bg-[var(--surface)] overflow-hidden">
-          <CardHeader className="mts-surface-secondary bg-[var(--raised)] border-b border-[var(--line)] p-4 sm:p-6">
+          <CardHeader className="mts-surface-secondary bg-[var(--raised)] border-b border-[var(--line)] p-4 sm:p-6 rounded-t-2xl">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0">
                 <CardTitle className="text-base sm:text-lg font-bold text-[var(--ink)] flex items-center gap-2 flex-wrap">
-                  <Truck className="w-5 h-5 text-[var(--info)] shrink-0" />
+                  <Truck
+                    className={cn(
+                      'w-5 h-5 shrink-0',
+                      receivingMethod === 'COURIER' ? 'text-[var(--warn)]' : 'text-[var(--brand)]'
+                    )}
+                  />
                   <span>How was the device received?</span>
                 </CardTitle>
               </div>
@@ -957,7 +962,7 @@ export default function NewRepair() {
                 className={cn(
                   'px-3 py-1 font-bold text-xs shrink-0 self-start sm:self-auto',
                   receivingMethod === 'COURIER'
-                    ? 'bg-amber-600 text-white'
+                    ? 'bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]'
                     : 'mts-btn-primary border border-transparent'
                 )}
               >
@@ -970,23 +975,24 @@ export default function NewRepair() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <button
                 type="button"
+                aria-pressed={receivingMethod === 'WALK_IN'}
                 onClick={() => setReceivingMethod('WALK_IN')}
                 className={cn(
-                  'w-full text-left cursor-pointer rounded-2xl p-4 sm:p-5 border-2 transition-all flex items-start gap-3.5 sm:gap-4 min-h-[76px]',
+                  'w-full text-left cursor-pointer rounded-xl p-4 sm:p-5 border-2 transition-all flex items-start gap-3.5 sm:gap-4 min-h-[76px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)] disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none',
                   receivingMethod === 'WALK_IN'
-                    ? 'border-blue-600 bg-[var(--info-soft)] shadow-sm ring-2 ring-[var(--brand)]/30'
+                    ? 'border-[var(--brand-fill)] bg-[var(--brand-soft)] shadow-sm'
                     : 'mts-surface-card border-[var(--line)] bg-[var(--surface)] hover:border-[var(--line-strong)] hover:bg-[var(--raised)]'
                 )}
               >
                 <div
                   className={cn(
-                    'p-3 rounded-xl shrink-0 transition-colors',
+                    'p-3 rounded-xl shrink-0 transition-colors border',
                     receivingMethod === 'WALK_IN'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-[var(--raised)] text-[var(--ink-2)]'
+                      ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--brand-fill)]'
+                      : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
                   )}
                 >
-                  <User className="w-5 h-5 sm:w-6 sm:h-6" />
+                  <User className="w-5 h-5 sm:w-6 sm:h-6 text-current" />
                 </div>
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -994,7 +1000,8 @@ export default function NewRepair() {
                       Walk-in
                     </span>
                     {receivingMethod === 'WALK_IN' && (
-                      <Badge className="bg-blue-600 text-white text-[10px] px-1.5 py-0.5">
+                      <Badge className="bg-[var(--brand-fill)] text-[var(--on-brand)] border border-transparent text-[10px] px-1.5 py-0.5 inline-flex items-center gap-1">
+                        <Check className="w-3 h-3 text-current stroke-[2.5]" />
                         Selected
                       </Badge>
                     )}
@@ -1007,23 +1014,24 @@ export default function NewRepair() {
 
               <button
                 type="button"
+                aria-pressed={receivingMethod === 'COURIER'}
                 onClick={() => setReceivingMethod('COURIER')}
                 className={cn(
-                  'w-full text-left cursor-pointer rounded-2xl p-4 sm:p-5 border-2 transition-all flex items-start gap-3.5 sm:gap-4 min-h-[76px]',
+                  'w-full text-left cursor-pointer rounded-xl p-4 sm:p-5 border-2 transition-all flex items-start gap-3.5 sm:gap-4 min-h-[76px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--warn)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)] disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none',
                   receivingMethod === 'COURIER'
-                    ? 'border-[var(--warn)]/50 bg-[var(--warn-soft)] shadow-sm ring-2 ring-[var(--warn)]/30'
+                    ? 'border-[var(--warn)] bg-[var(--warn-soft)] shadow-sm'
                     : 'mts-surface-card border-[var(--line)] bg-[var(--surface)] hover:border-[var(--line-strong)] hover:bg-[var(--raised)]'
                 )}
               >
                 <div
                   className={cn(
-                    'p-3 rounded-xl shrink-0 transition-colors',
+                    'p-3 rounded-xl shrink-0 transition-colors border',
                     receivingMethod === 'COURIER'
-                      ? 'bg-amber-500 text-white'
-                      : 'bg-[var(--raised)] text-[var(--ink-2)]'
+                      ? 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]'
+                      : 'bg-[var(--raised)] text-[var(--ink-2)] border-[var(--line)]'
                   )}
                 >
-                  <Package className="w-5 h-5 sm:w-6 sm:h-6" />
+                  <Package className="w-5 h-5 sm:w-6 sm:h-6 text-current" />
                 </div>
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -1031,8 +1039,9 @@ export default function NewRepair() {
                       Courier
                     </span>
                     {receivingMethod === 'COURIER' && (
-                      <Badge className="bg-amber-500 text-white text-[10px] px-1.5 py-0.5">
-                        Courier Mode
+                      <Badge className="bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)] text-[10px] px-1.5 py-0.5 inline-flex items-center gap-1">
+                        <Check className="w-3 h-3 text-current stroke-[2.5]" />
+                        Selected
                       </Badge>
                     )}
                   </div>
@@ -1053,11 +1062,11 @@ export default function NewRepair() {
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.2 }}
             >
-              <Card className="mts-surface-card rounded-2xl border-2 border-[var(--warn)]/30 shadow-md bg-[var(--surface)] overflow-hidden">
-                <CardHeader className="bg-[var(--warn-soft)] border-b border-[var(--warn)]/30 p-4 sm:p-6">
+              <Card className="mts-surface-card rounded-2xl border-2 border-[var(--warn)] shadow-md bg-[var(--surface)] overflow-visible">
+                <CardHeader className="bg-[var(--warn-soft)] border-b border-[var(--warn)]/40 p-4 sm:p-6 rounded-t-2xl">
                   <div className="flex items-center gap-3">
-                    <div className="p-2.5 bg-amber-500 text-white rounded-xl shadow-xs shrink-0">
-                      <Package className="h-5 w-5" />
+                    <div className="p-2.5 bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)] rounded-xl shadow-xs shrink-0">
+                      <Package className="h-5 w-5 text-current" />
                     </div>
                     <div className="min-w-0">
                       <CardTitle className="text-base sm:text-lg font-bold text-[var(--warn)]">
@@ -1072,7 +1081,7 @@ export default function NewRepair() {
 
                 <CardContent className="p-4 sm:p-6 space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0">
                       <Label className="text-xs font-bold text-[var(--ink-2)]">
                         Courier Partner <span className="text-[var(--bad)]">*</span>
                       </Label>
@@ -1086,9 +1095,9 @@ export default function NewRepair() {
                         <SelectTrigger className="min-h-[44px] h-11 rounded-xl border-[var(--line)] bg-[var(--raised)] font-semibold text-sm text-[var(--ink)]">
                           <SelectValue placeholder="Select Courier" />
                         </SelectTrigger>
-                        <SelectContent className="rounded-xl shadow-xl">
+                        <SelectContent className="rounded-xl shadow-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]">
                           {COURIER_COMPANIES.map((c) => (
-                            <SelectItem key={c} value={c}>
+                            <SelectItem key={c} value={c} className="text-[var(--ink)] focus:bg-[var(--raised)]">
                               {c}
                             </SelectItem>
                           ))}
@@ -1116,12 +1125,12 @@ export default function NewRepair() {
                       )}
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0">
                       <Label className="text-xs font-bold text-[var(--ink-2)]">
                         Consignment / Tracking # <span className="text-[var(--bad)]">*</span>
                       </Label>
-                      <div className="relative">
-                        <Hash className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)]" />
+                      <div className="relative min-w-0 w-full">
+                        <Hash className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)] pointer-events-none" />
                         <Input
                           placeholder="e.g. SCN-982341, TRK-10293"
                           value={courierIn.courierTrackingNumber}
@@ -1135,7 +1144,7 @@ export default function NewRepair() {
                           aria-invalid={Boolean(fieldErrors.courierTrackingNumber)}
                           className={cn(
                             'min-h-[44px] h-11 pl-10 rounded-xl border-[var(--line)] bg-[var(--raised)] font-mono text-sm font-bold text-[var(--ink)]',
-                            fieldErrors.courierTrackingNumber && 'border-[var(--bad)]/50'
+                            fieldErrors.courierTrackingNumber && 'border-[var(--bad)]'
                           )}
                           required
                         />
@@ -1147,29 +1156,29 @@ export default function NewRepair() {
                       )}
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0">
                       <Label className="text-xs font-bold text-[var(--ink-2)]">
                         Sender Dispatch Date
                       </Label>
-                      <div className="relative">
-                        <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)]" />
+                      <div className="relative min-w-0 w-full">
+                        <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)] pointer-events-none" />
                         <Input
                           type="date"
                           value={courierIn.courierDate}
                           onChange={(e) =>
                             setCourierIn((prev) => ({ ...prev, courierDate: e.target.value }))
                           }
-                          className="min-h-[44px] h-11 pl-10 rounded-xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-medium"
+                          className="mts-date-input w-full min-w-0 max-w-full box-border min-h-[44px] h-11 pl-10 pr-3 rounded-xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-base sm:text-xs font-medium"
                         />
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0">
                       <Label className="text-xs font-bold text-[var(--ink-2)]">
                         Lab Received Date
                       </Label>
-                      <div className="relative">
-                        <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)]" />
+                      <div className="relative min-w-0 w-full">
+                        <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)] pointer-events-none" />
                         <Input
                           type="date"
                           value={courierIn.courierReceivedDate}
@@ -1179,12 +1188,12 @@ export default function NewRepair() {
                               courierReceivedDate: e.target.value,
                             }))
                           }
-                          className="min-h-[44px] h-11 pl-10 rounded-xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-medium"
+                          className="mts-date-input w-full min-w-0 max-w-full box-border min-h-[44px] h-11 pl-10 pr-3 rounded-xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-base sm:text-xs font-medium"
                         />
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0">
                       <Label className="text-xs font-bold text-[var(--ink-2)]">
                         Sender Name (on Package)
                       </Label>
@@ -1198,7 +1207,7 @@ export default function NewRepair() {
                       />
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0">
                       <Label className="text-xs font-bold text-[var(--ink-2)]">
                         Sender Phone (on Package)
                       </Label>
@@ -1212,7 +1221,7 @@ export default function NewRepair() {
                       />
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0">
                       <Label className="text-xs font-bold text-[var(--ink-2)]">
                         Origin District
                       </Label>
@@ -1225,9 +1234,9 @@ export default function NewRepair() {
                         <SelectTrigger className="min-h-[44px] h-11 rounded-xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-semibold">
                           <SelectValue placeholder="Select Origin District" />
                         </SelectTrigger>
-                        <SelectContent className="rounded-xl shadow-xl max-h-60">
+                        <SelectContent className="rounded-xl shadow-xl max-h-60 border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]">
                           {NEPAL_DISTRICTS.map((d) => (
-                            <SelectItem key={d} value={d}>
+                            <SelectItem key={d} value={d} className="text-[var(--ink)] focus:bg-[var(--raised)]">
                               {d}
                             </SelectItem>
                           ))}
@@ -1235,7 +1244,7 @@ export default function NewRepair() {
                       </Select>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0">
                       <Label className="text-xs font-bold text-[var(--ink-2)]">
                         Courier Package Notes
                       </Label>
@@ -1289,10 +1298,10 @@ export default function NewRepair() {
 
           <CardContent className="p-4 sm:p-6 space-y-4">
             {matchedExistingCustomer && !customer.id && (
-              <div className="p-4 rounded-xl bg-[var(--info-soft)] border border-[var(--info)]/30 flex flex-col md:flex-row md:items-center justify-between gap-3 animate-in fade-in duration-200">
+              <div className="p-4 rounded-xl bg-[var(--info-soft)] border border-[var(--info)]/40 flex flex-col md:flex-row md:items-center justify-between gap-3 animate-in fade-in duration-200">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-                    <User className="w-5 h-5" />
+                  <div className="w-9 h-9 rounded-xl bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)] flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+                    <User className="w-5 h-5 text-current" />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-[var(--info)] flex items-center gap-2 flex-wrap">
@@ -1302,7 +1311,7 @@ export default function NewRepair() {
                       </span>
                       <Badge
                         variant="outline"
-                        className="bg-[var(--surface)] text-[var(--info)] border-[var(--info)]/30 text-[10px] font-mono"
+                        className="bg-[var(--surface)] text-[var(--info)] border-[var(--info)]/40 text-[10px] font-mono"
                       >
                         {matchedExistingCustomer.customerId}
                       </Badge>
@@ -1323,9 +1332,9 @@ export default function NewRepair() {
                     type="button"
                     size="sm"
                     onClick={() => selectExistingCustomer(matchedExistingCustomer)}
-                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs min-h-[44px] md:min-h-[36px] px-3.5 rounded-lg shadow-xs cursor-pointer"
+                    className="bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-bold text-xs min-h-[44px] md:min-h-[38px] px-3.5 rounded-xl shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                   >
-                    <Check className="w-3.5 h-3.5 mr-1" />
+                    <Check className="w-3.5 h-3.5 mr-1 text-current" />
                     Use Existing Customer
                   </Button>
                   <Button
@@ -1333,7 +1342,7 @@ export default function NewRepair() {
                     variant="outline"
                     size="sm"
                     onClick={() => setMatchedExistingCustomer(null)}
-                    className="min-h-[44px] md:min-h-[36px] px-3 text-xs text-[var(--ink-2)] border-[var(--line-strong)] hover:bg-[var(--raised)] cursor-pointer"
+                    className="min-h-[44px] md:min-h-[38px] px-3 text-xs rounded-xl text-[var(--ink-2)] border-[var(--line-strong)] bg-[var(--surface)] hover:bg-[var(--raised)] cursor-pointer"
                   >
                     Dismiss
                   </Button>
@@ -1342,9 +1351,9 @@ export default function NewRepair() {
             )}
 
             {customer.id && (
-              <div className="p-4 rounded-2xl bg-[var(--ok-soft)] border border-[var(--ok)]/30 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="p-4 rounded-2xl bg-[var(--ok-soft)] border border-[var(--ok)] flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black text-lg shrink-0 shadow-sm">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--ok)] flex items-center justify-center font-black text-lg shrink-0 shadow-xs">
                     {customer.name?.charAt(0)?.toUpperCase() || 'C'}
                   </div>
                   <div className="min-w-0">
@@ -1352,7 +1361,8 @@ export default function NewRepair() {
                       <span className="text-sm font-extrabold text-[var(--ok)]">
                         {customer.name}
                       </span>
-                      <Badge className="text-[9px] px-1.5 py-0.5 bg-emerald-600 text-white font-bold border-0">
+                      <Badge className="text-[10px] px-1.5 py-0.5 bg-[var(--ok-soft)] text-[var(--ok)] border border-[var(--ok)] font-bold inline-flex items-center gap-1">
+                        <Check className="w-3 h-3 text-current stroke-[2.5]" />
                         Existing Customer
                       </Badge>
                     </div>
@@ -1426,7 +1436,7 @@ export default function NewRepair() {
 
                 {showDropdown && searchResults.length > 0 && (
                   <div className="mts-modal-surface absolute top-full left-0 right-0 mt-1.5 bg-[var(--surface)] rounded-xl border border-[var(--line)] shadow-xl z-50 overflow-hidden divide-y divide-[var(--line)] max-h-60 overflow-y-auto">
-                    <div className="px-3 py-1.5 bg-[var(--raised)] text-[10px] font-bold text-[var(--ink-3)] uppercase tracking-wider flex items-center justify-between">
+                    <div className="px-3 py-1.5 bg-[var(--raised)] text-[10px] font-bold text-[var(--ink-2)] uppercase tracking-wider flex items-center justify-between">
                       <span>Existing Customers Found</span>
                       <button
                         type="button"
@@ -1562,9 +1572,9 @@ export default function NewRepair() {
                   <SelectTrigger className="min-h-[44px] h-11 rounded-xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] font-semibold text-sm">
                     <SelectValue placeholder="Select District" />
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl shadow-xl max-h-60">
+                  <SelectContent className="rounded-xl shadow-xl max-h-60 border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]">
                     {NEPAL_DISTRICTS.map((d) => (
-                      <SelectItem key={d} value={d}>
+                      <SelectItem key={d} value={d} className="text-[var(--ink)] focus:bg-[var(--raised)]">
                         {d}
                       </SelectItem>
                     ))}
@@ -1674,7 +1684,7 @@ export default function NewRepair() {
                 variant="outline"
                 className="mts-btn-secondary min-h-[44px] rounded-xl border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] font-bold hover:bg-[var(--raised)] flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
               >
-                <Plus className="w-4 h-4 text-[var(--info)]" />
+                <Plus className="w-4 h-4 text-[var(--brand)]" />
                 <span>Add Another Device</span>
               </Button>
             </div>
@@ -1714,9 +1724,9 @@ export default function NewRepair() {
                             variant="ghost"
                             size="sm"
                             onClick={() => removeDevice(idx)}
-                            className="text-rose-300 hover:text-rose-100 hover:bg-rose-950/50 min-h-[40px] px-2.5 text-xs font-semibold rounded-lg cursor-pointer shrink-0"
+                            className="text-[var(--bad)] hover:text-[var(--bad)] hover:bg-[var(--bad-soft)] border border-transparent hover:border-[var(--bad)]/40 min-h-[40px] px-2.5 text-xs font-semibold rounded-xl cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bad)]"
                           >
-                            <Trash2 className="w-3.5 h-3.5 mr-1" />
+                            <Trash2 className="w-3.5 h-3.5 mr-1 text-current" />
                             Remove
                           </Button>
                         )}
@@ -1834,27 +1844,31 @@ export default function NewRepair() {
 
                           <div className="flex flex-wrap gap-2 pt-1">
                             {CONDITION_OPTIONS.map((c) => {
-                              const isSelected = device.selectedConditions?.includes(c);
+                              const isSelected = Boolean(device.selectedConditions?.includes(c));
+                              const isGood = c === 'Good (Minor Wear)';
                               return (
                                 <button
                                   key={c}
                                   type="button"
+                                  aria-pressed={isSelected}
                                   onClick={(e) => {
                                     e.preventDefault();
                                     e.stopPropagation();
                                     toggleCondition(idx, c);
                                   }}
                                   className={cn(
-                                    'inline-flex items-center gap-2 min-h-[44px] md:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-bold border transition-all duration-150 cursor-pointer select-none active:scale-[0.98]',
+                                    'inline-flex items-center gap-2 min-h-[44px] md:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-bold border transition-all duration-150 cursor-pointer select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--raised)] disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none',
                                     isSelected
-                                      ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--line-strong)] shadow-sm ring-2 ring-slate-900/10'
-                                      : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--raised)] shadow-2xs'
+                                      ? isGood
+                                        ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)] shadow-xs focus-visible:ring-[var(--ok)]'
+                                        : 'bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)] shadow-xs focus-visible:ring-[var(--warn)]'
+                                      : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--raised)] hover:text-[var(--ink)] focus-visible:ring-[var(--brand)] shadow-2xs'
                                   )}
                                 >
                                   {isSelected ? (
-                                    <Check className="w-3.5 h-3.5 text-white shrink-0 stroke-[2.5] pointer-events-none" />
+                                    <Check className="w-3.5 h-3.5 text-current shrink-0 stroke-[2.5] pointer-events-none" />
                                   ) : (
-                                    <Circle className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0 stroke-[2] pointer-events-none" />
+                                    <Circle className="w-3.5 h-3.5 text-current opacity-60 shrink-0 stroke-[2] pointer-events-none" />
                                   )}
                                   <span className="pointer-events-none">{c}</span>
                                 </button>
@@ -1898,27 +1912,28 @@ export default function NewRepair() {
 
                           <div className="flex flex-wrap gap-2 pt-1">
                             {ACCESSORY_OPTIONS.map((acc) => {
-                              const isSelected = device.selectedAccessories?.includes(acc);
+                              const isSelected = Boolean(device.selectedAccessories?.includes(acc));
                               return (
                                 <button
                                   key={acc}
                                   type="button"
+                                  aria-pressed={isSelected}
                                   onClick={(e) => {
                                     e.preventDefault();
                                     e.stopPropagation();
                                     toggleAccessory(idx, acc);
                                   }}
                                   className={cn(
-                                    'inline-flex items-center gap-2 min-h-[44px] md:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-bold border transition-all duration-150 cursor-pointer select-none active:scale-[0.98]',
+                                    'inline-flex items-center gap-2 min-h-[44px] md:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-bold border transition-all duration-150 cursor-pointer select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--raised)] disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none',
                                     isSelected
-                                      ? 'bg-blue-600 text-white border-blue-600 shadow-sm ring-2 ring-[var(--brand)]/30'
-                                      : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--raised)] shadow-2xs'
+                                      ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] shadow-xs'
+                                      : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--raised)] hover:text-[var(--ink)] shadow-2xs'
                                   )}
                                 >
                                   {isSelected ? (
-                                    <Check className="w-3.5 h-3.5 text-white shrink-0 stroke-[2.5] pointer-events-none" />
+                                    <Check className="w-3.5 h-3.5 text-current shrink-0 stroke-[2.5] pointer-events-none" />
                                   ) : (
-                                    <Circle className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0 stroke-[2] pointer-events-none" />
+                                    <Circle className="w-3.5 h-3.5 text-current opacity-60 shrink-0 stroke-[2] pointer-events-none" />
                                   )}
                                   <span className="pointer-events-none">{acc}</span>
                                 </button>
@@ -2061,9 +2076,9 @@ export default function NewRepair() {
                               <SelectTrigger className="min-h-[44px] h-11 rounded-xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-semibold">
                                 <SelectValue placeholder="Payment Method" />
                               </SelectTrigger>
-                              <SelectContent className="rounded-xl shadow-xl">
+                              <SelectContent className="rounded-xl shadow-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]">
                                 {PAYMENT_METHODS.map((pm) => (
-                                  <SelectItem key={pm.value} value={pm.value} className="text-xs font-semibold">
+                                  <SelectItem key={pm.value} value={pm.value} className="text-xs font-semibold text-[var(--ink)] focus:bg-[var(--raised)]">
                                     {pm.label}
                                   </SelectItem>
                                 ))}
@@ -2093,25 +2108,25 @@ export default function NewRepair() {
                               >
                                 <SelectValue placeholder="Priority" />
                               </SelectTrigger>
-                              <SelectContent className="rounded-xl shadow-xl">
-                                <SelectItem value="NORMAL" className="text-xs font-semibold">
+                              <SelectContent className="rounded-xl shadow-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]">
+                                <SelectItem value="NORMAL" className="text-xs font-semibold text-[var(--ink)] focus:bg-[var(--raised)]">
                                   Normal Priority
                                 </SelectItem>
                                 <SelectItem
                                   value="MEDIUM"
-                                  className="text-xs font-bold text-[var(--warn)]"
+                                  className="text-xs font-bold text-[var(--warn)] focus:bg-[var(--warn-soft)]"
                                 >
                                   Medium Priority
                                 </SelectItem>
                                 <SelectItem
                                   value="HIGH"
-                                  className="text-xs font-bold text-[var(--warn)]"
+                                  className="text-xs font-bold text-[var(--warn)] focus:bg-[var(--warn-soft)]"
                                 >
                                   High Priority
                                 </SelectItem>
                                 <SelectItem
                                   value="URGENT"
-                                  className="text-xs font-bold text-[var(--bad)]"
+                                  className="text-xs font-bold text-[var(--bad)] focus:bg-[var(--bad-soft)]"
                                 >
                                   Urgent / Expedited
                                 </SelectItem>
@@ -2119,7 +2134,7 @@ export default function NewRepair() {
                             </Select>
                           </div>
 
-                          <div className="space-y-1.5">
+                          <div className="space-y-1.5 min-w-0">
                             <Label className="text-xs font-bold text-[var(--ink-2)]">
                               Assign Technician
                             </Label>
@@ -2129,18 +2144,18 @@ export default function NewRepair() {
                                 handleDeviceChange(idx, 'technicianId', v === 'unassigned' ? '' : v)
                               }
                             >
-                              <SelectTrigger className="min-h-[44px] h-11 rounded-xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-medium focus:ring-2 focus:ring-[var(--ok)]/30">
+                              <SelectTrigger className="min-h-[44px] h-11 rounded-xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-medium focus:ring-2 focus:ring-[var(--brand)]/30">
                                 <SelectValue placeholder="Auto-assign / Unassigned" />
                               </SelectTrigger>
-                              <SelectContent className="rounded-xl shadow-xl">
+                              <SelectContent className="rounded-xl shadow-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]">
                                 <SelectItem
                                   value="unassigned"
-                                  className="text-xs font-medium text-[var(--ink-2)]"
+                                  className="text-xs font-medium text-[var(--ink-2)] focus:bg-[var(--raised)]"
                                 >
                                   Auto-assign / Unassigned
                                 </SelectItem>
                                 {technicians.map((t) => (
-                                  <SelectItem key={t.id} value={t.id} className="text-xs font-medium">
+                                  <SelectItem key={t.id} value={t.id} className="text-xs font-medium text-[var(--ink)] focus:bg-[var(--raised)]">
                                     <div className="flex items-center gap-2">
                                       <span>{t.name}</span>
                                       <span className="text-[10px] text-[var(--ink-2)] font-normal">
@@ -2153,12 +2168,12 @@ export default function NewRepair() {
                             </Select>
                           </div>
 
-                          <div className="space-y-1.5">
+                          <div className="space-y-1.5 min-w-0">
                             <Label className="text-xs font-bold text-[var(--ink-2)]">
                               Est. Ready Date
                             </Label>
-                            <div className="relative">
-                              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)]" />
+                            <div className="relative min-w-0 w-full">
+                              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)] pointer-events-none" />
                               <Input
                                 type="date"
                                 value={device.expectedCompletionDate}
@@ -2169,7 +2184,7 @@ export default function NewRepair() {
                                     e.target.value
                                   )
                                 }
-                                className="min-h-[44px] h-11 pl-9 rounded-xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-xs font-medium"
+                                className="mts-date-input w-full min-w-0 max-w-full box-border min-h-[44px] h-11 pl-9 pr-3 rounded-xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] text-base sm:text-xs font-medium"
                               />
                             </div>
                           </div>
@@ -2180,13 +2195,13 @@ export default function NewRepair() {
                             <div className="flex items-center gap-3 min-w-0">
                               <div
                                 className={cn(
-                                  'w-9 h-9 rounded-xl flex items-center justify-center transition-colors shadow-xs shrink-0',
+                                  'w-9 h-9 rounded-xl flex items-center justify-center transition-colors shadow-xs shrink-0 border',
                                   device.hasBatteryWarranty
-                                    ? 'bg-emerald-600 text-white'
-                                    : 'bg-[var(--line)] text-[var(--ink-2)]'
+                                    ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]'
+                                    : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)]'
                                 )}
                               >
-                                <BatteryCharging className="h-4 w-4" />
+                                <BatteryCharging className="h-4 w-4 text-current" />
                               </div>
                               <div className="min-w-0">
                                 <div className="text-xs font-bold text-[var(--ink)] flex items-center gap-2 flex-wrap">
@@ -2194,7 +2209,7 @@ export default function NewRepair() {
                                   {device.hasBatteryWarranty && (
                                     <Badge
                                       variant="outline"
-                                      className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]/30 text-[10px] font-extrabold px-2 py-0.5"
+                                      className="bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)] text-[10px] font-extrabold px-2 py-0.5"
                                     >
                                       {String(device.batteryWarrantyPeriod || '').includes('2') ||
                                       String(device.batteryWarrantyPeriod || '')
@@ -2213,30 +2228,41 @@ export default function NewRepair() {
                               </div>
                             </div>
 
-                            <div className="flex items-center p-1 bg-[var(--line)] rounded-xl text-xs font-bold shrink-0 self-start sm:self-auto shadow-inner border border-[var(--line-strong)]">
+                            <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
                               <button
                                 type="button"
+                                aria-pressed={!device.hasBatteryWarranty}
                                 onClick={() => handleDeviceChange(idx, 'hasBatteryWarranty', false)}
                                 className={cn(
-                                  'min-h-[40px] md:min-h-[34px] px-3.5 py-1.5 rounded-lg transition-all cursor-pointer',
+                                  'inline-flex items-center gap-2 min-h-[44px] md:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-bold border transition-all duration-150 cursor-pointer select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--raised)] disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none',
                                   !device.hasBatteryWarranty
-                                    ? 'bg-[var(--surface)] text-[var(--ink)] shadow-sm'
-                                    : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
+                                    ? 'bg-[var(--surface)] text-[var(--ink)] border-[var(--line-strong)] shadow-xs'
+                                    : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
                                 )}
                               >
-                                No Warranty
+                                {!device.hasBatteryWarranty ? (
+                                  <Check className="w-3.5 h-3.5 text-current shrink-0 stroke-[2.5] pointer-events-none" />
+                                ) : (
+                                  <Circle className="w-3.5 h-3.5 text-current opacity-60 shrink-0 stroke-[2] pointer-events-none" />
+                                )}
+                                <span>No Warranty</span>
                               </button>
                               <button
                                 type="button"
+                                aria-pressed={Boolean(device.hasBatteryWarranty)}
                                 onClick={() => handleDeviceChange(idx, 'hasBatteryWarranty', true)}
                                 className={cn(
-                                  'min-h-[40px] md:min-h-[34px] px-3.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5',
+                                  'inline-flex items-center gap-2 min-h-[44px] md:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-bold border transition-all duration-150 cursor-pointer select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ok)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--raised)] disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none',
                                   device.hasBatteryWarranty
-                                    ? 'bg-emerald-600 text-white shadow-sm'
-                                    : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
+                                    ? 'bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)] shadow-xs'
+                                    : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--line)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
                                 )}
                               >
-                                <ShieldCheck className="h-3.5 w-3.5" />
+                                {device.hasBatteryWarranty ? (
+                                  <Check className="w-3.5 h-3.5 text-current shrink-0 stroke-[2.5] pointer-events-none" />
+                                ) : (
+                                  <ShieldCheck className="w-3.5 h-3.5 text-current shrink-0 pointer-events-none" />
+                                )}
                                 <span>Warranty</span>
                               </button>
                             </div>
@@ -2257,14 +2283,14 @@ export default function NewRepair() {
                                   <SelectTrigger className="min-h-[44px] h-11 rounded-xl border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] text-xs font-bold shadow-xs">
                                     <SelectValue placeholder="Select Warranty Period" />
                                   </SelectTrigger>
-                                  <SelectContent className="rounded-xl">
-                                    <SelectItem value="6_MONTHS" className="text-xs font-semibold">
+                                  <SelectContent className="rounded-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]">
+                                    <SelectItem value="6_MONTHS" className="text-xs font-semibold text-[var(--ink)] focus:bg-[var(--raised)]">
                                       6 Months Warranty
                                     </SelectItem>
-                                    <SelectItem value="1_YEAR" className="text-xs font-semibold">
+                                    <SelectItem value="1_YEAR" className="text-xs font-semibold text-[var(--ink)] focus:bg-[var(--raised)]">
                                       1 Year (12 Months) Warranty
                                     </SelectItem>
-                                    <SelectItem value="2_YEARS" className="text-xs font-semibold">
+                                    <SelectItem value="2_YEARS" className="text-xs font-semibold text-[var(--ink)] focus:bg-[var(--raised)]">
                                       2 Years (24 Months) Extended Warranty
                                     </SelectItem>
                                   </SelectContent>
@@ -2318,7 +2344,7 @@ export default function NewRepair() {
                 onClick={addAnotherDevice}
                 className="w-full min-h-[52px] h-14 rounded-2xl border-2 border-dashed border-[var(--line-strong)] text-[var(--ink-2)] hover:border-[var(--line-strong)] hover:bg-[var(--raised)] font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
-                <Plus className="w-5 h-5 text-[var(--info)]" />
+                <Plus className="w-5 h-5 text-[var(--brand)]" />
                 <span>Add Another Device to This Customer Visit</span>
               </Button>
             </div>
@@ -2374,7 +2400,7 @@ export default function NewRepair() {
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--ink-3)]">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">
                     Device List
                   </div>
                   <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
@@ -2394,7 +2420,7 @@ export default function NewRepair() {
                   </div>
                 </div>
 
-                <Separator className="bg-[var(--raised)]" />
+                <Separator className="bg-[var(--line)]" />
 
                 <div className="space-y-2.5 text-sm">
                   <div className="flex items-center justify-between text-[var(--ink-2)]">
@@ -2411,11 +2437,11 @@ export default function NewRepair() {
                     </span>
                   </div>
 
-                  <Separator className="bg-[var(--raised)]" />
+                  <Separator className="bg-[var(--line)]" />
 
                   <div className="flex items-center justify-between text-base font-extrabold text-[var(--ink)]">
                     <span>Est. Balance Due:</span>
-                    <span className="font-mono tabular-nums text-[var(--info)]">
+                    <span className="font-mono tabular-nums text-[var(--brand)]">
                       {formatNPR(totalRemaining)}
                     </span>
                   </div>

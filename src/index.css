@@ -4702,3 +4702,43 @@ html[data-surface-scope="public"] :is(
 ):focus-visible {
   outline: 2px solid transparent;
 }
+
+/* Scoped mobile-safe native date input (Android & iOS Safari) */
+.mts-date-input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  display: block;
+  -webkit-appearance: none;
+  appearance: none;
+  text-align: left;
+  min-height: 2.75rem;
+  line-height: 1.4;
+  font-size: 1rem;
+  color-scheme: inherit;
+}
+
+@media (min-width: 640px) {
+  .mts-date-input {
+    font-size: 0.75rem;
+  }
+}
+
+.mts-date-input::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.4em;
+  display: inline-flex;
+  align-items: center;
+}
+
+.mts-date-input::-webkit-datetime-edit,
+.mts-date-input::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+  text-align: left;
+}
+
+.mts-date-input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.75;
+}
