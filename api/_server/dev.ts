@@ -1,4 +1,9 @@
-import { createApp } from './app';
+import {
+  createApp,
+  createSpaFallbackHandler,
+  createStaticDistMiddleware,
+  missingAssetHandler,
+} from './app';
 import path from 'path';
 import fs from 'fs';
 import dotenv from 'dotenv';
@@ -25,11 +30,9 @@ async function startDevServer() {
       console.warn('[VITE DEV SERVER NOTICE]', viteErr?.message || viteErr);
       const distPath = path.join(process.cwd(), 'dist');
       if (fs.existsSync(distPath)) {
-        const express = (await import('express')).default;
-        app.use(express.static(distPath));
-        app.get('*', (req, res) => {
-          res.sendFile(path.join(distPath, 'index.html'));
-        });
+        app.use(createStaticDistMiddleware(distPath));
+        app.use(missingAssetHandler);
+        app.get('*', createSpaFallbackHandler(distPath));
       }
     }
   }

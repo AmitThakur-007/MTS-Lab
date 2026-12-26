@@ -36,6 +36,51 @@ import { createCompressionMiddleware } from './middleware/compression';
 import { csrfProtectionMiddleware } from './utils/securityHelpers';
 import { isLocalSnapshotEnabled } from './utils/localSnapshot';
 
+export const HASHED_ASSET_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+export const HTML_REVALIDATE_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
+
+export function isAssetsPath(reqPath: string): boolean {
+  return reqPath === '/assets' || reqPath.startsWith('/assets/');
+}
+
+export function missingAssetHandler(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  if (!isAssetsPath(req.path)) return next();
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  return res.status(404).type('text/plain').send('Asset not found.');
+}
+
+export function createStaticDistMiddleware(distPath: string) {
+  return express.static(distPath, {
+    setHeaders: (res, filePath) => {
+      const normalized = filePath.replace(/\\/g, '/');
+      if (normalized.endsWith('.html')) {
+        res.setHeader('Cache-Control', HTML_REVALIDATE_CACHE_CONTROL);
+      } else if (normalized.includes('/assets/images/')) {
+        res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=2592000');
+      } else if (normalized.includes('/assets/')) {
+        res.setHeader('Cache-Control', HASHED_ASSET_CACHE_CONTROL);
+      }
+    },
+  });
+}
+
+export function createSpaFallbackHandler(distPath: string) {
+  return (req: express.Request, res: express.Response) => {
+    if (isAssetsPath(req.path)) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      return res.status(404).type('text/plain').send('Asset not found.');
+    }
+    res.setHeader('Cache-Control', HTML_REVALIDATE_CACHE_CONTROL);
+    return res.sendFile(path.join(distPath, 'index.html'));
+  };
+}
+
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
@@ -233,6 +278,11 @@ export function createApp() {
       message: `API route ${req.method} ${req.path} not found.`,
     });
   });
+
+  // Never fall through missing /assets/ requests to HTML inside the Vercel serverless handler
+  if (process.env.VERCEL) {
+    app.use(missingAssetHandler);
+  }
 
   // Centralized Production Error Handling Middleware
   app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {

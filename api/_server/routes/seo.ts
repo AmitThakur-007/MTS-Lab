@@ -169,6 +169,9 @@ async function sendSeoHtml(req: Request, res: Response, statusCode: number, html
       }
     }
   }
+  if (statusCode === 404 && !res.getHeader('Cache-Control')) {
+    res.setHeader('Cache-Control', 'no-store');
+  }
   return res.status(statusCode).send(output);
 }
 

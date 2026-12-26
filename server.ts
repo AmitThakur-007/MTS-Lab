@@ -2,7 +2,12 @@ import express from 'express';
 import path from 'path';
 import fs from 'fs';
 import dotenv from 'dotenv';
-import { createApp } from './api/_server/app';
+import {
+  createApp,
+  createSpaFallbackHandler,
+  createStaticDistMiddleware,
+  missingAssetHandler,
+} from './api/_server/app';
 
 dotenv.config();
 
@@ -95,18 +100,16 @@ async function startServer() {
       console.warn('[VITE DEV SERVER NOTICE]', viteErr?.message || viteErr);
       const distPath = path.join(process.cwd(), 'dist');
       if (fs.existsSync(distPath)) {
-        app.use(express.static(distPath));
-        app.get('*', (_req, res) => {
-          res.sendFile(path.join(distPath, 'index.html'));
-        });
+        app.use(createStaticDistMiddleware(distPath));
+        app.use(missingAssetHandler);
+        app.get('*', createSpaFallbackHandler(distPath));
       }
     }
   } else {
     const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
+    app.use(createStaticDistMiddleware(distPath));
+    app.use(missingAssetHandler);
+    app.get('*', createSpaFallbackHandler(distPath));
   }
 
   const server = await listenWithRetry(app, PORT);

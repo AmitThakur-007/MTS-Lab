@@ -32,6 +32,24 @@ if (typeof window !== 'undefined' && typeof EventTarget !== 'undefined') {
   };
 }
 
+const PRELOAD_RELOAD_KEY = 'mts_vite_preload_reload_attempted';
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    try {
+      if (window.sessionStorage.getItem(PRELOAD_RELOAD_KEY) === '1') {
+        // Already reloaded once this session; let the error reach ErrorBoundary.
+        return;
+      }
+      window.sessionStorage.setItem(PRELOAD_RELOAD_KEY, '1');
+      event.preventDefault();
+      window.location.reload();
+    } catch {
+      // If sessionStorage is blocked/unavailable, skip auto-reload to prevent loops.
+    }
+  });
+}
+
 initWebVitalsTelemetry();
 
 createRoot(document.getElementById('root')!).render(

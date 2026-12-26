@@ -133,13 +133,13 @@
       "destination": "/api/index.js"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!assets/).*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
     {
-      "source": "/assets/(.*)",
+      "source": "/assets/:file(.*-[A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-]\\.(?:js|css|woff2|woff|svg|png|jpg|jpeg|webp|gif|ico))",
       "headers": [
         {
           "key": "Cache-Control",
@@ -218,6 +218,10 @@
       "source": "/services",
       "headers": [
         {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=600, must-revalidate"
+        },
+        {
           "key": "X-Robots-Tag",
           "value": "index, follow, max-snippet:-1, max-image-preview:large"
         }
@@ -236,6 +240,10 @@
       "source": "/about",
       "headers": [
         {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=3600, must-revalidate"
+        },
+        {
           "key": "X-Robots-Tag",
           "value": "index, follow, max-snippet:-1, max-image-preview:large"
         }
@@ -245,6 +253,10 @@
       "source": "/contact",
       "headers": [
         {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=3600, must-revalidate"
+        },
+        {
           "key": "X-Robots-Tag",
           "value": "index, follow, max-snippet:-1, max-image-preview:large"
         }
@@ -253,6 +265,23 @@
     {
       "source": "/shop",
       "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "index, follow, max-snippet:-1, max-image-preview:large"
+        }
+      ]
+    },
+    {
+      "source": "/shop/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
         {
           "key": "X-Robots-Tag",
           "value": "index, follow, max-snippet:-1, max-image-preview:large"
@@ -272,6 +301,10 @@
       "source": "/terms",
       "headers": [
         {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
+        {
           "key": "X-Robots-Tag",
           "value": "index, follow, max-snippet:-1, max-image-preview:large"
         }
@@ -280,6 +313,10 @@
     {
       "source": "/privacy",
       "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
         {
           "key": "X-Robots-Tag",
           "value": "index, follow, max-snippet:-1, max-image-preview:large"
@@ -290,6 +327,10 @@
       "source": "/dashboard",
       "headers": [
         {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
+        {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
         }
@@ -298,6 +339,10 @@
     {
       "source": "/dashboard/(.*)",
       "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
@@ -308,6 +353,10 @@
       "source": "/login",
       "headers": [
         {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
+        {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
         }
@@ -316,6 +365,10 @@
     {
       "source": "/forgot-password",
       "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
@@ -326,6 +379,10 @@
       "source": "/reset-password",
       "headers": [
         {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
+        {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
         }
@@ -335,6 +392,10 @@
       "source": "/pending-approval",
       "headers": [
         {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
+        {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
         }
@@ -343,6 +404,10 @@
     {
       "source": "/rejected-access",
       "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
