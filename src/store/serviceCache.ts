@@ -71,7 +71,13 @@ export const useServiceCache = create<ServiceCacheState>((set, get) => ({
   scrollY: 0,
 
   setServices: (services: RepairPriceItem[]) =>
-    set({ services, lastFetched: Date.now() }),
+    set((state) => ({
+      services:
+        services.length === 0 && state.services.length === 0
+          ? state.services
+          : services,
+      lastFetched: Date.now(),
+    })),
 
   setFilters: (partial: Partial<ServiceFiltersState>) =>
     set((state) => ({

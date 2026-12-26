@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Smartphone,
@@ -53,6 +53,9 @@ export function RecommendedServicesSection({
     const seed = initialServices?.length ? initialServices : cachedServices;
     return !seed || seed.length === 0;
   });
+  const servicesCountRef = useRef(services.length);
+  servicesCountRef.current = services.length;
+  const hasFetchedRef = useRef(false);
 
   useEffect(() => {
     if (initialServices && initialServices.length > 0) {
@@ -64,14 +67,14 @@ export function RecommendedServicesSection({
   const fetchActiveServices = useCallback(
     async (silent = false) => {
       try {
-        if (!silent && services.length === 0) setLoading(true);
+        if (!silent && servicesCountRef.current === 0) setLoading(true);
         const res = await fetch('/api/public/repair-prices');
         if (!res.ok) return;
         const data: RepairPriceItem[] = await res.json();
         const active = Array.isArray(data)
           ? data.filter((item) => item.status === 'ACTIVE')
           : [];
-        setServices(active);
+        setServices((prev) => (prev.length === 0 && active.length === 0 ? prev : active));
         setCachedServices(active);
       } catch {
         // Non-fatal: omit section cleanly if unavailable
@@ -79,18 +82,22 @@ export function RecommendedServicesSection({
         setLoading(false);
       }
     },
-    [services.length, setCachedServices]
+    [setCachedServices]
   );
 
   useEffect(() => {
     if (initialServices && initialServices.length > 0) return;
-    if (!cachedServices || cachedServices.length === 0) {
-      fetchActiveServices(false);
-    } else if (services.length === 0) {
-      setServices(cachedServices);
-      setLoading(false);
+    if (cachedServices && cachedServices.length > 0) {
+      if (servicesCountRef.current === 0) {
+        setServices(cachedServices);
+        setLoading(false);
+      }
+      return;
     }
-  }, [cachedServices, fetchActiveServices, initialServices, services.length]);
+    if (hasFetchedRef.current) return;
+    hasFetchedRef.current = true;
+    fetchActiveServices(false);
+  }, [cachedServices, fetchActiveServices, initialServices]);
 
   useRealtimeSync(['repairPrice', 'repairprice', 'price', 'sync'], () => {
     fetchActiveServices(true);

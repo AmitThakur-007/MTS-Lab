@@ -55,12 +55,21 @@ export const useRepairCache = create<RepairCacheState>((set, get) => ({
 
   setRepairs: (repairs: any[], userId?: string | null) =>
     set((state) => ({
-      repairs,
+      repairs:
+        repairs.length === 0 && state.repairs.length === 0
+          ? state.repairs
+          : repairs,
       lastFetched: Date.now(),
       userId: userId !== undefined ? userId : state.userId,
     })),
 
-  setStaffList: (staffList: any[]) => set({ staffList }),
+  setStaffList: (staffList: any[]) =>
+    set((state) => ({
+      staffList:
+        staffList.length === 0 && state.staffList.length === 0
+          ? state.staffList
+          : staffList,
+    })),
 
   updateRepair: (idOrNum: string, updater: ((prev: any) => any) | Record<string, any>) =>
     set((state) => ({

@@ -520,12 +520,23 @@ export default function Repairs() {
     }
   };
 
+  const repairsLenRef = useRef(repairs.length);
+  repairsLenRef.current = repairs.length;
+  const lastInitialFetchUserRef = useRef<string | null | undefined>(undefined);
+
   // Fetch all repair records and staff from the real database with SWR, sequence & in-flight guard
   const fetchData = useCallback(async (isBackground = false) => {
     if (fetchInFlightRef.current && isBackground) return;
     fetchInFlightRef.current = true;
     const seq = ++fetchSeqRef.current;
-    const hasExisting = isCacheValidForUser || (cachedRepairs && cachedRepairs.length > 0) || repairs.length > 0;
+    const cacheState = useRepairCache.getState();
+    const hasValidCache = Boolean(
+      user?.id && cacheState.userId === user.id && cacheState.repairs && cacheState.repairs.length > 0
+    );
+    const hasExisting =
+      hasValidCache ||
+      (cacheState.repairs && cacheState.repairs.length > 0) ||
+      repairsLenRef.current > 0;
     if (!isBackground && !hasExisting) {
       setLoading(true);
       setLoadError(null);
@@ -545,8 +556,8 @@ export default function Repairs() {
       if (seq !== fetchSeqRef.current) return;
       const repairList = Array.isArray(repairRes) ? repairRes : (Array.isArray(repairRes?.repairs) ? repairRes.repairs : []);
       const staffListData = Array.isArray(staffRes) ? staffRes : [];
-      setRepairs(repairList);
-      setStaffList(staffListData);
+      setRepairs((prev) => (prev.length === 0 && repairList.length === 0 ? prev : repairList));
+      setStaffList((prev) => (prev.length === 0 && staffListData.length === 0 ? prev : staffListData));
       setLoadError(null);
       setLoadErrorForbidden(false);
       setCachedRepairs(repairList, user?.id || null);
@@ -569,12 +580,13 @@ export default function Repairs() {
         setIsRefreshing(false);
       }
     }
-  }, [isCacheValidForUser, cachedRepairs, repairs.length, setCachedRepairs, setCachedStaffList, user?.id]);
+  }, [setCachedRepairs, setCachedStaffList, user?.id]);
 
   // Clear stale rows and bump sequence guard on account switch
   useEffect(() => {
     if (lastUserIdRef.current !== user?.id) {
       lastUserIdRef.current = user?.id;
+      lastInitialFetchUserRef.current = user?.id;
       fetchSeqRef.current += 1;
       fetchInFlightRef.current = false;
       setRepairs([]);
@@ -589,12 +601,18 @@ export default function Repairs() {
   }, [user?.id, fetchData]);
 
   useEffect(() => {
-    if (!isCacheValidForUser) {
+    if (lastInitialFetchUserRef.current === user?.id) return;
+    lastInitialFetchUserRef.current = user?.id;
+    const cacheState = useRepairCache.getState();
+    const hasValidCache = Boolean(
+      user?.id && cacheState.userId === user.id && cacheState.repairs && cacheState.repairs.length > 0
+    );
+    if (!hasValidCache) {
       fetchData(false);
     } else if (isCacheStale(user?.id, 3 * 60 * 1000)) {
       fetchData(true);
     }
-  }, [fetchData, isCacheValidForUser, isCacheStale, user?.id]);
+  }, [fetchData, isCacheStale, user?.id]);
 
   // Real-Time Event Sync across all user roles via singleton realtime hook
   useRealtimeSync(

@@ -167,6 +167,7 @@ export function ShopDesktopDiscoveryBar({
           <input
             ref={inputRef}
             id="shop-desktop-discovery-search-input"
+            data-composite-input
             type="search"
             role="combobox"
             aria-autocomplete="list"

@@ -269,10 +269,13 @@ export default function Services() {
     };
   }, []);
 
+  const hasInitialPricesFetchRef = useRef(false);
+
   // Fetch active repair prices from public API with background SWR support
   const fetchPrices = useCallback(async (isBackground = false) => {
+    const existingServices = useServiceCache.getState().services;
     try {
-      if (!isBackground && (!cachedServices || cachedServices.length === 0)) {
+      if (!isBackground && (!existingServices || existingServices.length === 0)) {
         setLoading(true);
       }
       setError(null);
@@ -282,11 +285,12 @@ export default function Services() {
       }
       const data: RepairPriceItem[] = await res.json();
       const active = Array.isArray(data) ? data.filter(item => item.status === 'ACTIVE') : [];
-      setPrices(active);
+      setPrices((prev) => (prev.length === 0 && active.length === 0 ? prev : active));
       setCachedServices(active);
     } catch (err: any) {
       console.error('Error fetching repair prices:', err);
-      if (!isBackground && (!cachedServices || cachedServices.length === 0)) {
+      const latestServices = useServiceCache.getState().services;
+      if (!isBackground && (!latestServices || latestServices.length === 0)) {
         setError('Unable to load repair services. Please try again or contact MTS Lab directly.');
       }
     } finally {
@@ -294,15 +298,18 @@ export default function Services() {
         setLoading(false);
       }
     }
-  }, [cachedServices, setCachedServices]);
+  }, [setCachedServices]);
 
   useEffect(() => {
-    if (!cachedServices || cachedServices.length === 0) {
+    if (hasInitialPricesFetchRef.current) return;
+    hasInitialPricesFetchRef.current = true;
+    const existingServices = useServiceCache.getState().services;
+    if (!existingServices || existingServices.length === 0) {
       fetchPrices(false);
     } else if (isCacheStale(5 * 60 * 1000)) {
       fetchPrices(true);
     }
-  }, [fetchPrices, cachedServices, isCacheStale]);
+  }, [fetchPrices, isCacheStale]);
 
   // Real-time synchronization
   useRealtimeSync(['repairPrice', 'repairprice', 'price', 'sync'], () => {
@@ -965,6 +972,7 @@ export default function Services() {
                     ref={searchInputRef}
                     type="text"
                     id="repair-catalog-search-input"
+                    data-composite-input
                     name="search"
                     autoFocus
                     autoComplete="off"

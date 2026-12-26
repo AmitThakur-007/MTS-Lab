@@ -773,6 +773,7 @@ export default function Navbar() {
           <input
             ref={shopPillSearchInputRef}
             id="navbar-shop-pill-search-input"
+            data-composite-input
             type="search"
             role="combobox"
             aria-autocomplete="list"
