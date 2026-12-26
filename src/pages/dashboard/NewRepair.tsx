@@ -53,6 +53,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { formatNPR } from '@/lib/format';
 import { syncRepairToSupabase as syncRepairToRtdb } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
+import { POPULAR_COURIERS } from '@/lib/courierHelpers';
 import { format, addMonths, addYears } from 'date-fns';
 import ServiceSlipModal from '@/components/repair/ServiceSlipModal';
 import SearchableCatalogCombobox, { ComboboxOption } from '@/components/repair/SearchableCatalogCombobox';
@@ -95,19 +96,6 @@ const CONDITION_OPTIONS = [
   'Dead / No Power',
   'Logo Stuck / Bootloop',
   'Other Physical Damage',
-];
-
-const COURIER_COMPANIES = [
-  'Nepal Can Move (NCM)',
-  'Sundar Courier',
-  'Nepal Post / GPO',
-  'Pathao Logistics',
-  'Aramex Nepal',
-  'DHL Express',
-  'FedEx / TNT',
-  'Gorkha Express',
-  'Gaura Courier',
-  'Other Courier',
 ];
 
 const PAYMENT_METHODS = [
@@ -1046,7 +1034,7 @@ export default function NewRepair() {
                     )}
                   </div>
                   <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-                    Device sent via courier (NCM, Sundar, Pathao, etc.).
+                    Device sent via courier (NCM, Pathao Parcel, Yango Delivery, etc.).
                   </p>
                 </div>
               </button>
@@ -1096,7 +1084,7 @@ export default function NewRepair() {
                           <SelectValue placeholder="Select Courier" />
                         </SelectTrigger>
                         <SelectContent className="rounded-xl shadow-xl border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]">
-                          {COURIER_COMPANIES.map((c) => (
+                          {POPULAR_COURIERS.map((c) => (
                             <SelectItem key={c} value={c} className="text-[var(--ink)] focus:bg-[var(--raised)]">
                               {c}
                             </SelectItem>
@@ -1132,7 +1120,7 @@ export default function NewRepair() {
                       <div className="relative min-w-0 w-full">
                         <Hash className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)] pointer-events-none" />
                         <Input
-                          placeholder="e.g. SCN-982341, TRK-10293"
+                          placeholder="e.g. NCM-982341, TRK-10293"
                           value={courierIn.courierTrackingNumber}
                           onChange={(e) => {
                             setCourierIn((prev) => ({

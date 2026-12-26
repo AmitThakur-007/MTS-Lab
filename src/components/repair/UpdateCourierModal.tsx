@@ -23,6 +23,7 @@ import { api } from '@/services/api';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { syncRepairToSupabase as syncRepairToRtdb } from '@/lib/supabase';
+import { POPULAR_COURIERS } from '@/lib/courierHelpers';
 
 interface UpdateCourierModalProps {
   open: boolean;
@@ -30,19 +31,6 @@ interface UpdateCourierModalProps {
   repair: any;
   onSuccess: (updatedRepair: any) => void;
 }
-
-const NEPAL_COURIER_PARTNERS = [
-  'Nepal Can Move (NCM)',
-  'Sundar Courier',
-  'Pathao Logistics',
-  'Aramex Nepal',
-  'DHL Express',
-  'FedEx / TNT',
-  'Gorkha Express',
-  'Gaura Courier',
-  'Nepal Post / GPO',
-  'Other Courier',
-];
 
 const NEPAL_DISTRICTS = [
   'Kathmandu',
@@ -93,7 +81,7 @@ export default function UpdateCourierModal({
   useEffect(() => {
     if (repair && open) {
       const company = repair.returnCourierCompany || repair.courierCompany || 'Nepal Can Move (NCM)';
-      const isCustomCompany = !NEPAL_COURIER_PARTNERS.includes(company) && company !== '';
+      const isCustomCompany = !(POPULAR_COURIERS as readonly string[]).includes(company) && company !== '';
       
       const district = repair.destinationDistrict || repair.originDistrict || repair.customer?.district || 'Kathmandu';
       const isCustomDistrict = !NEPAL_DISTRICTS.includes(district) && district !== '';
@@ -228,7 +216,7 @@ export default function UpdateCourierModal({
                     <SelectValue placeholder="Select Courier" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-[var(--line)] bg-[var(--surface)] shadow-xl max-h-64">
-                    {NEPAL_COURIER_PARTNERS.map((c) => (
+                    {POPULAR_COURIERS.map((c) => (
                       <SelectItem key={c} value={c} className="text-xs font-medium text-[var(--ink)] focus:bg-[var(--raised)]">
                         {c}
                       </SelectItem>

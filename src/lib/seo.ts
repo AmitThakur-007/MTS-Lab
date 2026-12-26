@@ -19,8 +19,8 @@ export const BUSINESS_ADDRESS = {
   addressCountry: 'NP',
 };
 export const BUSINESS_GEO = {
-  latitude: 27.7029,
-  longitude: 85.3123,
+  latitude: 27.7020321,
+  longitude: 85.3096027,
 };
 export const BUSINESS_OPENING_HOURS = ['Su-Fr 10:20-18:30'];
 

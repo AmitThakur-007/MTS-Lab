@@ -19,6 +19,8 @@ import {
 } from '../api/_server/services/courierHelpers';
 import { COURIERS_PER_PAGE } from '../src/lib/pagination';
 import {
+  POPULAR_COURIERS,
+  QUICK_SELECT_COURIERS,
   getShipmentEffectiveStatus,
   getShipmentViewFields,
   buildWhatsAppTemplate,
@@ -202,7 +204,7 @@ test('Courier Filters & Sorting: filters type, status, district, courier, paymen
     isCourierOut: true,
     isReturnCourierDispatched: true,
     courierCompany: null,
-    returnCourierCompany: 'Sundarban Courier',
+    returnCourierCompany: 'Pathao Parcel',
     returnCourierTrackingNumber: 'SB-9002',
     destinationDistrict: 'Chitwan',
     courierOutStatus: 'DISPATCHED',
@@ -385,5 +387,39 @@ test('Courier Hub Responsive Refactor: enforces 9-col fit at 1280px+, 768-1279px
   assert.ok(pageSrc.includes('Copy Repair ID') && pageSrc.includes('Copy AWB Number'));
   assert.ok(pageSrc.includes('renderShipmentActionsMenuContent'));
   assert.doesNotMatch(pageSrc, /\bxs:/, 'Must not rely on undefined xs: Tailwind prefix');
+});
+
+test('Shared POPULAR_COURIERS ordering excludes deprecated partners and preserves legacy display', () => {
+  assert.equal(POPULAR_COURIERS[0], 'Nepal Can Move (NCM)');
+  assert.equal(POPULAR_COURIERS[1], 'Pathao Parcel');
+  assert.equal(POPULAR_COURIERS[2], 'Yango Delivery (Valley only)');
+  assert.equal(POPULAR_COURIERS[POPULAR_COURIERS.length - 1], 'Other Courier');
+
+  for (const deprecated of [
+    'Sundar Courier',
+    'Sundarban Courier',
+    'Nepal Post (EMS)',
+    'Nepal Post / GPO',
+    'Pathao Logistics',
+  ]) {
+    assert.ok(
+      !(POPULAR_COURIERS as readonly string[]).includes(deprecated),
+      `POPULAR_COURIERS must not include ${deprecated}`
+    );
+    assert.ok(
+      !(QUICK_SELECT_COURIERS as readonly string[]).includes(deprecated),
+      `QUICK_SELECT_COURIERS must not include ${deprecated}`
+    );
+  }
+
+  // Legacy stored records still display their exact stored courier name
+  const legacyShipment = makeShipment({
+    isCourierIn: false,
+    isCourierOut: true,
+    isReturnCourierDispatched: true,
+    courierCompany: 'Pathao Logistics',
+    returnCourierCompany: 'Pathao Logistics',
+  });
+  assert.equal(getShipmentViewFields(legacyShipment, 'OUTGOING').courierName, 'Pathao Logistics');
 });
 

@@ -241,7 +241,7 @@ async function runTests() {
       data: {
         isReturnCourierDispatched: true,
         courierStatus: 'COURIER_DISPATCHED',
-        returnCourierCompany: 'Sundar Courier',
+        returnCourierCompany: 'Pathao Parcel',
         returnCourierTrackingNumber: returnTrackingNo,
         returnCourierDispatchDate: new Date(),
         destinationDistrict: 'Kaski',
@@ -256,7 +256,7 @@ async function runTests() {
       data: {
         repairId: repair1.id,
         status: 'READY_FOR_PICKUP',
-        message: `Repaired device dispatched via Sundar Courier (Return Tracking #${returnTrackingNo}) to Kaski`
+        message: `Repaired device dispatched via Pathao Parcel (Return Tracking #${returnTrackingNo}) to Kaski`
       }
     });
 

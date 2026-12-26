@@ -98,6 +98,7 @@ import {
   NCM_TRACKING_URL,
   OUTGOING_STATUS_OPTIONS,
   POPULAR_COURIERS,
+  QUICK_SELECT_COURIERS,
   buildWhatsAppTemplate,
   formatMilestoneLabel,
   getShipmentViewFields,
@@ -2722,12 +2723,7 @@ export default function CourierManagement() {
                     </datalist>
 
                     <div className="flex flex-wrap gap-1 pt-0.5">
-                      {[
-                        'Nepal Can Move (NCM)',
-                        'Sundarban Courier',
-                        'Gorkha Courier',
-                        'Nepal Post (EMS)',
-                      ].map((partner) => (
+                      {QUICK_SELECT_COURIERS.map((partner) => (
                         <button
                           key={partner}
                           type="button"
@@ -3026,12 +3022,7 @@ export default function CourierManagement() {
                     </datalist>
 
                     <div className="flex flex-wrap gap-1 pt-0.5">
-                      {[
-                        'Nepal Can Move (NCM)',
-                        'Sundarban Courier',
-                        'Gorkha Courier',
-                        'Nepal Post (EMS)',
-                      ].map((partner) => (
+                      {QUICK_SELECT_COURIERS.map((partner) => (
                         <button
                           key={partner}
                           type="button"

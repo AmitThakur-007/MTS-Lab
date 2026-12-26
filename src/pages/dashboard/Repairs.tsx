@@ -130,6 +130,7 @@ import { RepairsDashboardSkeleton } from '@/components/common/SkeletonLoaders';
 import { ErrorState } from '@/components/common/ErrorState';
 import { isSessionExpiredError, toLoadErrorState } from '@/lib/loadError';
 import { useDashboardSidebar } from '@/context/SidebarContext';
+import { POPULAR_COURIERS } from '@/lib/courierHelpers';
 
 
 // Status badge styling (High-contrast Light + Dark modes)
@@ -969,9 +970,12 @@ export default function Repairs() {
   // 5. Courier Return Dispatch Handlers
   const handleOpenCourierDispatch = (repair: any) => {
     setCourierDispatchModalRepair(repair);
+    const existingCompany = repair.returnCourierCompany || repair.courierCompany || 'Nepal Can Move (NCM)';
+    const isCustomCompany =
+      !(POPULAR_COURIERS as readonly string[]).includes(existingCompany) && existingCompany !== '';
     setCourierDispatchForm({
-      returnCourierCompany: repair.returnCourierCompany || repair.courierCompany || 'Sundar Courier',
-      customCourierCompany: '',
+      returnCourierCompany: isCustomCompany ? 'Other Courier' : existingCompany,
+      customCourierCompany: isCustomCompany ? existingCompany : '',
       returnCourierTrackingNumber: repair.returnCourierTrackingNumber || '',
       returnCourierDispatchDate: format(new Date(), 'yyyy-MM-dd'),
       destinationDistrict: repair.destinationDistrict || repair.originDistrict || repair.customer?.district || 'Kathmandu',
@@ -2866,18 +2870,7 @@ export default function Repairs() {
                       <SelectValue placeholder="Select Courier" />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-[var(--line)] bg-[var(--surface)] shadow-xl">
-                      {[
-                        "Nepal Can Move (NCM)",
-                        "Sundar Courier",
-                        "Nepal Post / GPO",
-                        "Pathao Logistics",
-                        "Aramex Nepal",
-                        "DHL Express",
-                        "FedEx / TNT",
-                        "Gorkha Express",
-                        "Gaura Courier",
-                        "Other Courier"
-                      ].map(c => (
+                      {POPULAR_COURIERS.map(c => (
                         <SelectItem key={c} value={c} className="text-[var(--ink)] focus:bg-[var(--raised)]">{c}</SelectItem>
                       ))}
                     </SelectContent>
@@ -2897,7 +2890,7 @@ export default function Repairs() {
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold text-[var(--ink-2)]">Tracking / Consignment # *</Label>
                   <Input
-                    placeholder="e.g. SCN-982341, TRK-10293"
+                    placeholder="e.g. NCM-982341, TRK-10293"
                     value={courierDispatchForm.returnCourierTrackingNumber}
                     onChange={(e) => setCourierDispatchForm((prev: any) => ({ ...prev, returnCourierTrackingNumber: e.target.value }))}
                     className="h-10 rounded-xl border-[var(--line)] bg-[var(--raised)] text-[var(--ink)] font-mono text-xs font-bold"

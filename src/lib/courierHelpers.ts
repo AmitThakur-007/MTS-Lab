@@ -46,17 +46,28 @@ export const ALL_STATUS_FILTER_OPTIONS = [
 
 export const POPULAR_COURIERS = [
   'Nepal Can Move (NCM)',
-  'Sundarban Courier',
-  'Nepal Post (EMS)',
+  'Pathao Parcel',
+  'Yango Delivery (Valley only)',
   'Gorkha Courier',
-  'Pathao Logistics',
+  'Gorkha Express',
+  'Gaura Courier',
   'ShipXpress Nepal',
   'Air Cargo Nepal',
   'NMC Cargo & Logistics',
   'United Logistics',
+  'Aramex Nepal',
+  'DHL Express',
+  'FedEx / TNT',
   'FedEx / DHL Nepal',
   'Local Bus / Transporter',
   'Other Courier',
+] as const;
+
+export const QUICK_SELECT_COURIERS = [
+  'Nepal Can Move (NCM)',
+  'Pathao Parcel',
+  'Yango Delivery (Valley only)',
+  'Gorkha Courier',
 ] as const;
 
 export function isNepalCanMove(company: string = ''): boolean {

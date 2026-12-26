@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   MapPin, 
@@ -17,7 +17,6 @@ import {
   Send,
   Loader2,
   ArrowRight,
-  Smartphone,
   Navigation,
   MessageCircle,
   History
@@ -50,9 +49,13 @@ export default function Contact() {
   } | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  // Copy feedback states
-  const [copiedEmail, setCopiedEmail] = useState(false);
-  const [copiedPhone, setCopiedPhone] = useState(false);
+  // Copy feedback states ('idle' | 'copied' | 'error')
+  const [copiedEmail, setCopiedEmail] = useState<'idle' | 'copied' | 'error'>('idle');
+  const [copiedPhone, setCopiedPhone] = useState<'idle' | 'copied' | 'error'>('idle');
+  const emailTimerRef = useRef<number | null>(null);
+  const phoneTimerRef = useRef<number | null>(null);
+  const submitInFlightRef = useRef(false);
+  const successRef = useRef<HTMLDivElement | null>(null);
 
   // Generates official WhatsApp wa.me link with encoded inquiry
   const getWhatsAppUrl = useCallback((data: { name: string; phone: string; email?: string; subject?: string; message: string }) => {
@@ -75,22 +78,38 @@ export default function Contact() {
     return `https://wa.me/9779869276668?text=${encodeURIComponent(text)}`;
   }, []);
 
-  // Live status in Nepal Time (UTC+5:45) based on official operating hours
-  const labStatus = getMtsLabOpenStatus();
+  // Live status in Nepal Time (UTC+5:45), refreshed every 60s instead of every keystroke
+  const [labStatus, setLabStatus] = useState(() => getMtsLabOpenStatus());
   const isLabCurrentlyOpen = labStatus.isOpen;
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setLabStatus(getMtsLabOpenStatus());
+    }, 60_000);
+    return () => {
+      window.clearInterval(id);
+      if (emailTimerRef.current !== null) window.clearTimeout(emailTimerRef.current);
+      if (phoneTimerRef.current !== null) window.clearTimeout(phoneTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (submitSuccess && successRef.current) {
+      successRef.current.focus();
+    }
+  }, [submitSuccess]);
+
+  const handleInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-    if (formErrors[name]) {
-      setFormErrors(prev => {
-        const next = { ...prev };
-        delete next[name];
-        return next;
-      });
-    }
-    if (serverError) setServerError(null);
-  };
+    setFormErrors(prev => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+    setServerError(prev => (prev ? null : prev));
+  }, []);
 
   const validateForm = () => {
     const errors: Record<string, string> = {};
@@ -116,14 +135,20 @@ export default function Contact() {
     }
 
     setFormErrors(errors);
+    const firstErrorField = Object.keys(errors)[0];
+    if (firstErrorField) {
+      const target = document.getElementById(`contact-${firstErrorField}`);
+      target?.focus();
+    }
     return Object.keys(errors).length === 0;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (submitInFlightRef.current || isSubmitting) return;
     if (!validateForm()) return;
 
+    submitInFlightRef.current = true;
     setIsSubmitting(true);
     setServerError(null);
 
@@ -143,10 +168,21 @@ export default function Contact() {
         body: JSON.stringify(submissionPayload)
       });
 
-      const data = await response.json();
+      const rawText = await response.text();
+      let data: { error?: string } | null = null;
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          data = null;
+        }
+      }
 
       if (!response.ok) {
-        throw new Error(data?.error || "We couldn't submit your inquiry right now. Please try again or contact us directly.");
+        throw new Error(
+          data?.error ||
+            "We couldn't submit your inquiry right now. Please try again or contact us directly."
+        );
       }
 
       setSubmittedInquiry({
@@ -157,6 +193,7 @@ export default function Contact() {
         message: submissionPayload.message
       });
       setSubmitSuccess(true);
+      setFormErrors({});
       setFormData({
         name: '',
         phone: '',
@@ -165,57 +202,104 @@ export default function Contact() {
         message: ''
       });
       setHoneypot('');
-    } catch (err: any) {
-      setServerError(err?.message || "We couldn't submit your inquiry right now. Please try again or contact us directly.");
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : "We couldn't submit your inquiry right now. Please try again or contact us directly.";
+      setServerError(message);
     } finally {
+      submitInFlightRef.current = false;
       setIsSubmitting(false);
     }
   };
 
-  const handleCopyEmail = useCallback(() => {
-    navigator.clipboard.writeText('support@mobiletechnologystation.com.np').then(() => {
-      setCopiedEmail(true);
-      setTimeout(() => setCopiedEmail(false), 2200);
-    }).catch(() => {
-      // Fallback
-      setCopiedEmail(true);
-      setTimeout(() => setCopiedEmail(false), 2200);
-    });
+  const copyToClipboard = useCallback(async (text: string): Promise<boolean> => {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // Fall through to legacy execCommand fallback
+    }
+    try {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      textarea.style.top = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      return copied;
+    } catch {
+      return false;
+    }
   }, []);
 
-  const handleCopyPhone = useCallback(() => {
-    navigator.clipboard.writeText('+9779869276668').then(() => {
-      setCopiedPhone(true);
-      setTimeout(() => setCopiedPhone(false), 2200);
-    }).catch(() => {
-      setCopiedPhone(true);
-      setTimeout(() => setCopiedPhone(false), 2200);
-    });
-  }, []);
+  const handleCopyEmail = useCallback(async () => {
+    const ok = await copyToClipboard('support@mobiletechnologystation.com.np');
+    setCopiedEmail(ok ? 'copied' : 'error');
+    if (emailTimerRef.current !== null) window.clearTimeout(emailTimerRef.current);
+    emailTimerRef.current = window.setTimeout(() => setCopiedEmail('idle'), 2200);
+  }, [copyToClipboard]);
+
+  const handleCopyPhone = useCallback(async () => {
+    const ok = await copyToClipboard('+9779869276668');
+    setCopiedPhone(ok ? 'copied' : 'error');
+    if (phoneTimerRef.current !== null) window.clearTimeout(phoneTimerRef.current);
+    phoneTimerRef.current = window.setTimeout(() => setCopiedPhone('idle'), 2200);
+  }, [copyToClipboard]);
 
   return (
     <div className="min-h-screen bg-[var(--bg)] flex flex-col font-sans text-[var(--ink)] antialiased overflow-x-hidden selection:bg-[var(--brand-fill)] selection:text-[var(--on-brand)]">
       {/* Header & Introduction */}
-      <header className="pt-24 sm:pt-28 md:pt-32 pb-12 sm:pb-16 bg-[var(--surface)] text-[var(--ink)] border-b border-[var(--line)] relative">
-        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <header className="pt-24 sm:pt-28 md:pt-32 pb-12 sm:pb-16 bg-gradient-to-br from-[var(--surface)] via-[var(--bg)] to-[var(--brand-soft)] text-[var(--ink)] border-b border-[var(--line)] relative overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute -top-24 -right-24 sm:-top-28 sm:-right-16 h-72 w-72 sm:h-96 sm:w-96 rounded-full bg-[var(--brand-soft)] opacity-70 blur-3xl"
+        />
+        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="max-w-3xl space-y-4">
             {/* Breadcrumb / Category Status Tag */}
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--raised)] border border-[var(--line-strong)] text-xs font-medium text-[var(--ink-2)]">
-              <span className={`h-2 w-2 rounded-full shrink-0 ${isLabCurrentlyOpen ? 'bg-[var(--ok)] animate-pulse' : 'bg-[var(--warn)]'}`} />
-              <span>
+            <div
+              className={`inline-flex flex-wrap items-center gap-x-2 gap-y-1 max-w-full px-3 py-1 rounded-full border text-xs font-medium ${
+                isLabCurrentlyOpen
+                  ? 'bg-[var(--ok-soft)] border-[var(--ok)]/30'
+                  : 'bg-[var(--warn-soft)] border-[var(--warn)]/30'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full shrink-0 ${
+                  isLabCurrentlyOpen
+                    ? 'bg-[var(--ok)] animate-pulse motion-reduce:animate-none'
+                    : 'bg-[var(--warn)]'
+                }`}
+                aria-hidden="true"
+              />
+              <span className={isLabCurrentlyOpen ? 'text-[var(--ok)]' : 'text-[var(--warn)]'}>
                 {isLabCurrentlyOpen
                   ? 'Reception Desk Open'
                   : labStatus.isSaturday
                   ? OPERATING_HOURS.saturdayInstruction
                   : `Reception Closed (Opens ${OPERATING_HOURS.openTime})`}
               </span>
-              <span className="text-[var(--ink-3)] font-normal">|</span>
+              <span className="text-[var(--ink-2)] opacity-50 font-normal" aria-hidden="true">|</span>
               <span className="text-[var(--ink-2)]">Kathmandu Central Lab</span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[var(--ink)]">
-              Contact MTS Lab
-            </h1>
+            <div className="space-y-3">
+              <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[var(--ink)]">
+                Contact <span className="text-[var(--brand)]">MTS Lab</span>
+              </h1>
+              <div
+                aria-hidden="true"
+                className="h-1.5 w-14 rounded-full bg-[var(--brand-fill)]"
+              />
+            </div>
 
             <p className="text-[var(--ink-2)] text-sm sm:text-base md:text-lg leading-relaxed max-w-2xl">
               Connect directly with certified hardware diagnostics, screen refurbishment engineers, and reception staff at our New Road, Kathmandu facility.
@@ -242,11 +326,25 @@ export default function Contact() {
                   <button
                     type="button"
                     onClick={handleCopyPhone}
-                    aria-label="Copy mobile number"
-                    className="text-xs text-[var(--ink-2)] hover:text-[var(--ink)] font-medium inline-flex items-center gap-1 py-1 px-2 rounded-md hover:bg-[var(--raised)] transition-colors"
+                    aria-label={
+                      copiedPhone === 'copied'
+                        ? 'Mobile number copied'
+                        : copiedPhone === 'error'
+                        ? 'Could not copy mobile number'
+                        : 'Copy mobile number'
+                    }
+                    className="text-xs text-[var(--ink-2)] hover:text-[var(--ink)] font-medium inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-md hover:bg-[var(--raised)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                   >
-                    {copiedPhone ? <Check className="h-3.5 w-3.5 text-[var(--ok)] shrink-0" /> : <Copy className="h-3.5 w-3.5 shrink-0" />}
-                    <span>{copiedPhone ? 'Copied' : 'Copy'}</span>
+                    {copiedPhone === 'copied' ? (
+                      <Check className="h-3.5 w-3.5 text-[var(--ok)] shrink-0" />
+                    ) : copiedPhone === 'error' ? (
+                      <AlertCircle className="h-3.5 w-3.5 text-[var(--bad)] shrink-0" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5 shrink-0" />
+                    )}
+                    <span aria-live="polite">
+                      {copiedPhone === 'copied' ? 'Copied' : copiedPhone === 'error' ? 'Failed' : 'Copy'}
+                    </span>
                   </button>
                 </div>
 
@@ -299,11 +397,25 @@ export default function Contact() {
                   <button
                     type="button"
                     onClick={handleCopyEmail}
-                    aria-label="Copy support email address"
-                    className="text-xs text-[var(--ink-2)] hover:text-[var(--ink)] font-medium inline-flex items-center gap-1 py-1 px-2 rounded-md hover:bg-[var(--raised)] transition-colors"
+                    aria-label={
+                      copiedEmail === 'copied'
+                        ? 'Support email copied'
+                        : copiedEmail === 'error'
+                        ? 'Could not copy support email'
+                        : 'Copy support email address'
+                    }
+                    className="text-xs text-[var(--ink-2)] hover:text-[var(--ink)] font-medium inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-md hover:bg-[var(--raised)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                   >
-                    {copiedEmail ? <Check className="h-3.5 w-3.5 text-[var(--brand)] shrink-0" /> : <Copy className="h-3.5 w-3.5 shrink-0" />}
-                    <span>{copiedEmail ? 'Copied' : 'Copy'}</span>
+                    {copiedEmail === 'copied' ? (
+                      <Check className="h-3.5 w-3.5 text-[var(--brand)] shrink-0" />
+                    ) : copiedEmail === 'error' ? (
+                      <AlertCircle className="h-3.5 w-3.5 text-[var(--bad)] shrink-0" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5 shrink-0" />
+                    )}
+                    <span aria-live="polite">
+                      {copiedEmail === 'copied' ? 'Copied' : copiedEmail === 'error' ? 'Failed' : 'Copy'}
+                    </span>
                   </button>
                 </div>
 
@@ -428,7 +540,13 @@ export default function Contact() {
             </div>
 
             {submitSuccess && submittedInquiry ? (
-              <div className="rounded-2xl border border-[var(--ok)]/35 bg-[var(--ok-soft)] p-5 sm:p-7 space-y-5 animate-in fade-in-50 min-w-0">
+              <div
+                ref={successRef}
+                tabIndex={-1}
+                role="status"
+                aria-live="polite"
+                className="rounded-2xl border border-[var(--ok)]/35 bg-[var(--ok-soft)] p-5 sm:p-7 space-y-5 animate-in fade-in-50 min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ok)]"
+              >
                 <div className="flex flex-col sm:flex-row sm:items-start gap-3.5 text-left">
                   <div className="h-11 w-11 rounded-full bg-[var(--surface)] border border-[var(--ok)]/25 text-[var(--ok)] flex items-center justify-center shrink-0">
                     <CheckCircle2 className="h-6 w-6 shrink-0" />
@@ -487,7 +605,7 @@ export default function Contact() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="Send this inquiry to MTS Lab via WhatsApp"
-                    className="inline-flex items-center justify-center gap-2 w-full px-5 py-3 rounded-lg bg-[#15803d] hover:bg-[#166534] text-white font-semibold text-xs sm:text-sm transition-colors shadow-xs cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 w-full px-5 py-3 rounded-lg bg-[#15803d] hover:bg-[#166534] text-white font-semibold text-xs sm:text-sm transition-colors shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ok)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                   >
                     <MessageCircle className="h-4 w-4 shrink-0" />
                     <span>Send via WhatsApp (+977 9869276668)</span>
@@ -503,6 +621,8 @@ export default function Contact() {
                     onClick={() => {
                       setSubmitSuccess(false);
                       setSubmittedInquiry(null);
+                      setFormErrors({});
+                      setServerError(null);
                     }}
                     className="border-[var(--ok)]/35 bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--raised)] text-xs sm:text-sm h-10 px-4"
                   >
@@ -510,7 +630,7 @@ export default function Contact() {
                   </Button>
                   <a
                     href="tel:+9779869276668"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line-strong)] hover:bg-[var(--raised)] text-[var(--ink)] text-xs sm:text-sm font-medium transition-colors"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line-strong)] hover:bg-[var(--raised)] text-[var(--ink)] text-xs sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                   >
                     <Phone className="h-3.5 w-3.5 text-[var(--ink-2)] shrink-0" />
                     <span>Call Hotline Directly</span>
@@ -519,22 +639,33 @@ export default function Contact() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} noValidate className="space-y-4 sm:space-y-5">
-                {/* Honeypot field for bot protection */}
-                <div className="hidden" aria-hidden="true">
-                  <label htmlFor="website-trap">Leave this empty</label>
+                {/* Honeypot field for bot protection (hardened against browser autofill & password managers) */}
+                <div className="absolute -left-[9999px] h-px w-px overflow-hidden pointer-events-none" aria-hidden="true">
+                  <label htmlFor="mts-hp-field">Leave this field empty</label>
                   <input
-                    id="website-trap"
+                    id="mts-hp-field"
                     type="text"
-                    name="website"
+                    name="mts_hp_field"
                     tabIndex={-1}
+                    readOnly
+                    onFocus={e => e.currentTarget.removeAttribute('readonly')}
                     autoComplete="off"
+                    data-1p-ignore="true"
+                    data-lpignore="true"
+                    data-bwignore="true"
+                    data-dashlane-ignore="true"
+                    data-form-type="other"
                     value={honeypot}
                     onChange={e => setHoneypot(e.target.value)}
                   />
                 </div>
 
                 {serverError && (
-                  <div className="p-3.5 sm:p-4 rounded-xl bg-[var(--bad-soft)] border border-[var(--bad)]/35 text-[var(--ink)] text-xs sm:text-sm space-y-2.5">
+                  <div
+                    role="alert"
+                    aria-live="assertive"
+                    className="p-3.5 sm:p-4 rounded-xl bg-[var(--bad-soft)] border border-[var(--bad)]/35 text-[var(--ink)] text-xs sm:text-sm space-y-2.5"
+                  >
                     <div className="flex items-start gap-2.5">
                       <AlertCircle className="h-4 w-4 text-[var(--bad)] shrink-0 mt-0.5" />
                       <span className="min-w-0 font-medium leading-relaxed">{serverError}</span>
@@ -545,7 +676,7 @@ export default function Contact() {
                         href={getWhatsAppUrl(formData)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-[#15803d] hover:bg-[#166534] text-white text-xs font-semibold shrink-0 cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-[#15803d] hover:bg-[#166534] text-white text-xs font-semibold shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ok)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bad-soft)]"
                       >
                         <MessageCircle className="h-3.5 w-3.5 shrink-0" />
                         <span>Send on WhatsApp</span>
@@ -560,13 +691,16 @@ export default function Contact() {
                   {/* Name */}
                   <div className="space-y-1.5 min-w-0">
                     <label htmlFor="contact-name" className="block text-xs font-semibold text-[var(--ink)]">
-                      Full Name <span className="text-[var(--bad)]">*</span>
+                      Full Name <span className="text-[var(--bad)]" aria-hidden="true">*</span>
                     </label>
                     <input
                       id="contact-name"
                       name="name"
                       type="text"
                       required
+                      autoComplete="name"
+                      aria-invalid={Boolean(formErrors.name)}
+                      aria-describedby={formErrors.name ? 'contact-name-error' : undefined}
                       value={formData.name}
                       onChange={handleInputChange}
                       placeholder="e.g. Aashish Sharma"
@@ -577,20 +711,24 @@ export default function Contact() {
                       }`}
                     />
                     {formErrors.name && (
-                      <p className="text-xs text-[var(--bad)] font-medium">{formErrors.name}</p>
+                      <p id="contact-name-error" className="text-xs text-[var(--bad)] font-medium">{formErrors.name}</p>
                     )}
                   </div>
 
                   {/* Phone */}
                   <div className="space-y-1.5 min-w-0">
                     <label htmlFor="contact-phone" className="block text-xs font-semibold text-[var(--ink)]">
-                      Phone Number <span className="text-[var(--bad)]">*</span>
+                      Phone Number <span className="text-[var(--bad)]" aria-hidden="true">*</span>
                     </label>
                     <input
                       id="contact-phone"
                       name="phone"
                       type="tel"
+                      inputMode="tel"
                       required
+                      autoComplete="tel"
+                      aria-invalid={Boolean(formErrors.phone)}
+                      aria-describedby={formErrors.phone ? 'contact-phone-error' : undefined}
                       value={formData.phone}
                       onChange={handleInputChange}
                       placeholder="e.g. 98XXXXXXXX"
@@ -601,7 +739,7 @@ export default function Contact() {
                       }`}
                     />
                     {formErrors.phone && (
-                      <p className="text-xs text-[var(--bad)] font-medium">{formErrors.phone}</p>
+                      <p id="contact-phone-error" className="text-xs text-[var(--bad)] font-medium">{formErrors.phone}</p>
                     )}
                   </div>
 
@@ -619,6 +757,9 @@ export default function Contact() {
                       id="contact-email"
                       name="email"
                       type="email"
+                      autoComplete="email"
+                      aria-invalid={Boolean(formErrors.email)}
+                      aria-describedby={formErrors.email ? 'contact-email-error' : undefined}
                       value={formData.email}
                       onChange={handleInputChange}
                       placeholder="name@example.com"
@@ -629,7 +770,7 @@ export default function Contact() {
                       }`}
                     />
                     {formErrors.email && (
-                      <p className="text-xs text-[var(--bad)] font-medium">{formErrors.email}</p>
+                      <p id="contact-email-error" className="text-xs text-[var(--bad)] font-medium">{formErrors.email}</p>
                     )}
                   </div>
 
@@ -660,9 +801,9 @@ export default function Contact() {
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex items-center justify-between gap-2">
                     <label htmlFor="contact-message" className="block text-xs font-semibold text-[var(--ink)]">
-                      Inquiry Details <span className="text-[var(--bad)]">*</span>
+                      Inquiry Details <span className="text-[var(--bad)]" aria-hidden="true">*</span>
                     </label>
-                    <span className="text-[11px] text-[var(--ink-2)]">
+                    <span className="text-[11px] text-[var(--ink-2)]" aria-live="off">
                       {formData.message.length}/2000
                     </span>
                   </div>
@@ -672,6 +813,8 @@ export default function Contact() {
                     required
                     rows={4}
                     maxLength={2000}
+                    aria-invalid={Boolean(formErrors.message)}
+                    aria-describedby={formErrors.message ? 'contact-message-error' : undefined}
                     value={formData.message}
                     onChange={handleInputChange}
                     placeholder="Describe your device brand, model, and the issue you are experiencing (e.g. Samsung S23 display flickering after fall)..."
@@ -682,7 +825,7 @@ export default function Contact() {
                     }`}
                   />
                   {formErrors.message && (
-                    <p className="text-xs text-[var(--bad)] font-medium">{formErrors.message}</p>
+                    <p id="contact-message-error" className="text-xs text-[var(--bad)] font-medium">{formErrors.message}</p>
                   )}
                 </div>
 
@@ -692,11 +835,11 @@ export default function Contact() {
                     <Button
                       type="submit"
                       disabled={isSubmitting}
-                      className="w-full sm:flex-1 h-11 px-6 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-sm transition-all shadow-xs inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                      className="w-full sm:flex-1 h-11 px-6 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-sm transition-all shadow-xs inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                     >
                       {isSubmitting ? (
                         <>
-                          <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                          <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none shrink-0" />
                           <span>Sending inquiry...</span>
                         </>
                       ) : (
@@ -712,7 +855,7 @@ export default function Contact() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label="Send inquiry directly via WhatsApp"
-                      className="w-full sm:w-auto h-11 px-4 rounded-lg bg-[var(--ok-soft)] hover:opacity-90 text-[var(--ink)] border border-[var(--ok)]/35 font-semibold text-xs sm:text-sm transition-opacity inline-flex items-center justify-center gap-2 cursor-pointer shrink-0"
+                      className="w-full sm:w-auto h-11 px-4 rounded-lg bg-[var(--ok-soft)] hover:opacity-90 text-[var(--ink)] border border-[var(--ok)]/35 font-semibold text-xs sm:text-sm transition-opacity inline-flex items-center justify-center gap-2 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ok)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                     >
                       <MessageCircle className="h-4 w-4 text-[var(--ok)] shrink-0" />
                       <span>Send via WhatsApp</span>
@@ -774,10 +917,10 @@ export default function Contact() {
             <div className="bg-[var(--surface)] rounded-2xl border border-[var(--line)] p-5 sm:p-6 shadow-[var(--shadow)] space-y-3 min-w-0">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-[var(--ok)] shrink-0" />
-                <h4 className="text-sm font-bold text-[var(--ink)]">Courier Intake from All 7 Provinces</h4>
+                <h3 className="text-sm font-bold text-[var(--ink)]">Courier Intake from All 7 Provinces</h3>
               </div>
               <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-                Clients outside the Kathmandu Valley can safely dispatch phones through reputable couriers (Sundar, Pathao, Nepal Post). Include your full name, phone number, and lock passcode inside the parcel.
+                Clients outside the Kathmandu Valley can safely dispatch phones through reputable couriers such as Nepal Can Move (NCM) and Pathao Parcel. Inside the Kathmandu Valley, you can also send your phone with Yango Delivery. Include your full name and phone number inside the parcel.
               </p>
               <p className="text-[11px] text-[var(--ink-2)] font-medium">
                 Parcel destination: MTS Lab Reception, Pakosadak, Newroad, Kathmandu.
@@ -806,15 +949,26 @@ export default function Contact() {
                 href="https://maps.app.goo.gl/baP5yg6qgcgBT7neA"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] text-xs sm:text-sm font-semibold transition-colors shadow-xs"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] text-xs sm:text-sm font-semibold transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
               >
                 <Navigation className="h-3.5 w-3.5 shrink-0" />
                 <span>Open Google Maps</span>
                 <ExternalLink className="h-3 w-3 shrink-0" />
               </a>
               <a
+                href="https://www.openstreetmap.org/?mlat=27.7020321&mlon=85.3096027#map=19/27.7020321/85.3096027"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Open MTS mobile screen refurb lab in OpenStreetMap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--line-strong)] bg-[var(--raised)] hover:bg-[var(--surface)] text-[var(--ink)] text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
+              >
+                <MapPin className="h-3.5 w-3.5 shrink-0" />
+                <span>Open in OpenStreetMap</span>
+                <ExternalLink className="h-3 w-3 shrink-0" />
+              </a>
+              <a
                 href="tel:+9779869276668"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--line-strong)] bg-[var(--raised)] hover:bg-[var(--surface)] text-[var(--ink)] text-xs sm:text-sm font-semibold transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--line-strong)] bg-[var(--raised)] hover:bg-[var(--surface)] text-[var(--ink)] text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
               >
                 <Phone className="h-3.5 w-3.5 shrink-0" />
                 <span>Call Hotline</span>
@@ -826,10 +980,11 @@ export default function Contact() {
           <div className="w-full rounded-xl overflow-hidden border border-[var(--line)] bg-[var(--raised)] relative min-w-0">
             <div className="w-full h-72 sm:h-80 md:h-96 relative">
               <iframe
-                title="MTS Lab Location Map - Pakosadak, Newroad, Kathmandu"
-                src="https://www.openstreetmap.org/export/embed.html?bbox=85.3080%2C27.7010%2C85.3160%2C27.7060&layer=mapnik&marker=27.7035%2C85.3118"
+                title="MTS mobile screen refurb lab Location Map - Pakosadak, Newroad, Kathmandu"
+                src="https://www.openstreetmap.org/export/embed.html?bbox=85.3056%2C27.6995%2C85.3136%2C27.7045&layer=mapnik&marker=27.7020321%2C85.3096027"
                 className="w-full h-full border-0"
                 loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
               />
             </div>
           </div>
@@ -842,7 +997,7 @@ export default function Contact() {
             </div>
             <div className="p-3.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] space-y-1 min-w-0">
               <span className="font-bold text-[var(--ink)] block">Vehicle Parking</span>
-              <p className="text-[var(--ink-2)]">Public two-wheeler & car parking available at Khulla Manch and New Road square.</p>
+              <p className="text-[var(--ink-2)]">Free parking is available at Dharahara only. Paid parking is available at RB Complex.</p>
             </div>
             <div className="p-3.5 rounded-xl bg-[var(--raised)] border border-[var(--line)] space-y-1 min-w-0">
               <span className="font-bold text-[var(--ink)] block">Identifiable Landmark</span>
@@ -889,7 +1044,7 @@ export default function Contact() {
                 <h3 className="text-sm font-bold text-[var(--ink)]">Can I send my device via courier from outside Kathmandu?</h3>
               </div>
               <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
-                Absolutely. We accept phones sent by courier from outside Kathmandu through Nepal Can Move (NCM), Pathao Parcel, and local cargo services. We regularly receive devices from Pokhara, Butwal, Biratnagar, Chitwan, and other parts of Nepal.
+                Absolutely. Clients outside the Kathmandu Valley can safely dispatch phones through reputable couriers such as Nepal Can Move (NCM) and Pathao Parcel. Inside the Kathmandu Valley, you can also send your phone with Yango Delivery. Include your full name and phone number inside the parcel, and send parcels to: MTS Lab Reception, Pakosadak, Newroad, Kathmandu.
               </p>
             </div>
 

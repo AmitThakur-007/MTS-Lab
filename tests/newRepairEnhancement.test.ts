@@ -271,7 +271,7 @@ test('8. NewRepair.tsx removes redundant header/breadcrumb elements and simplifi
   assert.match(newRepairSrc, />\s*Walk-in\s*</);
   assert.match(newRepairSrc, /Customer dropped off the device in person at the shop\./);
   assert.match(newRepairSrc, />\s*Courier\s*</);
-  assert.match(newRepairSrc, /Device sent via courier \(NCM, Sundar, Pathao, etc\.\)\./);
+  assert.match(newRepairSrc, /Device sent via courier \(NCM, Pathao Parcel, Yango Delivery, etc\.\)\./);
 
   // Icons & selection handlers preserved
   assert.match(newRepairSrc, /<Truck\b/);
