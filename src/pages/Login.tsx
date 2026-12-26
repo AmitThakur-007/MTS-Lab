@@ -583,7 +583,7 @@ export default function Login() {
                               setIdentity(e.target.value);
                               if (authError) setAuthError(null);
                             }}
-                            className="pl-10 pr-3.5 h-11 rounded-lg border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus-visible:bg-[var(--surface)] focus-visible:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/20 transition-colors font-normal"
+                            className="pl-10 pr-3.5 h-11 rounded-lg border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus-visible:bg-[var(--surface)] focus-visible:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/20 aria-invalid:focus-visible:border-[var(--bad)] aria-invalid:focus-visible:ring-[var(--bad)]/20 transition-colors font-normal"
                             required
                             autoFocus
                             autoComplete="username"
@@ -626,7 +626,7 @@ export default function Login() {
                               setPassword(e.target.value);
                               if (authError) setAuthError(null);
                             }}
-                            className="pl-10 pr-11 h-11 rounded-lg border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus-visible:bg-[var(--surface)] focus-visible:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/20 transition-colors font-normal"
+                            className="pl-10 pr-11 h-11 rounded-lg border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus-visible:bg-[var(--surface)] focus-visible:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/20 aria-invalid:focus-visible:border-[var(--bad)] aria-invalid:focus-visible:ring-[var(--bad)]/20 transition-colors font-normal"
                             required
                             autoComplete="current-password"
                             aria-invalid={Boolean(authError)}

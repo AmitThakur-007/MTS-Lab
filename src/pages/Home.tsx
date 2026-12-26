@@ -274,7 +274,7 @@ export default function Home() {
                         placeholder="Device or repair (e.g. S23 Display)..."
                         value={quickSearch}
                         onChange={(e) => setQuickSearch(e.target.value)}
-                        className="h-11 sm:h-12 pl-10 pr-4 rounded-xl border-[var(--line-strong)] bg-[var(--raised)] focus:bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)] text-base md:text-sm font-medium transition-all"
+                        className="h-11 sm:h-12 pl-10 pr-4 rounded-xl border-[var(--line-strong)] bg-[var(--raised)] focus:bg-[var(--surface)] focus-visible:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/20 text-[var(--ink)] placeholder:text-[var(--ink-3)] text-base md:text-sm font-medium transition-all"
                       />
                     </div>
                     <Button

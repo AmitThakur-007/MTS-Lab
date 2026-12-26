@@ -177,7 +177,9 @@ test('Public Normal-Mode Black/Neutral Theme — scope, contrast, accent cleanup
 
     // Paragraph link underlines & focus-visible outline exist in public scope
     assert.match(indexCss, /html\[data-surface-scope="public"\]:not\(\.theme-festival\) p a\s*\{[\s\S]*?text-decoration:\s*underline/);
-    assert.match(indexCss, /html\[data-surface-scope="public"\]:not\(\.theme-festival\) input:focus-visible/);
+    assert.match(indexCss, /html\[data-surface-scope="public"\]:not\(\.theme-festival\) button:focus-visible,\s*html\[data-surface-scope="public"\]:not\(\.theme-festival\) a:focus-visible\s*\{[\s\S]*?outline:\s*2px solid var\(--focus-ring\)/);
+    assert.doesNotMatch(indexCss, /html\[data-surface-scope="public"\]:not\(\.theme-festival\) (?:input|textarea|select):focus-visible/);
+    assert.match(indexCss, /html\[data-surface-scope="public"\] :is\([\s\S]*?input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\)[\s\S]*?textarea,\s*select\s*\):focus-visible\s*\{\s*outline:\s*2px solid transparent;/);
   });
 
   await t.test('4. Public accent purple/indigo/violet removed while social, WhatsApp, and repair status colors stay', () => {

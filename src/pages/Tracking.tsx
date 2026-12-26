@@ -753,7 +753,7 @@ export default function Tracking() {
                         if (errorState) setErrorState(null);
                       }}
                       autoComplete="off"
-                      className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line-strong)] text-[var(--ink)] placeholder:text-[var(--ink-3)] font-mono text-base md:text-sm pl-3.5 focus-visible:ring-[var(--brand)]"
+                      className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line-strong)] text-[var(--ink)] placeholder:text-[var(--ink-3)] font-mono text-base md:text-sm pl-3.5 focus-visible:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/20"
                     />
                   </div>
 
@@ -776,7 +776,7 @@ export default function Tracking() {
                         if (errorState) setErrorState(null);
                       }}
                       autoComplete="tel"
-                      className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line-strong)] text-[var(--ink)] placeholder:text-[var(--ink-3)] text-base md:text-sm pl-3.5 focus-visible:ring-[var(--brand)]"
+                      className="h-11 rounded-xl bg-[var(--raised)] border-[var(--line-strong)] text-[var(--ink)] placeholder:text-[var(--ink-3)] text-base md:text-sm pl-3.5 focus-visible:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/20"
                     />
                   </div>
                 </div>

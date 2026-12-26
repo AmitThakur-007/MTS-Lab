@@ -1444,7 +1444,7 @@ export default function Services() {
 
             {/* Sorting & Reset Controls */}
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-              <div className="flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--line)] rounded-xl px-2.5 py-1.5 text-xs font-bold text-[var(--ink-2)] shadow-2xs">
+              <div className="flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--line)] rounded-xl px-2.5 py-1.5 text-xs font-bold text-[var(--ink-2)] shadow-2xs transition-colors focus-within:border-[var(--brand)] focus-within:ring-2 focus-within:ring-[var(--brand)]/20">
                 <ArrowUpDown className="w-3.5 h-3.5 text-[var(--ink-3)]" />
                 <span className="text-[11px] text-[var(--ink-3)] font-normal">Sort:</span>
                 <select
