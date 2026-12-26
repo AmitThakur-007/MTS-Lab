@@ -427,7 +427,7 @@ export default function Login() {
       <Navbar />
 
       {/* Main Centered Single-Column Sign-In Area */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-4 sm:px-6 pt-24 sm:pt-28 pb-20 sm:pb-12">
+      <main className="mts-login-main relative z-10 flex-1 flex items-center justify-center px-4 sm:px-6 pt-24 sm:pt-28 pb-8 sm:pb-12">
         <motion.div
           initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -438,7 +438,7 @@ export default function Login() {
           {sessionExpiredReason && (
             <div
               role="status"
-              className="mb-4 p-3.5 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/35 text-[var(--ink)] text-xs flex items-start gap-2.5"
+              className="mts-login-banner mb-4 p-3.5 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/35 text-[var(--ink)] text-xs flex items-start gap-2.5"
             >
               <Clock className="h-4 w-4 text-[var(--warn)] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
               <div className="space-y-0.5">
@@ -456,7 +456,7 @@ export default function Login() {
           {emailVerificationSuccess && (
             <div
               role="status"
-              className="mb-4 p-3.5 rounded-xl bg-[var(--ok-soft)] border border-[var(--ok)]/35 text-[var(--ink)] text-xs flex items-start gap-2.5"
+              className="mts-login-banner mb-4 p-3.5 rounded-xl bg-[var(--ok-soft)] border border-[var(--ok)]/35 text-[var(--ink)] text-xs flex items-start gap-2.5"
             >
               <CheckCircle2 className="h-4 w-4 text-[var(--ok)] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
               <p className="text-[12px] font-medium leading-relaxed">
@@ -468,7 +468,7 @@ export default function Login() {
           {emailVerificationError && (
             <div
               role="alert"
-              className="mb-4 p-3.5 rounded-xl bg-[var(--bad-soft)] border border-[var(--bad)]/35 text-[var(--ink)] text-xs flex items-start gap-2.5"
+              className="mts-login-banner mb-4 p-3.5 rounded-xl bg-[var(--bad-soft)] border border-[var(--bad)]/35 text-[var(--ink)] text-xs flex items-start gap-2.5"
             >
               <AlertCircle className="h-4 w-4 text-[var(--bad)] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
               <p className="text-[12px] font-medium leading-relaxed">
@@ -480,7 +480,7 @@ export default function Login() {
           {unverifiedEmail && (
             <div
               role="status"
-              className="mb-4 p-4 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/35 text-[var(--ink)] text-xs space-y-2.5"
+              className="mts-login-banner mb-4 p-4 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/35 text-[var(--ink)] text-xs space-y-2.5"
             >
               <div className="flex items-start gap-2.5">
                 <AlertCircle className="h-4 w-4 text-[var(--warn)] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
@@ -513,7 +513,7 @@ export default function Login() {
           )}
 
           {/* Main Sign-In Card */}
-          <Card className="border border-border bg-card text-card-foreground shadow-[var(--shadow)] rounded-2xl overflow-hidden py-0 gap-0 transition-colors">
+          <Card className="mts-login-card border border-border bg-card text-card-foreground shadow-[var(--shadow)] rounded-2xl overflow-hidden py-0 gap-0 transition-colors">
             <AnimatePresence mode="wait">
               {stage === 'CREDENTIALS' ? (
                 <motion.div
@@ -531,7 +531,7 @@ export default function Login() {
                         linkTo={null}
                         alt="MTS Lab Logo"
                         className="rounded-xl"
-                        imgClassName="w-11 h-11 object-contain"
+                        imgClassName="mts-login-logo w-11 h-11 object-contain"
                       />
                     </div>
                     <CardTitle className="text-2xl font-bold text-[var(--ink)] tracking-tight">
@@ -548,7 +548,7 @@ export default function Login() {
                       id="login-auth-error"
                       role="alert"
                       aria-live="polite"
-                      className="mx-6 sm:mx-8 mb-4 p-3 rounded-lg bg-[var(--bad-soft)] border border-[var(--bad)]/35 text-[var(--ink)] text-xs flex items-start gap-2.5"
+                      className="mts-login-banner mx-6 sm:mx-8 mb-4 p-3 rounded-lg bg-[var(--bad-soft)] border border-[var(--bad)]/35 text-[var(--ink)] text-xs flex items-start gap-2.5"
                     >
                       <AlertCircle className="h-4 w-4 text-[var(--bad)] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
                       <p className="leading-relaxed text-[12.5px] font-medium">
@@ -558,7 +558,7 @@ export default function Login() {
                   )}
 
                   <form onSubmit={handleCredentialsSubmit} noValidate aria-busy={loading}>
-                    <CardContent className="space-y-4 px-6 sm:px-8 pt-1 pb-2">
+                    <CardContent className="mts-login-fields space-y-4 px-6 sm:px-8 pt-1 pb-2">
                       {/* Username / Work Email Field */}
                       <div className="space-y-1.5">
                         <label
@@ -583,7 +583,7 @@ export default function Login() {
                               setIdentity(e.target.value);
                               if (authError) setAuthError(null);
                             }}
-                            className="pl-10 pr-3.5 h-11 rounded-lg border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus-visible:bg-[var(--surface)] focus-visible:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/20 aria-invalid:focus-visible:border-[var(--bad)] aria-invalid:focus-visible:ring-[var(--bad)]/20 transition-colors font-normal"
+                            className="mts-login-control pl-10 pr-3.5 h-11 rounded-lg border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus-visible:bg-[var(--surface)] focus-visible:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/20 aria-invalid:focus-visible:border-[var(--bad)] aria-invalid:focus-visible:ring-[var(--bad)]/20 transition-colors font-normal"
                             required
                             autoFocus
                             autoComplete="username"
@@ -626,7 +626,7 @@ export default function Login() {
                               setPassword(e.target.value);
                               if (authError) setAuthError(null);
                             }}
-                            className="pl-10 pr-11 h-11 rounded-lg border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus-visible:bg-[var(--surface)] focus-visible:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/20 aria-invalid:focus-visible:border-[var(--bad)] aria-invalid:focus-visible:ring-[var(--bad)]/20 transition-colors font-normal"
+                            className="mts-login-control pl-10 pr-11 h-11 rounded-lg border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus-visible:bg-[var(--surface)] focus-visible:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/20 aria-invalid:focus-visible:border-[var(--bad)] aria-invalid:focus-visible:ring-[var(--bad)]/20 transition-colors font-normal"
                             required
                             autoComplete="current-password"
                             aria-invalid={Boolean(authError)}
@@ -654,7 +654,7 @@ export default function Login() {
                     <CardFooter className="px-6 sm:px-8 pb-8 pt-3 flex flex-col gap-3 bg-transparent">
                       <Button
                         type="submit"
-                        className="w-full h-11 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
+                        className="mts-login-control w-full h-11 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                         disabled={loading}
                       >
                         {loading ? (
@@ -667,7 +667,7 @@ export default function Login() {
                         )}
                       </Button>
 
-                      <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 pt-2.5 text-xs text-[var(--ink-2)] border-t border-[var(--line)] w-full">
+                      <div className="mts-login-card-divider-link flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 pt-2.5 text-xs text-[var(--ink-2)] border-t border-[var(--line)] w-full">
                         <span>Tracking a repair?</span>
                         <Link
                           to="/track"
@@ -689,7 +689,7 @@ export default function Login() {
                 >
                   <CardHeader className="px-6 sm:px-8 pt-8 pb-4 text-center space-y-2.5">
                     <div
-                      className="mx-auto w-11 h-11 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/35 text-[var(--warn)] flex items-center justify-center mb-1"
+                      className="mts-login-logo mx-auto w-11 h-11 rounded-xl bg-[var(--warn-soft)] border border-[var(--warn)]/35 text-[var(--warn)] flex items-center justify-center mb-1"
                       aria-hidden="true"
                     >
                       <Clock className="h-5 w-5" strokeWidth={1.75} />
@@ -708,7 +708,7 @@ export default function Login() {
                         setStage('CREDENTIALS');
                         setAuthError(null);
                       }}
-                      className="w-full h-11 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
+                      className="mts-login-control w-full h-11 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                     >
                       Back to Sign In
                     </Button>
@@ -724,7 +724,7 @@ export default function Login() {
                 >
                   <CardHeader className="px-6 sm:px-8 pt-8 pb-4 text-center space-y-2.5">
                     <div
-                      className="mx-auto w-11 h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center mb-1"
+                      className="mts-login-logo mx-auto w-11 h-11 rounded-xl bg-[var(--raised)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center mb-1"
                       aria-hidden="true"
                     >
                       <ShieldCheck className="h-5 w-5" strokeWidth={1.75} />
@@ -743,7 +743,7 @@ export default function Login() {
                   </CardHeader>
 
                   <form onSubmit={handleVerify2FA} aria-busy={loading}>
-                    <CardContent className="space-y-4 px-6 sm:px-8 pt-1 pb-2">
+                    <CardContent className="mts-login-fields space-y-4 px-6 sm:px-8 pt-1 pb-2">
                       {/* 6-box OTP input */}
                       <div className="flex justify-between gap-1.5 sm:gap-2">
                         {otpDigits.map((digit, index) => (
@@ -762,7 +762,7 @@ export default function Login() {
                             onKeyDown={(e) => handleOtpKeyDown(index, e)}
                             onPaste={index === 0 ? handleOtpPaste : undefined}
                             aria-label={`Digit ${index + 1} of verification code`}
-                            className="w-10 h-12 sm:w-12 sm:h-13 text-center text-lg sm:text-xl font-bold font-mono tabular-nums rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 transition-colors outline-none disabled:opacity-40 disabled:bg-[var(--raised)]"
+                            className="mts-login-otp-box w-10 h-12 sm:w-12 sm:h-13 text-center text-lg sm:text-xl font-bold font-mono tabular-nums rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 transition-colors outline-none disabled:opacity-40 disabled:bg-[var(--raised)]"
                           />
                         ))}
                       </div>
@@ -819,7 +819,7 @@ export default function Login() {
                     <CardFooter className="px-6 sm:px-8 pb-8 pt-3 flex flex-col gap-3 bg-transparent">
                       <Button
                         type="submit"
-                        className="w-full h-11 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
+                        className="mts-login-control w-full h-11 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                         disabled={loading || otpDigits.join('').length !== 6 || otpExpirySeconds <= 0}
                       >
                         {loading ? (
@@ -840,8 +840,8 @@ export default function Login() {
         </motion.div>
       </main>
 
-      {/* Footer — padded horizontally on mobile to remain clear of floating WhatsApp trigger */}
-      <footer className="relative z-10 w-full py-4 px-20 sm:px-6 text-center text-xs text-[var(--ink-2)] border-t border-border bg-[var(--surface)]/85 backdrop-blur-sm transition-colors">
+      {/* Footer — respects bottom safe area and remains visible in normal flow */}
+      <footer className="mts-login-footer relative z-10 shrink-0 w-full pt-3.5 sm:pt-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 text-center text-xs text-[var(--ink-2)] border-t border-border bg-[var(--surface)]/85 backdrop-blur-sm transition-colors">
         &copy; {new Date().getFullYear()} MTS Lab. Mobile Technology Station.
       </footer>
     </div>
