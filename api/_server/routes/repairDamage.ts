@@ -380,7 +380,7 @@ router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
     return res.status(201).json(createdRecord);
   } catch (err: any) {
     console.error('[CREATE DAMAGE ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to record damage incident.' });
+    return res.status(500).json({ error: 'Failed to record damage incident.' });
   }
 });
 
@@ -447,7 +447,8 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
     if (err.message && err.message.includes('not found')) {
       return res.status(404).json({ error: err.message });
     }
-    return res.status(500).json({ error: err.message || 'Failed to update damage record.' });
+    console.error('[UPDATE DAMAGE ERROR]', err);
+    return res.status(500).json({ error: 'Failed to update damage record.' });
   }
 });
 
@@ -481,7 +482,8 @@ router.delete('/:id', authenticate, async (req: AuthRequest, res: Response) => {
     if (err.message && err.message.includes('not found')) {
       return res.status(404).json({ error: err.message });
     }
-    return res.status(500).json({ error: err.message || 'Failed to archive damage record.' });
+    console.error('[ARCHIVE DAMAGE ERROR]', err);
+    return res.status(500).json({ error: 'Failed to archive damage record.' });
   }
 });
 

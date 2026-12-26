@@ -2127,7 +2127,8 @@ const handleBatchRepairIntake = async (req: AuthRequest, res: Response) => {
         console.error('[ROLLBACK EXCEPTION]', rollbackErr);
       }
     }
-    return res.status(500).json({ error: 'Failed to process batch repair intake: ' + (batchErr?.message || 'Server error') });
+    console.error('[BATCH REPAIR INTAKE ERROR]', batchErr);
+    return res.status(500).json({ error: 'Failed to process batch repair intake.' });
   } finally {
     if (idemKey) {
       intakeInFlightKeys.delete(idemKey);
@@ -2324,7 +2325,7 @@ const handleRepairUpdate = async (req: AuthRequest, res: Response) => {
 
     if (error) {
       console.error('[REPAIR UPDATE ERROR]', error);
-      return res.status(400).json({ error: error.message });
+      return res.status(500).json({ error: 'Failed to update repair.' });
     }
 
     if (!updated) {
@@ -2693,7 +2694,7 @@ router.patch('/:id/technician-update', authenticate, authorize(['SUPER_ADMIN', '
     });
   } catch (err: any) {
     console.error('[TECHNICIAN UPDATE EXCEPTION]', err);
-    return res.status(500).json({ error: err?.message || 'Server error updating repair.' });
+    return res.status(500).json({ error: 'Server error updating repair.' });
   }
 });
 
@@ -2911,7 +2912,7 @@ const handleCancelRepair = async (req: AuthRequest, res: Response) => {
     });
   } catch (err: any) {
     console.error('[CANCEL REPAIR EXCEPTION]', err);
-    return res.status(500).json({ error: err?.message || 'Failed to cancel repair.' });
+    return res.status(500).json({ error: 'Failed to cancel repair.' });
   }
 };
 
@@ -2990,7 +2991,8 @@ router.post('/:id/reopen', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MAN
       repair: updatedRepair
     });
   } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'Failed to re-open repair.' });
+    console.error('[REOPEN REPAIR EXCEPTION]', err);
+    return res.status(500).json({ error: 'Failed to re-open repair.' });
   }
 });
 
@@ -3257,7 +3259,7 @@ router.post('/:id/courier-dispatch', authenticate, authorize(FRONT_DESK_OPS_ROLE
 
     if (error) {
       console.error('[COURIER DISPATCH UPDATE ERROR]', error);
-      return res.status(500).json({ error: error.message || 'Failed to record courier dispatch.' });
+      return res.status(500).json({ error: 'Failed to record courier dispatch.' });
     }
 
     try {
@@ -3280,7 +3282,8 @@ router.post('/:id/courier-dispatch', authenticate, authorize(FRONT_DESK_OPS_ROLE
 
     return res.json({ success: true, message: 'Repair courier logistics updated successfully.', repair: updated });
   } catch (err: any) {
-    return res.status(500).json({ error: err.message || 'Failed to record courier dispatch.' });
+    console.error('[COURIER DISPATCH EXCEPTION]', err);
+    return res.status(500).json({ error: 'Failed to record courier dispatch.' });
   }
 });
 
@@ -3552,7 +3555,7 @@ router.post('/:id/transfer-request', authenticate, authorize(['SUPER_ADMIN', 'AD
     });
   } catch (err: any) {
     console.error('[POST /repairs/:id/transfer-request ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to submit transfer request.' });
+    return res.status(500).json({ error: 'Failed to submit transfer request.' });
   }
 });
 
@@ -3581,7 +3584,7 @@ router.post('/:id/transfer', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'M
     return res.json(result.data);
   } catch (err: any) {
     console.error('[POST /repairs/:id/transfer ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to transfer repair.' });
+    return res.status(500).json({ error: 'Failed to transfer repair.' });
   }
 });
 

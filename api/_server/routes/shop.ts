@@ -422,7 +422,8 @@ async function handleTrackPublicEnquiry(req: Request, res: Response) {
     return res.status(201).json({ success: true, enquiryId: created.id });
   } catch (err: any) {
     const status = typeof err?.status === 'number' ? err.status : 500;
-    return res.status(status).json({ error: err?.message || 'Failed to record enquiry initiation.' });
+    if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to record enquiry initiation.' });
   }
 }
 
@@ -605,7 +606,8 @@ router.post(
       return res.status(201).json({ ...created, product: created });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to create product.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to create product.' });
     }
   }
 );
@@ -660,7 +662,8 @@ router.put(
       return res.json({ ...updated, product: updated });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update product.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update product.' });
     }
   }
 );
@@ -693,7 +696,8 @@ router.patch(
       return res.json({ ...updated, product: updated });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update product status.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update product status.' });
     }
   }
 );
@@ -719,7 +723,8 @@ router.delete(
       return res.json({ success: true, message: 'Product deleted.' });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to delete product.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to delete product.' });
     }
   }
 );
@@ -759,7 +764,8 @@ router.post(
       return res.status(201).json({ ...created, category: created });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to create category.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to create category.' });
     }
   }
 );
@@ -780,7 +786,8 @@ router.put(
       return res.json({ ...updated, category: updated });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update category.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update category.' });
     }
   }
 );
@@ -820,7 +827,8 @@ router.patch(
       return res.json({ success: true, category: restored });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update category archival state.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update category archival state.' });
     }
   }
 );
@@ -856,8 +864,9 @@ router.delete(
       return res.json({ success: true, ...result });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
+      if (status >= 500) console.error("[API ERROR]", err);
       return res.status(status).json({
-        error: err?.message || 'Failed to delete category.',
+        error: status < 500 && err?.message ? err.message : 'Failed to delete category.',
         code: err?.code,
         productCount: err?.productCount,
       });
@@ -1002,7 +1011,8 @@ router.post(
       return res.status(201).json({ ...created, media: created });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to upload image.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to upload image.' });
     }
   }
 );
@@ -1025,7 +1035,8 @@ router.patch(
       return res.json(updated);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update media metadata.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update media metadata.' });
     }
   }
 );
@@ -1041,7 +1052,8 @@ router.post(
       return res.json({ success: true, ...result });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to clean up unattached media.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to clean up unattached media.' });
     }
   }
 );
@@ -1062,7 +1074,8 @@ router.delete(
       return res.json({ success: true, message: 'Media asset deleted.' });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to delete media asset.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to delete media asset.' });
     }
   }
 );
@@ -1104,7 +1117,8 @@ router.post(
       return res.status(201).json({ ...created, banner: created });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to create banner.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to create banner.' });
     }
   }
 );
@@ -1125,7 +1139,8 @@ router.patch(
       return res.json({ banners, total: banners.length });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to reorder banners.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to reorder banners.' });
     }
   }
 );
@@ -1146,7 +1161,8 @@ router.put(
       return res.json({ ...updated, banner: updated });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update banner.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update banner.' });
     }
   }
 );
@@ -1166,7 +1182,8 @@ router.post(
       return res.json(result);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to publish pending banners.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to publish pending banners.' });
     }
   }
 );
@@ -1187,7 +1204,8 @@ router.post(
       return res.json({ ...published, banner: published });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to publish banner.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to publish banner.' });
     }
   }
 );
@@ -1215,7 +1233,8 @@ router.patch(
       return res.json({ ...updated, banner: updated });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update banner status.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update banner status.' });
     }
   }
 );
@@ -1240,7 +1259,8 @@ router.delete(
       return res.json({ success: true, message: 'Banner deleted.' });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to delete banner.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to delete banner.' });
     }
   }
 );
@@ -1303,7 +1323,8 @@ router.patch(
       return res.json({ ...updated, enquiry: updated });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update product enquiry.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update product enquiry.' });
     }
   }
 );
@@ -1318,7 +1339,8 @@ router.delete(
       return res.json({ success: true, message: 'Enquiry log removed.' });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to remove enquiry log.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to remove enquiry log.' });
     }
   }
 );
@@ -1389,7 +1411,8 @@ router.put(
         updatedByName: updated.updatedByName,
       });
     } catch (err: any) {
-      return res.status(500).json({ error: err?.message || 'Failed to update homepage sections.' });
+      console.error("[API ERROR]", err);
+    return res.status(500).json({ error: 'Failed to update homepage sections.' });
     }
   }
 );
@@ -1406,7 +1429,8 @@ router.get(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to load Homepage Product Showcase.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to load Homepage Product Showcase.' });
     }
   }
 );
@@ -1443,7 +1467,8 @@ router.get(
       return res.json({ services: filtered, total: filtered.length });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to load repair services for showcase.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to load repair services for showcase.' });
     }
   }
 );
@@ -1464,7 +1489,8 @@ router.post(
       return res.status(201).json(result);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to create showcase section.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to create showcase section.' });
     }
   }
 );
@@ -1489,7 +1515,8 @@ router.patch(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to reorder showcase sections.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to reorder showcase sections.' });
     }
   }
 );
@@ -1514,7 +1541,8 @@ router.put(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update showcase section.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update showcase section.' });
     }
   }
 );
@@ -1535,7 +1563,8 @@ router.post(
       return res.status(201).json(result);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to duplicate showcase section.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to duplicate showcase section.' });
     }
   }
 );
@@ -1556,7 +1585,8 @@ router.delete(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to delete showcase section.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to delete showcase section.' });
     }
   }
 );
@@ -1581,7 +1611,8 @@ router.post(
       return res.status(201).json(result.payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to add item(s) to section.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to add item(s) to section.' });
     }
   }
 );
@@ -1610,7 +1641,8 @@ router.patch(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to reorder section items.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to reorder section items.' });
     }
   }
 );
@@ -1636,7 +1668,8 @@ router.put(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update section item.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update section item.' });
     }
   }
 );
@@ -1664,7 +1697,8 @@ router.patch(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update item status.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update item status.' });
     }
   }
 );
@@ -1689,7 +1723,8 @@ router.delete(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to remove item from section.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to remove item from section.' });
     }
   }
 );
@@ -1712,7 +1747,8 @@ router.post(
       return res.status(201).json(result);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to create static image slot.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to create static image slot.' });
     }
   }
 );
@@ -1737,7 +1773,8 @@ router.patch(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to reorder static image slots.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to reorder static image slots.' });
     }
   }
 );
@@ -1758,7 +1795,8 @@ router.put(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update static image slot.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update static image slot.' });
     }
   }
 );
@@ -1779,7 +1817,8 @@ router.delete(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to delete static image slot.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to delete static image slot.' });
     }
   }
 );
@@ -1802,7 +1841,8 @@ router.put(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update Homepage Showcase settings.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update Homepage Showcase settings.' });
     }
   }
 );
@@ -1823,7 +1863,8 @@ router.post(
       return res.status(201).json(result.payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to add Homepage Showcase item.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to add Homepage Showcase item.' });
     }
   }
 );
@@ -1848,7 +1889,8 @@ router.patch(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to reorder Homepage Showcase items.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to reorder Homepage Showcase items.' });
     }
   }
 );
@@ -1869,7 +1911,8 @@ router.put(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update Homepage Showcase item.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update Homepage Showcase item.' });
     }
   }
 );
@@ -1896,7 +1939,8 @@ router.patch(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update item status.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update item status.' });
     }
   }
 );
@@ -1917,7 +1961,8 @@ router.delete(
       return res.json(payload);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to remove Homepage Showcase item.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to remove Homepage Showcase item.' });
     }
   }
 );
@@ -1969,7 +2014,8 @@ router.put(
         updatedByName: updated.updatedByName,
       });
     } catch (err: any) {
-      return res.status(500).json({ error: err?.message || 'Failed to update Shop SEO settings.' });
+      console.error("[API ERROR]", err);
+    return res.status(500).json({ error: 'Failed to update Shop SEO settings.' });
     }
   }
 );
@@ -2067,7 +2113,8 @@ router.post(
         schemas: [getOrganizationJsonLd(), getWebSiteJsonLd(), ...schemas],
       });
     } catch (err: any) {
-      return res.status(500).json({ error: err?.message || 'Failed to validate structured JSON-LD.' });
+      console.error("[API ERROR]", err);
+    return res.status(500).json({ error: 'Failed to validate structured JSON-LD.' });
     }
   }
 );
@@ -2104,7 +2151,8 @@ router.put(
       });
       return res.json(result);
     } catch (err: any) {
-      return res.status(500).json({ error: err?.message || 'Failed to update robots.txt configuration.' });
+      console.error("[API ERROR]", err);
+    return res.status(500).json({ error: 'Failed to update robots.txt configuration.' });
     }
   }
 );
@@ -2177,7 +2225,8 @@ router.post(
       return res.status(201).json({ redirect: created });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to create redirect rule.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to create redirect rule.' });
     }
   }
 );
@@ -2198,7 +2247,8 @@ router.put(
       return res.json({ redirect: updated });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update redirect rule.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update redirect rule.' });
     }
   }
 );
@@ -2219,7 +2269,8 @@ router.delete(
       return res.json({ success: true });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to delete redirect rule.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to delete redirect rule.' });
     }
   }
 );
@@ -2265,7 +2316,8 @@ router.put(
       });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update WhatsApp settings.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update WhatsApp settings.' });
     }
   }
 );
@@ -2316,7 +2368,8 @@ router.put(
         ...updated,
       });
     } catch (err: any) {
-      return res.status(500).json({ error: err?.message || 'Failed to save Global Shop Settings.' });
+      console.error("[API ERROR]", err);
+    return res.status(500).json({ error: 'Failed to save Global Shop Settings.' });
     }
   }
 );

@@ -156,11 +156,12 @@ router.get('/status', authenticate, authorize(UPLOAD_STAFF_ROLES), async (_req, 
       ...status,
     });
   } catch (err: any) {
+    console.error('[CLOUDINARY STATUS CHECK ERROR]', err);
     return res.json({
       success: true,
       storage: 'LOCAL_STORAGE',
       connected: false,
-      error: err.message || 'Cloudinary offline, falling back to local storage',
+      error: 'Cloudinary offline, falling back to local storage',
     });
   }
 });
@@ -188,9 +189,10 @@ router.post('/test', authenticate, authorize(UPLOAD_ADMIN_ROLES), async (_req: A
       error: testResult.error,
     });
   } catch (err: any) {
+    console.error('[CLOUDINARY TEST UPLOAD ERROR]', err);
     return res.status(500).json({
       success: false,
-      error: err.message || 'Cloudinary test upload failed.',
+      error: 'Cloudinary test upload failed.',
     });
   }
 });
@@ -396,7 +398,7 @@ router.post('/', authenticate, authorize(UPLOAD_STAFF_ROLES), upload.single('fil
     console.error('[UPLOAD ROUTE ERROR]', err);
     const status = typeof err?.status === 'number' ? err.status : 500;
     return res.status(status).json({
-      error: err.message || 'Failed to upload asset.',
+      error: status < 500 && err?.message ? err.message : 'Failed to upload asset.',
     });
   }
 });
@@ -543,7 +545,7 @@ router.post('/pdf', authenticate, authorize(UPLOAD_STAFF_ROLES), upload.single('
     console.error('[PDF UPLOAD ERROR]', err);
     const status = typeof err?.status === 'number' ? err.status : 500;
     return res.status(status).json({
-      error: err.message || 'Failed to upload PDF.',
+      error: status < 500 && err?.message ? err.message : 'Failed to upload PDF.',
     });
   }
 });
@@ -580,7 +582,7 @@ router.delete('/', authenticate, authorize(UPLOAD_ADMIN_ROLES), async (req: Auth
   } catch (err: any) {
     console.error('[DELETE UPLOAD ERROR]', err);
     return res.status(500).json({
-      error: err.message || 'Failed to delete asset from Cloudinary.',
+      error: 'Failed to delete asset from Cloudinary.',
     });
   }
 });

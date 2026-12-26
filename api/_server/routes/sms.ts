@@ -489,7 +489,7 @@ router.get('/devices/repaired', authenticate, authorize(SMS_VIEW_ROLES), async (
       const { data: batchRows, error } = await repairQuery;
       if (error) {
         console.error('[REPAIRED DEVICES QUERY ERROR]', error);
-        return res.status(500).json({ error: error.message || 'Failed to retrieve repaired devices.' });
+        return res.status(500).json({ error: 'Failed to retrieve repaired devices.' });
       }
       if (!Array.isArray(batchRows) || batchRows.length === 0) break;
       rawList.push(...batchRows);
@@ -743,7 +743,7 @@ router.get('/devices/received', authenticate, authorize(SMS_VIEW_ROLES), async (
         const { data: allRepairs, error: allError } = await allQuery;
         if (allError) {
           console.error('[RECEIVED ALL QUERY ERROR]', allError);
-          return res.status(500).json({ error: allError.message || 'Failed to retrieve received devices.' });
+          return res.status(500).json({ error: 'Failed to retrieve received devices.' });
         }
         if (!Array.isArray(allRepairs) || allRepairs.length === 0) break;
         for (const r of allRepairs) {
@@ -954,7 +954,7 @@ router.post('/prepare', authenticate, authorize(SMS_SEND_ROLES), async (req: Aut
     });
   } catch (err: any) {
     console.error('[POST /api/sms/prepare ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to prepare SMS notification.' });
+    return res.status(500).json({ error: 'Failed to prepare SMS notification.' });
   }
 });
 
@@ -1083,7 +1083,7 @@ router.post('/open', authenticate, authorize(SMS_SEND_ROLES), async (req: AuthRe
     });
   } catch (err: any) {
     console.error('[POST /api/sms/open ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to open messaging workflow.' });
+    return res.status(500).json({ error: 'Failed to open messaging workflow.' });
   }
 });
 
@@ -1233,7 +1233,7 @@ router.post('/confirm', authenticate, authorize(SMS_SEND_ROLES), async (req: Aut
     });
   } catch (err: any) {
     console.error('[POST /api/sms/confirm ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to confirm SMS notification.' });
+    return res.status(500).json({ error: 'Failed to confirm SMS notification.' });
   }
 });
 
@@ -1321,7 +1321,7 @@ router.post('/resend', authenticate, authorize(SMS_SEND_ROLES), async (req: Auth
     });
   } catch (err: any) {
     console.error('[POST /api/sms/resend ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to resend SMS.' });
+    return res.status(500).json({ error: 'Failed to resend SMS.' });
   }
 });
 

@@ -424,7 +424,7 @@ router.get('/export', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIO
       return res.status(err.statusCode).json({ error: err.message });
     }
     console.error('[REPAIR PRICES EXPORT ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to export repair prices.' });
+    return res.status(500).json({ error: 'Failed to export repair prices.' });
   }
 });
 
@@ -553,7 +553,7 @@ router.post('/import/confirm', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 
   } catch (err: any) {
     console.error('[REPAIR PRICES IMPORT CONFIRM ERROR]', err);
     const status = err?.status && Number.isInteger(err.status) ? err.status : 500;
-    return res.status(status).json({ error: err.message || 'Failed to apply repair price import.' });
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to apply repair price import.' });
   }
 });
 
@@ -818,7 +818,7 @@ router.post('/rename-folder', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', '
 
       if (updErr) {
         console.error('[RENAME REPAIR FOLDER UPDATE ERROR]', updErr);
-        return res.status(500).json({ error: updErr.message || 'Failed to rename folder records in database.' });
+        return res.status(500).json({ error: 'Failed to rename folder records.' });
       }
     }
 
@@ -922,7 +922,7 @@ router.post('/delete-folder', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', '
 
       if (delErr) {
         console.error('[DELETE REPAIR FOLDER DB ERROR]', delErr);
-        return res.status(500).json({ error: delErr.message || 'Database failed to delete folder services.' });
+        return res.status(500).json({ error: 'Failed to delete folder services.' });
       }
       (deletedRows || []).forEach((d: any) => {
         if (d?.id) confirmedDeletedDbIds.push(String(d.id));
@@ -984,7 +984,7 @@ router.post('/delete-folder', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', '
     });
   } catch (err: any) {
     console.error('[DELETE REPAIR FOLDER ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to delete folder.' });
+    return res.status(500).json({ error: 'Failed to delete folder.' });
   }
 });
 
@@ -1076,7 +1076,7 @@ router.post('/move', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'MANAGER',
 
       if (moveErr) {
         console.error('[MOVE REPAIR SERVICES DB ERROR]', moveErr);
-        return res.status(500).json({ error: moveErr.message || 'Failed to move services in database.' });
+        return res.status(500).json({ error: 'Failed to move services.' });
       }
     }
 
@@ -1291,7 +1291,7 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIONIST'
     const { data: created, error } = await supabaseAdmin.from('RepairPrice').insert([newPrice]).select('*').single();
     if (error || !created) {
       console.error('[CREATE REPAIR PRICE DB ERROR]', error);
-      return res.status(500).json({ error: error?.message || 'Failed to save repair price to database.' });
+      return res.status(500).json({ error: 'Failed to save repair price.' });
     }
 
     inMemoryPricesOverlay.set(created.id, created);
@@ -1422,7 +1422,7 @@ const handleUpdatePrice = async (req: AuthRequest, res: Response) => {
 
     if (error) {
       console.error('[UPDATE REPAIR PRICE DB ERROR]', error);
-      return res.status(500).json({ error: error.message || 'Failed to update price item.' });
+      return res.status(500).json({ error: 'Failed to update price item.' });
     }
     if (!updated) {
       return res.status(404).json({ error: 'Repair price item not found.' });
@@ -1484,7 +1484,7 @@ router.patch('/:id/toggle-status', authenticate, authorize(['SUPER_ADMIN', 'ADMI
 
     if (updateErr) {
       console.error('[TOGGLE REPAIR PRICE UPDATE ERROR]', updateErr);
-      return res.status(500).json({ error: updateErr.message || 'Failed to toggle status.' });
+      return res.status(500).json({ error: 'Failed to toggle status.' });
     }
     if (!updated) {
       return res.status(404).json({ error: 'Price item not found.' });
@@ -1524,7 +1524,7 @@ router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RECEPTIO
 
     if (error) {
       console.error('[DELETE REPAIR PRICE DB ERROR]', error);
-      return res.status(500).json({ error: error.message || 'Failed to delete repair price from database.' });
+      return res.status(500).json({ error: 'Failed to delete repair price.' });
     }
 
     const existedInOverlay = inMemoryPricesOverlay.has(id);
@@ -1575,7 +1575,7 @@ router.post('/bulk-delete', authenticate, authorize(['SUPER_ADMIN', 'ADMIN', 'RE
 
       if (error) {
         console.error('[BULK DELETE REPAIR PRICES DB ERROR]', error);
-        return res.status(500).json({ error: error.message || 'Failed to bulk delete repair prices.' });
+        return res.status(500).json({ error: 'Failed to bulk delete repair prices.' });
       }
       dbDeletedCount += deletedRows?.length || 0;
     }

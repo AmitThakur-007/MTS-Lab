@@ -950,7 +950,7 @@ router.post('/mark', authenticate, authorize(ATTENDANCE_MANAGEMENT_ROLES), async
     });
   } catch (err: any) {
     console.error('[MARK ATTENDANCE EXCEPTION]', err);
-    return res.status(500).json({ error: err?.message || 'Failed to record attendance.' });
+    return res.status(500).json({ error: 'Failed to record attendance.' });
   }
 });
 

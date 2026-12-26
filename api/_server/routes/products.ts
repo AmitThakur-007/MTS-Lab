@@ -84,7 +84,8 @@ router.post('/', authenticate, authorize(SHOP_ACCESS_ROLES), async (req: AuthReq
     return res.status(201).json(created);
   } catch (err: any) {
     const status = typeof err?.status === 'number' ? err.status : 500;
-    return res.status(status).json({ error: err?.message || 'Failed to create product.' });
+    if (status >= 500) console.error('[CREATE PRODUCT ERROR]', err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to create product.' });
   }
 });
 
@@ -112,7 +113,8 @@ router.put('/:id', authenticate, authorize(SHOP_ACCESS_ROLES), async (req: AuthR
     return res.json(updated);
   } catch (err: any) {
     const status = typeof err?.status === 'number' ? err.status : 500;
-    return res.status(status).json({ error: err?.message || 'Failed to update product record.' });
+    if (status >= 500) console.error('[UPDATE PRODUCT ERROR]', err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update product record.' });
   }
 });
 
@@ -123,7 +125,8 @@ router.delete('/:id', authenticate, authorize(SHOP_ADMIN_ROLES), async (req: Aut
     return res.json({ success: true, message: 'Product deleted.' });
   } catch (err: any) {
     const status = typeof err?.status === 'number' ? err.status : 500;
-    return res.status(status).json({ error: err?.message || 'Failed to delete product.' });
+    if (status >= 500) console.error('[DELETE PRODUCT ERROR]', err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to delete product.' });
   }
 });
 

@@ -46,6 +46,34 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true, limit: '15mb' }));
   app.use(cookieParser());
 
+  // Build live-site CSP (Report-Only) from verified origins; no 'unsafe-eval' or wildcards
+  let supabaseHttpsOrigin = '';
+  let supabaseWssOrigin = '';
+  if (config.supabaseUrl) {
+    try {
+      const parsedSupabase = new URL(config.supabaseUrl);
+      if (parsedSupabase.protocol === 'https:' || parsedSupabase.protocol === 'http:') {
+        supabaseHttpsOrigin = parsedSupabase.origin;
+        const wsProtocol = parsedSupabase.protocol === 'https:' ? 'wss:' : 'ws:';
+        supabaseWssOrigin = `${wsProtocol}//${parsedSupabase.host}`;
+      }
+    } catch (_) {}
+  }
+
+  const cspReportOnlyDirectives = [
+    "default-src 'self'",
+    "script-src 'self' 'sha256-RXMAgBKaU4RZ1+jD0cw0010dGGpmBqEa/mmIU+TGETo='",
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: https://res.cloudinary.com${supabaseHttpsOrigin ? ` ${supabaseHttpsOrigin}` : ''}`,
+    "font-src 'self' data:",
+    `connect-src 'self' https://res.cloudinary.com${supabaseHttpsOrigin ? ` ${supabaseHttpsOrigin}` : ''}${supabaseWssOrigin ? ` ${supabaseWssOrigin}` : ''}`,
+    `frame-src 'self' https://www.openstreetmap.org https://res.cloudinary.com${supabaseHttpsOrigin ? ` ${supabaseHttpsOrigin}` : ''}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'self'",
+    "form-action 'self'",
+  ].join('; ');
+
   // Production Security Headers
   app.use((req, res, next) => {
     const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase();
@@ -60,6 +88,7 @@ export function createApp() {
       );
     } else {
       res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+      res.setHeader('Content-Security-Policy-Report-Only', cspReportOnlyDirectives);
     }
     res.setHeader('X-XSS-Protection', '0');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');

@@ -97,7 +97,7 @@ router.post('/:id/respond', authenticate, authorize(TRANSFER_STAFF_ROLES), async
     return res.json(result.data);
   } catch (err: any) {
     console.error('[POST /repair-transfers/:id/respond ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to process transfer response.' });
+    return res.status(500).json({ error: 'Failed to process transfer response.' });
   }
 });
 
@@ -125,7 +125,8 @@ router.post('/:id/accept', authenticate, authorize(TRANSFER_STAFF_ROLES), async 
 
     return res.json(result.data);
   } catch (err: any) {
-    return res.status(500).json({ error: err.message || 'Failed to accept transfer request.' });
+    console.error('[POST /repair-transfers/:id/accept ERROR]', err);
+    return res.status(500).json({ error: 'Failed to accept transfer request.' });
   }
 });
 
@@ -153,7 +154,8 @@ router.post('/:id/reject', authenticate, authorize(TRANSFER_STAFF_ROLES), async 
 
     return res.json(result.data);
   } catch (err: any) {
-    return res.status(500).json({ error: err.message || 'Failed to reject transfer request.' });
+    console.error('[POST /repair-transfers/:id/reject ERROR]', err);
+    return res.status(500).json({ error: 'Failed to reject transfer request.' });
   }
 });
 
@@ -176,7 +178,8 @@ router.post('/:id/cancel', authenticate, authorize(TRANSFER_STAFF_ROLES), async 
 
     return res.json({ success: true, message: 'Transfer request cancelled successfully.', data: result.data });
   } catch (err: any) {
-    return res.status(500).json({ error: err.message || 'Failed to cancel transfer request.' });
+    console.error('[POST /repair-transfers/:id/cancel ERROR]', err);
+    return res.status(500).json({ error: 'Failed to cancel transfer request.' });
   }
 });
 

@@ -380,6 +380,10 @@
         {
           "key": "Permissions-Policy",
           "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Content-Security-Policy-Report-Only",
+          "value": "default-src 'self'; script-src 'self' 'sha256-RXMAgBKaU4RZ1+jD0cw0010dGGpmBqEa/mmIU+TGETo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://res.cloudinary.com https://pirynpugkiurjobrqiqg.supabase.co; font-src 'self' data:; connect-src 'self' https://res.cloudinary.com https://pirynpugkiurjobrqiqg.supabase.co wss://pirynpugkiurjobrqiqg.supabase.co; frame-src 'self' https://www.openstreetmap.org https://res.cloudinary.com https://pirynpugkiurjobrqiqg.supabase.co; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
         }
       ]
     }

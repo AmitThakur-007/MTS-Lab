@@ -380,7 +380,10 @@ router.post('/delete-data', authenticate, authorize(['SUPER_ADMIN']), async (req
     }
 
     const { error } = await supabaseAdmin.from(table).delete().in('id', ids);
-    if (error) return res.status(500).json({ error: `Failed to delete from ${table}: ${error.message}` });
+    if (error) {
+      console.error(`[SUPERADMIN BULK DELETE ERROR] table=${table}`, error);
+      return res.status(500).json({ error: `Failed to delete from ${table}.` });
+    }
 
     await logAudit({
       userId: req.user!.id,

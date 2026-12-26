@@ -353,7 +353,8 @@ router.post(
       return res.status(201).json({ ...created, banner: created });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to create promotional banner.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to create promotional banner.' });
     }
   }
 );
@@ -374,7 +375,8 @@ router.patch(
       return res.json({ banners, total: banners.length });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to reorder promotional banners.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to reorder promotional banners.' });
     }
   }
 );
@@ -395,7 +397,8 @@ router.put(
       return res.json({ ...updated, banner: updated });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update promotional banner.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update promotional banner.' });
     }
   }
 );
@@ -416,7 +419,8 @@ router.post(
       return res.status(201).json({ ...cloned, banner: cloned });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to duplicate banner.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to duplicate banner.' });
     }
   }
 );
@@ -447,7 +451,8 @@ router.patch(
       return res.json({ ...updated, banner: updated });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to change publish state.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to change publish state.' });
     }
   }
 );
@@ -478,7 +483,8 @@ router.patch(
       return res.json({ ...updated, banner: updated });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to change active state.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to change active state.' });
     }
   }
 );
@@ -503,7 +509,8 @@ router.delete(
       return res.json({ success: true, message: 'Promotional banner deleted.' });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to delete banner.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to delete banner.' });
     }
   }
 );
@@ -543,7 +550,8 @@ router.post(
       return res.status(201).json({ category });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to create banner category.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to create banner category.' });
     }
   }
 );
@@ -564,7 +572,8 @@ router.put(
       return res.json({ category });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to update banner category.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to update banner category.' });
     }
   }
 );
@@ -585,7 +594,8 @@ router.delete(
       return res.json({ success: true });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to delete banner category.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to delete banner category.' });
     }
   }
 );
@@ -625,7 +635,8 @@ router.put(
       return res.json({ settings });
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
-      return res.status(status).json({ error: err?.message || 'Failed to save slideshow settings.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to save slideshow settings.' });
     }
   }
 );
@@ -729,7 +740,8 @@ router.post(
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : 500;
       console.error('[PROMO BANNER UPLOAD ERROR]', { status, message: err?.message || 'Unknown error' });
-      return res.status(status).json({ error: err?.message || 'Banner image upload failed.' });
+      if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Banner image upload failed.' });
     }
   }
 );

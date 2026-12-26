@@ -435,7 +435,7 @@ router.post('/transfers/:id/respond', async (req: AuthRequest, res: Response) =>
     });
   } catch (err: any) {
     console.error('[TECH MANAGER RESPOND TRANSFER ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to process transfer request.' });
+    return res.status(500).json({ error: 'Failed to process transfer request.' });
   }
 });
 
@@ -476,7 +476,7 @@ router.post('/direct-transfer', async (req: AuthRequest, res: Response) => {
     return res.json(result.data);
   } catch (err: any) {
     console.error('[TECH MANAGER DIRECT TRANSFER ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to reassign repair.' });
+    return res.status(500).json({ error: 'Failed to reassign repair.' });
   }
 });
 
@@ -627,7 +627,7 @@ router.post('/assign', async (req: AuthRequest, res: Response) => {
     });
   } catch (err: any) {
     console.error('[TECH MANAGER ASSIGN ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to update repair assignment.' });
+    return res.status(500).json({ error: 'Failed to update repair assignment.' });
   }
 });
 
@@ -753,7 +753,7 @@ router.post('/priority', async (req: AuthRequest, res: Response) => {
     });
   } catch (err: any) {
     console.error('[TECH MANAGER PRIORITY ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to update repair priority.' });
+    return res.status(500).json({ error: 'Failed to update repair priority.' });
   }
 });
 

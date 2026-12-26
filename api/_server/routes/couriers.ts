@@ -508,7 +508,7 @@ router.post('/incoming', authenticate, async (req: AuthRequest, res: Response) =
 
       if (updateErr || !updatedRepair) {
         console.error('[COURIER INCOMING UPDATE ERROR]', updateErr);
-        return res.status(500).json({ error: updateErr?.message || 'Failed to update repair courier details.' });
+        return res.status(500).json({ error: 'Failed to update repair courier details.' });
       }
       const updatedRow = updatedRepair as Record<string, any>;
 
@@ -645,7 +645,7 @@ router.post('/incoming', authenticate, async (req: AuthRequest, res: Response) =
 
     if (createErr || !rawCreatedRepair) {
       console.error('[COURIER INCOMING CREATE ERROR]', createErr);
-      return res.status(500).json({ error: createErr?.message || 'Failed to create repair from courier intake.' });
+      return res.status(500).json({ error: 'Failed to create repair from courier intake.' });
     }
 
     const createdRepair: Record<string, any> = {};
@@ -689,7 +689,7 @@ router.post('/incoming', authenticate, async (req: AuthRequest, res: Response) =
     });
   } catch (err: any) {
     console.error('[COURIER INCOMING EXCEPTION]', err);
-    return res.status(500).json({ error: err?.message || 'Server error recording incoming courier parcel.' });
+    return res.status(500).json({ error: 'Server error recording incoming courier parcel.' });
   }
 });
 
@@ -790,7 +790,7 @@ router.post('/outgoing', authenticate, async (req: AuthRequest, res: Response) =
 
     if (error || !updated) {
       console.error('[COURIER OUTGOING ERROR]', error);
-      return res.status(500).json({ error: error?.message || 'Failed to dispatch courier.' });
+      return res.status(500).json({ error: 'Failed to dispatch courier.' });
     }
     const updatedRow = updated as Record<string, any>;
 
@@ -1194,7 +1194,7 @@ router.patch('/:id', authenticate, async (req: AuthRequest, res: Response) => {
 
     if (updErr || !updated) {
       console.error('[COURIER EDIT ERROR]', updErr);
-      return res.status(500).json({ error: updErr?.message || 'Failed to update courier shipment.' });
+      return res.status(500).json({ error: 'Failed to update courier shipment.' });
     }
     const updatedRow = updated as Record<string, any>;
 

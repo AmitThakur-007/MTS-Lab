@@ -418,7 +418,7 @@ router.post('/folders', authenticate, authorize(INVENTORY_MANAGERS), async (req:
     });
   } catch (err: any) {
     console.error('[INVENTORY POST FOLDERS ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to create folder branch in database.' });
+    return res.status(500).json({ error: 'Failed to create folder branch.' });
   }
 });
 

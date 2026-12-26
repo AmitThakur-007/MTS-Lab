@@ -61,7 +61,8 @@ const getSlidesHandler = async (req: Request, res: Response) => {
   } catch (err: any) {
     console.error('[GET SLIDES EXCEPTION]', err);
     const status = typeof err?.status === 'number' ? err.status : 500;
-    return res.status(status).json({ error: err?.message || 'Failed to retrieve slides.' });
+    if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to retrieve slides.' });
   }
 };
 
@@ -88,7 +89,8 @@ router.get('/:id', async (req: Request, res: Response) => {
   } catch (err: any) {
     console.error(`[GET SLIDE BY ID EXCEPTION: ${req.params.id}]`, err);
     const status = typeof err?.status === 'number' ? err.status : 500;
-    return res.status(status).json({ error: err?.message || 'Failed to retrieve slide.' });
+    if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to retrieve slide.' });
   }
 });
 
@@ -227,7 +229,8 @@ router.post(
       return res.status(400).json({ error: 'No image file or base64 data provided in request.' });
     } catch (err: any) {
       console.error('[SLIDE IMAGE UPLOAD ERROR]', err);
-      return res.status(500).json({ error: err?.message || 'Failed to upload slide image.' });
+      console.error("[API ERROR]", err);
+    return res.status(500).json({ error: 'Failed to upload slide image.' });
     }
   }
 );
@@ -295,7 +298,8 @@ router.post('/', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (req: 
   } catch (err: any) {
     console.error('[CREATE SLIDE EXCEPTION]', err);
     const status = typeof err?.status === 'number' ? err.status : 500;
-    return res.status(status).json({ error: err?.message || 'Failed to save slide.' });
+    if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to save slide.' });
   }
 });
 
@@ -320,7 +324,8 @@ router.put('/reorder', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async 
   } catch (err: any) {
     console.error('[REORDER SLIDES ERROR]', err);
     const status = typeof err?.status === 'number' ? err.status : 500;
-    return res.status(status).json({ error: err?.message || 'Failed to reorder slides.' });
+    if (status >= 500) console.error("[API ERROR]", err);
+    return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Failed to reorder slides.' });
   }
 });
 
@@ -354,7 +359,8 @@ const handleUpdateSlide = async (req: AuthRequest, res: Response) => {
         : err?.message?.includes('not found')
         ? 404
         : 500;
-    return res.status(statusCode).json({ error: err?.message || 'Failed to update slide.' });
+    if (statusCode >= 500) console.error("[API ERROR]", err);
+    return res.status(statusCode).json({ error: statusCode < 500 && err?.message ? err.message : 'Failed to update slide.' });
   }
 };
 
@@ -374,7 +380,8 @@ router.patch('/:id/toggle-status', authenticate, authorize(['SUPER_ADMIN', 'ADMI
   } catch (err: any) {
     console.error(`[TOGGLE STATUS EXCEPTION: ${req.params.id}]`, err);
     const statusCode = err?.message?.includes('not found') ? 404 : 500;
-    return res.status(statusCode).json({ error: err?.message || 'Failed to toggle slide status.' });
+    if (statusCode >= 500) console.error("[API ERROR]", err);
+    return res.status(statusCode).json({ error: statusCode < 500 && err?.message ? err.message : 'Failed to toggle slide status.' });
   }
 });
 
@@ -389,7 +396,8 @@ router.patch('/:id/status', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), a
   } catch (err: any) {
     console.error(`[SET STATUS EXCEPTION: ${req.params.id}]`, err);
     const statusCode = err?.message?.includes('not found') ? 404 : 500;
-    return res.status(statusCode).json({ error: err?.message || 'Failed to set slide status.' });
+    if (statusCode >= 500) console.error("[API ERROR]", err);
+    return res.status(statusCode).json({ error: statusCode < 500 && err?.message ? err.message : 'Failed to set slide status.' });
   }
 });
 
@@ -404,7 +412,8 @@ router.post('/:id/duplicate', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']),
     return res.status(201).json(duplicated);
   } catch (err: any) {
     console.error(`[DUPLICATE SLIDE EXCEPTION: ${req.params.id}]`, err);
-    return res.status(500).json({ error: err?.message || 'Failed to duplicate slide.' });
+    console.error("[API ERROR]", err);
+    return res.status(500).json({ error: 'Failed to duplicate slide.' });
   }
 });
 
@@ -420,7 +429,8 @@ router.delete('/:id', authenticate, authorize(['SUPER_ADMIN', 'ADMIN']), async (
   } catch (err: any) {
     console.error(`[DELETE SLIDE EXCEPTION: ${req.params.id}]`, err);
     const statusCode = typeof err?.status === 'number' ? err.status : 500;
-    return res.status(statusCode).json({ error: err?.message || 'Failed to delete slide.' });
+    if (statusCode >= 500) console.error("[API ERROR]", err);
+    return res.status(statusCode).json({ error: statusCode < 500 && err?.message ? err.message : 'Failed to delete slide.' });
   }
 });
 

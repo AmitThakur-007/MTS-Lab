@@ -993,7 +993,7 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
     console.error('[OVERVIEW DASHBOARD CONTROLLER ERROR]', err);
     return res.status(500).json({
       error: 'Failed to retrieve overview data.',
-      message: err?.message || 'Database query error.',
+      message: 'An unexpected database error occurred.',
     });
   }
 });

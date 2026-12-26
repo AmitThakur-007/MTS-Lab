@@ -1024,7 +1024,7 @@ router.get('/overview', authenticate, async (req: AuthRequest, res: Response) =>
     });
   } catch (err: any) {
     console.error('[REVENUE OVERVIEW ERROR]', err);
-    return res.status(500).json({ error: 'Internal financial calculation failure: ' + (err.message || err) });
+    return res.status(500).json({ error: 'Internal financial calculation failure.' });
   }
 });
 
@@ -1120,7 +1120,8 @@ router.get('/repairs', authenticate, async (req: AuthRequest, res: Response) => 
     ]);
 
     if (error) {
-      return res.status(500).json({ error: error.message });
+      console.error('[REVENUE REPAIRS QUERY ERROR]', error);
+      return res.status(500).json({ error: 'Failed to load repair profitability data.' });
     }
 
     const rawList = Array.isArray(repairsData) ? repairsData : [];
@@ -1654,7 +1655,8 @@ router.get('/snapshots', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async
     const snapshots = await financialStorage.listSnapshots(reportingMonth);
     return res.json({ success: true, snapshots });
   } catch (err: any) {
-    return res.status(500).json({ error: err.message || 'Failed to list historical snapshots.' });
+    console.error('[REVENUE SNAPSHOTS LIST ERROR]', err);
+    return res.status(500).json({ error: 'Failed to list historical snapshots.' });
   }
 });
 
@@ -1682,7 +1684,8 @@ router.get('/audit-logs', authenticate, authorize(REVENUE_ANALYTICS_ROLES), asyn
     const events = await financialStorage.listFinancialAuditEvents(limit);
     return res.json({ success: true, events });
   } catch (err: any) {
-    return res.status(500).json({ error: err.message || 'Failed to load financial audit trail.' });
+    console.error('[REVENUE AUDIT LOGS ERROR]', err);
+    return res.status(500).json({ error: 'Failed to load financial audit trail.' });
   }
 });
 
@@ -1902,7 +1905,7 @@ router.get('/reports', authenticate, authorize(REVENUE_ANALYTICS_ROLES), async (
     });
   } catch (err: any) {
     console.error('[REVENUE REPORTS ERROR]', err);
-    return res.status(500).json({ error: err.message || 'Failed to generate structured financial reports.' });
+    return res.status(500).json({ error: 'Failed to generate structured financial reports.' });
   }
 });
 
