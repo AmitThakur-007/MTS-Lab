@@ -1224,36 +1224,25 @@ export default function Navbar() {
                                   onClick={() => setIsMobileMenuOpen(false)}
                                   aria-current={isShopAllSelected ? 'page' : undefined}
                                   className={cn(
-                                    'min-[340px]:col-span-2 flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl min-h-[48px] border transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] min-w-0',
+                                    'flex items-center gap-2.5 px-3 py-2.5 rounded-xl min-h-[48px] border transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] min-w-0',
                                     isShopAllSelected
                                       ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--brand-fill)] font-semibold shadow-2xs'
-                                      : 'bg-[var(--raised)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--surface)] hover:border-[var(--line-strong)] font-semibold'
+                                      : 'bg-[var(--raised)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--surface)] hover:border-[var(--line-strong)] font-medium'
                                   )}
                                 >
-                                  <span className="flex items-center gap-2.5 min-w-0">
-                                    <span
-                                      className={cn(
-                                        'w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors motion-reduce:transition-none',
-                                        isShopAllSelected
-                                          ? 'bg-[var(--on-brand)]/15 text-[var(--on-brand)]'
-                                          : 'bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--line)]'
-                                      )}
-                                    >
-                                      <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                                    </span>
-                                    <span className="text-[13px] leading-snug tracking-tight truncate">
-                                      View all products
-                                    </span>
-                                  </span>
-                                  <ChevronRight
+                                  <span
                                     className={cn(
-                                      'h-4 w-4 shrink-0',
+                                      'w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors motion-reduce:transition-none',
                                       isShopAllSelected
-                                        ? 'text-[var(--on-brand)]/85'
-                                        : 'text-[var(--ink-2)]'
+                                        ? 'bg-[var(--on-brand)]/15 text-[var(--on-brand)]'
+                                        : 'bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--line)]'
                                     )}
-                                    aria-hidden="true"
-                                  />
+                                  >
+                                    <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </span>
+                                  <span className="text-[13px] leading-snug tracking-tight">
+                                    All products
+                                  </span>
                                 </Link>
                               </div>
                             </motion.div>

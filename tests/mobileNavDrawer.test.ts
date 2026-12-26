@@ -43,10 +43,15 @@ test('Mobile & Tablet Navigation Drawer Redesign (< 1024px)', async (t) => {
     assert.match(drawerSection, /min-w-\[44px\] min-h-\[44px\]/);
   });
 
-  await t.test('3. Renders Shop categories as 2-column responsive card grid (>=340px) + full-width View all products card', () => {
-    assert.match(drawerSection, /grid grid-cols-1 min-\[340px\]:grid-cols-2 gap-2/);
-    assert.match(drawerSection, /min-\[340px\]:col-span-2/);
-    assert.match(drawerSection, /View all products/);
+  await t.test('3. Renders Shop categories as an even 3x2 responsive card grid (>=340px) with All products card', () => {
+    const categoriesPanel = drawerSection.slice(
+      drawerSection.indexOf('id="mobile-shop-categories-panel"'),
+      drawerSection.indexOf('</AnimatePresence>')
+    );
+    assert.match(categoriesPanel, /grid grid-cols-1 min-\[340px\]:grid-cols-2 gap-2/);
+    assert.doesNotMatch(categoriesPanel, /col-span-2/, 'All products card sits in 3x2 grid cell without col-span-2');
+    assert.doesNotMatch(categoriesPanel, /ChevronRight/, 'All products card has no chevron');
+    assert.match(categoriesPanel, /All products/);
     assert.match(drawerSection, /SHOP_DEVICE_SUB_ITEMS\.map/);
     assert.match(drawerSection, /aria-controls="mobile-shop-categories-panel"/);
 
