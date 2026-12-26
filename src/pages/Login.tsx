@@ -651,7 +651,7 @@ export default function Login() {
                       </div>
                     </CardContent>
 
-                    <CardFooter className="px-6 sm:px-8 pb-8 pt-3 flex flex-col gap-3 bg-transparent">
+                    <CardFooter className="border-t-0 px-6 sm:px-8 pb-8 pt-4 flex flex-col gap-3 bg-transparent">
                       <Button
                         type="submit"
                         className="mts-login-control w-full h-11 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
@@ -701,7 +701,7 @@ export default function Login() {
                       {devicePendingMessage || 'This device is awaiting administrator approval before you can sign in.'}
                     </CardDescription>
                   </CardHeader>
-                  <CardFooter className="px-6 sm:px-8 pb-8 pt-2 flex flex-col gap-3 bg-transparent">
+                  <CardFooter className="border-t-0 px-6 sm:px-8 pb-8 pt-2 flex flex-col gap-3 bg-transparent">
                     <Button
                       type="button"
                       onClick={() => {
@@ -816,7 +816,7 @@ export default function Login() {
                       </div>
                     </CardContent>
 
-                    <CardFooter className="px-6 sm:px-8 pb-8 pt-3 flex flex-col gap-3 bg-transparent">
+                    <CardFooter className="border-t-0 px-6 sm:px-8 pb-8 pt-4 flex flex-col gap-3 bg-transparent">
                       <Button
                         type="submit"
                         className="mts-login-control w-full h-11 rounded-lg bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-sm transition-colors disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"

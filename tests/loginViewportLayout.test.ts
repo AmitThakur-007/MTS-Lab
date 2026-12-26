@@ -76,6 +76,18 @@ test('Login.tsx applies short-viewport hooks across every card stage and alert b
 
   // OTP boxes carry mts-login-otp-box
   assert.ok(loginContent.includes('mts-login-otp-box'), 'OTP inputs include mts-login-otp-box');
+
+  // CardFooter has no top border in any card state, while divider above Tracking a repair remains
+  const footerMatches = [...loginContent.matchAll(/<CardFooter className="([^"]+)"/g)];
+  assert.equal(footerMatches.length, 3, 'All three CardFooter blocks across CREDENTIALS, DEVICE_PENDING, and DEVICE_EMAIL/2FA are matched');
+  for (const m of footerMatches) {
+    assert.ok(m[1].includes('border-t-0'), `CardFooter removes top border: ${m[1]}`);
+  }
+  assert.match(
+    loginContent,
+    /className="mts-login-card-divider-link[^"]*\bborder-t\b[^"]*\bborder-\[var\(--line\)\]/,
+    'Divider above Tracking a repair is preserved'
+  );
 });
 
 test('src/index.css defines max-height 800px and 700px rules clearing navbar and compacting card spacing', () => {

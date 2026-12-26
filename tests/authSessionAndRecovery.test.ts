@@ -191,8 +191,8 @@ test('9. Authentication cards integrate with global Theme Controller and elimina
 
   // Verify transparent/seamless card footers without dark overlay bands
   assert.ok(
-    loginContent.includes('CardFooter className="px-6 sm:px-8 pb-8 pt-3 flex flex-col gap-3 bg-transparent"'),
-    'Login CardFooter has bg-transparent with no horizontal color band'
+    loginContent.includes('CardFooter className="border-t-0 px-6 sm:px-8 pb-8 pt-4 flex flex-col gap-3 bg-transparent"'),
+    'Login CardFooter has border-t-0 and bg-transparent with no horizontal color band'
   );
   assert.ok(
     forgotContent.includes('CardFooter className="px-5 sm:px-8 pt-3 pb-7 sm:pb-8 flex flex-col gap-3 bg-transparent"'),
