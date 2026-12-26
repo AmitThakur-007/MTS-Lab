@@ -23,7 +23,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/store/authStore';
 import { cn } from '@/lib/utils';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import type { SlideTheme } from './HeroSlider';
 import type {
   ShopDeviceNavKey,
@@ -81,7 +81,7 @@ const SOCIAL_LINKS = [
     name: 'TikTok',
     url: 'https://www.tiktok.com/@mtslab',
     label: 'Visit MTS Lab on TikTok',
-    hoverColor: 'hover:bg-slate-950 hover:border-slate-950 hover:text-white',
+    hoverColor: 'hover:bg-[var(--ink)] hover:border-[var(--ink)] hover:text-[var(--surface)]',
     icon: (
       <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.77 1.52V6.76c-.4 0-.8-.03-1.2-.07z" />
@@ -140,7 +140,7 @@ function MtsLabBrandMark({
           decoding="async"
           fetchPriority="high"
           loading="eager"
-          className="site-logo-image w-7 h-7 sm:w-9 sm:h-9 max-h-12 object-contain shrink-0 drop-shadow-sm select-none transition-transform group-hover:scale-105"
+          className="site-logo-image w-7 h-7 sm:w-9 sm:h-9 max-h-12 object-contain shrink-0 drop-shadow-sm select-none transition-transform group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
         />
       </picture>
       <div className="flex items-baseline tracking-tight select-none uppercase whitespace-nowrap">
@@ -220,7 +220,12 @@ export default function Navbar() {
   const desktopShopRef = useRef<HTMLDivElement | null>(null);
   const desktopShopCloseTimerRef = useRef<number | null>(null);
   const shopPillSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const menuToggleButtonRef = useRef<HTMLButtonElement | null>(null);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const drawerCloseButtonRef = useRef<HTMLButtonElement | null>(null);
+  const wasMobileMenuOpenRef = useRef(false);
 
+  const prefersReducedMotion = useReducedMotion();
   const { token } = useAuthStore();
   const { isDarkMode: isDark } = useAppTheme();
   const isAuthenticated = !!token;
@@ -491,6 +496,13 @@ export default function Navbar() {
     setIsDesktopShopOpen(false);
   }, [location.pathname, location.search]);
 
+  // Close mobile drawer automatically when resizing into desktop layout (>= 1024px)
+  useEffect(() => {
+    if (isDesktopViewport && isMobileMenuOpen) {
+      setIsMobileMenuOpen(false);
+    }
+  }, [isDesktopViewport, isMobileMenuOpen]);
+
   // Lock body scroll when mobile menu is open
   useEffect(() => {
     if (isMobileMenuOpen) {
@@ -500,6 +512,96 @@ export default function Navbar() {
         document.body.style.overflow = originalOverflow;
       };
     }
+  }, [isMobileMenuOpen]);
+
+  // Move focus into drawer on open and return it to menu toggle button on close
+  useEffect(() => {
+    if (isMobileMenuOpen) {
+      wasMobileMenuOpenRef.current = true;
+      const rafId = window.requestAnimationFrame(() => {
+        drawerCloseButtonRef.current?.focus({ preventScroll: true });
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    }
+
+    if (wasMobileMenuOpenRef.current) {
+      wasMobileMenuOpenRef.current = false;
+      const rafId = window.requestAnimationFrame(() => {
+        const toggleBtn = menuToggleButtonRef.current;
+        if (toggleBtn && toggleBtn.getClientRects().length > 0) {
+          toggleBtn.focus({ preventScroll: true });
+        }
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    }
+  }, [isMobileMenuOpen]);
+
+  // Keep keyboard Tab focus trapped strictly inside the open drawer
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+
+    const getFocusableElements = () => {
+      const container = drawerRef.current;
+      if (!container) return [];
+      const nodes = Array.from(
+        container.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      );
+      return nodes.filter(
+        (el) => el.getClientRects().length > 0 && el.getAttribute('aria-hidden') !== 'true'
+      );
+    };
+
+    const handleDrawerKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const container = drawerRef.current;
+      if (!container) return;
+
+      const focusables = getFocusableElements();
+      if (focusables.length === 0) {
+        e.preventDefault();
+        container.focus({ preventScroll: true });
+        return;
+      }
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+
+      if (!active || !container.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus({ preventScroll: true });
+        return;
+      }
+
+      if (e.shiftKey) {
+        if (active === first || active === container) {
+          e.preventDefault();
+          last.focus({ preventScroll: true });
+        }
+      } else if (active === last) {
+        e.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+    };
+
+    const handleFocusIn = (e: FocusEvent) => {
+      const container = drawerRef.current;
+      if (!container) return;
+      const target = e.target as HTMLElement | null;
+      if (target && !container.contains(target)) {
+        const focusables = getFocusableElements();
+        (focusables[0] || container).focus({ preventScroll: true });
+      }
+    };
+
+    document.addEventListener('keydown', handleDrawerKeyDown);
+    document.addEventListener('focusin', handleFocusIn);
+    return () => {
+      document.removeEventListener('keydown', handleDrawerKeyDown);
+      document.removeEventListener('focusin', handleFocusIn);
+    };
   }, [isMobileMenuOpen]);
 
   // Close desktop shop dropdown on outside click
@@ -904,6 +1006,7 @@ export default function Navbar() {
               sideOffset={8}
             >
               <button
+                ref={menuToggleButtonRef}
                 id="mobile-nav-toggle-button"
                 type="button"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -935,92 +1038,103 @@ export default function Navbar() {
         )}
       </nav>
 
-      {/* Unified Mobile Navigation Drawer */}
+      {/* Unified Mobile & Tablet Navigation Drawer (< 1024px) */}
       <AnimatePresence>
         {isMobileMenuOpen && (
-          <>
-            {/* Backdrop */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[55] lg:hidden cursor-pointer"
-              aria-hidden="true"
-            />
+          <motion.div
+            key="mobile-nav-backdrop"
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="fixed inset-0 bg-[var(--overlay-scrim)] backdrop-blur-sm z-[55] lg:hidden cursor-pointer"
+            aria-hidden="true"
+          />
+        )}
 
-            <motion.aside
-              id="mobile-nav-drawer"
-              data-testid="mobile-nav-drawer"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Site Navigation"
-              initial={{ opacity: 0, x: '100%' }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-              className="fixed inset-y-0 right-0 w-full max-w-[360px] sm:max-w-[400px] h-[100dvh] max-h-[100dvh] bg-[var(--surface)] z-[60] shadow-2xl lg:hidden flex flex-col justify-between overflow-y-auto overscroll-contain border-l border-[var(--line)]"
-            >
-              {/* Sticky Drawer Top Header with Identical Brand Mark & Close Button */}
-              <div className="sticky top-0 z-10 flex items-center justify-between px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-xl shrink-0">
-                <MtsLabBrandMark heroOverlay={false} onClick={() => setIsMobileMenuOpen(false)} />
+        {isMobileMenuOpen && (
+          <motion.aside
+            key="mobile-nav-drawer-panel"
+            ref={drawerRef}
+            id="mobile-nav-drawer"
+            data-testid="mobile-nav-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Site Navigation"
+            tabIndex={-1}
+            initial={prefersReducedMotion ? false : { opacity: 0, x: '100%' }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: '100%' }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }
+            }
+            className="fixed inset-y-0 right-0 w-full max-w-[360px] sm:max-w-[400px] h-[100dvh] max-h-[100dvh] bg-[var(--surface)] text-[var(--ink)] z-[60] shadow-2xl lg:hidden flex flex-col overflow-hidden border-l border-[var(--line)] focus:outline-none"
+          >
+            {/* Part 1: Fixed Drawer Header (Logo & Close) */}
+            <div className="shrink-0 flex items-center justify-between gap-3 pl-[max(1rem,env(safe-area-inset-left))] sm:pl-5 pr-[max(1rem,env(safe-area-inset-right))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] pt-[max(0.875rem,env(safe-area-inset-top))] pb-3.5 border-b border-[var(--line)] bg-[var(--surface)]">
+              <MtsLabBrandMark heroOverlay={false} onClick={() => setIsMobileMenuOpen(false)} />
 
-                <button
-                  type="button"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full flex items-center justify-center text-[var(--ink-2)] hover:text-[var(--ink)] bg-[var(--raised)] hover:bg-[var(--surface)] transition-colors cursor-pointer border border-[var(--line)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
-                  aria-label="Close navigation menu"
-                >
-                  <X className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
+              <button
+                ref={drawerCloseButtonRef}
+                type="button"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full flex items-center justify-center text-[var(--ink)] bg-[var(--raised)] hover:bg-[var(--brand-soft)] transition-colors motion-reduce:transition-none cursor-pointer border border-[var(--line)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] shrink-0"
+                aria-label="Close navigation menu"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
 
-              {/* Navigation Links */}
-              <nav aria-label="Mobile navigation" className="flex flex-col gap-1.5 px-4 py-4 flex-1">
+            {/* Part 2: Scrollable Navigation Menu (Only Middle Scrolls) */}
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain pl-[max(1rem,env(safe-area-inset-left))] sm:pl-4 pr-[max(1rem,env(safe-area-inset-right))] sm:pr-[max(1rem,env(safe-area-inset-right))] py-3.5">
+              <nav aria-label="Mobile navigation" className="flex flex-col gap-1.5">
                 {navLinks.map((link) => {
                   if (link.path === '/shop') {
-                    const isShopRootActive =
-                      (isShopIndexRoute && !hasSpecificShopDeviceActive) || isShopDetailRoute;
+                    const isShopAllSelected =
+                      isShopIndexRoute && !hasSpecificShopDeviceActive;
+                    const isShopRootActive = isShopAllSelected || isShopDetailRoute;
                     const isShopSectionActive = isShopContext;
 
                     return (
-                      <div key={link.name} className="space-y-1">
-                        <div className="flex items-center gap-1.5">
+                      <div key={link.name} className="space-y-1.5">
+                        <div className="flex items-stretch gap-1.5">
                           <Link
                             to="/shop"
                             onClick={() => setIsMobileMenuOpen(false)}
                             aria-current={isShopRootActive ? 'page' : undefined}
                             className={cn(
-                              'flex-1 flex items-center justify-between p-3 rounded-2xl transition-all group min-h-[48px] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]',
+                              'flex-1 min-w-0 flex items-center justify-between gap-3 px-3 py-2 rounded-2xl transition-colors motion-reduce:transition-none group min-h-[52px] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]',
                               isShopRootActive
-                                ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] font-semibold border-transparent shadow-sm'
+                                ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] font-semibold border-transparent shadow-2xs'
                                 : isShopSectionActive
                                   ? 'bg-[var(--brand-soft)] text-[var(--ink)] font-semibold border-[var(--line-strong)]'
-                                  : 'border-transparent hover:bg-[var(--raised)] text-[var(--ink)]'
+                                  : 'border-transparent hover:bg-[var(--raised)] hover:border-[var(--line)] text-[var(--ink)]'
                             )}
                           >
-                            <div className="flex items-center gap-3.5 min-w-0">
-                              <div
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span
                                 className={cn(
-                                  'p-2.5 rounded-xl transition-colors shrink-0',
+                                  'w-9 h-9 rounded-xl flex items-center justify-center transition-colors motion-reduce:transition-none shrink-0',
                                   isShopRootActive
-                                    ? 'bg-black/15 text-[var(--on-brand)]'
+                                    ? 'bg-[var(--on-brand)]/15 text-[var(--on-brand)]'
                                     : isShopSectionActive
                                       ? 'bg-[var(--brand-fill)] text-[var(--on-brand)]'
                                       : 'bg-[var(--raised)] text-[var(--ink-2)] group-hover:bg-[var(--brand-fill)] group-hover:text-[var(--on-brand)]'
                                 )}
                               >
-                                <link.icon className="h-4.5 w-4.5" aria-hidden="true" />
-                              </div>
+                                <link.icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                              </span>
                               <span className="font-semibold text-[15px] tracking-tight truncate">
                                 {link.name}
                               </span>
                             </div>
                             <ChevronRight
                               className={cn(
-                                'h-4 w-4 transition-transform group-hover:translate-x-0.5 shrink-0',
-                                isShopRootActive ? 'opacity-80' : 'text-[var(--ink-2)]'
+                                'h-4 w-4 transition-transform motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 group-hover:translate-x-0.5 shrink-0',
+                                isShopRootActive ? 'text-[var(--on-brand)]/85' : 'text-[var(--ink-2)]'
                               )}
                               aria-hidden="true"
                             />
@@ -1030,16 +1144,22 @@ export default function Navbar() {
                             type="button"
                             onClick={() => setIsShopSubmenuOpen((prev) => !prev)}
                             aria-expanded={isShopSubmenuOpen}
+                            aria-controls="mobile-shop-categories-panel"
                             aria-label={
                               isShopSubmenuOpen
                                 ? 'Collapse Shop categories'
                                 : 'Expand Shop categories'
                             }
-                            className="min-w-[44px] min-h-[48px] w-11 h-12 rounded-2xl border border-[var(--line)] bg-[var(--raised)] hover:bg-[var(--surface)] text-[var(--ink-2)] flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
+                            className={cn(
+                              'min-w-[48px] min-h-[52px] w-12 rounded-2xl border flex items-center justify-center transition-colors motion-reduce:transition-none cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]',
+                              isShopSubmenuOpen
+                                ? 'border-[var(--line-strong)] bg-[var(--brand-soft)] text-[var(--ink)]'
+                                : 'border-[var(--line)] bg-[var(--raised)] hover:bg-[var(--surface)] text-[var(--ink)]'
+                            )}
                           >
                             <ChevronDown
                               className={cn(
-                                'h-4 w-4 transition-transform duration-200',
+                                'h-4.5 w-4.5 transition-transform duration-200 motion-reduce:transition-none',
                                 isShopSubmenuOpen && 'rotate-180'
                               )}
                               aria-hidden="true"
@@ -1047,51 +1167,98 @@ export default function Navbar() {
                           </button>
                         </div>
 
-                        {isShopSubmenuOpen && (
-                          <div
-                            role="region"
-                            aria-label="Shop device categories"
-                            className="ml-5 pl-3 border-l-2 border-[var(--line)] space-y-1 py-1"
-                          >
-                            {SHOP_DEVICE_SUB_ITEMS.map((sub) => {
-                              const SubIcon = sub.icon;
-                              const isSubActive =
-                                isShopIndexRoute && activeShopDeviceParam === sub.deviceKey;
-                              return (
+                        <AnimatePresence initial={false}>
+                          {isShopSubmenuOpen && (
+                            <motion.div
+                              key="mobile-shop-categories-panel"
+                              id="mobile-shop-categories-panel"
+                              role="region"
+                              aria-label="Shop device categories"
+                              initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                              transition={
+                                prefersReducedMotion
+                                  ? { duration: 0 }
+                                  : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }
+                              }
+                              className="pt-0.5 pb-1"
+                            >
+                              <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2">
+                                {SHOP_DEVICE_SUB_ITEMS.map((sub) => {
+                                  const SubIcon = sub.icon;
+                                  const isSubActive =
+                                    isShopIndexRoute && activeShopDeviceParam === sub.deviceKey;
+                                  return (
+                                    <Link
+                                      key={sub.deviceKey}
+                                      to={sub.path}
+                                      onClick={() => setIsMobileMenuOpen(false)}
+                                      aria-current={isSubActive ? 'page' : undefined}
+                                      className={cn(
+                                        'flex items-center gap-2.5 px-3 py-2.5 rounded-xl min-h-[48px] border transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] min-w-0',
+                                        isSubActive
+                                          ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--brand-fill)] font-semibold shadow-2xs'
+                                          : 'bg-[var(--raised)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--surface)] hover:border-[var(--line-strong)] font-medium'
+                                      )}
+                                    >
+                                      <span
+                                        className={cn(
+                                          'w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors motion-reduce:transition-none',
+                                          isSubActive
+                                            ? 'bg-[var(--on-brand)]/15 text-[var(--on-brand)]'
+                                            : 'bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--line)]'
+                                        )}
+                                      >
+                                        <SubIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                                      </span>
+                                      <span className="text-[13px] leading-snug tracking-tight">
+                                        {sub.label}
+                                      </span>
+                                    </Link>
+                                  );
+                                })}
+
                                 <Link
-                                  key={sub.deviceKey}
-                                  to={sub.path}
+                                  to="/shop"
                                   onClick={() => setIsMobileMenuOpen(false)}
-                                  aria-current={isSubActive ? 'page' : undefined}
+                                  aria-current={isShopAllSelected ? 'page' : undefined}
                                   className={cn(
-                                    'flex items-center justify-between px-3 py-2.5 rounded-xl min-h-[44px] transition-all border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]',
-                                    isSubActive
-                                      ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] font-semibold border-transparent shadow-2xs'
-                                      : 'border-transparent text-[var(--ink-2)] hover:bg-[var(--raised)] hover:text-[var(--ink)] font-medium'
+                                    'min-[340px]:col-span-2 flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl min-h-[48px] border transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] min-w-0',
+                                    isShopAllSelected
+                                      ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] border-[var(--brand-fill)] font-semibold shadow-2xs'
+                                      : 'bg-[var(--raised)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--surface)] hover:border-[var(--line-strong)] font-semibold'
                                   )}
                                 >
                                   <span className="flex items-center gap-2.5 min-w-0">
-                                    <SubIcon
+                                    <span
                                       className={cn(
-                                        'h-4 w-4 shrink-0',
-                                        isSubActive ? 'text-[var(--on-brand)]' : 'text-[var(--ink-2)]'
+                                        'w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors motion-reduce:transition-none',
+                                        isShopAllSelected
+                                          ? 'bg-[var(--on-brand)]/15 text-[var(--on-brand)]'
+                                          : 'bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--line)]'
                                       )}
-                                      aria-hidden="true"
-                                    />
-                                    <span className="text-sm truncate">{sub.label}</span>
+                                    >
+                                      <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                                    </span>
+                                    <span className="text-[13px] leading-snug tracking-tight truncate">
+                                      View all products
+                                    </span>
                                   </span>
                                   <ChevronRight
                                     className={cn(
-                                      'h-3.5 w-3.5 shrink-0',
-                                      isSubActive ? 'opacity-80' : 'text-[var(--ink-2)]'
+                                      'h-4 w-4 shrink-0',
+                                      isShopAllSelected
+                                        ? 'text-[var(--on-brand)]/85'
+                                        : 'text-[var(--ink-2)]'
                                     )}
                                     aria-hidden="true"
                                   />
                                 </Link>
-                              );
-                            })}
-                          </div>
-                        )}
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
                       </div>
                     );
                   }
@@ -1105,31 +1272,31 @@ export default function Navbar() {
                       onClick={() => setIsMobileMenuOpen(false)}
                       aria-current={isActive ? 'page' : undefined}
                       className={cn(
-                        'flex items-center justify-between p-3 rounded-2xl transition-all group min-h-[48px] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]',
+                        'flex items-center justify-between gap-3 px-3 py-2 rounded-2xl transition-colors motion-reduce:transition-none group min-h-[52px] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]',
                         isActive
-                          ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] font-semibold border-transparent shadow-sm'
-                          : 'border-transparent hover:bg-[var(--raised)] text-[var(--ink)]'
+                          ? 'bg-[var(--brand-fill)] text-[var(--on-brand)] font-semibold border-transparent shadow-2xs'
+                          : 'border-transparent hover:bg-[var(--raised)] hover:border-[var(--line)] text-[var(--ink)]'
                       )}
                     >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
                           className={cn(
-                            'p-2.5 rounded-xl transition-colors shrink-0',
+                            'w-9 h-9 rounded-xl flex items-center justify-center transition-colors motion-reduce:transition-none shrink-0',
                             isActive
-                              ? 'bg-black/15 text-[var(--on-brand)]'
+                              ? 'bg-[var(--on-brand)]/15 text-[var(--on-brand)]'
                               : 'bg-[var(--raised)] text-[var(--ink-2)] group-hover:bg-[var(--brand-fill)] group-hover:text-[var(--on-brand)]'
                           )}
                         >
-                          <link.icon className="h-4.5 w-4.5" aria-hidden="true" />
-                        </div>
+                          <link.icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                        </span>
                         <span className="font-semibold text-[15px] tracking-tight truncate">
                           {link.name}
                         </span>
                       </div>
                       <ChevronRight
                         className={cn(
-                          'h-4 w-4 transition-transform group-hover:translate-x-0.5 shrink-0',
-                          isActive ? 'opacity-80' : 'text-[var(--ink-2)]'
+                          'h-4 w-4 transition-transform motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 group-hover:translate-x-0.5 shrink-0',
+                          isActive ? 'text-[var(--on-brand)]/85' : 'text-[var(--ink-2)]'
                         )}
                         aria-hidden="true"
                       />
@@ -1138,61 +1305,55 @@ export default function Navbar() {
                 })}
               </nav>
 
-              {/* Bottom Actions, Theme Switcher & Socials */}
-              <div className="px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] border-t border-[var(--line)] space-y-4 shrink-0 bg-[var(--raised)]">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-semibold text-[var(--ink-2)]">
-                    Appearance
-                  </span>
-                  <ThemeToggle variant="segmented" />
-                </div>
-
-                {isAuthenticated && (
+              {isAuthenticated && (
+                <div className="mt-3 pt-3 border-t border-[var(--line)]">
                   <Button
                     onClick={() => {
                       setIsMobileMenuOpen(false);
                       navigate('/dashboard');
                     }}
-                    className="w-full min-h-[48px] h-12 rounded-xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-base shadow-sm cursor-pointer transition-all active:scale-[0.99]"
+                    className="w-full min-h-[48px] h-12 rounded-2xl bg-[var(--brand-fill)] hover:bg-[var(--brand-fill-hover)] text-[var(--on-brand)] font-semibold text-[15px] shadow-2xs cursor-pointer transition-colors motion-reduce:transition-none active:scale-[0.99] motion-reduce:active:scale-100"
                   >
-                    <LayoutDashboard className="w-4 h-4 mr-2" aria-hidden="true" />
+                    <LayoutDashboard className="w-4.5 h-4.5 mr-2 shrink-0" aria-hidden="true" />
                     Go to Dashboard
                   </Button>
-                )}
+                </div>
+              )}
+            </div>
 
-                {/* Connect With MTS Lab */}
-                <div className="space-y-2.5 pt-0.5">
-                  <div className="flex items-center justify-center gap-2">
-                    <span className="h-px w-8 bg-[var(--line)]" />
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)] text-center">
-                      Connect With MTS Lab
-                    </p>
-                    <span className="h-px w-8 bg-[var(--line)]" />
-                  </div>
+            {/* Part 3: Compact Footer ("Connect With MTS Lab" Social Icons) */}
+            <div className="shrink-0 pl-[max(1rem,env(safe-area-inset-left))] sm:pl-5 pr-[max(1rem,env(safe-area-inset-right))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-[var(--line)] bg-[var(--raised)]">
+              <div className="space-y-2">
+                <div className="flex items-center justify-center gap-2">
+                  <span className="h-px flex-1 max-w-8 bg-[var(--line)]" aria-hidden="true" />
+                  <p className="text-[11px] font-semibold tracking-wide text-[var(--ink-2)] text-center">
+                    Connect With MTS Lab
+                  </p>
+                  <span className="h-px flex-1 max-w-8 bg-[var(--line)]" aria-hidden="true" />
+                </div>
 
-                  <div className="flex items-center justify-center gap-2 sm:gap-2.5">
-                    {SOCIAL_LINKS.map((social) => (
-                      <a
-                        key={social.name}
-                        href={social.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={social.label}
-                        className={cn(
-                          'min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center transition-all duration-200 shadow-2xs group active:scale-95 cursor-pointer',
-                          social.hoverColor
-                        )}
-                      >
-                        <span className="group-hover:scale-110 transition-transform duration-200">
-                          {social.icon}
-                        </span>
-                      </a>
-                    ))}
-                  </div>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {SOCIAL_LINKS.map((social) => (
+                    <a
+                      key={social.name}
+                      href={social.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={social.label}
+                      className={cn(
+                        'min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center transition-colors duration-200 motion-reduce:transition-none shadow-2xs group active:scale-95 motion-reduce:active:scale-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]',
+                        social.hoverColor
+                      )}
+                    >
+                      <span className="group-hover:scale-110 transition-transform duration-200 motion-reduce:transition-none motion-reduce:group-hover:scale-100">
+                        {social.icon}
+                      </span>
+                    </a>
+                  ))}
                 </div>
               </div>
-            </motion.aside>
-          </>
+            </div>
+          </motion.aside>
         )}
       </AnimatePresence>
     </>
